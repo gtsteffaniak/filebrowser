@@ -13,7 +13,7 @@ import { rejectUploadIfQuotaExceeded, isQuotaExceededError, extractQuotaErrorMes
 export type UploadStatus = "pending" | "uploading" | "paused" | "completed" | "error" | "conflict";
 
 /** A request from the API with the XMLHttpRequest, so it can be aborted */
-export type UploadRequest = Promise<unknown> & {
+export type UploadRequest = Promise<void> & {
   xhr?: XMLHttpRequest | null;
   abort?: () => void;
 };

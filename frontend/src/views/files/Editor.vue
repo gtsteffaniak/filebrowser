@@ -44,7 +44,7 @@ import { editorConfig, type EditorConfig } from "@/utils/config/editorConfig.ts"
 import { rejectPutIfQuotaExceeded } from "@/utils/uploadQuota.js";
 
 type Req = typeof state.req;
-interface AceRendererInternal { $gutterLayer: { $renderer: unknown } }
+interface AceRendererInternal { $gutterLayer: { $renderer: object | null } }
 
 const props = withDefaults(defineProps<{
   viewerMode?: boolean;

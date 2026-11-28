@@ -111,7 +111,7 @@ export function normalizeSharedMediaSettings(data?: MediaSettingsPayload | null)
   };
 }
 
-function deleteAtPath(target: unknown, path: string): void {
+function deleteAtPath(target: object | null | undefined, path: string): void {
   const parts = String(path).split('.');
   const last = parts.pop() ?? '';
   let node = target;

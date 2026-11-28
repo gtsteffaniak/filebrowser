@@ -142,6 +142,8 @@ onMounted(async () => {
           state.req.type || state.req.name,
         );
 
+    if (!epubUrl) throw new Error("no view token for the EPUB");
+
     // Initialize the EPUB book (async)
     const { default: ePub } = await import("@likecoin/epub-ts");
     if (isUnmounted) return;

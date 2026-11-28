@@ -18,7 +18,7 @@ const { stateMock, makeSource, SOURCE_TOTAL } = vi.hoisted(() => {
     quickScanDurationSeconds: 0,
     fullScanDurationSeconds: 0,
     complexity: 0,
-    scanners: [],
+    scanners: {},
     readOnly: false,
     private: false,
     ...overrides,

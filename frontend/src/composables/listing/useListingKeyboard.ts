@@ -3,7 +3,7 @@ import downloadFiles from "@/utils/download.js";
 import { resourcesApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import type { FileListItem, fileListItemIndex } from "@/types/files.ts";
+import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
 import { url } from "@/utils/index.ts";
 import {
   isTypeAheadSessionActive,
@@ -15,7 +15,7 @@ import type { VirtualListingHandle } from "@/utils/listing/virtualListing.ts";
 
 interface ListingKeyboardOptions {
   container: Ref<HTMLElement | null>;
-  items: () => fileListItemIndex[];
+  items: () => FileListItemIndex[];
   isActive: () => boolean;
   canModify: () => boolean;
   ignoreEditableTargets?: boolean;

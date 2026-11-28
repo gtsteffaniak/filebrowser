@@ -142,7 +142,7 @@ function speedText(ratio) {
 /**
  * @param {string} key
  * @param {string} title
- * @param {Omit<import("@/types/settings.ts").ShadowOpStats, "operation">} s
+ * @param {Omit<import("@/types/media.ts").ShadowOpStats, "operation">} s
  */
 function summarise(key, title, s) {
   const successRate = s.runs ? s.succeeded / s.runs : 0;
@@ -179,9 +179,9 @@ export default {
   data() {
     return {
       regressionsContent: "",
-      /** @type {import("@/types/settings.ts").ShadowOpStats[]} */
+      /** @type {import("@/types/media.ts").ShadowOpStats[]} */
       stats: [],
-      /** @type {import("@/types/settings.ts").ShadowIncompatibleEntry[]} */
+      /** @type {import("@/types/media.ts").ShadowIncompatibleEntry[]} */
       incompatible: [],
       spotlightHeight: 0,
       observer: null,

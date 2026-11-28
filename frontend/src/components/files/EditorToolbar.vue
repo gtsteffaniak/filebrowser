@@ -662,7 +662,7 @@ function insertAudio() {
   openPathPicker("audio", { allowedFileTypes: ["audio/"] });
 }
 
-function openPathPicker(kind: "image" | "video" | "audio", pickerProps: Record<string, unknown>) {
+function openPathPicker(kind: "image" | "video" | "audio", pickerProps: { allowedFileTypes: string[] }) {
   const editor = props.editor;
   if (!editor) return;
   const selectedText = editor.getSelectedText();

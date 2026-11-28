@@ -585,7 +585,7 @@ function showSharePrompt() {
 
 function showRenamePrompt(
   item = selectedCount.value === 1 ? firstSelected.value : state.req,
-  parentItems: unknown = [],
+  parentItems: Partial<FileListItem>[] = [],
 ) {
   mutations.closeHovers();
   mutations.showPrompt({ name: "rename", props: { item, parentItems } });
@@ -755,7 +755,7 @@ function goToRaw() {
         hash: state.shareInfo.hash,
       })
     : resourcesApi.getOpenFileURL(source, path);
-  window.open(openUrl, "_blank");
+  if (openUrl) window.open(openUrl, "_blank");
   mutations.closeHovers();
 }
 

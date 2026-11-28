@@ -126,9 +126,9 @@ function buildRaw(): string {
       },
       false,
       typeHint,
-    );
+    ) ?? "";
   }
-  return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint);
+  return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint) ?? "";
 }
 
 onBeforeUnmount(() => {

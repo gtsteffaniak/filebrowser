@@ -1,18 +1,17 @@
 import i18n from "@/i18n/index.ts";
+import type { GlobalVars } from "@/types/globalVars.ts";
 import { getIconClass } from "./material-symbols.js";
 
 declare global {
   interface Window {
-    // biome-ignore lint/suspicious/noExplicitAny: server-provided config, not yet typed
-    globalVars?: any;
+    globalVars?: GlobalVars;
   }
 }
 
 const appConfigEl = document.querySelector('#app-config');
-// biome-ignore lint/suspicious/noExplicitAny: server-provided config, not yet typed
-const globalVars: any = appConfigEl?.textContent
+const globalVars = (appConfigEl?.textContent
   ? JSON.parse(appConfigEl.textContent)
-  : window.globalVars;
+  : window.globalVars) as GlobalVars;
 if (typeof window !== 'undefined') {
   window.globalVars = globalVars;
 }

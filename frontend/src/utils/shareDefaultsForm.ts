@@ -1,11 +1,6 @@
 import { bytesFromCustomAmount, customAmountFromBytes } from "@/utils/quotaUnits.js";
-import type {
-  ShareDefaults,
-  ShareDefaultsEnforcement,
-  ShareDefaultsForm,
-  ShareFormTarget,
-  SidebarLink,
-} from "@/types/settings.ts";
+import type { ShareDefaults, ShareDefaultsEnforcement, SidebarLink } from "@/types/settings.ts";
+import type { ShareDefaultsForm, ShareFormTarget } from "@/types/shares.ts";
 
 export function emptyShareDefaultsEnforced(): ShareDefaultsEnforcement {
   return {

@@ -129,7 +129,7 @@ export function formatTimeForQuery(seconds: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export function parsePlaybackTimeFromQuery(query: Record<string, unknown> | undefined): number | null {
+export function parsePlaybackTimeFromQuery(query: PlaybackQuery | undefined): number | null {
   if (!query) {
     return null;
   }
@@ -150,7 +150,7 @@ export function parsePlaybackTimeFromQuery(query: Record<string, unknown> | unde
   return null;
 }
 
-export function parseTranscodeModeFromQuery(query: Record<string, unknown> | undefined): TranscodeProfile | null {
+export function parseTranscodeModeFromQuery(query: PlaybackQuery | undefined): TranscodeProfile | null {
   if (!query) {
     return null;
   }
@@ -194,15 +194,15 @@ export function buildPlaybackQueryPatch(query: PlaybackQuery = {}, patch: Playba
     }
   }
   if (timeValue !== undefined) {
-    next = setObjectProperty(next, PLAYBACK_TIME_QUERY_KEY, timeValue) as PlaybackQuery;
+    next = setObjectProperty<QueryValue>(next, PLAYBACK_TIME_QUERY_KEY, timeValue) as PlaybackQuery;
   }
   if (transcodeValue !== undefined) {
-    next = setObjectProperty(next, PLAYBACK_TRANSCODE_QUERY_KEY, transcodeValue) as PlaybackQuery;
+    next = setObjectProperty<QueryValue>(next, PLAYBACK_TRANSCODE_QUERY_KEY, transcodeValue) as PlaybackQuery;
   }
   return next;
 }
 
-export function playbackQueryChanged(prev: Record<string, unknown> = {}, next: Record<string, unknown> = {}): boolean {
+export function playbackQueryChanged(prev: PlaybackQuery = {}, next: PlaybackQuery = {}): boolean {
   const prevSec = parsePlaybackTimeFromQuery(prev);
   const nextSec = parsePlaybackTimeFromQuery(next);
   const prevRounded = prevSec === null ? null : Math.round(prevSec);
