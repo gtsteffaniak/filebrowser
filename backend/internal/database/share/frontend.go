@@ -71,7 +71,8 @@ func prepForFrontendOne(link *Share, viewer *users.User, r *http.Request, public
 	return &out
 }
 
-// publicBaseURLPrefix returns the normalized scheme://host + BaseURL prefix ending with "/".
+// publicBaseURLPrefix returns the normalized ExternalUrl or scheme://host + BaseURL
+// prefix ending with "/", or BaseURL alone when host and scheme are both empty.
 func publicBaseURLPrefix(host, scheme string) string {
 	baseURL := "/"
 	if trimmedBase := strings.Trim(settings.Config.Http.BaseURL, "/"); trimmedBase != "" {
@@ -79,6 +80,9 @@ func publicBaseURLPrefix(host, scheme string) string {
 	}
 	if ext := strings.TrimRight(settings.Config.Http.ExternalUrl, "/"); ext != "" {
 		return ext + baseURL
+	}
+	if host == "" && scheme == "" {
+		return baseURL
 	}
 	return fmt.Sprintf("%s://%s%s", scheme, host, baseURL)
 }

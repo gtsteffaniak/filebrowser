@@ -83,3 +83,28 @@ func TestPublicShareURLExternalURLWithSubpathNoDoubleSlash(t *testing.T) {
 		})
 	}
 }
+
+func TestShareImageURLsWithoutExternalURL(t *testing.T) {
+	orig := settings.Config.Http
+	t.Cleanup(func() { settings.Config.Http = orig })
+
+	settings.Config.Http.ExternalUrl = ""
+	settings.Config.Http.BaseURL = "/files/"
+
+	s := &Share{}
+	s.Hash = "abc123"
+	s.Banner = "source=main&path=/banner.png"
+	s.Favicon = "source=main&path=/favicon.ico"
+
+	if got, want := s.BannerURL(), "/files/public/api/share/image?banner=true&hash=abc123"; got != want {
+		t.Fatalf("BannerURL() = %q, want %q", got, want)
+	}
+	if got, want := s.FaviconURL(), "/files/public/api/share/image?favicon=true&hash=abc123"; got != want {
+		t.Fatalf("FaviconURL() = %q, want %q", got, want)
+	}
+
+	settings.Config.Http.ExternalUrl = "https://example.com/"
+	if got, want := s.BannerURL(), "https://example.com/files/public/api/share/image?banner=true&hash=abc123"; got != want {
+		t.Fatalf("BannerURL() with ExternalUrl = %q, want %q", got, want)
+	}
+}
