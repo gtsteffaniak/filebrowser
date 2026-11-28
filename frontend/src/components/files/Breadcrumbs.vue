@@ -39,9 +39,9 @@ import { useI18n } from "@/i18n/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { encodedPath, joinPath } from "@/utils/url.js";
-import { goToItemNotificationButton } from "@/utils/notificationActions.js";
-import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
+import { encodedPath, joinPath } from "@/utils/files/url.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.js";
+import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
 import type { MoveCopyPromptProps, MoveItem, SelectionCandidate } from "@/types/prompts.ts";
 
 type BreadcrumbType = "home" | "normal" | "truncated";

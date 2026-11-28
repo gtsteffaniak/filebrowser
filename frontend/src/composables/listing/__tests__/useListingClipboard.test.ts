@@ -44,7 +44,7 @@ vi.mock("@/store", () => ({
       store.permissions[(source ?? store.current) as keyof typeof store.permissions],
   },
 }));
-vi.mock("@/utils/download", () => ({ default: vi.fn() }));
+vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
 vi.mock("@/api", () => ({
   resourcesApi: {
     moveCopy: vi.fn().mockResolvedValue(undefined),
@@ -52,8 +52,8 @@ vi.mock("@/api", () => ({
   },
 }));
 vi.mock("@/router", () => ({ router: {} }));
-vi.mock("@/utils/upload.ts", () => ({ checkConflict: vi.fn(() => false) }));
-vi.mock("@/utils/appNotifications.js", () => ({ notifyMoveCopyFailure: vi.fn() }));
+vi.mock("@/utils/transfer/upload.ts", () => ({ checkConflict: vi.fn(() => false) }));
+vi.mock("@/notify/appNotifications.js", () => ({ notifyMoveCopyFailure: vi.fn() }));
 
 import { useListingClipboard } from "../useListingClipboard.ts";
 

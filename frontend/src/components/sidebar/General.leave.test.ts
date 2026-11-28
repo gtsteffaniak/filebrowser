@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { collapseLeave } from "@/utils/transitions.ts";
+import { collapseLeave } from "@/utils/ui/transitions.ts";
 
 describe("sidebar File actions leave transition", () => {
   afterEach(() => vi.useRealTimers());

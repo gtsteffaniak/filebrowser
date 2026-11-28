@@ -91,8 +91,8 @@
 import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { getters } from "@/store/index.ts";
-import { downloadManager } from "@/utils/downloadManager.ts";
-import type { DownloadItem } from "@/utils/downloadManager.ts";
+import { downloadManager } from "@/utils/transfer/downloadManager.ts";
+import type { DownloadItem } from "@/utils/transfer/downloadManager.ts";
 import { resourcesApi } from "@/api/index.js";
 import ProgressBar from "@/components/ProgressBar.vue";
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";

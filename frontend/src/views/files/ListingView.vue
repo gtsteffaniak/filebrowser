@@ -125,7 +125,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { readAllDirectoryEntries } from "@/utils/upload.ts";
+import { readAllDirectoryEntries } from "@/utils/transfer/upload.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import Item from "@/components/files/ListingItem.vue";

@@ -9,7 +9,7 @@ const { fetchURLMock, stateMock } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/utils/constants", () => ({
+vi.mock("@/utils/config/constants", () => ({
   globalVars: {
     baseURL: "/",
     externalUrl: "",

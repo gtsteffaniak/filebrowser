@@ -42,7 +42,7 @@ vi.mock("@/api/viewToken.js", () => ({
   ensureViewToken: vi.fn(),
   requestViewIdentity: vi.fn(),
 }));
-vi.mock("@/utils/url.js", () => ({
+vi.mock("@/utils/files/url.js", () => ({
   goToItem: vi.fn(),
   removeLastDir: (path: string) => path.slice(0, path.lastIndexOf("/")),
 }));

@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import { getObjectProperty } from "../object.js";
+import { getObjectProperty } from "../browser/object.js";
 
 const STORAGE_KEY = 'editorConfig';
 

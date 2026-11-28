@@ -1,18 +1,18 @@
 import { notify } from "@/notify/index.ts"
 import { getters, mutations, state } from "@/store/index.ts"
-import { globalVars } from "@/utils/constants.ts"
-import { downloadManager } from "@/utils/downloadManager.ts"
+import { globalVars } from "@/utils/config/constants.ts"
+import { downloadManager } from "@/utils/transfer/downloadManager.ts"
 import {
   notifyDownloadComplete,
   notifyDownloadError,
-} from "@/utils/appNotifications.js"
-import { renew } from "@/utils/auth.js"
-import { getApiPath, getPublicApiPath } from '@/utils/url.js'
+} from "@/notify/appNotifications.js"
+import { renew } from "@/utils/users/auth.js"
+import { getApiPath, getPublicApiPath } from '@/utils/files/url.js'
 import { adjustedData, fetchURL } from "./utils.ts"
 import { rememberViewToken } from "./viewToken.js"
-import { isMediaFile } from "@/utils/mediaFile.ts"
-import { isDirectoryItem } from "@/utils/directoryItem.js"
-import { getObjectProperty } from "@/utils/object.js"
+import { isMediaFile } from "@/utils/files/mimetype.js"
+import { isDirectoryItem } from "@/utils/files/files.js"
+import { getObjectProperty } from "@/utils/browser/object.js"
 import { getStreamURL } from "./media.ts"
 import {
   invalidateDirMetadataItem,
@@ -20,7 +20,7 @@ import {
   removeDirMetadataItem
 } from '@/utils/cache/metadataCache.ts'
 
-export { fetchPreviewBlob, fetchPreviewImage } from "@/utils/previewRequests.ts"
+export { fetchPreviewBlob, fetchPreviewImage } from "@/utils/preview/previewRequests.ts"
 
 const VIEW_TOKEN_TTL_SECONDS = 15 * 60;
 const MOCK_DATA_SOURCE = 'mockData';

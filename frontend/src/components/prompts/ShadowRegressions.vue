@@ -81,7 +81,7 @@
 <script>
 import { markRaw } from "vue";
 import i18n from "@/i18n/index.ts";
-import { createAsyncComponent } from "@/utils/asyncComponent.js";
+import { createAsyncComponent } from "@/components/asyncComponent.js";
 import { notify } from "@/notify/index.ts";
 import {
   getShadowRegressions,

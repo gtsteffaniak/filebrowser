@@ -153,17 +153,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
-import { formatTimestamp, fromNow } from "@/utils/moment.ts";
-import { copyToClipboard } from "@/utils/clipboard.js";
-import { formatDuration } from "@/utils/files.js";
+import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
+import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.js";
 import { resourcesApi, quotasApi, mediaApi } from "@/api/index.js";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { InfoItem } from "@/types/files.ts";
 import type { QuotaSnapshot } from "@/types/quota.ts";
 import type { SubtitleTrack } from "@/types/media.ts";
 import { notify } from "@/notify/index.ts";
-import { activityViewerPresets } from "@/utils/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import SlidingTabs from "@/components/settings/SlidingTabs.vue";
 import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";

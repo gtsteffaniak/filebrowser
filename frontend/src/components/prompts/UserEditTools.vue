@@ -36,8 +36,8 @@ import {
   getUserEditSession,
   subscribeUserEditSession,
   updateUserEditSession,
-} from "@/utils/userEditSession.js";
-import { normalizeUserToolAccess } from "@/utils/toolAccess.js";
+} from "@/utils/users/userEditSession.js";
+import { normalizeUserToolAccess } from "@/utils/users/toolAccess.js";
 
 export default {
   name: "user-edit-tools",

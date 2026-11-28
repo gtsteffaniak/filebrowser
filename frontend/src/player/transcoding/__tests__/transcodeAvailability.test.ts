@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/store", () => ({ state: { mediaSettings: null } }));
-vi.mock("@/utils/constants", () => ({
+vi.mock("@/utils/config/constants", () => ({
   globalVars: { ffmpegAvailable: true },
 }));
 
 import { isTranscodeAvailable } from "@/player/transcoding/transcodeMode.ts";
 import { state } from "@/store/index.ts";
 import type { StoreState } from "@/store/types.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 
 type MediaSettings = NonNullable<StoreState["mediaSettings"]>;
 

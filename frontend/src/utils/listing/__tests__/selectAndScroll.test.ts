@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { VirtualListingHandle } from "../virtualListing.ts";
-import { base64Encode } from "@/utils/url.js";
-import { registerVirtualListing } from "../virtualListing.ts";
+import type { VirtualListingHandle } from "../virtualListingRegistry.ts";
+import { base64Encode } from "@/utils/files/url.js";
+import { registerVirtualListing } from "../virtualListingRegistry.ts";
 import { selectAndScrollToIndex } from "../selectAndScroll.ts";
 
 const { state, mutations } = vi.hoisted(() => ({

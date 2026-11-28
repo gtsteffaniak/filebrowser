@@ -82,7 +82,7 @@ import { accessApi, usersApi } from "@/api/index.js";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import { groupNameErrorText } from "@/utils/groups.js";
+import { groupNameErrorText } from "@/utils/users/groups.js";
 
 /** Cap rendered rows so huge user/group directories stay responsive. */
 const MAX_VISIBLE = 200;

@@ -37,9 +37,9 @@
 <script>
 import { resourcesApi } from "@/api/index.js";
 import { getters, mutations, state } from "@/store/index.ts"; // Import your custom store
-import { url } from "@/utils/index.ts";
+import url from "@/utils/files/url.js";
 import { notify } from "@/notify/index.ts";
-import { goToItemNotificationButton } from "@/utils/notificationActions.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.js";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 export default {
   name: "new-dir",

@@ -142,7 +142,7 @@
 
 <script>
 import MenuOptionList from "@/components/MenuOptionList.vue";
-import { popEnter, popLeave } from "@/utils/transitions.ts";
+import { popEnter, popLeave } from "@/utils/ui/transitions.ts";
 
 let expandDropdownIdCounter = 0;
 const EXPAND_OPEN_MS = 200;

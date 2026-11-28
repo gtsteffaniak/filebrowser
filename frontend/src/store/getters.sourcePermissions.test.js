@@ -12,28 +12,27 @@ const { stateMock } = vi.hoisted(() => ({
 
 vi.mock('./state', () => ({ state: stateMock }));
 vi.mock('./mutations', () => ({ mutations: {} }));
-vi.mock('@/utils/constants', () => ({ globalVars: {}, previewViews: [], tools: () => [] }));
+vi.mock('@/utils/config/constants', () => ({ globalVars: {}, previewViews: [], tools: () => [] }));
 vi.mock('@/i18n', () => ({ detectLocale: () => 'en' }));
-vi.mock('@/utils/url.js', () => ({
+vi.mock('@/utils/files/url.js', () => ({
   buildItemUrl: vi.fn(),
   removeLeadingSlash: vi.fn((value) => value),
   removePrefix: vi.fn((value) => value),
 }));
-vi.mock('@/utils', () => ({}));
-vi.mock('@/utils/files.js', () => ({ getFileExtension: vi.fn() }));
-vi.mock('@/utils/mimetype', () => ({
+vi.mock('@/utils/files/files.js', () => ({ getFileExtension: vi.fn() }));
+vi.mock('@/utils/files/mimetype', () => ({
   getTypeInfo: vi.fn(),
   isHtmlMimeType: vi.fn(),
   isRichTextPreviewMimeType: vi.fn(),
 }));
-vi.mock('@/utils/moment', () => ({ fromNow: vi.fn() }));
-vi.mock('@/utils/object.js', () => ({
+vi.mock('@/utils/listing/moment', () => ({ fromNow: vi.fn() }));
+vi.mock('@/utils/browser/object.js', () => ({
   getNestedProperty: vi.fn(),
   getObjectProperty: vi.fn(),
 }));
-vi.mock('@/utils/theme', () => ({ defaultDarkMode: vi.fn() }));
-vi.mock('@/utils/viewport.js', () => ({ isMobileLayout: vi.fn() }));
-vi.mock('@/utils/toolAccess', () => ({ hasToolAccess: vi.fn(), toolIdFromPath: vi.fn() }));
+vi.mock('@/utils/ui/theme', () => ({ defaultDarkMode: vi.fn() }));
+vi.mock('@/utils/browser/viewport.js', () => ({ isMobileLayout: vi.fn() }));
+vi.mock('@/utils/users/toolAccess', () => ({ hasToolAccess: vi.fn(), toolIdFromPath: vi.fn() }));
 
 import { getters } from './getters.ts';
 

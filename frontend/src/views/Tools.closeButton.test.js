@@ -4,8 +4,8 @@ const { mutations } = vi.hoisted(() => ({
   mutations: { resetSelected: vi.fn() },
 }));
 vi.mock("@/store", () => ({ getters: {}, mutations }));
-vi.mock("@/utils/constants", () => ({ tools: [] }));
-vi.mock("@/utils/asyncComponent.js", () => ({ createAsyncComponent: () => ({}) }));
+vi.mock("@/utils/config/constants", () => ({ tools: [] }));
+vi.mock("@/components/asyncComponent.js", () => ({ createAsyncComponent: () => ({}) }));
 vi.mock("@/views/Errors.vue", () => ({ default: { render: () => null } }));
 import Tools from "./Tools.vue";
 

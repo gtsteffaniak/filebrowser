@@ -33,7 +33,7 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { getUserDefaults, patchUserDefaults } from "@/api/settings.ts";
-import { getObjectProperty } from "@/utils/object.js";
+import { getObjectProperty } from "@/utils/browser/object.js";
 import UserDefaultsAccountSection from "@/components/settings/UserDefaultsAccountSection.vue";
 import UserProfilePreferences from "@/components/settings/UserProfilePreferences.vue";
 import type {

@@ -89,10 +89,10 @@
 
 <script>
 import { state, getters, mutations } from "@/store/index.ts";
-import { getObjectProperty } from '@/utils/object.js';
-import { settings } from "@/utils/constants.ts";
+import { getObjectProperty } from '@/utils/browser/object.js';
+import { settings } from "@/utils/config/constants.ts";
 import { router } from "@/router/index.ts";
-import { collapseEnter, collapseLeave } from "@/utils/transitions.ts";
+import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 
 export default {
   name: "SidebarSettings",

@@ -50,21 +50,21 @@ vi.mock("@/i18n/index.ts", () => ({
   default: { global: { t: (key: string) => key } },
   useI18n: () => ({ t: (key: string) => key }),
 }));
-vi.mock("@/utils/download", () => ({ default: vi.fn() }));
+vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
 vi.mock("@/api", () => ({ resourcesApi: {} }));
 vi.mock("@/router", () => ({ router: {} }));
-vi.mock("@/utils/upload", () => ({ readAllDirectoryEntries: vi.fn(), checkConflict: vi.fn() }));
-vi.mock("@/utils/throttle", () => ({ default: (fn: unknown) => fn }));
-vi.mock("@/utils", () => ({ url: {} }));
+vi.mock("@/utils/transfer/upload", () => ({ readAllDirectoryEntries: vi.fn(), checkConflict: vi.fn() }));
+vi.mock("@/utils/browser/timing.ts", () => ({ throttle: (fn: unknown) => fn }));
+vi.mock("@/utils/files/url.js", () => ({ default: {} }));
 vi.mock("@/components/files/ListingItem.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/prompts/Upload.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/utils/listingTypeAhead.js", () => ({
+vi.mock("@/utils/listing/listingTypeAhead.js", () => ({
   isTypeAheadSessionActive: vi.fn(),
   processTypeAheadKey: vi.fn(),
   resetTypeAheadSession: vi.fn(),
 }));
-vi.mock("@/utils/appNotifications", () => ({ notifyMoveCopyFailure: vi.fn() }));
+vi.mock("@/notify/appNotifications", () => ({ notifyMoveCopyFailure: vi.fn() }));
 import ListingView from "../ListingView.vue";
 
 // Ctrl+C / Ctrl+X in the source the item is copied from, then Ctrl+V in the current one.
