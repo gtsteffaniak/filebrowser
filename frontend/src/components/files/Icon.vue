@@ -42,8 +42,8 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, unref, useTemplateRef, watch, type Ref } from "vue";
 import { fetchPreviewImage } from "@/api/resources.js";
-import { createAsyncComponent } from "@/utils/asyncComponent.js";
-import { getTypeInfo } from "@/utils/mimetype.js";
+import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { getTypeInfo } from "@/utils/files/mimetype.js";
 import { getters, mutations, state } from "@/store/index.ts";
 import {
   acquireThumbnailBlob,
@@ -52,8 +52,8 @@ import {
   setImageLoaded,
   storeThumbnailBlob,
 } from "@/utils/cache/imageCache.ts";
-import { queuedFetchPreview } from "@/utils/previewRequests.ts";
-import { isTextPreviewableType, languageFromPath, MIN_TEXT_PREVIEW_WIDTH_PX } from "@/utils/textPreview.ts";
+import { queuedFetchPreview } from "@/utils/preview/previewRequests.ts";
+import { isTextPreviewableType, languageFromPath, MIN_TEXT_PREVIEW_WIDTH_PX } from "@/utils/preview/textPreview.ts";
 
 const props = withDefaults(
   defineProps<{

@@ -12,18 +12,18 @@ vi.mock("@/store", () => ({
 }));
 vi.mock("@/store/eventBus", () => ({ eventBus: { on: vi.fn(), off: vi.fn() } }));
 vi.mock("@/api", () => ({ resourcesApi: {} }));
-vi.mock("@/utils/buttons", () => ({ default: {} }));
-vi.mock("@/utils/upload", () => ({ checkConflict: vi.fn() }));
-vi.mock("@/utils", () => ({ url: {} }));
+vi.mock("@/utils/ui/buttons", () => ({ default: {} }));
+vi.mock("@/utils/transfer/upload", () => ({ checkConflict: vi.fn() }));
+vi.mock("@/utils/files/url.js", () => ({ default: {} }));
 vi.mock("@/notify", () => ({ notify: {} }));
-vi.mock("@/utils/appNotifications", () => ({
+vi.mock("@/notify/appNotifications", () => ({
   notifyMoveCopyComplete: vi.fn(),
   notifyOperationError: vi.fn(),
   notifyMoveCopyFailure: vi.fn(),
   extractMoveCopyErrorMessage: vi.fn(),
   formatNotificationCount: vi.fn(),
 }));
-vi.mock("@/utils/notificationActions", () => ({ goToItemNotificationButton: vi.fn() }));
+vi.mock("@/notify/notificationActions", () => ({ goToItemNotificationButton: vi.fn() }));
 vi.mock("@/components/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/PathPickerButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/ListingFilter.vue", () => ({ default: { render: () => null } }));

@@ -104,10 +104,10 @@ import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/settings/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import { activityViewerPresets } from "@/utils/activityViewerLink.js";
-import { fromNowSeconds } from "@/utils/moment.ts";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { fromNowSeconds } from "@/utils/listing/moment.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import { copyToClipboard } from "@/utils/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.js";
 
 export default {
   name: "shares",

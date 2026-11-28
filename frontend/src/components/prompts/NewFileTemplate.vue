@@ -90,8 +90,8 @@
 
 <script>
 import { getters, mutations } from "@/store/index.ts";
-import { getTypeInfoFromExt } from "@/utils/mimetype.js";
-import { createDragReorder } from "@/utils/dragAndDropReorder.js";
+import { getTypeInfoFromExt } from "@/utils/files/mimetype.js";
+import { createDragReorder } from "@/utils/ui/dragAndDropReorder.js";
 
 export default {
   name: "new-file-template",

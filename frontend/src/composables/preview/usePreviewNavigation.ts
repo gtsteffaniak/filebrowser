@@ -5,7 +5,7 @@ import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
-import { goToItem, removeLastDir } from "@/utils/url.js";
+import { goToItem, removeLastDir } from "@/utils/files/url.js";
 
 interface PreviewNavigationOptions {
   onBeforeTeardown?: () => void;

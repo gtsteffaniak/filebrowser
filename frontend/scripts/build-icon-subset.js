@@ -9,7 +9,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendRoot = path.resolve(__dirname, '..');
 const srcDir = path.join(frontendRoot, 'src');
-const inventoryPath = path.join(srcDir, 'utils/icon-inventory-core.json');
+const inventoryPath = path.join(srcDir, 'utils/ui/icon-inventory-core.json');
 const coreFontPath = path.join(frontendRoot, 'public/fonts/material-symbols-core-filled.woff2');
 
 const args = process.argv.slice(2);
@@ -136,13 +136,13 @@ function scanIconMapLiterals(icons) {
 }
 
 function scanMimetype(icons) {
-  const content = fs.readFileSync(path.join(srcDir, 'utils/mimetype.js'), 'utf8');
+  const content = fs.readFileSync(path.join(srcDir, 'utils/files/mimetype.js'), 'utf8');
   const materialSymbol = new RegExp(`materialSymbol:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(materialSymbol)) addIcon(icons, match[1]);
 }
 
 function scanConstants(icons) {
-  const content = fs.readFileSync(path.join(srcDir, 'utils/constants.ts'), 'utf8');
+  const content = fs.readFileSync(path.join(srcDir, 'utils/config/constants.ts'), 'utf8');
   const iconField = new RegExp(`\\bicon:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(iconField)) addIcon(icons, match[1]);
 }

@@ -50,13 +50,12 @@ vi.mock("@/api/settings.ts", () => ({
 }));
 vi.mock("@/i18n/index.ts", () => ({ detectLocale: () => "en", setLocale: vi.fn() }));
 vi.mock("@/notify/index.ts", () => ({ notify: { show: vi.fn() } }));
-vi.mock("@/utils/index.ts", () => ({ url: {} }));
-vi.mock("@/utils/mimetype.js", () => ({ getTypeInfo: vi.fn() }));
-vi.mock("@/utils/sort.ts", () => ({ sortedItems: vi.fn() }));
-vi.mock("@/utils/sidebarCategory.ts", () => ({ isSourceSidebarCategory: vi.fn() }));
-vi.mock("@/utils/pwaManifest.js", () => ({ updateManifestLink: vi.fn() }));
-vi.mock("@/utils/theme.js", () => ({ syncEventTheme: vi.fn() }));
-vi.mock("@/utils/uploadNavigationGuard.ts", () => ({
+vi.mock("@/utils/files/url.js", () => ({ default: {} }));
+vi.mock("@/utils/files/mimetype.js", () => ({ getTypeInfo: vi.fn() }));
+vi.mock("@/utils/listing/sort.ts", () => ({ sortedItems: vi.fn() }));
+vi.mock("@/utils/users/sidebarCategory.ts", () => ({ isSourceSidebarCategory: vi.fn() }));
+vi.mock("@/utils/ui/theme.js", () => ({ syncEventTheme: vi.fn() }));
+vi.mock("@/utils/transfer/uploadNavigationGuard.ts", () => ({
   cancelCloseUploadPrompt: vi.fn(),
   confirmCloseUploadPrompt: vi.fn(),
   hasCloseWithActiveUploadsPrompt: vi.fn(),

@@ -20,7 +20,7 @@ vi.mock("@/store", () => ({
   },
 }));
 
-vi.mock("@/utils/url.js", () => ({
+vi.mock("@/utils/files/url.js", () => ({
   getPublicApiPath: (path) => `/public/${path}`,
   getApiPath: (path) => `/api/${path}`,
 }));

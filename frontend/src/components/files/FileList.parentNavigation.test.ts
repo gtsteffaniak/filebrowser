@@ -45,12 +45,8 @@ vi.mock("@/store", () => ({
     searchNavigationItems: () => null,
   },
 }));
-vi.mock("@/utils", async () => {
-  const { removeLastDir } = await import("@/utils/url.js");
-  return { url: { removeLastDir } };
-});
 vi.mock("@/router/index.ts", () => ({ router: {} }));
-vi.mock("@/utils/sort.ts", () => ({
+vi.mock("@/utils/listing/sort.ts", () => ({
   sortedItems: (entries: unknown[]) => entries,
 }));
 vi.mock("@/components/files/ListingHeader.vue", () => ({ default: { render: () => null } }));

@@ -170,10 +170,10 @@ import { state, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/tooltipHelp.js";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
-import { getTypeInfo } from "@/utils/mimetype.js";
-import { globalVars } from "@/utils/constants.ts";
+} from "@/utils/ui/tooltipHelp.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getTypeInfo } from "@/utils/files/mimetype.js";
+import { globalVars } from "@/utils/config/constants.ts";
 import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 import PathPickerButton from "@/components/files/PathPickerButton.vue";
 

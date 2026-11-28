@@ -1,6 +1,6 @@
 import i18n from "@/i18n/index.ts"
 import { mutations, state } from "@/store/index.ts"
-import { resolveHistoryNotificationButtons } from "@/utils/notificationActions.js"
+import { resolveHistoryNotificationButtons } from "@/notify/notificationActions.js"
 
 /**
  * @typedef {Object} NotificationButton

@@ -1,6 +1,6 @@
 import { mutations, state } from "@/store/index.ts";
-import { base64Encode } from "@/utils/url.js";
-import { getVirtualListing } from "@/utils/listing/virtualListing.ts";
+import { base64Encode } from "@/utils/files/url.js";
+import { getVirtualListing } from "@/utils/listing/virtualListingRegistry.ts";
 
 /** Selects the item at `index` in the current listing and scrolls it into view. False when its element isn't rendered yet. */
 export function selectAndScrollToIndex(index: number, replaceSelection = false): boolean {

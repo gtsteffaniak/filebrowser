@@ -26,8 +26,7 @@ https://raw.githubusercontent.com/dzwillia/vue-simple-progress/master/src/compon
 
 <script>
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
-import { cappedUsagePercent } from "@/utils/progressDisplay.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
 
 // We're leaving this untouched as you can read in the beginning
 const isNumber = (n) => {
@@ -37,6 +36,19 @@ const isNumber = (n) => {
   if (num === 0 && (n === null || n === '' || n === false)) return true;
   return !Number.isNaN(num) && Number.isFinite(num);
 };
+
+/**
+ * Percentage for usage labels, capped at 100 to match ProgressBar fill width.
+ * Byte sizes in the label stay uncapped so nested-mount mismatches remain visible.
+ */
+function cappedUsagePercent(val, max) {
+  const n = Number(val);
+  const m = Number(max);
+  if (!Number.isFinite(n) || !Number.isFinite(m) || m <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.round((n / m) * 100));
+}
 
 export default {
   name: "progress-bar",

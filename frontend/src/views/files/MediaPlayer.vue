@@ -48,11 +48,10 @@ import PreviewShell from "@/components/files/PreviewShell.vue";
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { ReqObject } from "@/types/files.ts";
-import { createAsyncComponent } from "@/utils/asyncComponent.js";
+import { createAsyncComponent } from "@/components/asyncComponent.js";
 import { type LyricLines, parseLyrics } from "@/player/tracks/lyrics.ts";
-import { shouldAutoPlayPreview } from "@/utils/previewAutoplay.js";
 import { convertToVTT, getSubtitleFormatExtension } from "@/player/tracks/subtitles.ts";
-import { removeLastDir } from "@/utils/url.js";
+import { removeLastDir } from "@/utils/files/url.js";
 
 interface SubtitleSource {
   name: string;
@@ -121,12 +120,9 @@ const previewType = computed(() => {
   }
   return getters.previewType();
 });
-const autoPlay = computed(() =>
-  shouldAutoPlayPreview(
-    getters.previewPerms().autoplayMedia,
-    playbackStarted.value,
-    getters.isPreviewPlaybackQueueNavMode(),
-  ),
+// playbackStarted enables autoplay for queue navigation only when the autoplayMedia pref is off
+const autoPlay = computed(
+  () => getters.previewPerms().autoplayMedia || (playbackStarted.value && getters.isPreviewPlaybackQueueNavMode()),
 );
 
 function buildRaw(): string {

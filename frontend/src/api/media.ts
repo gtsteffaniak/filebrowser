@@ -1,7 +1,7 @@
 import { notify } from "@/notify/index.ts";
 import { getters, state } from "@/store/index.ts";
 import type { Lyrics, MediaResource } from "@/types/media.ts";
-import { getApiPath, getPublicApiPath } from "@/utils/url.js";
+import { getApiPath, getPublicApiPath } from "@/utils/files/url.js";
 import { adjustedData, fetchURL } from "./utils.ts";
 import { cachedDirectory, cachedItem, type DirMetadataMap, type MetadataScope } from "@/utils/cache/metadataCache.ts";
 

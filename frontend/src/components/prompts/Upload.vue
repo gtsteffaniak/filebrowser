@@ -196,10 +196,10 @@ import {
   uploadedBytesById,
   UploadRateMeter,
   uploadManager,
-} from "@/utils/upload.ts";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
-import type { UploadConflictResolution, UploadEntry, UploadItem, UploadStatus } from "@/utils/upload.ts";
-import { getTypeInfo, getTypeInfoFromExt } from "@/utils/mimetype.js";
+} from "@/utils/transfer/upload.ts";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import type { UploadConflictResolution, UploadEntry, UploadItem, UploadStatus } from "@/utils/transfer/upload.ts";
+import { getTypeInfo, getTypeInfoFromExt } from "@/utils/files/mimetype.js";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
