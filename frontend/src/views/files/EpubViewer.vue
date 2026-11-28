@@ -153,6 +153,8 @@ onMounted(async () => {
     if (isUnmounted) return;
     const newBook = ePub(epubUrl, { openAs: "epub" });
     book = newBook;
+    await newBook.opened;
+    if (isUnmounted) return;
 
     // Render the book to the viewer div
     const newRendition = newBook.renderTo("viewer", {
