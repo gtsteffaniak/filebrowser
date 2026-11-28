@@ -34,13 +34,23 @@ func toExtendedLengthPath(p string) string {
 	return p
 }
 
+// canonicalContainmentPath normalizes a resolved path to a single canonical
+// form for containment comparisons: strips Windows extended-length prefixes
+// (\\?\ and \\?\UNC\), cleans the path, and uppercases only an ASCII Windows
+// drive letter so case-distinct path components are preserved.
+func canonicalContainmentPath(p string) string {
+	p = filepath.Clean(stripFinalPathPrefix(p))
+	if runtime.GOOS == "windows" && len(p) >= 2 && p[1] == ':' && p[0] >= 'a' && p[0] <= 'z' {
+		return string(p[0]-'a'+'A') + p[1:]
+	}
+	return p
+}
+
 // targetWithinRoot reports whether targetReal is equal to or nested under
 // rootReal. Both inputs must already be resolved.
 func targetWithinRoot(rootReal, targetReal string) bool {
-	if runtime.GOOS == "windows" {
-		rootReal = strings.ToLower(rootReal)
-		targetReal = strings.ToLower(targetReal)
-	}
+	rootReal = canonicalContainmentPath(rootReal)
+	targetReal = canonicalContainmentPath(targetReal)
 	rel, err := filepath.Rel(rootReal, targetReal)
 	if err != nil {
 		return false
@@ -48,5 +58,6 @@ func targetWithinRoot(rootReal, targetReal string) bool {
 	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return false
 	}
-	return true
+	// On Windows, filepath.Rel compares components case-insensitively.
+	return filepath.Join(rootReal, rel) == targetReal
 }

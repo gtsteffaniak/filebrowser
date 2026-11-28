@@ -494,6 +494,18 @@ func (idx *Index) ensureResolvedContained(realPath, boundIndexPath string) error
 	return nil
 }
 
+func resolveLinkTargetInfo(path string) (string, bool, error) {
+	resolvedPath, err := resolveLinkTarget(path)
+	if err != nil {
+		return path, false, fmt.Errorf("could not resolve symlinks for %s: %w", path, err)
+	}
+	info, err := os.Lstat(resolvedPath)
+	if err != nil {
+		return resolvedPath, false, fmt.Errorf("could not stat resolved path %s: %w", resolvedPath, err)
+	}
+	return resolvedPath, iteminfo.IsDirectory(info), nil
+}
+
 // resolveSymlinksContained resolves symlinks and ensures the target stays within bounds.
 func (idx *Index) resolveSymlinksContained(fsPath, boundIndexPath string) (string, error) {
 	resolved, err := resolveLinkTarget(fsPath)
@@ -1247,7 +1259,7 @@ func (idx *Index) getRealPathInternal(boundIndexPath string, enforceScope bool, 
 	if err != nil {
 		return absolutePath, false, fmt.Errorf("could not get real path: %v, %s", joinedPath, err)
 	}
-	realPath, isDir, err := iteminfo.ResolveSymlinks(absolutePath)
+	realPath, isDir, err := resolveLinkTargetInfo(absolutePath)
 	if err != nil {
 		return realPath, isDir, err
 	}
@@ -1358,7 +1370,7 @@ func (idx *Index) resolveForMutation(boundIndexPath, indexPath string, resolveLe
 	// The source root has no leaf to preserve for entry-removal semantics;
 	// resolve it so callers can apply their own root handling.
 	if !resolveLeaf && abs == filepath.Clean(idx.Path) {
-		resolved, _, rerr := iteminfo.ResolveSymlinks(abs)
+		resolved, _, rerr := resolveLinkTargetInfo(abs)
 		if rerr != nil {
 			return "", rerr
 		}
@@ -1368,7 +1380,7 @@ func (idx *Index) resolveForMutation(boundIndexPath, indexPath string, resolveLe
 		return resolved, nil
 	}
 	if resolveLeaf {
-		resolved, _, rerr := iteminfo.ResolveSymlinks(abs)
+		resolved, _, rerr := resolveLinkTargetInfo(abs)
 		if rerr == nil {
 			if cerr := idx.ensureResolvedContained(resolved, boundIndexPath); cerr != nil {
 				return "", cerr
@@ -1389,7 +1401,7 @@ func (idx *Index) resolveForMutation(boundIndexPath, indexPath string, resolveLe
 	tail := []string{filepath.Base(abs)}
 	ancestor := filepath.Dir(abs)
 	for {
-		resolved, isDir, aerr := iteminfo.ResolveSymlinks(ancestor)
+		resolved, isDir, aerr := resolveLinkTargetInfo(ancestor)
 		if aerr == nil {
 			if !isDir {
 				return "", fmt.Errorf("parent path is not a directory")

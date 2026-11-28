@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -103,46 +104,189 @@ func TestStripFinalPathPrefix(t *testing.T) {
 	}
 }
 
-func TestTargetWithinRoot(t *testing.T) {
-	base := t.TempDir()
-	root := filepath.Join(base, "root")
+func TestCanonicalContainmentPath(t *testing.T) {
+	drive := "c:"
+	if runtime.GOOS == "windows" {
+		drive = "C:"
+	}
 
 	tests := []struct {
-		name   string
-		target string
-		want   bool
+		name string
+		in   string
+		want string
 	}{
 		{
-			name:   "root itself",
-			target: root,
-			want:   true,
+			name: "strips dos extended-length prefix",
+			in:   `\\?\C:\source\file.txt`,
+			want: `C:\source\file.txt`,
 		},
 		{
-			name:   "nested child",
-			target: filepath.Join(root, "child", "x"),
-			want:   true,
+			name: "strips unc extended-length prefix",
+			in:   `\\?\UNC\srv\share\file.txt`,
+			want: `\\srv\share\file.txt`,
 		},
 		{
-			name:   "sibling directory",
-			target: filepath.Join(base, "sibling"),
-			want:   false,
+			name: "uppercases lowercase drive letter only",
+			in:   `c:\Source\sub\İ`,
+			want: drive + `\Source\sub\İ`,
 		},
 		{
-			name:   "prefix trick",
-			target: root + "evil",
-			want:   false,
+			name: "strips dos prefix and uppercases lowercase drive letter",
+			in:   `\\?\c:\source\file.txt`,
+			want: drive + `\source\file.txt`,
 		},
 		{
-			name:   "parent of root",
-			target: base,
-			want:   false,
+			name: "cleans redundant segments",
+			in:   filepath.FromSlash("c:/source/sub/../file.txt"),
+			want: filepath.FromSlash(drive + "/source/file.txt"),
+		},
+		{
+			name: "preserves unix path case and cleans",
+			in:   "/var/Source/i/../\u0130/private",
+			want: filepath.FromSlash("/var/Source/\u0130/private"),
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := targetWithinRoot(root, tc.target); got != tc.want {
-				t.Fatalf("targetWithinRoot(%q, %q) = %v, want %v", root, tc.target, got, tc.want)
+			if got := canonicalContainmentPath(tc.in); got != tc.want {
+				t.Fatalf("canonicalContainmentPath(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTargetWithinRoot(t *testing.T) {
+	base := filepath.FromSlash("/base")
+	root := filepath.Join(base, "root")
+
+	type targetCase struct {
+		name   string
+		root   string
+		target string
+		want   bool
+	}
+
+	tests := []targetCase{
+		{
+			name:   "root itself",
+			root:   root,
+			target: root,
+			want:   true,
+		},
+		{
+			name:   "nested child",
+			root:   root,
+			target: filepath.Join(root, "child", "x"),
+			want:   true,
+		},
+		{
+			name:   "sibling directory",
+			root:   root,
+			target: filepath.Join(base, "sibling"),
+			want:   false,
+		},
+		{
+			name:   "prefix trick",
+			root:   root,
+			target: root + "evil",
+			want:   false,
+		},
+		{
+			name:   "parent of root",
+			root:   root,
+			target: base,
+			want:   false,
+		},
+		{
+			name:   "extended-length root accepts plain target",
+			root:   `\\?\` + filepath.FromSlash("C:/source"),
+			target: filepath.FromSlash("C:/source/file.txt"),
+			want:   true,
+		},
+		{
+			name:   "plain root accepts extended-length target",
+			root:   filepath.FromSlash("C:/source"),
+			target: `\\?\` + filepath.FromSlash("C:/source/file.txt"),
+			want:   true,
+		},
+		{
+			name:   "extended-length root accepts extended-length target",
+			root:   `\\?\` + filepath.FromSlash("C:/source"),
+			target: `\\?\` + filepath.FromSlash("C:/source/file.txt"),
+			want:   true,
+		},
+		{
+			name:   "rejects distinct unicode i vs U+0130",
+			root:   filepath.FromSlash("C:/source/i"),
+			target: filepath.FromSlash("C:/source/\u0130/private"),
+			want:   false,
+		},
+		{
+			name:   "rejects sibling prefix",
+			root:   filepath.FromSlash("C:/source"),
+			target: filepath.FromSlash("C:/sourceevil"),
+			want:   false,
+		},
+		{
+			name:   "rejects unrelated sibling",
+			root:   filepath.FromSlash("C:/source"),
+			target: filepath.FromSlash("C:/other"),
+			want:   false,
+		},
+		{
+			name:   "rejects case-folded components",
+			root:   filepath.FromSlash("C:/source/s"),
+			target: filepath.FromSlash("C:/source/ſ/private"),
+			want:   false,
+		},
+	}
+
+	if runtime.GOOS == "windows" {
+		tests = append(tests,
+			targetCase{
+				name:   "accepts lowercase drive root with uppercase drive target",
+				root:   filepath.FromSlash("c:/source"),
+				target: filepath.FromSlash("C:/source/a"),
+				want:   true,
+			},
+			targetCase{
+				name:   "windows extended-length root accepts plain target",
+				root:   `\\?\C:\source`,
+				target: `C:\source\file.txt`,
+				want:   true,
+			},
+			targetCase{
+				name:   "windows plain root accepts extended-length target",
+				root:   `C:\source`,
+				target: `\\?\C:\source\file.txt`,
+				want:   true,
+			},
+			targetCase{
+				name:   "windows unc extended-length root accepts plain unc target",
+				root:   `\\?\UNC\srv\share`,
+				target: `\\srv\share\file.txt`,
+				want:   true,
+			},
+			targetCase{
+				name:   "windows plain unc root accepts extended-length unc target",
+				root:   `\\srv\share`,
+				target: `\\?\UNC\srv\share\file.txt`,
+				want:   true,
+			},
+			targetCase{
+				name:   "windows rejects different drive",
+				root:   `C:\source`,
+				target: `D:\source\file.txt`,
+				want:   false,
+			},
+		)
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := targetWithinRoot(tc.root, tc.target); got != tc.want {
+				t.Fatalf("targetWithinRoot(%q, %q) = %v, want %v", tc.root, tc.target, got, tc.want)
 			}
 		})
 	}

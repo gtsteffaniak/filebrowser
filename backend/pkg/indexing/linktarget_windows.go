@@ -12,7 +12,7 @@ const volumeNameDOS = 0x0
 // intermediate) by opening path without FILE_FLAG_OPEN_REPARSE_POINT and
 // querying the final DOS path via GetFinalPathNameByHandle.
 func resolveLinkTarget(path string) (string, error) {
-	ptr, err := windows.UTF16PtrFromString(path)
+	ptr, err := windows.UTF16PtrFromString(toExtendedLengthPath(path))
 	if err != nil {
 		return "", err
 	}
