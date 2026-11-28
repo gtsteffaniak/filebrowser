@@ -450,22 +450,12 @@ function normalizeTarget(target) {
   return t;
 }
 
-function isSourceCategory(category) {
-  return (
-    category === "source" ||
-    category === "source-minimal" ||
-    category === "source-alt" ||
-    category === "source-hybrid" ||
-    category === "source-hybrid-2"
-  );
-}
-
 /** Stable sidebar link key (matches backend LinkKeyForDisplay). */
 export function sidebarLinkKey(link) {
   if (!link) {
     return "";
   }
-  if (isSourceCategory(link.category) && link.sourceName) {
+  if (isSourceSidebarCategory(link.category) && link.sourceName) {
     return `source:${link.sourceName}:${normalizeTarget(link.target)}`;
   }
   if (link.category === "tool" && link.target === "/tools") {
