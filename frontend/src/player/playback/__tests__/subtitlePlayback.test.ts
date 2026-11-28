@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSubtitleContent, getSubtitleWindow } from "@/api/media.ts";
-import type { SubtitleTrack } from "@/store/types.ts";
+import type { SubtitleTrack } from "@/types/media.ts";
 import { SubtitlePlayback } from "../subtitlePlayback.ts";
 
 vi.mock("@/api/media.ts", () => ({
