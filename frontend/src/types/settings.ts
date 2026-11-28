@@ -2,6 +2,9 @@
 
 import type { DeepPartial, MediaTranscodeSettings } from "./media.ts";
 
+/** Arbitrary JSON, for payloads whose schema is not fixed */
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
 export type DarkMode = "auto" | "dark" | "light";
 
 // --- user defaults ---
@@ -229,24 +232,6 @@ export interface ShareDefaults {
 /** Same keys as {@link ShareDefaults} - a flag is true when that default is enforced for non-admins */
 export type ShareDefaultsEnforcement = { [K in keyof ShareDefaults]?: boolean };
 
-export type QuotaUnit = "mb" | "gb";
-
-/** Form-only fields that {@link ShareDefaults} stores as `allowedUsernames` and `quotaLimitBytes` */
-export interface ShareDefaultsFormExtras {
-  allowedUsernames: string;
-  enableAllowedUsernames: boolean;
-  quotaEnabled: boolean;
-  quotaCustomAmount: number;
-  quotaCustomUnit: QuotaUnit;
-}
-
-export type ShareDefaultsForm = Omit<ShareDefaults, "allowedUsernames"> & ShareDefaultsFormExtras;
-
-/** Share prompt form the admin defaults are applied onto - numeric limits are kept as input strings */
-export type ShareFormTarget = Partial<
-  Omit<ShareDefaultsForm, "downloadsLimit" | "maxBandwidth"> & { downloadsLimit: string; maxBandwidth: string }
->;
-
 export interface ShareDefaultsResponse {
   values?: ShareDefaults;
   enforced: ShareDefaultsEnforcement;
@@ -414,11 +399,17 @@ export interface CustomTheme {
   css?: string;
 }
 
+export interface ExternalLink {
+  text: string;
+  title: string;
+  url: string;
+}
+
 export interface FrontendConfig {
   name: string;
   disableDefaultLinks: boolean;
   disableUsedPercentage: boolean;
-  externalLinks: { text: string; title: string; url: string }[] | null;
+  externalLinks: ExternalLink[] | null;
   disableNavButtons: boolean;
   styling: {
     disableEventThemes: boolean;
@@ -520,48 +511,10 @@ export interface ToolAccessDefaults {
   }>;
 }
 
-/** Arbitrary JSON, for payloads whose schema is not fixed. */
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
 export interface AnalyticsStatus {
   enabled: boolean;
   ready: boolean;
   publishSupported: boolean;
-}
-
-/** Per-operation go-media shadow comparison */
-export interface ShadowOpStats {
-  operation: string;
-  runs: number;
-  succeeded: number;
-  regressions: number;
-  pairedRuns: number;
-  goAvgMs: number;
-  ffmpegAvgMs: number;
-}
-
-/** A file go-media does not support that ffmpeg handled */
-export interface ShadowIncompatibleEntry {
-  firstSeen: string;
-  createdAt: string;
-  occurrences: number;
-  operation: string;
-  path: string;
-  format: string;
-  sizeBytes: number;
-}
-
-/** A file most recent shadow regression (no file name or path) */
-export interface ShadowRegressionEntry {
-  firstSeen: string;
-  createdAt: string;
-  occurrences: number;
-  operation: string;
-  label: string;
-  detail: string;
-  format: string;
-  sizeBytes: number;
-  codecs?: string;
 }
 
 /** Values and enforcement flags are patched in separate requests */

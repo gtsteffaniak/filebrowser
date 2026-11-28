@@ -8,12 +8,12 @@ import { hasToolAccess, toolIdFromPath } from "@/utils/toolAccess.js";
 import { getFileExtension } from '@/utils/files.js';
 import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/mimetype.js";
 import { formatTimestamp, fromNow } from "@/utils/moment.ts";
-import { getNestedProperty, getObjectProperty } from '@/utils/object.js';
+import { getNestedProperty } from '@/utils/object.js';
 import { buildItemUrl, removeLeadingSlash, removePrefix } from '@/utils/url.js';
 import { defaultDarkMode, normalizeDarkMode, resolveDarkMode } from "@/utils/theme.js";
 import { isMobileLayout } from '@/utils/viewport.js';
 import type { DisplayPreference } from "@/types/users.ts";
-import type { FileListItem, fileListItemIndex } from "@/types/files.ts";
+import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
 
 export interface PreviewPerms {
   audio: boolean;
@@ -328,12 +328,12 @@ export const getters = {
   },
   reqItems: () => {
     if (state.user === null) return { pinned: [], dirs: [], files: [] };
-    const pinned: fileListItemIndex[] = [];
-    const dirs: fileListItemIndex[] = [];
-    const files: fileListItemIndex[] = [];
+    const pinned: FileListItemIndex[] = [];
+    const dirs: FileListItemIndex[] = [];
+    const files: FileListItemIndex[] = [];
     if (!state.req?.items) return { pinned, dirs, files };
 
-    for (const item of state.req.items as fileListItemIndex[]) {
+    for (const item of state.req.items as FileListItemIndex[]) {
       if (item.pinned) {
         pinned.push(item);
         continue;
@@ -482,35 +482,6 @@ export const getters = {
     }
     return 'listingView';
   },
-  progress: () => {
-    // Check if state.upload is defined and valid
-    if (
-      !state.upload ||
-      !Array.isArray(state.upload.progress) ||
-      !Array.isArray(state.upload.sizes)
-    ) {
-      return 0
-    }
-
-    // Handle cases where progress or sizes arrays might be empty
-    if (state.upload.progress.length === 0 || state.upload.sizes.length === 0) {
-      return 0
-    }
-
-    // Calculate totalSize
-    const totalSize = state.upload.sizes.reduce((a, b) => a + b, 0)
-
-    // Calculate sum of progress
-    const sum = state.upload.progress.reduce((acc, val) => acc + val, 0)
-
-    // Return progress as a percentage
-    return Math.ceil((sum / totalSize) * 100)
-  },
-  filesInUploadCount: () => {
-    const uploadsCount = Object.keys(state.upload.uploads || {}).length
-    const queueCount = state.upload.queue?.length || 0
-    return uploadsCount + queueCount
-  },
   currentPrompt: () => {
     // Ensure state.prompts is an array
     if (!Array.isArray(state.prompts)) {
@@ -534,41 +505,6 @@ export const getters = {
     return lastPrompt.name
   },
   isUploading: () => state.upload.isUploading,
-  filesInUpload: () => {
-    // Ensure state.upload.uploads is an object and state.upload.sizes is an array
-    if (
-      typeof state.upload.uploads !== 'object' ||
-      !Array.isArray(state.upload.sizes)
-    ) {
-      return []
-    }
-
-    const files = []
-
-    for (const index of Object.keys(state.upload.uploads)) {
-      const upload = getObjectProperty(state.upload.uploads, index) as
-        { id: string | number; type: string; file: { name: string; type: string } } | undefined
-      if (!upload) continue
-      const id = upload.id
-      const type = upload.type
-      const name = upload.file.name
-      const size = (getObjectProperty(state.upload.sizes, id) as number | undefined) ?? 0 // Default to 0 if size is undefined
-      const isDir = upload.file.type === 'directory'
-      const loaded = (getObjectProperty(state.upload.progress, id) as number | undefined) || 0 // Default to 0 if progress is undefined
-      const safeSize = size > 0 ? size : 1
-      const progress = isDir
-        ? 100
-        : Math.ceil((loaded / safeSize) * 100)
-      files.push({
-        id,
-        name,
-        progress,
-        type,
-        isDir
-      })
-    }
-    return files.sort((a, b) => a.progress - b.progress)
-  },
   fileViewingDisabled: (filename: string) => {
     if (getters.isShare()) {
       if (state.shareInfo?.disableFileViewer || state.shareInfo?.shareType === "upload") {

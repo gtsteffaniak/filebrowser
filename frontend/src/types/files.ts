@@ -17,7 +17,7 @@ export interface FileListItem {
 }
 
 /** List items have their position in `req.items` (by mutations.replaceRequest) */
-export interface fileListItemIndex extends FileListItem {
+export interface FileListItemIndex extends FileListItem {
   index: number;
 }
 
@@ -28,12 +28,15 @@ export interface InfoItem extends FileListItem {
   onlyOfficeId?: string;
 }
 
+/** Sort order of a listing, as stored in user preferences and the store */
+export interface Sorting {
+  by: string;
+  asc: boolean;
+}
+
 export interface ReqObject {
   // Base properties always present
-  sorting: {
-    by: string;
-    asc: boolean;
-  };
+  sorting: Sorting;
   items: FileListItem[];
   numDirs: number;
   numFiles: number;
@@ -69,4 +72,12 @@ export interface ListingResponse {
   folders?: RawListingItem[];
   files?: RawListingItem[];
   items?: RawListingItem[];
+}
+
+/** Entry of the listing clipboard (copy/cut) */
+export interface ClipboardEntry {
+  from: string;
+  fromSource: string;
+  name: string;
+  isDir: boolean;
 }

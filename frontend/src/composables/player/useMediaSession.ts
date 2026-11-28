@@ -104,7 +104,6 @@ export function useMediaSession(player: Readonly<ShallowRef<Plyr | null>>) {
       [
         "seekto",
         (details) => {
-          if (details.fastSeek && details.fastSeek === ("optional" as unknown)) return;
           if (player.value && details.seekTime !== undefined) {
             player.value.currentTime = details.seekTime;
           }

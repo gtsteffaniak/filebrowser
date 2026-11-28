@@ -1,6 +1,9 @@
 import type { ListingResponse } from "./files.ts";
 import type { TranscodeProfile } from "./transcode.ts";
 
+/** Every field optional, except the flag maps (`convert.*Preview`) */
+export type DeepPartial<T> = T extends Record<string, boolean> ? T : { [K in keyof T]?: DeepPartial<T[K]> };
+
 export interface TranscodeProfileSettings {
   enabled: boolean;
   maxResolution: number;
@@ -31,9 +34,6 @@ export interface MediaSettings {
   alwaysUseOnlyOffice: boolean;
   transcode: MediaTranscodeSettings;
 }
-
-/** Every field optional, except the flag maps (`convert.*Preview`) */
-export type DeepPartial<T> = T extends Record<string, boolean> ? T : { [K in keyof T]?: DeepPartial<T[K]> };
 
 export interface AccelDeviceOption {
   id: string;
@@ -104,4 +104,39 @@ export type MediaResource = ListingResponse & {
 export interface Lyrics {
   lyrics: string;
   format: string;
+}
+
+/** Per-operation go-media shadow comparison */
+export interface ShadowOpStats {
+  operation: string;
+  runs: number;
+  succeeded: number;
+  regressions: number;
+  pairedRuns: number;
+  goAvgMs: number;
+  ffmpegAvgMs: number;
+}
+
+/** A file go-media does not support that ffmpeg handled */
+export interface ShadowIncompatibleEntry {
+  firstSeen: string;
+  createdAt: string;
+  occurrences: number;
+  operation: string;
+  path: string;
+  format: string;
+  sizeBytes: number;
+}
+
+/** A file most recent shadow regression (no file name or path) */
+export interface ShadowRegressionEntry {
+  firstSeen: string;
+  createdAt: string;
+  occurrences: number;
+  operation: string;
+  label: string;
+  detail: string;
+  format: string;
+  sizeBytes: number;
+  codecs?: string;
 }

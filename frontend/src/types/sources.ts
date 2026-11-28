@@ -10,6 +10,19 @@ export interface ScopeQuotaInfo {
   measurementStatus?: string;
 }
 
+/** from backend dbindex.PersistedScannerInfo */
+export interface ScannerInfo {
+  path: string;
+  complexity: number;
+  currentSchedule: number;
+  numDirs: number;
+  numFiles: number;
+  quickScanTime: number;
+  fullScanTime: number;
+  lastScanned: string;
+  fullScanCounter: number;
+}
+
 export interface SourceInfo {
   pathPrefix?: string | undefined;
   used: number;
@@ -27,7 +40,7 @@ export interface SourceInfo {
   quickScanDurationSeconds: number;
   fullScanDurationSeconds: number;
   complexity: number;
-  scanners: unknown[];
+  scanners: Record<string, ScannerInfo>;
   readOnly: boolean;
   private: boolean;
   indexingDisabled?: boolean | undefined;
@@ -50,7 +63,7 @@ export interface SourceInfoUpdate {
   quickScanDurationSeconds?: number;
   fullScanDurationSeconds?: number;
   complexity?: number;
-  scanners?: unknown[];
+  scanners?: Record<string, ScannerInfo>;
   readOnly?: boolean;
   private?: boolean;
   indexingDisabled?: boolean;

@@ -174,7 +174,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
     }
   }
 
-  function isCurrentPreviewItem(item: { source?: string; path?: string; returnTo?: unknown }) {
+  function isCurrentPreviewItem(item: { source?: string; path?: string; returnTo?: string }) {
     const current = state.req;
     if (!item?.path || !current?.path || item.returnTo) return false;
     return item.source === current.source && item.path === current.path;

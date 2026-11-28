@@ -1,14 +1,19 @@
 import { notify } from "@/notify/index.ts";
-import type { DeepPartial, MediaSettings, MediaSettingsResponse, SharedMediaSettings } from "@/types/media.ts";
+import type {
+  DeepPartial,
+  MediaSettings,
+  MediaSettingsResponse,
+  ShadowIncompatibleEntry,
+  ShadowOpStats,
+  ShadowRegressionEntry,
+  SharedMediaSettings,
+} from "@/types/media.ts";
 import type { SourceInfoUpdate } from "@/types/sources.ts";
 import type {
   AnalyticsStatus,
   GlobalSettings,
   GlobalSettingsProperties,
   JsonValue,
-  ShadowIncompatibleEntry,
-  ShadowOpStats,
-  ShadowRegressionEntry,
   ShareDefaultsPatch,
   ShareDefaultsResponse,
   SidebarLinkDefaults,

@@ -28,7 +28,7 @@
         <template v-if="layer.url">
           <img
             v-if="layer.kind === 'image'"
-            :key="layer.key"
+            :key="`image-${layer.key}`"
             :src="layer.url"
             :class="{ kb: cfg.kenBurns }"
             :style="layer.style"
@@ -38,7 +38,7 @@
           />
           <video
             v-else
-            :key="layer.key"
+            :key="`video-${layer.key}`"
             :ref="(el) => setVideoRef(el, i)"
             :src="layer.url"
             muted
@@ -100,7 +100,7 @@ import {
   watch,
   type ComponentPublicInstance,
 } from "vue";
-import { useRoute } from "vue-router";
+import { type LocationQuery, useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
 import { state, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -248,9 +248,8 @@ async function loadSlides() {
 
   let nextSlides = cfg.shuffle ? shuffled(loaded) : loaded;
 
-  const queryStart = (query: unknown): string => {
-    if (!query || typeof query !== "object") return "";
-    const start = (query as Record<string, unknown>).start;
+  const queryStart = (query: LocationQuery | undefined): string => {
+    const start = query?.start;
     return typeof start === "string" ? start : "";
   };
   const startName = queryStart(route.query) || queryStart(state.route?.query);

@@ -1,9 +1,11 @@
 import type { Component } from "vue";
+import type { LocationQuery } from "vue-router";
 import type { PlaybackLoop, PlaybackMode, SharedMediaSettings } from "@/types/media.ts";
-import type { FileListItem, ReqObject } from "@/types/files.ts";
+import type { ClipboardEntry, FileListItem, ReqObject, Sorting } from "@/types/files.ts";
+import type { NotificationHistoryEntry } from "@/notify/types.ts";
 import type { ShareInfoObject } from "@/types/shares.ts";
-import type { UserObject } from "@/types/users.ts";
 import type { SourceInfo } from "@/types/sources.ts";
+import type { DisplayPreferences, UserObject } from "@/types/users.ts";
 import type {
   GlobalSettings,
   ShareDefaults,
@@ -13,24 +15,27 @@ import type {
   UserDefaultsEnforcement,
 } from "@/types/settings.ts";
 
+/** Prompt handlers can differ per prompt */
+export type PromptHandler = (...args: never[]) => unknown;
+
 export interface Prompt {
   id?: number | undefined;
   name?: string | undefined;
   parentId?: number | undefined;
   pinned?: boolean | undefined;
-  confirm?: unknown;
-  action?: unknown;
+  confirm?: PromptHandler | undefined;
+  action?: PromptHandler | undefined;
   props?: Record<string, unknown> | undefined;
-  discard?: unknown;
-  cancel?: unknown;
+  discard?: PromptHandler | undefined;
+  cancel?: PromptHandler | undefined;
 }
 
 export interface RouteObject {
   name?: string | symbol | null | undefined;
   path?: string;
   fullPath?: string;
-  params?: unknown;
-  query?: unknown;
+  params?: LocationQuery;
+  query?: LocationQuery;
 }
 
 export interface StoreState {
@@ -63,7 +68,7 @@ export interface StoreState {
     key?: string;
     items: FileListItem[];
     form?: Record<string, unknown>;
-    sorting?: { by: string; asc: boolean };
+    sorting?: Sorting;
     focus?: { source?: string; path: string };
   } | null;
   showOverflowMenu: boolean;
@@ -72,7 +77,7 @@ export interface StoreState {
   activeSettingsView: string;
   isSearchActive: boolean;
   showSidebar: boolean;
-  displayPreferences: unknown;
+  displayPreferences: DisplayPreferences;
   enforcedUserDefaults: UserDefaultsEnforcement;
   /** Runtime media state for all UI (player, listings, previews); null until loaded. */
   mediaSettings: SharedMediaSettings | null;
@@ -82,9 +87,7 @@ export interface StoreState {
     values?: ShareDefaults;
     enforced?: ShareDefaultsEnforcement;
   };
-  usages: unknown;
   editor: {
-    instance: unknown;
     dirty: boolean;
     saveHandler: (() => Promise<void>) | null;
     jsonFormatted: boolean;
@@ -139,34 +142,25 @@ export interface StoreState {
     listingScrollTop: number;
   };
   previewRaw: string;
-  oldReq: unknown;
   /** Sort config for destination picker dialogs (copy/move/archive). Independent of the main listing sort. */
-  pickerSorting: {
-    by: string;
-    asc: boolean;
-  } | null;
+  pickerSorting: Sorting | null;
   clipboard: {
     key: string;
-    items: unknown[];
+    items: ClipboardEntry[];
     path?: string | undefined;
   };
   sharePassword: string;
-  loading: Record<string, unknown>;
+  /** loadType -> true while loading, see `mutations.setLoading` */
+  loading: Record<string, true>;
   reload: boolean;
   selected: (number | FileListItem)[];
   lastSelectedIndex: number | null;
   multiple: boolean;
   upload: {
-    uploads: Record<string, { id: string | number; type: string; file: { name: string; type: string; size?: number } }>;
-    queue: unknown[];
-    progress: number[];
-    sizes: number[];
     isUploading: boolean;
   };
   prompts: Prompt[];
   promptIdCounter: number;
-  show: unknown;
-  showConfirm: unknown;
   route: RouteObject;
   settings: GlobalSettings | null;
   navigation: {
@@ -174,8 +168,8 @@ export interface StoreState {
     hoverNav: boolean;
     listing: Partial<FileListItem>[] | null;
     currentIndex: number;
-    previousItem: unknown;
-    nextItem: unknown;
+    previousItem: Partial<FileListItem> | null;
+    nextItem: Partial<FileListItem> | null;
     previousLink: string;
     nextLink: string;
     previousRaw: string;
@@ -187,7 +181,7 @@ export interface StoreState {
     gestureHint: 'previous' | 'next' | 'close' | null;
     gestureHintCommitReady: boolean;
     gestureHintFlashClose: boolean;
-    sorting: { by: string; asc: boolean } | null;
+    sorting: Sorting | null;
   };
   playbackQueue: {
     queue: FileListItem[];
@@ -197,7 +191,7 @@ export interface StoreState {
     loop: PlaybackLoop;
     shouldTogglePlayPause?: boolean;
   };
-  notificationHistory: unknown[];
+  notificationHistory: NotificationHistoryEntry[];
   sidebar: {
     width: number;
     mode: string;

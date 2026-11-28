@@ -1,3 +1,4 @@
+import type { Sorting } from "./files.ts";
 import type { SidebarLink, SourceFilePermissions } from "./settings.ts";
 
 export interface Permissions {
@@ -14,11 +15,11 @@ export interface Permissions {
 
 export interface DisplayPreference {
   viewMode?: string;
-  sorting?: {
-    by: string;
-    asc: boolean;
-  };
+  sorting?: Sorting;
 }
+
+/** source or share hash -> path -> preference */
+export type DisplayPreferences = Record<string, Record<string, DisplayPreference>>;
 
 export interface UserScope {
   name: string;
@@ -86,16 +87,13 @@ export interface UserObject {
   id?: number;
   password?: string;
   scope?: string;
-  rules?: unknown[];
   lockPassword?: boolean;
   requirePasswordChange?: boolean;
   hideDotfiles?: boolean;
-  sorting?: {
-    by: string;
-    asc: boolean;
-  };
+  sorting?: Sorting;
   dateFormat?: boolean;
-  perm?: unknown;
+  /** Legacy mirror of `permissions` still sent by the backend (`perm,omitzero`) */
+  perm?: Permissions;
   email?: string;
   avatarUrl?: string;
   fileLoading?: {

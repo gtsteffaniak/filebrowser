@@ -216,14 +216,12 @@ const props = withDefaults(
   defineProps<{
     promptId?: string | number | null;
     initialItems?: UploadInput;
-    filesToReplace?: unknown[];
     targetPath?: string | null;
     targetSource?: string | null;
   }>(),
   {
     promptId: null,
     initialItems: null,
-    filesToReplace: () => [],
     targetPath: null,
     targetSource: null,
   },
@@ -300,7 +298,7 @@ function handleConflict(resolver: (resolution: UploadConflictResolution) => void
       allowRename: options.allowRename !== false,
       ...(getters.isShare() ? {} : { title: t("prompts.uploadConflictTitle") }),
     },
-    confirm: (_event: unknown, option: string) => {
+    confirm: (_event: Event, option: string) => {
       if (option === "overwrite") {
         resolveConflict(true);
       } else if (option === "skip") {
