@@ -155,7 +155,7 @@ function scanPlaybackQueue(icons) {
 }
 
 function scanErrors(icons) {
-  const content = fs.readFileSync(path.join(srcDir, 'components/ui/feedback/Errors.vue'), 'utf8');
+  const content = fs.readFileSync(path.join(srcDir, 'views/Errors.vue'), 'utf8');
   const errorIcon = new RegExp(`\\bicon:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(errorIcon)) addIcon(icons, match[1]);
 }

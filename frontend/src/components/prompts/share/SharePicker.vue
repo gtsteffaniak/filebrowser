@@ -53,7 +53,7 @@
 <script>
 import { shareApi } from "@/api/index.js";
 import SettingsTable from "@/components/ui/Table.vue";
-import Errors from "@/components/ui/feedback/Errors.vue";
+import Errors from "@/views/Errors.vue";
 import { mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 

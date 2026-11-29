@@ -15,7 +15,7 @@
 import { notify } from "@/notify/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import { settingsApi } from "@/api/index.js";
-import Errors from "@/components/ui/feedback/Errors.vue";
+import Errors from "@/views/Errors.vue";
 
 export default {
   name: "globalSettings",

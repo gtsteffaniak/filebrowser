@@ -238,7 +238,7 @@ import SettingsButton from "@/components/settings/SettingsButton.vue";
 import UserDefaultsAccountSection from "@/components/settings/UserDefaultsAccountSection.vue";
 import PasswordRequirementsHint from "@/components/ui/feedback/PasswordRequirementsHint.vue";
 import UserGroupsField from "@/components/settings/UserGroupsField.vue";
-import Errors from "@/components/ui/feedback/Errors.vue";
+import Errors from "@/views/Errors.vue";
 import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
 import { notify } from "@/notify/index.ts";
 import { validateLogin } from "@/utils/users/auth.js";

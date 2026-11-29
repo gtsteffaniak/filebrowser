@@ -85,7 +85,7 @@ import {
   mergeMediaSettings,
   saveMediaSettingsPatch,
 } from "@/utils/config/mediaSettings.ts";
-import Errors from "@/components/ui/feedback/Errors.vue";
+import Errors from "@/views/Errors.vue";
 
 defineOptions({ name: "mediaSettings" });
 

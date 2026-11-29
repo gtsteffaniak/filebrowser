@@ -78,7 +78,7 @@
 import { authApi } from "@/api/index.js";
 import { state, mutations, getters } from "@/store/index.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.js";
-import Errors from "@/components/ui/feedback/Errors.vue";
+import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
