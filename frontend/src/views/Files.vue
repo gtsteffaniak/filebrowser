@@ -13,7 +13,7 @@
 </template>
 
 <script>
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { resourcesApi, shareApi, mediaApi } from "@/api/index.js";
 import Errors from "@/views/Errors.vue";
 import Preview from "@/views/files/Preview.vue";

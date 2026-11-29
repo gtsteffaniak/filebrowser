@@ -74,7 +74,7 @@ vi.mock("@/composables/preview/usePreviewNavigation.ts", async () => {
     }),
   };
 });
-vi.mock("@/components/asyncComponent.js", () => ({ createAsyncComponent: (loader: () => Promise<{ default: never }>) =>
+vi.mock("@/utils/browser/asyncComponent.js", () => ({ createAsyncComponent: (loader: () => Promise<{ default: never }>) =>
     defineAsyncComponent(() => loader().then((module) => module.default)) }));
 vi.mock("@/components/LoadingSpinner.vue", () => ({ default: { render: () => h("div", { class: "spinner" }) } }));
 vi.mock("@/components/files/player/AudioPlayer.vue", () => ({

@@ -55,7 +55,7 @@
 </template>
 
 <script>
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { tools as allTools } from "@/utils/config/constants.ts";
 import { getters, mutations } from "@/store/index.ts";
 import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";

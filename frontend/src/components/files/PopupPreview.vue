@@ -23,7 +23,7 @@
 </template>
 
 <script>
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { state, getters, mutations } from "@/store/index.ts";
 import { setImageLoaded } from "@/utils/cache/imageCache.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";

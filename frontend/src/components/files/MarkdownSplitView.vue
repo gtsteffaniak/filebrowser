@@ -29,7 +29,7 @@ import type { PropType } from "vue";
 import type { Ace } from "ace-builds";
 import i18n from "@/i18n/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import Scrollbar from "@/components/files/Scrollbar.vue";
 import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
 import { createScrollSyncGuard } from "@/utils/preview/markdownScrollSync.ts";
