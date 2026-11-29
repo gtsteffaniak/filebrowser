@@ -42,7 +42,7 @@ vi.mock("@/player/playback/playbackQueue.ts", () => ({
 vi.mock("@/player/ui/seekOnRelease.ts", () => ({ blockSeekOnInput: vi.fn(), enableSeekOnRelease: () => () => {} }));
 vi.mock("@/components/files/player/AudioPanel.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/LyricsList.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/settings/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useAudioVisualizer.ts", () => ({
   useAudioVisualizer: () => ({

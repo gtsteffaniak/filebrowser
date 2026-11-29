@@ -31,7 +31,7 @@
 <script>
 import { mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 
 export default {
   name: "EntityPickerButton",

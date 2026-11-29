@@ -78,10 +78,10 @@
 import { authApi } from "@/api/index.js";
 import { state, mutations, getters } from "@/store/index.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.js";
-import Errors from "@/views/Errors.vue";
-import SettingsTable from "@/components/settings/Table.vue";
+import Errors from "@/components/ui/feedback/Errors.vue";
+import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";
 

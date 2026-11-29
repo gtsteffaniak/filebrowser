@@ -170,12 +170,14 @@ import { state, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/ui/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.js";
 import { getTypeInfo } from "@/utils/files/mimetype.js";
 import { globalVars } from "@/utils/config/constants.ts";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
-import PathPickerButton from "@/components/files/PathPickerButton.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
+import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
+
+
 
 export default {
   name: "SizeViewer",
@@ -678,6 +680,10 @@ export default {
         default: return this.$t('fileTypes.other');
       }
     },
+    /**
+     * @param {MouseEvent} event
+     * @returns {void}
+     */
     onItemHover(event, item) {
       this.tooltipMouseX = event.clientX;
       this.tooltipMouseY = event.clientY;
@@ -693,6 +699,10 @@ export default {
         this.tooltipHoverTimer = null;
       }, 500);
     },
+    /**
+     * @param {MouseEvent} event
+     * @returns {void}
+     */
     onItemMouseMove(event) {
       this.tooltipMouseX = event.clientX;
       this.tooltipMouseY = event.clientY;

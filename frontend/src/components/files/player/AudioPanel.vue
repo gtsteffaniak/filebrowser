@@ -30,9 +30,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import type Plyr from "plyr";
-import SlidingTabs from "@/components/settings/SlidingTabs.vue";
-import PlaybackQueue from "@/components/prompts/PlaybackQueue.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
+import PlaybackQueue from "@/components/prompts/viewers/PlaybackQueue.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import LyricsList from "@/components/files/player/LyricsList.vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations, state } from "@/store/index.ts";

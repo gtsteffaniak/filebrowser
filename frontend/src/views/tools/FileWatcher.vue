@@ -98,8 +98,8 @@ import { toolsApi } from "@/api/index.js";
 import { getHumanReadableFilesize } from "@/utils/files/files.js";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
-import PathPickerButton from "@/components/files/PathPickerButton.vue";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import { globalVars } from "@/utils/config/constants.ts";
 
 export default {

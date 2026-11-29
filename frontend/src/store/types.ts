@@ -51,7 +51,7 @@ export interface StoreState {
     x: number;
     y: number;
     pointerEvents: boolean;
-    width: number | null;
+    width: string | null;
   };
   previousHistoryItem: {
     name: string;

@@ -77,11 +77,13 @@ import { state, getters, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/ui/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.ts";
 import SidebarLinks from "./Links.vue";
 import url from "@/utils/files/url.js";
 import { normalizeDarkMode } from "@/utils/ui/theme.js";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
+
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").TooltipEventSource} TooltipEventSource */
 
 export default {
   name: "SidebarGeneral",
@@ -236,6 +238,11 @@ export default {
     },
     collapseEnter,
     collapseLeave,
+    /**
+     * @param {TooltipEventSource} event
+     * @param {string} [text]
+     * @returns {void}
+     */
     showTooltip(event, text) {
       if (text) {
         showHoverTooltip(text, event);

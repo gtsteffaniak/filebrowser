@@ -19,7 +19,7 @@ const ICON_NAME = '[a-z][a-z0-9_]*';
 const ICON_NAME_RE = new RegExp(`^${ICON_NAME}$`);
 
 const ICON_MAP_FILES = [
-  'views/bars/Default.vue',
+  'components/layout/AppHeader.vue',
   'views/files/ListingView.vue',
 ];
 
@@ -45,6 +45,7 @@ const EXTRA_ICONS = [
   'forward',
   'forward_10',
   'grid_view',
+  'help',
   'gps_off',
   'insert_drive_file',
   'ios_share',
@@ -154,13 +155,13 @@ function scanPlaybackQueue(icons) {
 }
 
 function scanErrors(icons) {
-  const content = fs.readFileSync(path.join(srcDir, 'views/Errors.vue'), 'utf8');
+  const content = fs.readFileSync(path.join(srcDir, 'components/ui/feedback/Errors.vue'), 'utf8');
   const errorIcon = new RegExp(`\\bicon:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(errorIcon)) addIcon(icons, match[1]);
 }
 
 function scanSearchFilters(icons) {
-  const content = fs.readFileSync(path.join(srcDir, 'components/Search.vue'), 'utf8');
+  const content = fs.readFileSync(path.join(srcDir, 'components/layout/Search.vue'), 'utf8');
   const filterIcon = new RegExp(`\\bicon:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(filterIcon)) addIcon(icons, match[1]);
 }

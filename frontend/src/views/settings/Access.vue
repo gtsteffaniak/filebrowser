@@ -78,13 +78,13 @@
 import { accessApi } from "@/api/index.js";
 import { getSourceSettings, patchSourceSettings } from "@/api/settings.ts";
 import { state, mutations } from "@/store/index.ts";
-import Errors from "@/views/Errors.vue";
-import SettingsTable from "@/components/settings/Table.vue";
+import Errors from "@/components/ui/feedback/Errors.vue";
+import SettingsTable from "@/components/ui/Table.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
 import SourceFilePermissions from "@/components/settings/SourceFilePermissions.vue";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { notify } from "@/notify/index.ts";
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";

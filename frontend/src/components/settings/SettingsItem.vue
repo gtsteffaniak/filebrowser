@@ -17,7 +17,7 @@
 </template>
 
 <script>
-import { SETTINGS_ACCORDION_KEY } from "./settingsAccordion.js";
+import { SETTINGS_ACCORDION_KEY } from "./SettingsAccordion.vue";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 
 export default {

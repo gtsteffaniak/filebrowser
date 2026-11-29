@@ -83,7 +83,7 @@
 import { state } from "@/store/index.ts";
 import { fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import {
   formatNotificationCount,
   getNotificationPermission,
