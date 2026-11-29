@@ -10,8 +10,8 @@ const { stateMock } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('./state', () => ({ state: stateMock }));
-vi.mock('./mutations', () => ({ mutations: {} }));
+vi.mock('../state', () => ({ state: stateMock }));
+vi.mock('../mutations', () => ({ mutations: {} }));
 vi.mock('@/utils/config/constants', () => ({ globalVars: {}, previewViews: [], tools: () => [] }));
 vi.mock('@/i18n', () => ({ detectLocale: () => 'en' }));
 vi.mock('@/utils/files/url.js', () => ({
@@ -34,7 +34,7 @@ vi.mock('@/utils/ui/theme', () => ({ defaultDarkMode: vi.fn() }));
 vi.mock('@/utils/browser/viewport.js', () => ({ isMobileLayout: vi.fn() }));
 vi.mock('@/utils/users/toolAccess', () => ({ hasToolAccess: vi.fn(), toolIdFromPath: vi.fn() }));
 
-import { getters } from './getters.ts';
+import { getters } from '../getters.ts';
 
 const allowAll = { view: true, download: true, modify: true, create: true, delete: true };
 

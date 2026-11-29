@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
-vi.mock("./utils", () => ({ fetchURL: fetchMock }));
+vi.mock("../utils", () => ({ fetchURL: fetchMock }));
 vi.mock("@/utils/files/url.js", () => ({ getApiPath: (path) => `/api/${path}` }));
 vi.mock("@/notify", () => ({ notify: { showError: vi.fn() } }));
-import { unarchive } from "./archive.js";
+import { unarchive } from "../archive.js";
 
 describe("ZIP encoding requests", () => {
   beforeEach(() => fetchMock.mockReset());

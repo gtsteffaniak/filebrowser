@@ -4,10 +4,10 @@ vi.mock("@/notify", () => ({ notify: { showError: vi.fn() } }));
 vi.mock("@/utils/files/url.js", () => ({
   getApiPath: (_path, params) => JSON.stringify(params),
 }));
-vi.mock("./utils", () => ({ fetchURL: vi.fn(), fetchJSON: vi.fn() }));
+vi.mock("../utils", () => ({ fetchURL: vi.fn(), fetchJSON: vi.fn() }));
 
-import { fetchURL } from "./utils.ts";
-import { search } from "./tools.js";
+import { fetchURL } from "../utils.ts";
+import { search } from "../tools.js";
 
 describe("search result limit", () => {
   beforeEach(() => {

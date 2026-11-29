@@ -31,7 +31,7 @@ vi.mock('@/utils/config/constants', () => {
   };
 });
 
-import { adjustedData } from "./utils.ts";
+import { adjustedData } from "../utils.ts";
 
 describe('adjustedData', () => {
   it('should append the URL and process directory data correctly', () => {
