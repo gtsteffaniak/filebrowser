@@ -35,9 +35,9 @@ vi.mock("@/router", () => ({ router: {} }));
 vi.mock("@/utils/transfer/upload", () => ({ readAllDirectoryEntries: vi.fn(), checkConflict: vi.fn() }));
 vi.mock("@/utils/browser/timing.ts", () => ({ throttle: (fn: unknown) => fn }));
 vi.mock("@/utils/files/url.js", () => ({ default: {} }));
-vi.mock("@/components/files/ListingItem.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/prompts/Upload.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/listing/ListingItem.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/prompts/files/Upload.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/utils/listing/listingTypeAhead.js", () => ({
   isTypeAheadSessionActive: vi.fn(),
   processTypeAheadKey: vi.fn(),

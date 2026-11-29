@@ -113,7 +113,7 @@ import type Plyr from "plyr";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import AudioPanel from "@/components/files/player/AudioPanel.vue";
 import LyricsList from "@/components/files/player/LyricsList.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
 import { getSettingsElements, isSettingsMenuOpen } from "@/composables/player/settingsElements.ts";
 import {

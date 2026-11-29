@@ -130,8 +130,8 @@ import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.js";
 import { eventBus } from "@/store/eventBus.ts";
-import ListingItem from "@/components/files/ListingItem.vue";
-import PathPickerButton from "@/components/files/PathPickerButton.vue";
+import ListingItem from "@/components/files/listing/ListingItem.vue";
+import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 

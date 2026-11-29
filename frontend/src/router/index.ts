@@ -12,7 +12,7 @@ import {
   isDifferentAppRoute,
   showUploadNavigationConfirm,
 } from "@/utils/transfer/uploadNavigationGuard.ts";
-import Errors from "@/views/Errors.vue";
+import Errors from "@/components/ui/feedback/Errors.vue";
 import Files from "@/views/Files.vue";
 import Layout from "@/views/Layout.vue";
 import Login from "@/views/Login.vue";

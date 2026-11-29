@@ -15,14 +15,14 @@
 <script>
 import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { resourcesApi, shareApi, mediaApi } from "@/api/index.js";
-import Errors from "@/views/Errors.vue";
+import Errors from "@/components/ui/feedback/Errors.vue";
 import Preview from "@/views/files/Preview.vue";
 import ListingView from "@/views/files/ListingView.vue";
 import { state, mutations, getters } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
 import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/files/url.js";
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { globalVars } from "@/utils/config/constants.ts";
 import { syncEventTheme } from "@/utils/ui/theme.js";
 import { isRichTextPreviewMimeType } from "@/utils/files/mimetype.js";
