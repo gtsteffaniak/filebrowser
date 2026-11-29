@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { transcodeSession } from "@/composables/player/__tests__/mediaTestUtils.ts";
 import { servableCoverage } from "@/player/transcoding/transcodePlaybackController.ts";
 
-describe("servableCoverage", () => {
+describe(servableCoverage, () => {
   it("returns the full media range for any VOD session", () => {
     const session = transcodeSession({ vodPlaylist: true, durationSec: 5112 });
     expect(servableCoverage(session)).toEqual({ start: 0, end: 5112 });

@@ -32,7 +32,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-describe("useSearchRequest", () => {
+describe(useSearchRequest, () => {
   it("applies the response while tracking the running state", async () => {
     const { api } = mountComposable();
     const apply = vi.fn();

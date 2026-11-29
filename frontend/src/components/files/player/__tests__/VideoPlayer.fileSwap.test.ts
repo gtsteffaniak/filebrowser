@@ -511,7 +511,7 @@ describe("VideoPlayer file swap", () => {
     expect(fakePlayers[0]?.destroy).not.toHaveBeenCalled();
     app.unmount();
     unmounted = true;
-    expect(fakePlayers[0]?.destroy).toHaveBeenCalledOnce();
+    expect(fakePlayers[0]?.destroy).toHaveBeenCalledTimes(1);
     expect(hoisted.dispose).toHaveBeenCalledWith({ stopSession: true });
   });
 

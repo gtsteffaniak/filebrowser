@@ -3,7 +3,7 @@ import path from "node:path";
 import { DeepLClient, type TargetLanguageCode, type TranslateTextOptions } from "deepl-node";
 import { localesDir, readJson, readLocale, translationFiles } from "./shared.ts";
 
-type Tree = { [key: string]: unknown };
+type Tree = Record<string, unknown>;
 
 const MASTER_LANGUAGE = "en";
 
