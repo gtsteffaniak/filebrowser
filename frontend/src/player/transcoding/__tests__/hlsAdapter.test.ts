@@ -71,7 +71,7 @@ import { attachDeadlineMs, attachHlsToVideo, waitUntilVideoRenderable } from "@/
 
 const sessionInfo = transcodeSession({ id: "sess-1", deliveryBaseUrl: "/api/media/transcode/sessions/sess-1" });
 
-describe("attachDeadlineMs", () => {
+describe(attachDeadlineMs, () => {
   it("uses the base budget for a start at 0", () => {
     expect(attachDeadlineMs(-1)).toBe(45_000);
     expect(attachDeadlineMs(0)).toBe(45_000);
@@ -93,7 +93,7 @@ describe("attachDeadlineMs", () => {
   });
 });
 
-describe("attachHlsToVideo", () => {
+describe(attachHlsToVideo, () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

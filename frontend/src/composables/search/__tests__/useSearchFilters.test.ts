@@ -9,7 +9,7 @@ function setup() {
   return { ...search, onChange, scope };
 }
 
-describe("useSearchFilters", () => {
+describe(useSearchFilters, () => {
   it.each([
     ["largerThan", 5],
     ["smallerThan", 5],

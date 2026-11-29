@@ -23,7 +23,7 @@ vi.mock("@/api/media", () => ({
 
 import { getViewURL, getOpenFileURL } from "@/api/resources.js";
 
-describe("getViewURL", () => {
+describe(getViewURL, () => {
   it("routes audio to media stream with viewToken", () => {
     const url = getViewURL(
       "src",
@@ -55,7 +55,7 @@ describe("getViewURL", () => {
   });
 });
 
-describe("getOpenFileURL", () => {
+describe(getOpenFileURL, () => {
   it("returns null for media files", () => {
     expect(getOpenFileURL("src", "/video/clip.mp4")).toBeNull();
     expect(getOpenFileURL("src", "/music/song.mp3")).toBeNull();

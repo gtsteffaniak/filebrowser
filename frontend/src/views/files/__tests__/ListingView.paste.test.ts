@@ -105,7 +105,7 @@ describe("ListingView internal paste permissions", () => {
 
   it("pastes a copy out of a read-only source into a writable one", () => {
     paste("c", "data", "inbox");
-    expect(mutations.showPrompt).toHaveBeenCalledOnce();
+    expect(mutations.showPrompt).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a cut out of a source that cannot modify", () => {

@@ -4,10 +4,7 @@
       <h2>{{ $t("notifications.title") }}</h2>
     </div>
     <div class="card-content app-notifications-settings">
-      <p v-if="!notificationsSupported" class="settings-hint">
-        {{ $t("notifications.appUnsupported") }}
-      </p>
-      <template v-else>
+      <template v-if="notificationsSupported">
         <div class="settings-items">
           <ToggleSwitch
             class="item"
@@ -18,6 +15,9 @@
           />
         </div>
       </template>
+      <p v-else class="settings-hint">
+        {{ $t("notifications.appUnsupported") }}
+      </p>
     </div>
 
     <div class="notifications-history">

@@ -59,7 +59,7 @@ function setup(query: Record<string, string> = {}) {
   return { transcode: result, hooks };
 }
 
-describe("useTranscodePlayback", () => {
+describe(useTranscodePlayback, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.isShare.value = false;

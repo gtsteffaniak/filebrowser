@@ -7,7 +7,7 @@ import {
   resetViewportLayoutForTests,
 } from "@/utils/browser/viewport.js";
 
-describe("isMobileLayoutWidth", () => {
+describe(isMobileLayoutWidth, () => {
   it("is true at the breakpoint", () => {
     expect(isMobileLayoutWidth(768)).toBe(true);
   });
@@ -17,7 +17,7 @@ describe("isMobileLayoutWidth", () => {
   });
 });
 
-describe("isMobileLayout", () => {
+describe("isMobileLayout ref", () => {
   afterEach(() => {
     resetViewportLayoutForTests();
     isMobileLayout.value = false;

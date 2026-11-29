@@ -67,7 +67,7 @@ function pressKey(init: KeyboardEventInit) {
   window.dispatchEvent(new KeyboardEvent("keydown", init));
 }
 
-describe("usePreviewNavigation", () => {
+describe(usePreviewNavigation, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stateMock.navigation = { previousLink: "/prev", nextLink: "/next" };

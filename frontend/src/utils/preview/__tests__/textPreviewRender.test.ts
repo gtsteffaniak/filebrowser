@@ -2,13 +2,13 @@ import DOMPurify from "dompurify";
 import { describe, expect, it } from "vitest";
 import { plainTextFromHtml, renderMarkdownTile, sanitizeTileHtml, withImagePolicy } from "../textPreviewRender.ts";
 
-describe("plainTextFromHtml", () => {
+describe(plainTextFromHtml, () => {
   it("returns visible text without tags", () => {
     expect(plainTextFromHtml(sanitizeTileHtml("<h1>Title</h1><p>Body <strong>text</strong></p>"))).toBe("TitleBody text");
   });
 });
 
-describe("sanitizeTileHtml", () => {
+describe(sanitizeTileHtml, () => {
   it("removes scripts and inline event handlers", () => {
     const out = sanitizeTileHtml('<p onclick="x()">hi</p><script>alert(1)</script><img src=x onerror="alert(1)">');
     expect(out).toContain("<p>hi</p>");
@@ -87,7 +87,7 @@ describe("sanitizeTileHtml", () => {
   });
 });
 
-describe("renderMarkdownTile", () => {
+describe(renderMarkdownTile, () => {
   it("renders GFM markdown and sanitizes raw HTML in it", () => {
     const out = renderMarkdownTile("# Hello\n\n- [x] done\n\n<script>alert(1)</script>");
     expect(out).toContain("<h1");
@@ -104,7 +104,7 @@ describe("renderMarkdownTile", () => {
   });
 });
 
-describe("withImagePolicy", () => {
+describe(withImagePolicy, () => {
   it("drops external SVG href and CSS url() styles while the callback runs", () => {
     const out = withImagePolicy(() =>
       DOMPurify.sanitize(

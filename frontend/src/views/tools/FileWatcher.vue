@@ -512,10 +512,11 @@ export default {
     },
     formatMetadata(metadata) {
       // Format file metadata into display lines
-      const lines = [];
-      lines.push(`${this.$t('general.name', { suffix: ': ' })}${metadata.name}`);
-      lines.push(`${this.$t('general.path', { suffix: ': ' })}${this.filePath}`);
-      lines.push(`${this.$t('general.source', { suffix: ': ' })}${this.selectedSource}`);
+      const lines = [
+        `${this.$t('general.name', { suffix: ': ' })}${metadata.name}`,
+        `${this.$t('general.path', { suffix: ': ' })}${this.filePath}`,
+        `${this.$t('general.source', { suffix: ': ' })}${this.selectedSource}`,
+      ];
       if (metadata.type) {
         lines.push(`${this.$t('general.type', { suffix: ': ' })}${metadata.type || 'unknown'}`);
       }

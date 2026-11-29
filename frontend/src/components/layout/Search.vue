@@ -512,9 +512,7 @@ function openInAdvancedSearch() {
 
   const picked = [...sourcesToSearch].sort();
 
-  const query: Record<string, string | string[]> = {};
-  query.term = value.value.trim();
-  Object.assign(query, toRouteQuery());
+  const query: Record<string, string | string[]> = { term: value.value.trim(), ...toRouteQuery() };
 
   const scopeClauses: string[] = [];
   for (const sourceName of picked) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canBrowserPlayNative, needsTranscodeFirst } from '../canBrowserPlayNative.ts';
 
-describe('canBrowserPlayNative', () => {
+describe(canBrowserPlayNative, () => {
   it('does not blanket-reject mkv by extension when container support is unknown', () => {
     const result = canBrowserPlayNative({ fileName: 'clip.mkv' });
     expect([false, null]).toContain(result);

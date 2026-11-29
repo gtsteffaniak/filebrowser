@@ -15,7 +15,7 @@ export type TranscodeLogValue =
   | TranscodeLogValue[]
   | { [key: string]: TranscodeLogValue };
 
-export type TranscodeLogDetail = { [key: string]: TranscodeLogValue } | null;
+export type TranscodeLogDetail = Record<string, TranscodeLogValue> | null;
 
 export function isTranscodeDebugVerbose(): boolean {
   try {

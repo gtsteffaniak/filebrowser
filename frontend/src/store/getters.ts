@@ -45,7 +45,7 @@ const previewPermsComputed = computed<Readonly<PreviewPerms>>(() => {
     motionVideoPreview: preview?.motionVideoPreview ?? false,
     disableHideSidebar: preview?.disableHideSidebar ?? false,
     autoplayMedia: preview?.autoplayMedia ?? true,
-    showHidden: isShare ? (state.shareInfo?.showHidden !== undefined ? state.shareInfo?.showHidden : false) : false,
+    showHidden: isShare && Boolean(state.shareInfo?.showHidden),
   };
 });
 

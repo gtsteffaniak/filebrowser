@@ -31,8 +31,9 @@
       :start-collapsed="true"
     >
       <p class="small">{{ $t('settings.sourceAccessDefaultsHelp') }}</p>
+      <div v-if="defaultsLoading" class="loading-hint">{{ $t('general.loading') }}</div>
       <SourceFilePermissions
-        v-if="!defaultsLoading"
+        v-else
         enforceable
         :permissions="sourceAccessDefaults"
         :enforced-permissions="sourceAccessEnforced"
@@ -40,7 +41,6 @@
         @changed="({ key, value }) => onSourceAccessDefaultsChange(key, value)"
         @enforced-change="({ field, value }) => onSourceAccessEnforcedChange(field, value)"
       />
-      <div v-else class="loading-hint">{{ $t('general.loading') }}</div>
     </SettingsItem>
     <settings-table
       :columns="accessTableColumns"

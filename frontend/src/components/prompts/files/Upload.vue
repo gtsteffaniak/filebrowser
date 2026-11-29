@@ -72,7 +72,10 @@
           <i class="file-icon" :class="fileTypeInfo(file).classes">{{ fileTypeInfo(file).materialSymbol }}</i>
           <div class="file-info">
             <p class="file-name">{{ file.name }}</p>
-            <ProgressBar v-if="file.type !== 'directory'" :val="file.status === 'completed'
+            <div v-if="file.type === 'directory'" class="status-label">
+              <span>{{ getStatusText(file.status, file) }}</span>
+            </div>
+            <ProgressBar v-else :val="file.status === 'completed'
                 ? t('prompts.completed')
                 : file.status === 'error'
                   ? t('prompts.error')
@@ -83,9 +86,6 @@
               :status="file.status" text-position="inside" size="20"
               :help-text="getHelpText(file)">
             </ProgressBar>
-            <div v-else class="status-label">
-              <span>{{ getStatusText(file.status, file) }}</span>
-            </div>
           </div>
           <div class="file-actions">
             <button

@@ -57,11 +57,13 @@ function getMockDataCounts() {
 }
 
 function normalizeMockListing(raw) {
-  const data = { ...raw };
-  data.type = 'directory';
-  data.source = MOCK_DATA_SOURCE;
-  data.path = '/';
-  data.name = MOCK_DATA_SOURCE;
+  const data = {
+    ...raw,
+    type: 'directory',
+    source: MOCK_DATA_SOURCE,
+    path: '/',
+    name: MOCK_DATA_SOURCE,
+  };
   // The backend already types folder rows as 'directory'; this stays as a
   // defensive default so a partial/older mock payload still renders as folders.
   if (Array.isArray(data.folders)) {

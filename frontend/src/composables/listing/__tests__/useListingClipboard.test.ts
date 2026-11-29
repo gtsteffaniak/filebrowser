@@ -82,7 +82,7 @@ describe("useListingClipboard internal paste permissions", () => {
     selectFrom("data");
     copyCut(fakeEvent, "c");
     await handleInternalPaste();
-    expect(mutations.showPrompt).toHaveBeenCalledOnce();
+    expect(mutations.showPrompt).toHaveBeenCalledTimes(1);
   });
 
   it("refuses a cut out of a source that cannot modify", async () => {

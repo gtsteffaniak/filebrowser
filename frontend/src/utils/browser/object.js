@@ -30,9 +30,7 @@ export function setObjectProperty(obj, key, value) {
   if (prop === null) {
     return { ...(obj ?? {}) };
   }
-  const result = { ...(obj ?? {}) };
-  result[prop] = value;
-  return result;
+  return { ...(obj ?? {}), [prop]: value };
 }
 
 /**

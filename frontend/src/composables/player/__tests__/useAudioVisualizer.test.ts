@@ -44,7 +44,7 @@ function setup(element: HTMLMediaElement | null = document.createElement("audio"
   return { ...visualizer, setElement: (next: HTMLMediaElement | null) => (el = next) };
 }
 
-describe("useAudioVisualizer", () => {
+describe(useAudioVisualizer, () => {
   beforeEach(() => {
     FakeAudioContext.instances = [];
     FakeAudioContext.wrappedElements = new WeakSet();

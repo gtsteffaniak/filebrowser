@@ -14,11 +14,17 @@
       <LoadingSpinner size="medium" />
     </div>
 
+    <canvas
+      v-if="isTiff"
+      ref="imgex"
+      class="image-ex-img"
+      :style="{ display: (thumbnailSrc && !fullImageLoaded) ? 'none' : 'block' }"
+    ></canvas>
     <!-- Full image:
          - Always loading in background via JavaScript
          - Hidden until loaded if thumbnail exists, otherwise visible for progressive loading -->
     <img
-      v-if="!isTiff"
+      v-else
       class="image-ex-img"
       ref="imgex"
       @load="onLoad"
@@ -26,12 +32,6 @@
       :style="{ display: (thumbnailSrc && !fullImageLoaded) ? 'none' : 'block' }"
       aria-hidden="true"
     />
-    <canvas
-      v-else
-      ref="imgex"
-      class="image-ex-img"
-      :style="{ display: (thumbnailSrc && !fullImageLoaded) ? 'none' : 'block' }"
-    ></canvas>
   </div>
 </template>
 
