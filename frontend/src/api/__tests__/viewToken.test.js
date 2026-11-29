@@ -30,7 +30,7 @@ import {
   refreshViewToken,
   setActiveViewGrantScope,
   getCachedViewToken,
-} from "./viewToken.js";
+} from "../viewToken.js";
 
 describe("requestViewIdentity", () => {
   it("returns empty string for missing request", () => {

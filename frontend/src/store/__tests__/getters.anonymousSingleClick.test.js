@@ -10,8 +10,8 @@ const { stateMock, globalVarsMock } = vi.hoisted(() => ({
   globalVarsMock: { darkMode: false, noAuth: false, eventBasedThemes: false, singleClick: false },
 }));
 
-vi.mock('./state', () => ({ state: stateMock }));
-vi.mock('./mutations', () => ({
+vi.mock('../state', () => ({ state: stateMock }));
+vi.mock('../mutations', () => ({
   mutations: {
     updateCurrentUser: vi.fn(),
   },
@@ -38,7 +38,7 @@ vi.mock('@/utils/browser/object.js', () => ({
   getObjectProperty: vi.fn(),
 }));
 
-import { getters } from './getters.ts';
+import { getters } from '../getters.ts';
 
 describe('getters.anonymous singleClick follows userDefaults', () => {
   beforeEach(() => {

@@ -28,7 +28,7 @@ vi.mock("@/notify", () => ({
   notify: { showError: vi.fn() },
 }));
 
-vi.mock("./utils", async (importOriginal) => {
+vi.mock("../utils", async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,

@@ -8,8 +8,8 @@ const { stateMock, globalVarsMock } = vi.hoisted(() => ({
   globalVarsMock: {},
 }));
 
-vi.mock('./state', () => ({ state: stateMock }));
-vi.mock('./mutations', () => ({ mutations: {} }));
+vi.mock('../state', () => ({ state: stateMock }));
+vi.mock('../mutations', () => ({ mutations: {} }));
 vi.mock('@/utils/config/constants', () => ({ globalVars: globalVarsMock, previewViews: [], tools: () => [] }));
 vi.mock('@/i18n', () => ({
   default: { global: { t: (key) => key } },
@@ -34,7 +34,7 @@ vi.mock('@/utils/browser/object.js', () => ({
   getObjectProperty: vi.fn(),
 }));
 
-import { getters } from './getters.ts';
+import { getters } from '../getters.ts';
 
 describe('getters.isWopiFile', () => {
   beforeEach(() => {

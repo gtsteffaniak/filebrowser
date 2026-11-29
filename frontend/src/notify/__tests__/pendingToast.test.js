@@ -4,7 +4,7 @@ vi.mock('@/i18n/index.ts', () => ({ default: { global: { t: (key) => key } } }))
 vi.mock('@/store/index.ts', () => ({ mutations: {}, state: {} }));
 vi.mock('@/notify/notificationActions.js', () => ({ resolveHistoryNotificationButtons: vi.fn() }));
 
-import { closeToast, getToasts, queueToastForNextPage, showPendingToast } from './message.js';
+import { closeToast, getToasts, queueToastForNextPage, showPendingToast } from '../message.js';
 
 describe('pending toast across full page loads', () => {
   afterEach(() => {

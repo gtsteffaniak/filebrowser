@@ -38,8 +38,8 @@ const { stateMock, makeSource, SOURCE_TOTAL } = vi.hoisted(() => {
   };
 });
 
-vi.mock("./state.ts", () => ({ state: stateMock }));
-vi.mock("./eventBus.ts", () => ({ emitStateChanged: vi.fn() }));
+vi.mock("../state.ts", () => ({ state: stateMock }));
+vi.mock("../eventBus.ts", () => ({ emitStateChanged: vi.fn() }));
 vi.mock("@/api/viewToken.js", () => ({ setActiveViewGrantScope: vi.fn() }));
 vi.mock("@/api/index.js", () => ({ resourcesApi: {}, usersApi: {} }));
 vi.mock("@/api/settings.ts", () => ({
@@ -60,9 +60,9 @@ vi.mock("@/utils/transfer/uploadNavigationGuard.ts", () => ({
   confirmCloseUploadPrompt: vi.fn(),
   hasCloseWithActiveUploadsPrompt: vi.fn(),
 }));
-vi.mock("./getters.ts", () => ({ getters: {} }));
+vi.mock("../getters.ts", () => ({ getters: {} }));
 
-import { mutations } from "./mutations.ts";
+import { mutations } from "../mutations.ts";
 
 const SCOPE_LIMIT = 10 * 1024 * 1024;
 const SCOPE_USED = 2 * 1024 * 1024;
