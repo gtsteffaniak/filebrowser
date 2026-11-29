@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, unref, useTemplateRef, watch, type Ref } from "vue";
 import { fetchPreviewImage } from "@/api/resources.js";
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { getTypeInfo } from "@/utils/files/mimetype.js";
 import { getters, mutations, state } from "@/store/index.ts";
 import {

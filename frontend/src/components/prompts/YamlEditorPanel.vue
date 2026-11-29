@@ -22,7 +22,7 @@
 </template>
 
 <script>
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 
 export default {
   name: "YamlEditorPanel",

@@ -48,7 +48,7 @@ import PreviewShell from "@/components/files/PreviewShell.vue";
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { ReqObject } from "@/types/files.ts";
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { type LyricLines, parseLyrics } from "@/player/tracks/lyrics.ts";
 import { convertToVTT, getSubtitleFormatExtension } from "@/player/tracks/subtitles.ts";
 import { removeLastDir } from "@/utils/files/url.js";

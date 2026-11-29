@@ -53,7 +53,7 @@ import FloatingActionButton from "@/components/settings/FloatingActionButton.vue
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { createAsyncComponent } from "@/components/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { globalVars } from "@/utils/config/constants.ts";
 import { isRawImageMimeType } from "@/utils/files/mimetype.js";
 import { isChromiumBasedBrowser } from "@/utils/browser/userAgent.ts";
