@@ -78,7 +78,7 @@
 import { accessApi } from "@/api/index.js";
 import { getSourceSettings, patchSourceSettings } from "@/api/settings.ts";
 import { state, mutations } from "@/store/index.ts";
-import Errors from "@/components/ui/feedback/Errors.vue";
+import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
 import SourceFilePermissions from "@/components/settings/SourceFilePermissions.vue";

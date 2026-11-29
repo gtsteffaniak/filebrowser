@@ -100,7 +100,7 @@
 import { notify } from "@/notify/index.ts";
 import { shareApi } from "@/api/index.js";
 import { state, mutations, getters } from "@/store/index.ts";
-import Errors from "@/components/ui/feedback/Errors.vue";
+import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
