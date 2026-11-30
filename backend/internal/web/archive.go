@@ -327,10 +327,15 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	if len(itemPaths) == 0 {
 		return http.StatusBadRequest, fmt.Errorf("no paths accessible; add at least one path you have access to")
 	}
-	// deleting the archived items would also delete an archive written inside them
-	if req.DeleteAfter && destSource == req.FromSource {
+	// deleting the archived items would also delete an archive written inside them;
+	// compare real paths so symlinks and sources with overlapping roots are caught too
+	if req.DeleteAfter {
 		for _, full := range itemPaths {
-			if fullDestFile == full || strings.HasPrefix(fullDestFile, strings.TrimSuffix(full, "/")+"/") {
+			itemReal, err := idx.GetRealPathForRemoval(userScope, full)
+			if err != nil {
+				continue
+			}
+			if destFileReal == itemReal || strings.HasPrefix(destFileReal, strings.TrimSuffix(itemReal, string(filepath.Separator))+string(filepath.Separator)) {
 				return http.StatusBadRequest, fmt.Errorf("destination %s is inside %s, which would be deleted after archiving", req.Destination, full)
 			}
 		}
