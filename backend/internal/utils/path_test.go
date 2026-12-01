@@ -157,6 +157,9 @@ func TestJoinUnderSourceRoot_volumePathTraversalStaysUnderSource(t *testing.T) {
 }
 
 func TestJoinUnderSourceRoot_unixSourceKeepsWindowsLookingIndexPath(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("Unix source root with a Windows-looking index path is Unix-specific")
+	}
 	const sourceRoot = "/srv"
 	got := JoinUnderSourceRoot(sourceRoot, "/C:/dir/secret")
 	want := filepath.Join(sourceRoot, "C:/dir/secret")
@@ -186,5 +189,15 @@ func TestRelativizeHostPath_unicodeCaseFoldDoesNotPanic(t *testing.T) {
 	got, under = RelativizeHostPath("C:/KK", "C:/kk/x")
 	if !under || got != "x" {
 		t.Fatalf("RelativizeHostPath(C:/KK, C:/kk/x) = (%q, %v), want (x, true)", got, under)
+	}
+}
+
+func TestRelativizeHostPath_unixPreservesBackslashInFilename(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	got, under := RelativizeHostPath("/srv", `/srv/a\b`)
+	if !under || got != `a\b` {
+		t.Fatalf("RelativizeHostPath(/srv, /srv/a\\b) = (%q, %v), want (a\\b, true)", got, under)
 	}
 }

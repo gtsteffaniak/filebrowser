@@ -87,8 +87,18 @@ func isDriveLetter(b byte) bool {
 	return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')
 }
 
+func convertBackslash(p string) bool {
+	if filepath.Separator == '\\' {
+		return true
+	}
+	_, _, ok := windowsVolumePrefix(p)
+	return ok
+}
+
 func normalizeSlashPath(p string) string {
-	p = strings.ReplaceAll(p, `\`, "/")
+	if convertBackslash(p) {
+		p = strings.ReplaceAll(p, `\`, "/")
+	}
 	if p == "" {
 		return p
 	}

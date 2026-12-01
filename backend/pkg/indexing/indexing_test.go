@@ -240,6 +240,18 @@ func TestMakeIndexPath_File(t *testing.T) {
 	}
 }
 
+func TestMakeIndexPath_unixPreservesBackslashInFilename(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	idx := &Index{Source: settings.Source{Path: "/srv"}} // non-mock Unix mapping
+	got := idx.MakeIndexPath(`/srv/a\b`, false)
+	want := utils.IndexPathFromNormalized(`/a\b`, false)
+	if got.String() != want.String() {
+		t.Fatalf("MakeIndexPath(/srv/a\\b) = %q, want %q", got.String(), want.String())
+	}
+}
+
 func TestMakeIndexPathRoot(t *testing.T) {
 	tests := []struct {
 		name     string
