@@ -165,6 +165,13 @@ describe("rewriteCssContent", () => {
     expect(rewritten).toContain(encodeURIComponent("/site/fonts/roboto.woff2"));
     expect(rewritten).toContain(encodeURIComponent("/images/bg.png"));
   });
+
+  it("handles an unterminated url( followed by long whitespace quickly", () => {
+    const css = `body { background: url(${" ".repeat(50000)}a${" ".repeat(50000)}`;
+    const start = performance.now();
+    expect(rewriteCssContent(css, "/site/page.html", "src")).toBe(css);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe("isAllowedTopNavigationUrl", () => {
