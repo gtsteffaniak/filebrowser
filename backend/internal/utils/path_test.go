@@ -139,3 +139,52 @@ func TestJoinUnderSourceRoot_indexPathStartingWithSourcePrefix(t *testing.T) {
 		t.Fatalf("JoinUnderSourceRoot(%q, /srv) = %q, want %q (scope /srv is host /srv/srv)", sourceRoot, got, want)
 	}
 }
+
+func TestJoinUnderSourceRoot_volumePathTraversalStaysUnderSource(t *testing.T) {
+	const sourceRoot = "/srv/mount"
+	for _, in := range []string{"C:/../../etc/passwd", "/C:/../etc/passwd", "/C:/../../etc/passwd"} {
+		got := JoinUnderSourceRoot(sourceRoot, in)
+		want := filepath.Join(sourceRoot, "etc/passwd")
+		if got != want {
+			t.Errorf("JoinUnderSourceRoot(%q, %q) = %q, want %q", sourceRoot, in, got, want)
+		}
+	}
+	got := JoinUnderSourceRoot(`d:\SharedDir`, "C:/../../etc/passwd")
+	want := filepath.Join(`d:\SharedDir`, "etc/passwd")
+	if got != want {
+		t.Fatalf("JoinUnderSourceRoot(windows volume, C:/../../etc/passwd) = %q, want %q", got, want)
+	}
+}
+
+func TestJoinUnderSourceRoot_unixSourceKeepsWindowsLookingIndexPath(t *testing.T) {
+	const sourceRoot = "/srv"
+	got := JoinUnderSourceRoot(sourceRoot, "/C:/dir/secret")
+	want := filepath.Join(sourceRoot, "C:/dir/secret")
+	if got != want {
+		t.Fatalf("JoinUnderSourceRoot(%q, /C:/dir/secret) = %q, want %q", sourceRoot, got, want)
+	}
+}
+
+func TestJoinUnderSourceRoot_unixPreservesBackslashInFilename(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	const sourceRoot = "/srv"
+	got := JoinUnderSourceRoot(sourceRoot, `a\b`)
+	want := filepath.Join(sourceRoot, `a\b`)
+	if got != want {
+		t.Fatalf("JoinUnderSourceRoot(%q, a\\b) = %q, want %q", sourceRoot, got, want)
+	}
+}
+
+func TestRelativizeHostPath_unicodeCaseFoldDoesNotPanic(t *testing.T) {
+	// Go lowercases K (U+212A) to k, which shortens the source prefix in bytes.
+	got, under := RelativizeHostPath("C:/K", "C:/k/x")
+	if !under || got != "x" {
+		t.Fatalf("RelativizeHostPath(C:/K, C:/k/x) = (%q, %v), want (x, true)", got, under)
+	}
+	got, under = RelativizeHostPath("C:/KK", "C:/kk/x")
+	if !under || got != "x" {
+		t.Fatalf("RelativizeHostPath(C:/KK, C:/kk/x) = (%q, %v), want (x, true)", got, under)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode/utf8"
 )
 
 func GetParentDirectoryPath(path string) string {
@@ -128,6 +129,21 @@ func caseInsensitiveCompare(parts ...string) bool {
 	return false
 }
 
+// foldPrefixByteLen returns the byte length of a prefix of s that lowercases
+// to foldedPrefix, or -1 if there is no such prefix. Path case-folding can
+// change byte length (Go maps K to k), so callers must not slice with len(src).
+func foldPrefixByteLen(s, foldedPrefix string) int {
+	for i := 0; i <= len(s); i++ {
+		if i < len(s) && !utf8.RuneStart(s[i]) {
+			continue
+		}
+		if strings.ToLower(s[:i]) == foldedPrefix {
+			return i
+		}
+	}
+	return -1
+}
+
 // RelativizeHostPath returns a slash-separated path relative to sourceRoot when
 // hostOrIndexPath is the source itself or a path under it. Comparison is
 // case-insensitive for Windows volume paths (C:\ vs c:/ vs /C:/) and only
@@ -154,7 +170,14 @@ func RelativizeHostPath(sourceRoot, hostOrIndexPath string) (string, bool) {
 				return "", true
 			}
 			if strings.HasPrefix(candCmp, srcCmp+"/") {
-				rel := cand[len(src):]
+				cut := len(src)
+				if ci {
+					cut = foldPrefixByteLen(cand, srcCmp)
+					if cut < 0 {
+						continue
+					}
+				}
+				rel := cand[cut:]
 				return strings.TrimPrefix(rel, "/"), true
 			}
 		}
@@ -169,25 +192,34 @@ func RelativizeHostPath(sourceRoot, hostOrIndexPath string) (string, bool) {
 // Regular index paths are not relativized: source /srv and index /srv/x must
 // resolve to /srv/srv/x, not /srv/x.
 func JoinUnderSourceRoot(sourceRoot, indexPath string) string {
-	if _, _, ok := windowsVolumePrefix(indexPath); ok {
+	_, _, indexIsVolume := windowsVolumePrefix(indexPath)
+	_, _, sourceIsVolume := windowsVolumePrefix(sourceRoot)
+	// Only relativize Windows volume host paths when the source is also a
+	// Windows volume (or we are on Windows). A Unix source plus an index
+	// path like /C:/dir must stay a virtual path under the source.
+	if indexIsVolume && (sourceIsVolume || runtime.GOOS == "windows") {
 		rel, under := RelativizeHostPath(sourceRoot, indexPath)
 		if under {
 			if rel == "" {
 				return sourceRoot
 			}
-			return filepath.Join(sourceRoot, rel)
+			return filepath.Join(sourceRoot, CleanIndexPathSegment(rel))
 		}
 		// Still volume-absolute and not under sourceRoot: keep the join lexical so
 		// filepath.Join cannot drop sourceRoot on Windows.
 		if _, rest, vok := windowsVolumePrefix(strings.ReplaceAll(indexPath, `\`, "/")); vok {
-			rel := strings.TrimLeft(rest, "/")
+			rel := CleanIndexPathSegment(strings.TrimLeft(rest, "/"))
 			if rel == "" {
 				return sourceRoot
 			}
 			return filepath.Join(sourceRoot, rel)
 		}
 	}
-	rel := CleanIndexPathSegment(strings.ReplaceAll(indexPath, `\`, "/"))
+	rel := indexPath
+	if filepath.Separator == '\\' {
+		rel = strings.ReplaceAll(rel, `\`, "/")
+	}
+	rel = CleanIndexPathSegment(rel)
 	if rel == "" {
 		return sourceRoot
 	}
