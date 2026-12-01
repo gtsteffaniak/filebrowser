@@ -432,9 +432,18 @@ func serveStreamByteRange(w http.ResponseWriter, r *http.Request, reader io.Read
 
 	rangeHeader := r.Header.Get("Range")
 	if rangeHeader == "" {
+		// Clients/Browsers like Ladybird issue a plain GET for media without a Range
+		// header, for those answer with the whole file as a normal 200 + Content-Length.
+        // The ones that send Ranges keep getting 206 chunks.
+		if _, err := reader.Seek(0, io.SeekStart); err != nil {
+			return http.StatusInternalServerError, err
+		}
 		setStreamResponseHeaders(w, r, displayFileName, size)
-		w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", size))
-		return http.StatusRequestedRangeNotSatisfiable, fmt.Errorf("stream requires byte range requests")
+		w.WriteHeader(http.StatusOK)
+		if _, err := io.CopyN(w, reader, size); err != nil && !errors.Is(err, io.EOF) {
+			return http.StatusOK, err
+		}
+		return http.StatusOK, nil
 	}
 
 	start, end, err := parseStreamByteRange(rangeHeader, size)

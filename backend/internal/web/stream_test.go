@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -541,7 +542,7 @@ func TestStreamUseRangeOnly(t *testing.T) {
 	}
 }
 
-func TestServeStreamByteRangeRejectsFullGET(t *testing.T) {
+func TestServeStreamByteRangeNoRangeHeaderServesWholeFile(t *testing.T) {
 	t.Parallel()
 	body := strings.Repeat("a", 256)
 	file, err := os.CreateTemp("", "stream-range-*")
@@ -559,8 +560,20 @@ func TestServeStreamByteRangeRejectsFullGET(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/stream", nil)
 	rec := httptest.NewRecorder()
 	status, err := serveStreamByteRange(rec, req, file, "clip.mp4", int64(len(body)))
-	if status != http.StatusRequestedRangeNotSatisfiable || err == nil {
-		t.Fatalf("expected 416, got status=%d err=%v", status, err)
+	if err != nil {
+		t.Fatalf("serveStreamByteRange: %v", err)
+	}
+	if status != http.StatusOK {
+		t.Fatalf("expected 200 for request without Range, got %d", status)
+	}
+	if got := rec.Header().Get("Content-Length"); got != strconv.Itoa(len(body)) {
+		t.Fatalf("unexpected Content-Length: %q", got)
+	}
+	if got := rec.Header().Get("Accept-Ranges"); got != "bytes" {
+		t.Fatalf("unexpected Accept-Ranges: %q", got)
+	}
+	if rec.Body.Len() != len(body) {
+		t.Fatalf("expected %d bytes, got %d", len(body), rec.Body.Len())
 	}
 }
 
