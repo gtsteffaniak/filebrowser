@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Segundos que um envio pode estar sem qualquer progresso antes de ser colocado em pausa. Aumente-o em ligações lentas ou instáveis, ou quando os ficheiros são lidos de discos lentos. Os valores inferiores a 1 usam o valor predefinido de 10 segundos.",
     "clearAll": "Limpar concluído deve eliminar erros, pausas e conflitos",
     "clearAllDescription": "O botão Limpar concluído limpa todos os carregamentos num estado concluído, incluindo os estados de erro, pausa e conflito.",
+    "preserveModTime": "Preservar a data de modificação original",
+    "preserveModTimeDescription": "Os ficheiros carregados mantêm a data de modificação que tinham no seu dispositivo em vez da data de carregamento.",
     "uploadSettings": "Carregar definições"
   },
   "colors": {
