@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Aantal seconden dat een upload zonder voortgang kan blijven voordat hij wordt gepauzeerd. Verhoog dit bij trage of onstabiele verbindingen, of wanneer de bestanden van trage schijven worden gelezen. Waarden lager dan 1 gebruiken de standaardwaarde van 10 seconden.",
     "clearAll": "Wissen voltooid moet fout, pauze en conflict verhelpen",
     "clearAllDescription": "De knop Wissen voltooid wist alle uploads in een voltooide status, inclusief fout-, gepauzeerde en conflictstatussen.",
+    "preserveModTime": "Oorspronkelijke wijzigingstijd behouden",
+    "preserveModTimeDescription": "Geüploade bestanden behouden de wijzigingstijd die ze op je apparaat hadden in plaats van het uploadtijdstip.",
     "uploadSettings": "Instellingen uploaden"
   },
   "colors": {

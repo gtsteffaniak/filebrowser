@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Segundos que una subida puede estar sin avanzar antes de pausarse. Auméntalo en conexiones lentas o inestables, o si los archivos se leen de discos lentos. Con valores menores que 1 se usa el valor por defecto de 10 segundos.",
     "clearAll": "\"Limpiar completados\" debe borrar todo",
     "clearAllDescription": "Hará que el botón de \"Limpiar completados\" en la ventana de subir archivos borre todos los estados: Finalizado, error, pausa y conflicto.",
+    "preserveModTime": "Conservar la fecha de modificación original",
+    "preserveModTimeDescription": "Los archivos subidos conservan la fecha de modificación que tenían en tu dispositivo en lugar de la fecha de subida.",
     "uploadSettings": "Opciones de subida"
   },
   "colors": {

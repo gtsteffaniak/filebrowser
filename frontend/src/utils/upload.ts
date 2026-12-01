@@ -81,9 +81,11 @@ export type RequestError = Error & {
  */
 /**
  * Header that carries the file's last-modified time (Unix seconds), so the
- * server keeps the original date instead of the upload time.
+ * server keeps the original date instead of the upload time. Only sent when
+ * the user turned on "preserve original modification time".
  */
-export function mtimeHeader(file?: File): Record<string, number> {
+export function mtimeHeader(file?: File, enabled = state.user?.fileLoading?.preserveModTime): Record<string, number> {
+  if (!enabled) return {};
   const ms = Number(file?.lastModified);
   return Number.isFinite(ms) && ms > 0 ? { "X-OC-Mtime": Math.floor(ms / 1000) } : {};
 }

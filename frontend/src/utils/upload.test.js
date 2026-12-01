@@ -573,14 +573,20 @@ describe("formatRemainingTime", () => {
 });
 
 describe("mtimeHeader", () => {
-  it("sends the last-modified time in Unix seconds", () => {
+  it("sends the last-modified time in Unix seconds when enabled", () => {
     const file = new File(["a"], "old.txt", { lastModified: 1331683200999 });
-    expect(mtimeHeader(file)).toEqual({ "X-OC-Mtime": 1331683200 });
+    expect(mtimeHeader(file, true)).toEqual({ "X-OC-Mtime": 1331683200 });
+  });
+
+  it("sends nothing when the setting is off", () => {
+    const file = new File(["a"], "old.txt", { lastModified: 1331683200999 });
+    expect(mtimeHeader(file, false)).toEqual({});
+    expect(mtimeHeader(file, undefined)).toEqual({});
   });
 
   it("sends nothing when the time is missing or not usable", () => {
-    expect(mtimeHeader(undefined)).toEqual({});
-    expect(mtimeHeader(new Blob(["a"]))).toEqual({});
-    expect(mtimeHeader({ lastModified: 0 })).toEqual({});
+    expect(mtimeHeader(undefined, true)).toEqual({});
+    expect(mtimeHeader(new Blob(["a"]), true)).toEqual({});
+    expect(mtimeHeader({ lastModified: 0 }, true)).toEqual({});
   });
 });

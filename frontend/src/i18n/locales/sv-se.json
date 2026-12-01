@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Antal sekunder som en uppladdning får vara utan framsteg innan den pausas. Öka värdet vid långsamma eller instabila anslutningar, eller när filerna läses från långsamma diskar. Värden under 1 använder standardvärdet 10 sekunder.",
     "clearAll": "Klart avslutat ska ta bort fel, paus och konflikt",
     "clearAllDescription": "Knappen Clear Completed rensar alla uppladdningar som är klara, inklusive fel-, paus- och konflikttillstånd.",
+    "preserveModTime": "Behåll ursprunglig ändringstid",
+    "preserveModTimeDescription": "Uppladdade filer behåller den ändringstid de hade på din enhet i stället för uppladdningstiden.",
     "uploadSettings": "Inställningar för uppladdning"
   },
   "colors": {
