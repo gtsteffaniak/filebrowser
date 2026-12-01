@@ -201,3 +201,13 @@ func TestRelativizeHostPath_unixPreservesBackslashInFilename(t *testing.T) {
 		t.Fatalf("RelativizeHostPath(/srv, /srv/a\\b) = (%q, %v), want (a\\b, true)", got, under)
 	}
 }
+
+func TestRelativizeHostPath_unixVolumeLookingSourceKeepsBackslash(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	got, under := RelativizeHostPath("/C:/docs", "/C:/docs/a\\b")
+	if !under || got != "a\\b" {
+		t.Fatalf("RelativizeHostPath(/C:/docs, /C:/docs/a\\b) = (%q, %v), want (a\\b, true)", got, under)
+	}
+}

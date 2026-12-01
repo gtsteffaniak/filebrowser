@@ -252,6 +252,18 @@ func TestMakeIndexPath_unixPreservesBackslashInFilename(t *testing.T) {
 	}
 }
 
+func TestMakeIndexPath_unixVolumeLookingSourceKeepsBackslash(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	idx := &Index{Source: settings.Source{Path: "/C:/docs"}} // non-mock Unix mapping
+	got := idx.MakeIndexPath("/C:/docs/a\\b", false)
+	want := utils.IndexPathFromNormalized("/a\\b", false)
+	if got.String() != want.String() {
+		t.Fatalf("MakeIndexPath(/C:/docs/a\\b) = %q, want %q", got.String(), want.String())
+	}
+}
+
 func TestMakeIndexPathRoot(t *testing.T) {
 	tests := []struct {
 		name     string

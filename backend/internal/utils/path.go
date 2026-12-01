@@ -91,8 +91,15 @@ func convertBackslash(p string) bool {
 	if filepath.Separator == '\\' {
 		return true
 	}
+	// On Unix, only convert native drive paths (C:\\ or C:/). A POSIX path
+	// that merely starts with /C: is a real directory, not a volume, so a
+	// backslash in a filename under /C:/docs must be preserved.
 	_, _, ok := windowsVolumePrefix(p)
-	return ok
+	if !ok {
+		return false
+	}
+	n := strings.ReplaceAll(p, "\\", "/")
+	return !strings.HasPrefix(n, "/")
 }
 
 func normalizeSlashPath(p string) string {
