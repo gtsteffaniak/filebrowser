@@ -1276,7 +1276,7 @@ func resourcePutHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	}
 
 	// check if destination is a directory
-	stat, err := os.Stat(filepath.Join(idx.Path + fullIndexPath))
+	stat, err := os.Stat(utils.JoinUnderSourceRoot(idx.Path, fullIndexPath))
 	if err == nil && stat.IsDir() {
 		return http.StatusMethodNotAllowed, errPutPathIsDirectory
 	}

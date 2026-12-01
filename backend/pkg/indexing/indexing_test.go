@@ -2,6 +2,7 @@ package indexing
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -188,12 +189,100 @@ func TestMakeIndexPath(t *testing.T) {
 	}
 }
 
+func TestMakeIndexPath_WindowsDriveCaseMismatch(t *testing.T) {
+	idx := &Index{Source: settings.Source{Path: `d:\SharedDir`}, mock: true}
+	tests := []struct {
+		name     string
+		subPath  string
+		expected string
+	}{
+		{"case mismatch file dir", `D:\SharedDir\MyFile`, "/MyFile/"},
+		{"forward slashes", "D:/SharedDir/MyFile", "/MyFile/"},
+		{"sanitized drive path", "/D:/SharedDir/MyFile", "/MyFile/"},
+		{"matching case", `d:\SharedDir\MyFile`, "/MyFile/"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := idx.MakeIndexPath(tt.subPath, true).String()
+			if result != tt.expected {
+				t.Errorf("MakeIndexPath(%q) = %q, want %q", tt.subPath, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestMakeAbsolutePath_windowsDoesNotDuplicateSource(t *testing.T) {
+	idx := &Index{Source: settings.Source{Path: `d:\SharedDir`}, mock: true}
+	want := filepath.Join(idx.Path, "MyFile")
+	inputs := []string{"/MyFile", `D:\SharedDir\MyFile`, "D:/SharedDir/MyFile", "/D:/SharedDir/MyFile"}
+	for _, in := range inputs {
+		got := idx.MakeAbsolutePath(in)
+		if got != want {
+			t.Errorf("MakeAbsolutePath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestMakeIndexPath_SourcePrefixBoundary(t *testing.T) {
+	idx := &Index{Source: settings.Source{Path: "/srv"}, mock: true}
+	result := idx.MakeIndexPath("/srv.tar.gz", true).String()
+	if result != "/srv.tar.gz/" {
+		t.Errorf("MakeIndexPath(/srv.tar.gz) = %q, want /srv.tar.gz/ (must not strip /srv prefix mid-name)", result)
+	}
+}
+
 func TestMakeIndexPath_File(t *testing.T) {
 	idx := &Index{Source: settings.Source{Path: "/srv"}, mock: true}
 	got := idx.MakeIndexPath("/srv/docs/readme.txt", false)
 	want := utils.IndexPathFromNormalized("/docs/readme.txt", false)
 	if got.String() != want.String() {
 		t.Errorf("MakeIndexPath file got %q want %q", got.String(), want.String())
+	}
+}
+
+func TestMakeIndexPath_unixPreservesBackslashInFilename(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	idx := &Index{Source: settings.Source{Path: "/srv"}} // non-mock Unix mapping
+	got := idx.MakeIndexPath(`/srv/a\b`, false)
+	want := utils.IndexPathFromNormalized(`/a\b`, false)
+	if got.String() != want.String() {
+		t.Fatalf("MakeIndexPath(/srv/a\\b) = %q, want %q", got.String(), want.String())
+	}
+}
+
+func TestMakeIndexPath_unixVolumeLookingSourceKeepsBackslash(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	idx := &Index{Source: settings.Source{Path: "/C:/docs"}} // non-mock Unix mapping
+	got := idx.MakeIndexPath("/C:/docs/a\\b", false)
+	want := utils.IndexPathFromNormalized("/a\\b", false)
+	if got.String() != want.String() {
+		t.Fatalf("MakeIndexPath(/C:/docs/a\\b) = %q, want %q", got.String(), want.String())
+	}
+}
+
+func TestMakeAbsolutePath_unixVolumeLookingSourceRoundTrip(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	idx := &Index{Source: settings.Source{Path: "/C:/docs"}} // non-mock Unix mapping
+	indexPath := idx.MakeIndexPath("/C:/docs/a\\b", false)
+	wantIndex := utils.IndexPathFromNormalized("/a\\b", false)
+	if indexPath.String() != wantIndex.String() {
+		t.Fatalf("MakeIndexPath(/C:/docs/a\\b) = %q, want %q", indexPath.String(), wantIndex.String())
+	}
+	got := idx.MakeAbsolutePath(indexPath.String())
+	want := filepath.Join("/C:/docs", "a\\b")
+	if got != want {
+		t.Fatalf("MakeAbsolutePath(%q) = %q, want %q", indexPath.String(), got, want)
+	}
+	got = idx.MakeAbsolutePath("/C:/other/a\\b")
+	want = filepath.Join("/C:/docs", "C:/other/a\\b")
+	if got != want {
+		t.Fatalf("MakeAbsolutePath(/C:/other/a\\b) = %q, want %q", got, want)
 	}
 }
 
