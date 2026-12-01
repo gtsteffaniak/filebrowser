@@ -1159,11 +1159,20 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
 
 	// Copy the contents from the reader to the file
 	_, err = io.Copy(file, in)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
+		// Do not leave an incomplete new file behind (e.g. on ENOSPC).
+		// Existing files are never removed here.
+		if applyDefaultFilePerm {
+			if rmErr := os.Remove(realPath); rmErr != nil {
+				logger.Debugf("Could not remove incomplete file %s: %v", realPath, rmErr)
+			}
+		}
 		return err
 	}
 
