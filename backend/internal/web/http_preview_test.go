@@ -3,6 +3,8 @@ package web
 import (
 	"errors"
 	"net/http"
+	"os"
+	"syscall"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/preview"
@@ -20,6 +22,13 @@ func TestErrToStatusWrapsUnsupportedPreviewFormat(t *testing.T) {
 	status := ErrToStatus(err)
 	if status != http.StatusUnsupportedMediaType {
 		t.Fatalf("ErrToStatus() = %d, want %d", status, http.StatusUnsupportedMediaType)
+	}
+}
+
+func TestErrToStatusNoSpaceLeft(t *testing.T) {
+	err := &os.PathError{Op: "write", Path: "/tmp/x", Err: syscall.ENOSPC}
+	if status := ErrToStatus(err); status != http.StatusInsufficientStorage {
+		t.Fatalf("ErrToStatus() = %d, want %d", status, http.StatusInsufficientStorage)
 	}
 }
 
