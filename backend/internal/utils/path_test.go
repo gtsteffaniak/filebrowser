@@ -123,3 +123,19 @@ func TestJoinUnderSourceRoot_unixStillClampsAbsoluteIndexPath(t *testing.T) {
 		t.Fatalf("JoinUnderSourceRoot = %q, want %q", got, want)
 	}
 }
+
+func TestJoinUnderSourceRoot_indexPathStartingWithSourcePrefix(t *testing.T) {
+	// Source /srv, host file /srv/srv/x is indexed as /srv/x. Joining that
+	// index path must not treat it as a host path and strip /srv again.
+	const sourceRoot = "/srv"
+	got := JoinUnderSourceRoot(sourceRoot, "/srv/x")
+	want := filepath.Join(sourceRoot, "srv/x")
+	if got != want {
+		t.Fatalf("JoinUnderSourceRoot(%q, /srv/x) = %q, want %q", sourceRoot, got, want)
+	}
+	got = JoinUnderSourceRoot(sourceRoot, "/srv")
+	want = filepath.Join(sourceRoot, "srv")
+	if got != want {
+		t.Fatalf("JoinUnderSourceRoot(%q, /srv) = %q, want %q (scope /srv is host /srv/srv)", sourceRoot, got, want)
+	}
+}

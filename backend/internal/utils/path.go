@@ -164,24 +164,32 @@ func RelativizeHostPath(sourceRoot, hostOrIndexPath string) (string, bool) {
 
 // JoinUnderSourceRoot maps an index path onto a source filesystem root without treating
 // indexPath as a host-absolute path (filepath.Join would discard sourceRoot when indexPath starts with "/").
-// A host path that is the source root or a file under it (including Windows drive-letter
-// paths with mismatched case or slashes) is first reduced to a path relative to the source.
+// A Windows volume host path that is the source root or a file under it (including
+// mismatched case or slashes) is first reduced to a path relative to the source.
+// Regular index paths are not relativized: source /srv and index /srv/x must
+// resolve to /srv/srv/x, not /srv/x.
 func JoinUnderSourceRoot(sourceRoot, indexPath string) string {
-	rel, under := RelativizeHostPath(sourceRoot, indexPath)
-	if !under {
-		rel = CleanIndexPathSegment(strings.ReplaceAll(indexPath, `\`, "/"))
-	}
-	if rel == "" {
-		return sourceRoot
-	}
-	rel = strings.TrimLeft(rel, "/")
-	if _, rest, ok := windowsVolumePrefix(rel); ok {
+	if _, _, ok := windowsVolumePrefix(indexPath); ok {
+		rel, under := RelativizeHostPath(sourceRoot, indexPath)
+		if under {
+			if rel == "" {
+				return sourceRoot
+			}
+			return filepath.Join(sourceRoot, rel)
+		}
 		// Still volume-absolute and not under sourceRoot: keep the join lexical so
 		// filepath.Join cannot drop sourceRoot on Windows.
-		rel = strings.TrimLeft(rest, "/")
-		if rel == "" {
-			return sourceRoot
+		if _, rest, vok := windowsVolumePrefix(strings.ReplaceAll(indexPath, `\`, "/")); vok {
+			rel := strings.TrimLeft(rest, "/")
+			if rel == "" {
+				return sourceRoot
+			}
+			return filepath.Join(sourceRoot, rel)
 		}
+	}
+	rel := CleanIndexPathSegment(strings.ReplaceAll(indexPath, `\`, "/"))
+	if rel == "" {
+		return sourceRoot
 	}
 	return filepath.Join(sourceRoot, rel)
 }
