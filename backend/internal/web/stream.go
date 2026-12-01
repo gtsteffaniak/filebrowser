@@ -430,10 +430,24 @@ func etagMatchesIfNoneMatch(ifNoneMatch, etag string) bool {
 	if ifNoneMatch == "" || etag == "" {
 		return false
 	}
+	if strings.TrimSpace(ifNoneMatch) == "*" {
+		return true
+	}
 	etag = strings.TrimPrefix(etag, "W/")
-	for _, candidate := range strings.Split(ifNoneMatch, ",") {
-		candidate = strings.TrimSpace(candidate)
-		if candidate == "*" || strings.TrimPrefix(candidate, "W/") == etag {
+	inQuote := false
+	start := 0
+	for i := 0; i <= len(ifNoneMatch); i++ {
+		if i < len(ifNoneMatch) {
+			if ifNoneMatch[i] == '"' {
+				inQuote = !inQuote
+			}
+			if ifNoneMatch[i] != ',' || inQuote {
+				continue
+			}
+		}
+		candidate := strings.TrimSpace(ifNoneMatch[start:i])
+		start = i + 1
+		if strings.TrimPrefix(candidate, "W/") == etag {
 			return true
 		}
 	}
@@ -451,7 +465,7 @@ func serveStreamByteRange(w http.ResponseWriter, r *http.Request, reader io.Read
 		// Clients/Browsers like Ladybird issue a plain GET for media without a Range
 		// header, for those answer with the whole file as a normal 200 + Content-Length.
 		// The ones that send Ranges keep getting 206 chunks.
-		if etagMatchesIfNoneMatch(r.Header.Get("If-None-Match"), w.Header().Get("ETag")) {
+		if etagMatchesIfNoneMatch(strings.Join(r.Header.Values("If-None-Match"), ","), w.Header().Get("ETag")) {
 			w.WriteHeader(http.StatusNotModified)
 			return http.StatusNotModified, nil
 		}
