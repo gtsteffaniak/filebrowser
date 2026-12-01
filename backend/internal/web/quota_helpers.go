@@ -111,25 +111,10 @@ func sanitizePutFinalizeError(err error) (int, error) {
 	return sanitizePutWriteError(err)
 }
 
-// overwriteInPlaceWithRollback overwrites realPath in place.
-// The original is backed up first and restored if the copy fails. If the restore also fails the backup is kept.
-func overwriteInPlaceWithRollback(tempPath, realPath string) error {
+// overwriteFileInPlace overwrites realPath with the staged file.
+func overwriteFileInPlace(tempPath, realPath string) error {
 	defer os.Remove(tempPath)
-	backupPath := tempPath + ".bak"
-	if err := fileutils.CopyFile(realPath, backupPath); err != nil {
-		_ = os.Remove(backupPath)
-		return fmt.Errorf("could not back up %s before overwrite: %w", realPath, err)
-	}
-	if err := fileutils.CopyFile(tempPath, realPath); err != nil {
-		if restoreErr := fileutils.CopyFile(backupPath, realPath); restoreErr != nil {
-			logger.Errorf("overwrite of %s failed (%v) and rollback failed (%v); original kept at %s", realPath, err, restoreErr, backupPath)
-			return err
-		}
-		_ = os.Remove(backupPath)
-		return err
-	}
-	_ = os.Remove(backupPath)
-	return nil
+	return fileutils.CopyFile(tempPath, realPath)
 }
 
 // finalizeQuotaPut validates staged bytes, moves the temp file into place, refreshes the index, and commits quota.
@@ -154,7 +139,7 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		return true, err
 	}
 	if overwriteInPlace {
-		if err := overwriteInPlaceWithRollback(tempPath, realPath); err != nil {
+		if err := overwriteFileInPlace(tempPath, realPath); err != nil {
 			return true, err
 		}
 	} else if err := fileutils.MoveFile(tempPath, realPath); err != nil {

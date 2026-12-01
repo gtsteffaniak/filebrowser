@@ -47,7 +47,7 @@ func TestLockDestSerializesSamePathOnly(t *testing.T) {
 	}
 }
 
-func TestOverwriteInPlaceWithRollbackKeepsInodeAndCleansUp(t *testing.T) {
+func TestOverwriteFileInPlaceKeepsInodeAndCleansUp(t *testing.T) {
 	dir := t.TempDir()
 	dst, tmp := filepath.Join(dir, "f.txt"), filepath.Join(dir, "f.txt.tmp")
 	if err := os.WriteFile(dst, []byte("old"), 0o644); err != nil {
@@ -57,7 +57,7 @@ func TestOverwriteInPlaceWithRollbackKeepsInodeAndCleansUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := os.Stat(dst)
-	if err := overwriteInPlaceWithRollback(tmp, dst); err != nil {
+	if err := overwriteFileInPlace(tmp, dst); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := os.Stat(dst)
@@ -67,9 +67,7 @@ func TestOverwriteInPlaceWithRollbackKeepsInodeAndCleansUp(t *testing.T) {
 	if got, _ := os.ReadFile(dst); string(got) != "new" {
 		t.Fatalf("content=%q", got)
 	}
-	for _, p := range []string{tmp, tmp + ".bak"} {
-		if _, err := os.Stat(p); !os.IsNotExist(err) {
-			t.Fatalf("%s should be removed after success", p)
-		}
+	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
+		t.Fatal("staged file should be removed")
 	}
 }
