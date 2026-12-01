@@ -1125,6 +1125,39 @@ func WriteFile(source, boundIndexPath, path string, in io.Reader) error {
 	return WriteFileFunc(source, boundIndexPath, path, in)
 }
 
+// writeLocks serializes writes to the same real path, so a failed write can only
+// remove a file it created itself and never one another writer just finished.
+var (
+	writeLocksMu sync.Mutex
+	writeLocks   = map[string]*writeLock{}
+)
+
+type writeLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
+func lockWritePath(realPath string) func() {
+	writeLocksMu.Lock()
+	l, ok := writeLocks[realPath]
+	if !ok {
+		l = &writeLock{}
+		writeLocks[realPath] = l
+	}
+	l.refs++
+	writeLocksMu.Unlock()
+	l.mu.Lock()
+	return func() {
+		l.mu.Unlock()
+		writeLocksMu.Lock()
+		l.refs--
+		if l.refs == 0 {
+			delete(writeLocks, realPath)
+		}
+		writeLocksMu.Unlock()
+	}
+}
+
 func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 	idx := indexing.GetIndex(source)
 	if idx == nil {
@@ -1140,9 +1173,39 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 	if err != nil {
 		return err
 	}
+	if err := writeContents(realPath, path, in); err != nil {
+		return err
+	}
+
+	// Refresh the file itself
+	err = RefreshIndex(source, path, false, false)
+	if err != nil {
+		return err
+	}
+
+	// Refresh parent directory to update its size
+	parentPath := filepath.Dir(path)
+	if parentPath != "." && parentPath != "/" && parentPath != path {
+		if err := RefreshIndex(source, parentPath, true, false); err != nil {
+			logger.Debugf("Could not refresh parent directory %s: %v", parentPath, err)
+		}
+	}
+
+	idx.InvalidateRealPathCache(path, boundIndexPath)
+	if parent := utils.GetParentDirectoryPath(path); parent != "" && parent != "/" {
+		idx.InvalidateRealPathCache(parent, boundIndexPath)
+	}
+
+	return nil
+}
+
+// writeContents writes in to realPath while holding the per-path write lock.
+// If the write fails and the file did not exist before, the partial file is removed.
+func writeContents(realPath, path string, in io.Reader) error {
+	unlock := lockWritePath(realPath)
+	defer unlock()
 	applyDefaultFilePerm := false
-	var stat os.FileInfo
-	stat, err = os.Stat(realPath)
+	stat, err := os.Stat(realPath)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("stat file: %w", err)
@@ -1182,26 +1245,6 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 			logger.Debugf("Could not set file permissions for %s (this may be expected in restricted environments): %v", realPath, err)
 		}
 	}
-
-	// Refresh the file itself
-	err = RefreshIndex(source, path, false, false)
-	if err != nil {
-		return err
-	}
-
-	// Refresh parent directory to update its size
-	parentPath := filepath.Dir(path)
-	if parentPath != "." && parentPath != "/" && parentPath != path {
-		if err := RefreshIndex(source, parentPath, true, false); err != nil {
-			logger.Debugf("Could not refresh parent directory %s: %v", parentPath, err)
-		}
-	}
-
-	idx.InvalidateRealPathCache(path, boundIndexPath)
-	if parent := utils.GetParentDirectoryPath(path); parent != "" && parent != "/" {
-		idx.InvalidateRealPathCache(parent, boundIndexPath)
-	}
-
 	return nil
 }
 

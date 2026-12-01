@@ -238,6 +238,11 @@ func TestWriteFileFailureCleanup(t *testing.T) {
 	if idx == nil {
 		t.Fatal("Failed to get test index")
 	}
+	t.Cleanup(func() {
+		indexing.StopAllScanners()
+		time.Sleep(50 * time.Millisecond)
+		indexing.ClearTestIndices()
+	})
 	stopPoll := startScannerStatusPoll(t, idx, 1)
 	defer stopPoll()
 	waitForScannerReady(t, idx)
@@ -257,10 +262,35 @@ func TestWriteFileFailureCleanup(t *testing.T) {
 	if _, statErr := os.Stat(existing); statErr != nil {
 		t.Fatalf("existing file was removed after failed overwrite: %v", statErr)
 	}
+}
 
-	indexing.StopAllScanners()
-	time.Sleep(50 * time.Millisecond)
-	indexing.ClearTestIndices()
+func TestLockWritePathSerializesSamePath(t *testing.T) {
+	unlock := lockWritePath("/same/path")
+	acquired := make(chan struct{})
+	go func() {
+		release := lockWritePath("/same/path")
+		close(acquired)
+		release()
+	}()
+	select {
+	case <-acquired:
+		t.Fatal("second writer acquired the lock while the first held it")
+	case <-time.After(50 * time.Millisecond):
+	}
+	otherUnlock := lockWritePath("/other/path") // different paths do not block
+	otherUnlock()
+	unlock()
+	select {
+	case <-acquired:
+	case <-time.After(time.Second):
+		t.Fatal("second writer never acquired the lock")
+	}
+	writeLocksMu.Lock()
+	n := len(writeLocks)
+	writeLocksMu.Unlock()
+	if n != 0 {
+		t.Fatalf("write locks not released: %d left", n)
+	}
 }
 
 func TestSortItems(t *testing.T) {
