@@ -336,8 +336,10 @@ func AttachViewTokensForDirectory(d *Context, source string, file *iteminfo.Exte
 	}
 }
 
-// streamUseRangeOnly reports whether the stream endpoint must serve capped partial
-// content only (never a full-file 200 response). The stream endpoint is media-only.
+// streamUseRangeOnly reports whether the stream endpoint serves requests through
+// serveStreamByteRange: capped partial content (206) for requests with a Range
+// header, and the whole file (200) for requests without one. The stream endpoint
+// is media-only.
 func streamUseRangeOnly(_ *Context, _ string) bool {
 	return true
 }
@@ -416,12 +418,40 @@ func capStreamByteRange(start, end int64) (int64, int64) {
 func setStreamResponseHeaders(w http.ResponseWriter, r *http.Request, displayFileName string, size int64) {
 	SetContentDisposition(w, r, displayFileName, true)
 	w.Header().Set("Accept-Ranges", "bytes")
-	w.Header().Set("Cache-Control", "private")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if contentType := mime.TypeByExtension(strings.ToLower(filepathExt(displayFileName))); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
 	}
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+}
+
+// etagMatchesIfNoneMatch reports whether an If-None-Match header matches etag
+func etagMatchesIfNoneMatch(ifNoneMatch, etag string) bool {
+	if ifNoneMatch == "" || etag == "" {
+		return false
+	}
+	if strings.TrimSpace(ifNoneMatch) == "*" {
+		return true
+	}
+	etag = strings.TrimPrefix(etag, "W/")
+	inQuote := false
+	start := 0
+	for i := 0; i <= len(ifNoneMatch); i++ {
+		if i < len(ifNoneMatch) {
+			if ifNoneMatch[i] == '"' {
+				inQuote = !inQuote
+			}
+			if ifNoneMatch[i] != ',' || inQuote {
+				continue
+			}
+		}
+		candidate := strings.TrimSpace(ifNoneMatch[start:i])
+		start = i + 1
+		if strings.TrimPrefix(candidate, "W/") == etag {
+			return true
+		}
+	}
+	return false
 }
 
 func serveStreamByteRange(w http.ResponseWriter, r *http.Request, reader io.ReadSeeker, displayFileName string, size int64) (int, error) {
@@ -432,9 +462,22 @@ func serveStreamByteRange(w http.ResponseWriter, r *http.Request, reader io.Read
 
 	rangeHeader := r.Header.Get("Range")
 	if rangeHeader == "" {
+		// Clients/Browsers like Ladybird issue a plain GET for media without a Range
+		// header, for those answer with the whole file as a normal 200 + Content-Length.
+		// The ones that send Ranges keep getting 206 chunks.
+		if etagMatchesIfNoneMatch(strings.Join(r.Header.Values("If-None-Match"), ","), w.Header().Get("ETag")) {
+			w.WriteHeader(http.StatusNotModified)
+			return http.StatusNotModified, nil
+		}
+		if _, err := reader.Seek(0, io.SeekStart); err != nil {
+			return http.StatusInternalServerError, err
+		}
 		setStreamResponseHeaders(w, r, displayFileName, size)
-		w.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", size))
-		return http.StatusRequestedRangeNotSatisfiable, fmt.Errorf("stream requires byte range requests")
+		w.WriteHeader(http.StatusOK)
+		if _, err := io.CopyN(w, reader, size); err != nil && !errors.Is(err, io.EOF) {
+			logger.Debugf("stream copy of %s ended early: %v", displayFileName, err)
+		}
+		return http.StatusOK, nil
 	}
 
 	start, end, err := parseStreamByteRange(rangeHeader, size)
@@ -579,7 +622,7 @@ func streamFilesHandler(w http.ResponseWriter, r *http.Request, d *Context, sour
 
 // streamHandler serves inline audio/video content with a valid viewToken.
 // @Summary Stream content of a single media file for inline viewing
-// @Description Returns raw file bytes for inline UI viewing in capped byte ranges. Requires a viewToken minted by GET /resources. Media files must use Range requests; full-file GET responses are rejected. Never counts toward download limits or activity.
+// @Description Returns raw file bytes for inline UI viewing. Requests with a Range header get capped byte ranges (206); requests without a Range header get the whole file (200). Requires a viewToken minted by GET /resources. Never counts toward download limits or activity.
 // @Tags Resources
 // @Accept json
 // @Param source query string true "Source name for the file (required)"
@@ -624,7 +667,7 @@ func streamHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 
 // publicStreamHandler serves inline audio/video content from a public share with a valid viewToken.
 // @Summary Stream a single media file from a public share for inline viewing
-// @Description Returns raw file bytes for inline UI viewing in capped byte ranges on a share link. Requires viewToken from GET /public/api/resources. Media files must use Range requests. Does not count toward download limits.
+// @Description Returns raw file bytes for inline UI viewing on a share link. Requests with a Range header get capped byte ranges (206); requests without a Range header get the whole file (200). Requires viewToken from GET /public/api/resources. Does not count toward download limits.
 // @Tags Resources
 // @Accept json
 // @Produce octet-stream

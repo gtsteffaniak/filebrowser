@@ -1655,7 +1655,7 @@
         },
         "/api/media/stream": {
             "get": {
-                "description": "Returns raw file bytes for inline UI viewing in capped byte ranges. Requires a viewToken minted by GET /resources. Media files must use Range requests; full-file GET responses are rejected. Never counts toward download limits or activity.",
+                "description": "Returns raw file bytes for inline UI viewing. Requests with a Range header get capped byte ranges (206); requests without a Range header get the whole file (200). Requires a viewToken minted by GET /resources. Never counts toward download limits or activity.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4385,7 +4385,7 @@
         },
         "/public/api/media/stream": {
             "get": {
-                "description": "Returns raw file bytes for inline UI viewing in capped byte ranges on a share link. Requires viewToken from GET /public/api/resources. Media files must use Range requests. Does not count toward download limits.",
+                "description": "Returns raw file bytes for inline UI viewing on a share link. Requests with a Range header get capped byte ranges (206); requests without a Range header get the whole file (200). Requires viewToken from GET /public/api/resources. Does not count toward download limits.",
                 "consumes": [
                     "application/json"
                 ],
