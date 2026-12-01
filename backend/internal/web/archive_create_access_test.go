@@ -141,3 +141,26 @@ func TestArchiveCreate_RejectsDeleteAfterWithDestinationThroughSymlink(t *testin
 		t.Fatalf("source content=%q err=%v", got, err)
 	}
 }
+
+func TestArchiveCreate_RejectedDeleteAfterCreatesNoFolder(t *testing.T) {
+	_, sourceRoot, sourceName, username := setupExtractAccessPolicyTest(t)
+	if err := os.MkdirAll(filepath.Join(sourceRoot, "P"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"fromSource":"` + sourceName + `","paths":["/P"],"destination":"/P/new/out.zip","deleteAfter":true}`
+	req := httptest.NewRequest(http.MethodPost, "/api/resources/archive", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := archiveCreateHandler(rec, req, &Context{User: &user})
+	if status != http.StatusBadRequest || handlerErr == nil {
+		t.Fatalf("status=%d err=%v", status, handlerErr)
+	}
+	if _, err := os.Stat(filepath.Join(sourceRoot, "P", "new")); !os.IsNotExist(err) {
+		t.Fatalf("expected no destination folder for a rejected request, stat err=%v", err)
+	}
+}

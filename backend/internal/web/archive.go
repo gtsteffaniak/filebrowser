@@ -291,9 +291,6 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	if !state.AccessPermittedAtRealPath(idxTo, d.User.Username, destFileReal, false) {
 		return http.StatusForbidden, fmt.Errorf("access denied to destination %s", req.Destination)
 	}
-	if err = os.MkdirAll(filepath.Dir(destFileReal), fileutils.EffectiveDirPerm()); err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("cannot create destination parent directory: %v", err)
-	}
 
 	format := strings.ToLower(strings.TrimSpace(req.Format))
 	if format == "" {
@@ -331,8 +328,8 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	// compare real paths so symlinks and sources with overlapping roots are caught too
 	if req.DeleteAfter {
 		for _, full := range itemPaths {
-			itemReal, err := idx.GetRealPathForRemoval(userScope, full)
-			if err != nil {
+			itemReal, removalErr := idx.GetRealPathForRemoval(userScope, full)
+			if removalErr != nil {
 				continue
 			}
 			if destFileReal == itemReal || strings.HasPrefix(destFileReal, strings.TrimSuffix(itemReal, string(filepath.Separator))+string(filepath.Separator)) {
@@ -355,6 +352,11 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	}
 
 	var createErr error
+	// create the destination folder only once the request has passed every check
+	if err = os.MkdirAll(filepath.Dir(destFileReal), fileutils.EffectiveDirPerm()); err != nil {
+		return http.StatusInternalServerError, fmt.Errorf("cannot create destination parent directory: %v", err)
+	}
+
 	file, err := os.OpenFile(destFileReal, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileutils.EffectiveFilePerm())
 	if err != nil {
 		return http.StatusInternalServerError, err
