@@ -111,6 +111,27 @@ func sanitizePutFinalizeError(err error) (int, error) {
 	return sanitizePutWriteError(err)
 }
 
+// overwriteInPlaceWithRollback overwrites realPath in place.
+// The original is backed up first and restored if the copy fails. If the restore also fails the backup is kept.
+func overwriteInPlaceWithRollback(tempPath, realPath string) error {
+	defer os.Remove(tempPath)
+	backupPath := tempPath + ".bak"
+	if err := fileutils.CopyFile(realPath, backupPath); err != nil {
+		_ = os.Remove(backupPath)
+		return fmt.Errorf("could not back up %s before overwrite: %w", realPath, err)
+	}
+	if err := fileutils.CopyFile(tempPath, realPath); err != nil {
+		if restoreErr := fileutils.CopyFile(backupPath, realPath); restoreErr != nil {
+			logger.Errorf("overwrite of %s failed (%v) and rollback failed (%v); original kept at %s", realPath, err, restoreErr, backupPath)
+			return err
+		}
+		_ = os.Remove(backupPath)
+		return err
+	}
+	_ = os.Remove(backupPath)
+	return nil
+}
+
 // finalizeQuotaPut validates staged bytes, moves the temp file into place, refreshes the index, and commits quota.
 // The bool is true when the quota reservation should still be released by the caller.
 func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceName string, written, totalSize int64, hasTotalSize bool, contentLength int64) (bool, error) {
@@ -118,17 +139,25 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		_ = os.Remove(tempPath)
 		return true, err
 	}
+	unlock := lockDest(realPath)
+	defer unlock()
+	overwriteInPlace := false
 	if info, err := os.Stat(realPath); err == nil {
 		// Do not transfer setuid/setgid bits to new contents without preserving ownership.
 		if err = os.Chmod(tempPath, info.Mode().Perm()); err != nil {
 			_ = os.Remove(tempPath)
 			return true, err
 		}
+		overwriteInPlace = info.Mode().IsRegular()
 	} else if !os.IsNotExist(err) {
 		_ = os.Remove(tempPath)
 		return true, err
 	}
-	if err := fileutils.MoveFile(tempPath, realPath); err != nil {
+	if overwriteInPlace {
+		if err := overwriteInPlaceWithRollback(tempPath, realPath); err != nil {
+			return true, err
+		}
+	} else if err := fileutils.MoveFile(tempPath, realPath); err != nil {
 		_ = os.Remove(tempPath)
 		return true, err
 	}
