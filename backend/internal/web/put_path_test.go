@@ -235,6 +235,42 @@ func TestResourcePutHandler_SuccessResponseOmitsRealPath(t *testing.T) {
 	}
 }
 
+func TestResourcePutHandler_OverwritesInPlace(t *testing.T) {
+	root := setupPutHTTPTest(t)
+	path := filepath.Join(root, "projects", "edit.txt")
+	if err := os.WriteFile(path, []byte("before"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/api/resources?source=Downloads&path=/projects/edit.txt", strings.NewReader("after"))
+	status, err := resourcePutHandler(httptest.NewRecorder(), req, &requestContext{User: &admin})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("put failed: status=%d err=%v", status, err)
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) {
+		t.Fatal("put replaced the file instead of overwriting it")
+	}
+	content, err := os.ReadFile(path)
+	if err != nil || string(content) != "after" {
+		t.Fatalf("content=%q err=%v", content, err)
+	}
+	leftovers, err := filepath.Glob(filepath.Join(root, "projects", "*.uploading.tmp"))
+	if err != nil || len(leftovers) != 0 {
+		t.Fatalf("temp files left behind: %v err=%v", leftovers, err)
+	}
+}
+
 func setupPutHTTPTest(t *testing.T) string {
 	t.Helper()
 	lockWebGlobals(t)

@@ -1026,6 +1026,8 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 			// close file before moving
 			outFile.Close()
 			// Move the completed file from the temp location to the final destination
+			unlockDest := lockDest(realPath)
+			defer unlockDest()
 			err = files.MoveResource(false, source, source, tempFilePath, realPath)
 			if err != nil {
 				logger.Debugf("could not move file from %v to %v: %v", tempFilePath, realPath, err)
@@ -1159,7 +1161,8 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		logger.Debugf("%v", err)
 		return http.StatusBadRequest, err
 	}
-
+	unlockDest := lockDest(realPath)
+	defer unlockDest()
 	err = files.MoveResource(false, source, source, tempFilePath, realPath)
 	if err != nil {
 		_ = os.Remove(tempFilePath)

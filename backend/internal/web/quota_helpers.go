@@ -111,6 +111,12 @@ func sanitizePutFinalizeError(err error) (int, error) {
 	return sanitizePutWriteError(err)
 }
 
+// overwriteFileInPlace overwrites realPath with the staged file.
+func overwriteFileInPlace(tempPath, realPath string) error {
+	defer os.Remove(tempPath)
+	return fileutils.CopyFile(tempPath, realPath)
+}
+
 // finalizeQuotaPut validates staged bytes, moves the temp file into place, refreshes the index, and commits quota.
 // The bool is true when the quota reservation should still be released by the caller.
 func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceName string, written, totalSize int64, hasTotalSize bool, contentLength int64) (bool, error) {
@@ -118,17 +124,25 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		_ = os.Remove(tempPath)
 		return true, err
 	}
+	unlock := lockDest(realPath)
+	defer unlock()
+	overwriteInPlace := false
 	if info, err := os.Stat(realPath); err == nil {
 		// Do not transfer setuid/setgid bits to new contents without preserving ownership.
 		if err = os.Chmod(tempPath, info.Mode().Perm()); err != nil {
 			_ = os.Remove(tempPath)
 			return true, err
 		}
+		overwriteInPlace = info.Mode().IsRegular()
 	} else if !os.IsNotExist(err) {
 		_ = os.Remove(tempPath)
 		return true, err
 	}
-	if err := fileutils.MoveFile(tempPath, realPath); err != nil {
+	if overwriteInPlace {
+		if err := overwriteFileInPlace(tempPath, realPath); err != nil {
+			return true, err
+		}
+	} else if err := fileutils.MoveFile(tempPath, realPath); err != nil {
 		_ = os.Remove(tempPath)
 		return true, err
 	}
