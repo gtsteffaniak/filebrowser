@@ -87,7 +87,7 @@ export type RequestError = Error & {
 export function mtimeHeader(file?: File, enabled = state.user?.fileLoading?.preserveModTime): Record<string, number> {
   if (!enabled) return {};
   const ms = Number(file?.lastModified);
-  return Number.isFinite(ms) && ms > 0 ? { "X-OC-Mtime": Math.floor(ms / 1000) } : {};
+  return Number.isFinite(ms) && ms > 0 ? { "X-File-Mtime": Math.floor(ms / 1000) } : {};
 }
 
 export function newUploadSessionId(): string {

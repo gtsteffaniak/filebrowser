@@ -575,7 +575,7 @@ describe("formatRemainingTime", () => {
 describe("mtimeHeader", () => {
   it("sends the last-modified time in Unix seconds when enabled", () => {
     const file = new File(["a"], "old.txt", { lastModified: 1331683200999 });
-    expect(mtimeHeader(file, true)).toEqual({ "X-OC-Mtime": 1331683200 });
+    expect(mtimeHeader(file, true)).toEqual({ "X-File-Mtime": 1331683200 });
   });
 
   it("sends nothing when the setting is off", () => {

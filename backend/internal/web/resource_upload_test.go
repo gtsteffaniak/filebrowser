@@ -696,20 +696,20 @@ func TestParseUploadMtime(t *testing.T) {
 		t.Fatal("empty header: expected ok=false")
 	}
 
-	req.Header.Set("X-OC-Mtime", "1331683200")
+	req.Header.Set("X-File-Mtime", "1331683200")
 	mtime, ok := parseUploadMtime(req)
 	if !ok || mtime.Unix() != 1331683200 {
 		t.Fatalf("valid header: mtime=%v ok=%v", mtime, ok)
 	}
 
-	req.Header.Set("X-OC-Mtime", "1331683200.75")
+	req.Header.Set("X-File-Mtime", "1331683200.75")
 	mtime, ok = parseUploadMtime(req)
 	if !ok || mtime.Unix() != 1331683200 {
 		t.Fatalf("fractional header: mtime=%v ok=%v", mtime, ok)
 	}
 
 	for _, raw := range []string{"nope", "0", "-5", "NaN", "Inf", "999999999999999"} {
-		req.Header.Set("X-OC-Mtime", raw)
+		req.Header.Set("X-File-Mtime", raw)
 		if _, ok = parseUploadMtime(req); ok {
 			t.Fatalf("header %q: expected ok=false", raw)
 		}
@@ -721,7 +721,7 @@ func TestResourcePostHandler_NonChunkedKeepsClientMtime(t *testing.T) {
 	body := []byte("old-document")
 	status, err := postUpload(t, user, "/old.txt", bytes.NewReader(body), int64(len(body)), map[string]string{
 		"X-File-Total-Size": strconv.Itoa(len(body)),
-		"X-OC-Mtime":        "1331683200",
+		"X-File-Mtime":      "1331683200",
 	})
 	if status != http.StatusOK || err != nil {
 		t.Fatalf("status=%d err=%v", status, err)
@@ -744,7 +744,7 @@ func TestResourcePostHandler_ChunkedKeepsClientMtime(t *testing.T) {
 	status, err := postUpload(t, user, "/old.bin", bytes.NewReader(part1), int64(len(part1)), map[string]string{
 		"X-File-Chunk-Offset": "0",
 		"X-File-Total-Size":   total,
-		"X-OC-Mtime":          "1331683200",
+		"X-File-Mtime":        "1331683200",
 	})
 	if status != http.StatusOK || err != nil {
 		t.Fatalf("chunk1 status=%d err=%v", status, err)
@@ -752,7 +752,7 @@ func TestResourcePostHandler_ChunkedKeepsClientMtime(t *testing.T) {
 	status, err = postUpload(t, user, "/old.bin", bytes.NewReader(part2), int64(len(part2)), map[string]string{
 		"X-File-Chunk-Offset": strconv.Itoa(len(part1)),
 		"X-File-Total-Size":   total,
-		"X-OC-Mtime":          "1331683200",
+		"X-File-Mtime":        "1331683200",
 	})
 	if status != http.StatusOK || err != nil {
 		t.Fatalf("chunk2 status=%d err=%v", status, err)
@@ -772,7 +772,7 @@ func TestResourcePostHandler_InvalidMtimeKeepsUploadTime(t *testing.T) {
 	before := time.Now().Add(-time.Minute)
 	status, err := postUpload(t, user, "/new.txt", bytes.NewReader(body), int64(len(body)), map[string]string{
 		"X-File-Total-Size": strconv.Itoa(len(body)),
-		"X-OC-Mtime":        "not-a-time",
+		"X-File-Mtime":      "not-a-time",
 	})
 	if status != http.StatusOK || err != nil {
 		t.Fatalf("status=%d err=%v", status, err)

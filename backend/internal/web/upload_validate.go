@@ -57,17 +57,17 @@ func parseUploadTotalSize(r *http.Request) (total int64, ok bool, err error) {
 // maxUploadMtimeSeconds is 9999-12-31T23:59:59Z, the last second time.Time formats safely.
 const maxUploadMtimeSeconds = 253402300799
 
-// parseUploadMtime reads the optional X-OC-Mtime header: the file's original
-// modification time in Unix seconds, the same header WebDAV clients send.
+// parseUploadMtime reads the optional X-File-Mtime header: the file's original
+// modification time in Unix seconds.
 // ok is false when the header is absent or does not hold a usable time.
 func parseUploadMtime(r *http.Request) (mtime time.Time, ok bool) {
-	raw := r.Header.Get("X-OC-Mtime")
+	raw := r.Header.Get("X-File-Mtime")
 	if raw == "" {
 		return time.Time{}, false
 	}
 	seconds, err := strconv.ParseFloat(raw, 64)
 	if err != nil || math.IsNaN(seconds) || seconds <= 0 || seconds > maxUploadMtimeSeconds {
-		logger.Debugf("ignoring invalid X-OC-Mtime header %q", raw)
+		logger.Debugf("ignoring invalid X-File-Mtime header %q", raw)
 		return time.Time{}, false
 	}
 	return time.Unix(int64(seconds), 0), true
