@@ -34,7 +34,10 @@ const SAME_ORIGIN = PREVIEW_ORIGIN ? `'self' ${PREVIEW_ORIGIN}` : "'self'";
 export const HTML_PREVIEW_CSP =
   `default-src 'none'; script-src 'none'; img-src ${SAME_ORIGIN} https: data: blob:; media-src ${SAME_ORIGIN} https: data: blob:; style-src ${SAME_ORIGIN} https: 'unsafe-inline' data:; font-src ${SAME_ORIGIN} https: data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`;
 
-const CSS_URL_PATTERN = /url\(\s*(['"]?)([^'")]+?)\1\s*\)/gi;
+// The captured URL must start and end with a non-space character so it cannot
+// trade whitespace with the surrounding \s*, which made an unterminated
+// `url(` followed by many spaces backtrack in polynomial time.
+const CSS_URL_PATTERN = /url\(\s*(['"]?)([^'")\s](?:[^'")]*[^'")\s])?)\1\s*\)/gi;
 const CSS_IMPORT_URL_PATTERN = /@import\s+url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi;
 const CSS_IMPORT_STRING_PATTERN = /@import\s+['"]([^'"]+)['"]/gi;
 
