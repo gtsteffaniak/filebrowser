@@ -416,7 +416,6 @@ func capStreamByteRange(start, end int64) (int64, int64) {
 func setStreamResponseHeaders(w http.ResponseWriter, r *http.Request, displayFileName string, size int64) {
 	SetContentDisposition(w, r, displayFileName, true)
 	w.Header().Set("Accept-Ranges", "bytes")
-	w.Header().Set("Cache-Control", "private")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if contentType := mime.TypeByExtension(strings.ToLower(filepathExt(displayFileName))); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
@@ -440,7 +439,7 @@ func serveStreamByteRange(w http.ResponseWriter, r *http.Request, reader io.Read
 		}
 		setStreamResponseHeaders(w, r, displayFileName, size)
 		w.WriteHeader(http.StatusOK)
-		if _, err := io.CopyN(w, reader, size); err != nil && !errors.Is(err, io.EOF) {
+		if _, err := io.CopyN(w, reader, size); err != nil {
 			return http.StatusOK, err
 		}
 		return http.StatusOK, nil
