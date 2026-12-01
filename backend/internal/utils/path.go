@@ -64,12 +64,124 @@ func JoinScopedIndexPath(scope, rel string) string {
 	return scope + "/" + rel
 }
 
+// windowsVolumePrefix reports a leading Windows volume like "C:" or "/C:".
+// The colon must be followed by a slash or end of string so "C:notes" is not treated as a volume.
+func windowsVolumePrefix(p string) (prefix string, rest string, ok bool) {
+	p = strings.ReplaceAll(p, `\`, "/")
+	start := 0
+	if strings.HasPrefix(p, "/") && len(p) >= 3 && isDriveLetter(p[1]) && p[2] == ':' {
+		start = 1
+	}
+	if len(p) < start+2 || !isDriveLetter(p[start]) || p[start+1] != ':' {
+		return "", p, false
+	}
+	end := start + 2
+	if end < len(p) && p[end] != '/' {
+		return "", p, false
+	}
+	return p[:end], p[end:], true
+}
+
+func isDriveLetter(b byte) bool {
+	return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')
+}
+
+func normalizeSlashPath(p string) string {
+	p = strings.ReplaceAll(p, `\`, "/")
+	if p == "" {
+		return p
+	}
+	return path.Clean(p)
+}
+
+func sourcePrefixCandidates(sourceRoot string) []string {
+	src := strings.TrimRight(normalizeSlashPath(sourceRoot), "/")
+	if src == "" || src == "." {
+		return nil
+	}
+	out := []string{src}
+	if _, _, ok := windowsVolumePrefix(src); ok {
+		if strings.HasPrefix(src, "/") {
+			out = append(out, strings.TrimPrefix(src, "/"))
+		} else {
+			out = append(out, "/"+src)
+		}
+	}
+	return out
+}
+
+func pathCandidates(p string) []string {
+	np := normalizeSlashPath(p)
+	out := []string{np}
+	if _, _, ok := windowsVolumePrefix(np); ok && strings.HasPrefix(np, "/") {
+		out = append(out, strings.TrimPrefix(np, "/"))
+	}
+	return out
+}
+
+func caseInsensitiveCompare(parts ...string) bool {
+	for _, p := range parts {
+		if _, _, ok := windowsVolumePrefix(p); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// RelativizeHostPath returns a slash-separated path relative to sourceRoot when
+// hostOrIndexPath is the source itself or a path under it. Comparison is
+// case-insensitive for Windows volume paths (C:\ vs c:/ vs /C:/) and only
+// strips at a path boundary, so source "/srv" does not match "/srv.tar.gz".
+// The second result is false when hostOrIndexPath is not under sourceRoot.
+func RelativizeHostPath(sourceRoot, hostOrIndexPath string) (string, bool) {
+	sources := sourcePrefixCandidates(sourceRoot)
+	if len(sources) == 0 {
+		return "", false
+	}
+	cands := pathCandidates(hostOrIndexPath)
+	ci := caseInsensitiveCompare(append(sources, cands...)...)
+	for _, src := range sources {
+		srcCmp := src
+		if ci {
+			srcCmp = strings.ToLower(src)
+		}
+		for _, cand := range cands {
+			candCmp := cand
+			if ci {
+				candCmp = strings.ToLower(cand)
+			}
+			if candCmp == srcCmp {
+				return "", true
+			}
+			if strings.HasPrefix(candCmp, srcCmp+"/") {
+				rel := cand[len(src):]
+				return strings.TrimPrefix(rel, "/"), true
+			}
+		}
+	}
+	return "", false
+}
+
 // JoinUnderSourceRoot maps an index path onto a source filesystem root without treating
 // indexPath as a host-absolute path (filepath.Join would discard sourceRoot when indexPath starts with "/").
+// A host path that is the source root or a file under it (including Windows drive-letter
+// paths with mismatched case or slashes) is first reduced to a path relative to the source.
 func JoinUnderSourceRoot(sourceRoot, indexPath string) string {
-	rel := CleanIndexPathSegment(indexPath)
+	rel, under := RelativizeHostPath(sourceRoot, indexPath)
+	if !under {
+		rel = CleanIndexPathSegment(strings.ReplaceAll(indexPath, `\`, "/"))
+	}
 	if rel == "" {
 		return sourceRoot
+	}
+	rel = strings.TrimLeft(rel, "/")
+	if _, rest, ok := windowsVolumePrefix(rel); ok {
+		// Still volume-absolute and not under sourceRoot: keep the join lexical so
+		// filepath.Join cannot drop sourceRoot on Windows.
+		rel = strings.TrimLeft(rest, "/")
+		if rel == "" {
+			return sourceRoot
+		}
 	}
 	return filepath.Join(sourceRoot, rel)
 }

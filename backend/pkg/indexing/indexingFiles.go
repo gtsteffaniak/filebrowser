@@ -1208,12 +1208,8 @@ func (idx *Index) GetRealPathScoped(boundIndexPath string, relativePath ...strin
 }
 
 func (idx *Index) getRealPathInternal(boundIndexPath string, enforceScope bool, relativePath ...string) (string, bool, error) {
-	parts := make([]string, 0, len(relativePath)+1)
-	parts = append(parts, idx.Path)
-	for _, p := range relativePath {
-		parts = append(parts, utils.CleanIndexPathSegment(p))
-	}
-	joinedPath := filepath.Join(parts...)
+	indexPart := strings.Join(relativePath, "/")
+	joinedPath := utils.JoinUnderSourceRoot(idx.Path, indexPart)
 	bound := boundIndexPath
 	if enforceScope && bound == "" {
 		bound = "/"
@@ -1941,7 +1937,9 @@ func (idx *Index) MakeIndexPath(path string, isDir bool) utils.IndexPath {
 	if path == "." || strings.HasPrefix(path, "./") {
 		path = strings.TrimPrefix(path, ".")
 	}
-	path = strings.TrimPrefix(path, idx.Path)
+	if rel, ok := utils.RelativizeHostPath(idx.Path, path); ok {
+		path = rel
+	}
 	path = idx.MakeIndexPathPlatform(path)
 	return utils.IndexPathFromNormalized(path, isDir)
 }
@@ -1949,7 +1947,7 @@ func (idx *Index) MakeIndexPath(path string, isDir bool) utils.IndexPath {
 // MakeAbsolutePath converts a relative index path to an absolute path by combining
 // the source path with the relative path. This ensures paths are unique across sources.
 func (idx *Index) MakeAbsolutePath(indexPath string) string {
-	return idx.Path + indexPath
+	return utils.JoinUnderSourceRoot(idx.Path, indexPath)
 }
 
 func (idx *Index) shouldInclude(baseName string) bool {

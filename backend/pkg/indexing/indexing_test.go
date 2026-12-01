@@ -2,6 +2,7 @@ package indexing
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"reflect"
 	"testing"
 
@@ -185,6 +186,48 @@ func TestMakeIndexPath(t *testing.T) {
 				t.Errorf("MakeIndexPath(%q)\ngot %q\nwant %q", tt.name, result, tt.expected)
 			}
 		})
+	}
+}
+
+func TestMakeIndexPath_WindowsDriveCaseMismatch(t *testing.T) {
+	idx := &Index{Source: settings.Source{Path: `d:\SharedDir`}, mock: true}
+	tests := []struct {
+		name     string
+		subPath  string
+		expected string
+	}{
+		{"case mismatch file dir", `D:\SharedDir\MyFile`, "/MyFile/"},
+		{"forward slashes", "D:/SharedDir/MyFile", "/MyFile/"},
+		{"sanitized drive path", "/D:/SharedDir/MyFile", "/MyFile/"},
+		{"matching case", `d:\SharedDir\MyFile`, "/MyFile/"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := idx.MakeIndexPath(tt.subPath, true).String()
+			if result != tt.expected {
+				t.Errorf("MakeIndexPath(%q) = %q, want %q", tt.subPath, result, tt.expected)
+			}
+		})
+	}
+}
+
+func TestMakeAbsolutePath_windowsDoesNotDuplicateSource(t *testing.T) {
+	idx := &Index{Source: settings.Source{Path: `d:\SharedDir`}, mock: true}
+	want := filepath.Join(idx.Path, "MyFile")
+	inputs := []string{"/MyFile", `D:\SharedDir\MyFile`, "D:/SharedDir/MyFile", "/D:/SharedDir/MyFile"}
+	for _, in := range inputs {
+		got := idx.MakeAbsolutePath(in)
+		if got != want {
+			t.Errorf("MakeAbsolutePath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestMakeIndexPath_SourcePrefixBoundary(t *testing.T) {
+	idx := &Index{Source: settings.Source{Path: "/srv"}, mock: true}
+	result := idx.MakeIndexPath("/srv.tar.gz", true).String()
+	if result != "/srv.tar.gz/" {
+		t.Errorf("MakeIndexPath(/srv.tar.gz) = %q, want /srv.tar.gz/ (must not strip /srv prefix mid-name)", result)
 	}
 }
 
