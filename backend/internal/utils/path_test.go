@@ -211,3 +211,14 @@ func TestRelativizeHostPath_unixVolumeLookingSourceKeepsBackslash(t *testing.T) 
 		t.Fatalf("RelativizeHostPath(/C:/docs, /C:/docs/a\\b) = (%q, %v), want (a\\b, true)", got, under)
 	}
 }
+
+func TestJoinUnderSourceRoot_unixVolumeLookingSourceKeepsIndexPath(t *testing.T) {
+	if filepath.Separator == '\\' {
+		t.Skip("backslash is the path separator on this platform")
+	}
+	got := JoinUnderSourceRoot("/C:/docs", "/C:/other/a\\b")
+	want := filepath.Join("/C:/docs", "C:/other/a\\b")
+	if got != want {
+		t.Fatalf("JoinUnderSourceRoot(/C:/docs, /C:/other/a\\b) = %q, want %q", got, want)
+	}
+}

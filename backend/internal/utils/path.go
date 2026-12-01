@@ -210,11 +210,11 @@ func RelativizeHostPath(sourceRoot, hostOrIndexPath string) (string, bool) {
 // resolve to /srv/srv/x, not /srv/x.
 func JoinUnderSourceRoot(sourceRoot, indexPath string) string {
 	_, _, indexIsVolume := windowsVolumePrefix(indexPath)
-	_, _, sourceIsVolume := windowsVolumePrefix(sourceRoot)
-	// Only relativize Windows volume host paths when the source is also a
-	// Windows volume (or we are on Windows). A Unix source plus an index
-	// path like /C:/dir must stay a virtual path under the source.
-	if indexIsVolume && (sourceIsVolume || runtime.GOOS == "windows") {
+	// Only relativize Windows volume host paths when the source is a native
+	// Windows volume (C: or C:\\, or we are on Windows). A Unix source that
+	// merely resembles /C:/docs is a POSIX path: index paths like
+	// /C:/other/a\\b stay virtual paths under that source.
+	if indexIsVolume && (convertBackslash(sourceRoot) || runtime.GOOS == "windows") {
 		rel, under := RelativizeHostPath(sourceRoot, indexPath)
 		if under {
 			if rel == "" {
