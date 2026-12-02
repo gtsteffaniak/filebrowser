@@ -37,7 +37,7 @@ func HardlinkFile(source, dest string) error {
 			// Remove the partial tree so a failed request leaves nothing behind.
 			// RemoveAll does not follow symlinks, and everything under dest was
 			// created by this call.
-			if rmErr := os.RemoveAll(dest); rmErr != nil {
+			if rmErr := removePartialTree(dest); rmErr != nil {
 				logger.Warningf("Could not remove partial hardlink tree %s: %v", dest, rmErr)
 			}
 		}
@@ -83,6 +83,22 @@ func hardlinkDirectory(source, dest string) error {
 		logger.Debugf("Could not set directory permissions for %s: %v", dest, err)
 	}
 	return os.Chtimes(dest, srcInfo.ModTime(), srcInfo.ModTime())
+}
+
+// removePartialTree deletes a tree created by a failed hardlinkDirectory call.
+// Subdirectories that finished linking carry their source's mode, which may be
+// read-only, so owner access is restored on every directory first. WalkDir
+// reports entries by Lstat, so symlinks are never followed or chmodded.
+func removePartialTree(root string) error {
+	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			if info, infoErr := d.Info(); infoErr == nil {
+				_ = os.Chmod(path, info.Mode().Perm()|0o700)
+			}
+		}
+		return nil
+	})
+	return os.RemoveAll(root)
 }
 
 // ensureRealDirectory makes dest an ordinary directory. An existing symlink at

@@ -215,3 +215,36 @@ func TestHardlinkFileDirectoryRemovesPartialTreeOnFailure(t *testing.T) {
 		t.Fatalf("partial destination tree left behind: %v", err)
 	}
 }
+
+func TestHardlinkFileDirectoryRemovesPartialTreeWithReadOnlySubdir(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	readOnly := filepath.Join(src, "a-readonly")
+	writeTestFile(t, filepath.Join(readOnly, "inner.txt"), "inner")
+	if err := os.Chmod(readOnly, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	locked := filepath.Join(src, "z-locked")
+	if err := os.Mkdir(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(dir, "dst")
+	t.Cleanup(func() {
+		_ = os.Chmod(readOnly, 0o755)
+		_ = os.Chmod(locked, 0o755)
+		_ = os.Chmod(filepath.Join(dst, "a-readonly"), 0o755)
+	})
+
+	if err := HardlinkFile(src, dst); err == nil {
+		t.Fatal("expected an error for an unreadable subdirectory")
+	}
+	if _, err := os.Lstat(dst); !os.IsNotExist(err) {
+		t.Fatalf("partial destination tree left behind: %v", err)
+	}
+}
