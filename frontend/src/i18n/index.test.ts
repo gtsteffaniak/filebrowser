@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectLocale } from "./index";
+import { detectLocale } from "./index.ts";
 
 function setBrowserLocales(language: string, languages: string[]) {
   vi.stubGlobal("navigator", { language, languages });
