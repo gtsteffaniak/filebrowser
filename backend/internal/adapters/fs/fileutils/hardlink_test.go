@@ -190,3 +190,28 @@ func TestHardlinkFileReadOnlySourceDirectory(t *testing.T) {
 		t.Fatalf("destination mode = %v, want 0555", info.Mode().Perm())
 	}
 }
+
+func TestHardlinkFileDirectoryRemovesPartialTreeOnFailure(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read an unreadable directory")
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	writeTestFile(t, filepath.Join(src, "a.txt"), "a")
+	locked := filepath.Join(src, "z-locked")
+	if err := os.Mkdir(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+	dst := filepath.Join(dir, "dst")
+	if err := HardlinkFile(src, dst); err == nil {
+		t.Fatal("expected an error for an unreadable subdirectory")
+	}
+	if _, err := os.Lstat(dst); !os.IsNotExist(err) {
+		t.Fatalf("partial destination tree left behind: %v", err)
+	}
+}

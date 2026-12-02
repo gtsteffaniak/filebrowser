@@ -18,6 +18,10 @@ var ErrHardlinkCrossDevice = errors.New("hard links require the source and desti
 // Directories cannot be hard linked, so a directory is recreated at dest and
 // every file inside it is hard linked (like `cp -al`). Symlinks are recreated
 // as symlinks with the same target. An existing file at dest is replaced.
+//
+// If linking a directory fails part way and dest did not exist beforehand, the
+// partial tree is removed. When merging into an existing directory the entries
+// already linked are kept, since they cannot be told apart from what was there.
 func HardlinkFile(source, dest string) error {
 	info, err := os.Lstat(source)
 	if err != nil {
@@ -27,7 +31,17 @@ func HardlinkFile(source, dest string) error {
 		return copySymlink(source, dest)
 	}
 	if info.IsDir() {
-		return hardlinkDirectory(source, dest)
+		_, statErr := os.Lstat(dest)
+		created := os.IsNotExist(statErr)
+		if err = hardlinkDirectory(source, dest); err != nil && created {
+			// Remove the partial tree so a failed request leaves nothing behind.
+			// RemoveAll does not follow symlinks, and everything under dest was
+			// created by this call.
+			if rmErr := os.RemoveAll(dest); rmErr != nil {
+				logger.Warningf("Could not remove partial hardlink tree %s: %v", dest, rmErr)
+			}
+		}
+		return err
 	}
 	if err = os.MkdirAll(filepath.Dir(dest), EffectiveDirPerm()); err != nil {
 		return err

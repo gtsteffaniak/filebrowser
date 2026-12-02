@@ -1576,10 +1576,11 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			continue
 		}
 
-		// Resolve the destination: copy/hardlink must reject escaping symlink leaves;
-		// move/rename must replace an existing symlink entry without following it.
+		// Resolve the destination: copy must reject escaping symlink leaves;
+		// move/rename/hardlink must replace an existing symlink entry without
+		// following it (hardlink replaces the entry atomically by rename).
 		var realDest string
-		if req.Action == "copy" || req.Action == "hardlink" {
+		if req.Action == "copy" {
 			realDest, err = dstIdx.GetRealPathForMutation(boundDst, fullDstIndexPath)
 		} else {
 			realDest, err = dstIdx.GetRealPathForRemoval(boundDst, fullDstIndexPath)

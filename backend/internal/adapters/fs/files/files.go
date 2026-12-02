@@ -1030,6 +1030,15 @@ func duplicateResource(opName string, op func(src, dst string) error, isSrcDir b
 	err := op(realsrc, realdst)
 	if err != nil {
 		logger.Errorf("[%s] %s -> %s failed: %v", opName, realsrc, realdst, err)
+		// A directory op that failed part way may have left entries in an
+		// existing destination; re-index it so the index matches the disk.
+		if isSrcDir {
+			if _, statErr := os.Lstat(realdst); statErr == nil {
+				if dstIdx := indexing.GetIndex(destIndex); dstIdx != nil && !dstIdx.Config.ResolvedRules.IndexingDisabled {
+					go RefreshIndex(destIndex, realdst, true, true) //nolint:errcheck
+				}
+			}
+		}
 		return err
 	}
 
