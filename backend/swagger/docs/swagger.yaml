@@ -2346,7 +2346,7 @@ definitions:
   web.MoveCopyRequest:
     properties:
       action:
-        description: '"copy", "move", or "rename"'
+        description: '"copy", "move", "rename", or "hardlink"'
         type: string
       items:
         items:
@@ -4061,8 +4061,8 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Performs move, copy, or rename operations on multiple resources.
-        All operations are performed atomically.
+      description: Performs move, copy, rename, or hardlink operations on multiple
+        resources. All operations are performed atomically.
       parameters:
       - description: Move/copy request with items and action
         in: body
@@ -4103,7 +4103,7 @@ paths:
           description: All operations failed
           schema:
             $ref: '#/definitions/web.MoveCopyResponse'
-      summary: Move, copy, or rename resources
+      summary: Move, copy, rename, or hardlink resources
       tags:
       - Resources
     post:
