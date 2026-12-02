@@ -1,0 +1,91 @@
+//go:build !windows
+
+package web
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
+)
+
+func hardlinkPatchRequest(sourceName, from, to string) *http.Request {
+	body := `{"action":"hardlink","items":[{"fromSource":"` + sourceName +
+		`","fromPath":"` + from + `","toSource":"` + sourceName + `","toPath":"` + to + `"}]}`
+	return httptest.NewRequest(http.MethodPatch, "/api/resources", strings.NewReader(body))
+}
+
+func TestResourcePatchHandler_Hardlink_CreatesLink(t *testing.T) {
+	_, sourceRoot, sourceName, username := setupExtractAccessPolicyTest(t)
+	// The harness has no index database; skip the post-link index refresh.
+	idx := indexing.GetIndex(sourceName)
+	if idx == nil {
+		t.Fatal("expected test index")
+	}
+	idx.Config.ResolvedRules.IndexingDisabled = true
+	src := filepath.Join(sourceRoot, "src.txt")
+	if err := os.WriteFile(src, []byte("src"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	status, handlerErr := ResourcePatchHandler(rec, hardlinkPatchRequest(sourceName, "/src.txt", "/dest/src.txt"), &Context{User: &user})
+	if handlerErr != nil {
+		t.Fatalf("err=%v", handlerErr)
+	}
+	if status != http.StatusOK {
+		t.Fatalf("status=%d body=%s", status, rec.Body.String())
+	}
+	var resp MoveCopyResponse
+	if err = json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Succeeded) != 1 || len(resp.Failed) != 0 {
+		t.Fatalf("succeeded=%+v failed=%+v", resp.Succeeded, resp.Failed)
+	}
+
+	srcInfo, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dstInfo, err := os.Stat(filepath.Join(sourceRoot, "dest", "src.txt"))
+	if err != nil {
+		t.Fatalf("hard link not created: %v", err)
+	}
+	if !os.SameFile(srcInfo, dstInfo) {
+		t.Fatal("destination is not a hard link to the source")
+	}
+}
+
+func TestResourcePatchHandler_Hardlink_RefusedInShares(t *testing.T) {
+	_, sourceRoot, sourceName, username := setupExtractAccessPolicyTest(t)
+	if err := os.WriteFile(filepath.Join(sourceRoot, "src.txt"), []byte("src"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sh share.Share
+	sh.Hash = "share-hash"
+
+	rec := httptest.NewRecorder()
+	status, handlerErr := ResourcePatchHandler(rec, hardlinkPatchRequest(sourceName, "/src.txt", "/dest/src.txt"), &Context{User: &user, Share: sh})
+	if status != http.StatusForbidden || handlerErr == nil {
+		t.Fatalf("status=%d err=%v, want 403 with error", status, handlerErr)
+	}
+	if _, err := os.Stat(filepath.Join(sourceRoot, "dest", "src.txt")); err == nil {
+		t.Fatal("hard link must not be created through a share")
+	}
+}

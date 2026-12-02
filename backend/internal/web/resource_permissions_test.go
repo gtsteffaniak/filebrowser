@@ -100,6 +100,23 @@ func TestResourcePatchPermCheck(t *testing.T) {
 			fromPerms: full, toPerms: downloadOnly,
 			wantMsg: "user is not allowed to modify destination source",
 		},
+		{
+			name: "hardlink requires source modify and destination create",
+			action: "hardlink", fromSource: "a", toSource: "b",
+			fromPerms: modifyOnly, toPerms: createOnly,
+		},
+		{
+			name: "hardlink denied with only source download",
+			action: "hardlink", fromSource: "a", toSource: "b",
+			fromPerms: downloadOnly, toPerms: full,
+			wantMsg: "user is not allowed to hardlink",
+		},
+		{
+			name: "hardlink denied without destination create",
+			action: "hardlink", fromSource: "a", toSource: "a",
+			fromPerms: modifyOnly, toPerms: modifyOnly,
+			wantMsg: "user is not allowed to hardlink",
+		},
 	}
 
 	for _, tt := range tests {

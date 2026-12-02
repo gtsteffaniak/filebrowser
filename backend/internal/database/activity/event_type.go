@@ -9,6 +9,7 @@ const (
 	EventDownload        EventType = "download"
 	EventMove            EventType = "move"
 	EventCopy            EventType = "copy"
+	EventHardlink        EventType = "hardlink"
 	EventRename          EventType = "rename"
 	EventUpload          EventType = "upload"
 	EventFileModify      EventType = "fileModify"
@@ -43,6 +44,7 @@ var AllEventTypes = []EventType{
 	EventDownload,
 	EventMove,
 	EventCopy,
+	EventHardlink,
 	EventRename,
 	EventUpload,
 	EventFileModify,
@@ -77,6 +79,7 @@ var FileEventTypes = []EventType{
 	EventDownload,
 	EventMove,
 	EventCopy,
+	EventHardlink,
 	EventRename,
 	EventUpload,
 	EventFileModify,
@@ -157,7 +160,7 @@ func intersectEventTypes(requested, allowed []EventType) []EventType {
 // Valid reports whether e is a known event type constant.
 func (e EventType) Valid() bool {
 	switch e {
-	case EventDownload, EventMove, EventCopy, EventRename,
+	case EventDownload, EventMove, EventCopy, EventHardlink, EventRename,
 		EventUpload, EventFileModify, EventDelete, EventBulkDelete,
 		EventArchive, EventUnarchive,
 		EventShareCreate, EventShareUpdate, EventShareDelete,
@@ -183,6 +186,8 @@ func EventTypeFromAction(action string) (EventType, bool) {
 	switch action {
 	case "copy":
 		return EventCopy, true
+	case "hardlink":
+		return EventHardlink, true
 	case "move":
 		return EventMove, true
 	case "rename":

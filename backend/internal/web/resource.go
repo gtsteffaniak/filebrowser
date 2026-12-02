@@ -58,12 +58,18 @@ func resourcePostPermCheck(exists bool, override bool, perms users.SourceFilePer
 	return 0, nil
 }
 
-// resourcePatchPermCheck validates move/copy/rename permissions. Returns a failure message when denied.
+// resourcePatchPermCheck validates move/copy/rename/hardlink permissions. Returns a failure message when denied.
 func resourcePatchPermCheck(action, fromSource, toSource string, fromPerms, toPerms users.SourceFilePermissions) string {
 	switch action {
 	case "copy":
 		if !fromPerms.Download || !toPerms.Create {
 			return "user is not allowed to copy"
+		}
+	case "hardlink":
+		// A hard link shares the source's data, so writing through the link
+		// changes the source too: require modify on the source, not just read.
+		if !fromPerms.Modify || !toPerms.Create {
+			return "user is not allowed to hardlink"
 		}
 	case "move", "rename":
 		if !fromPerms.Modify {
@@ -373,7 +379,7 @@ type MoveCopyItem struct {
 // MoveCopyRequest represents a move/copy operation request
 type MoveCopyRequest struct {
 	Items     []MoveCopyItem `json:"items"`
-	Action    string         `json:"action"`    // "copy", "move", or "rename"
+	Action    string         `json:"action"`    // "copy", "move", "rename", or "hardlink"
 	Overwrite bool           `json:"overwrite"` // Overwrite if destination exists
 	Rename    bool           `json:"rename"`    // Auto-rename if destination exists
 }
@@ -1333,9 +1339,9 @@ func publicPutHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	return status, err
 }
 
-// resourcePatchHandler performs a patch operation (e.g., move, copy, rename) on resources.
-// @Summary Move, copy, or rename resources
-// @Description Performs move, copy, or rename operations on multiple resources. All operations are performed atomically.
+// resourcePatchHandler performs a patch operation (e.g., move, copy, rename, hardlink) on resources.
+// @Summary Move, copy, rename, or hardlink resources
+// @Description Performs move, copy, rename, or hardlink operations on multiple resources. All operations are performed atomically.
 // @Tags Resources
 // @Accept json
 // @Produce json
@@ -1361,12 +1367,16 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	}
 
 	if req.Action == "" {
-		return http.StatusBadRequest, fmt.Errorf("action is required (copy, move, or rename)")
+		return http.StatusBadRequest, fmt.Errorf("action is required (copy, move, rename, or hardlink)")
 	}
 	switch req.Action {
 	case "copy", "move", "rename":
+	case "hardlink":
+		if d.Share.Hash != "" {
+			return http.StatusForbidden, fmt.Errorf("hardlink is not available in shares")
+		}
 	default:
-		return http.StatusBadRequest, fmt.Errorf("invalid action: %s (must be copy, move, or rename)", req.Action)
+		return http.StatusBadRequest, fmt.Errorf("invalid action: %s (must be copy, move, rename, or hardlink)", req.Action)
 	}
 
 	response := MoveCopyResponse{
@@ -1472,8 +1482,12 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			continue
 		}
 
-		if srcIdx.Config.ReadOnly && req.Action == "move" {
+		// A hard link would let the destination write into a read-only source's data.
+		if srcIdx.Config.ReadOnly && (req.Action == "move" || req.Action == "hardlink") {
 			item.Message = "From source is read-only and cannot be moved"
+			if req.Action == "hardlink" {
+				item.Message = "From source is read-only and cannot be hardlinked"
+			}
 			if d.Share.Hash != "" {
 				response.Failed = append(response.Failed, MoveCopyItem{
 					Message: item.Message,
@@ -1562,10 +1576,10 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			continue
 		}
 
-		// Resolve the destination: copy must reject escaping symlink leaves; move/rename
-		// must replace an existing symlink entry without following it.
+		// Resolve the destination: copy/hardlink must reject escaping symlink leaves;
+		// move/rename must replace an existing symlink entry without following it.
 		var realDest string
-		if req.Action == "copy" {
+		if req.Action == "copy" || req.Action == "hardlink" {
 			realDest, err = dstIdx.GetRealPathForMutation(boundDst, fullDstIndexPath)
 		} else {
 			realDest, err = dstIdx.GetRealPathForRemoval(boundDst, fullDstIndexPath)
@@ -1826,6 +1840,8 @@ func patchAction(ctx context.Context, params patchActionParams) error {
 	case "copy":
 		err := files.CopyResource(params.isSrcDir, params.srcIndex, params.dstIndex, params.src, params.dst)
 		return err
+	case "hardlink":
+		return files.HardlinkResource(params.isSrcDir, params.srcIndex, params.dstIndex, params.src, params.dst)
 	case "rename", "move":
 		idx := indexing.GetIndex(params.srcIndex)
 		srcPath := idx.MakeIndexPath(params.src, params.isSrcDir).String()
