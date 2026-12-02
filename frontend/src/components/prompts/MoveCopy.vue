@@ -485,7 +485,7 @@ export default {
               notifyMoveCopyComplete("move", this.localItems.length);
             } else if (this.operation === "hardlink") {
               notify.showSuccess(this.$t("prompts.hardlinkSuccess"), buttonProps);
-              notifyMoveCopyComplete("hardlink", this.localItems.length);
+              notifyMoveCopyComplete("hardlink", movedItems.length);
             } else {
               notify.showSuccess(this.$t("prompts.copySuccess"), buttonProps);
               notifyMoveCopyComplete("copy", this.localItems.length);

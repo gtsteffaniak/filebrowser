@@ -2,6 +2,7 @@ package fileutils
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -39,11 +40,8 @@ func hardlinkDirectory(source, dest string) error {
 	if err != nil {
 		return err
 	}
-	if err = os.MkdirAll(dest, EffectiveDirPerm()); err != nil {
+	if err = ensureRealDirectory(dest); err != nil {
 		return err
-	}
-	if err = preserveFileMode(dest, srcInfo.Mode()); err != nil {
-		logger.Debugf("Could not set directory permissions for %s: %v", dest, err)
 	}
 
 	entries, err := os.ReadDir(source)
@@ -65,7 +63,35 @@ func hardlinkDirectory(source, dest string) error {
 			return err
 		}
 	}
+	// Apply the source's mode only once the directory is populated, so a
+	// read-only source directory does not block creating its own children.
+	if err = preserveFileMode(dest, srcInfo.Mode()); err != nil {
+		logger.Debugf("Could not set directory permissions for %s: %v", dest, err)
+	}
 	return os.Chtimes(dest, srcInfo.ModTime(), srcInfo.ModTime())
+}
+
+// ensureRealDirectory makes dest an ordinary directory. An existing symlink at
+// dest is removed (its target is left untouched) instead of being followed, so
+// recursion cannot write outside the destination tree through a link.
+func ensureRealDirectory(dest string) error {
+	info, err := os.Lstat(dest)
+	switch {
+	case err == nil && info.Mode()&os.ModeSymlink != 0:
+		if err = os.Remove(dest); err != nil {
+			return err
+		}
+	case err == nil && info.IsDir():
+		return nil
+	case err == nil:
+		return fmt.Errorf("cannot create directory %s: a file is in the way", dest)
+	case !os.IsNotExist(err):
+		return err
+	}
+	if err = os.MkdirAll(filepath.Dir(dest), EffectiveDirPerm()); err != nil {
+		return err
+	}
+	return os.Mkdir(dest, EffectiveDirPerm())
 }
 
 // linkReplacing hard links source at dest. When dest already exists, the link is

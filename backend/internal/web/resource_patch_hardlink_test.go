@@ -89,3 +89,18 @@ func TestResourcePatchHandler_Hardlink_RefusedInShares(t *testing.T) {
 		t.Fatal("hard link must not be created through a share")
 	}
 }
+
+func TestPublicPatchHandler_Hardlink_Returns403(t *testing.T) {
+	sourceRoot, _, owner := setupShareArchiveDownloadTest(t)
+	d := publicMediaShareContext(owner, sourceRoot, share.ShareEditable{})
+	d.Share.AllowModify = true
+	d.Share.UserID = owner.ID
+
+	body := `{"action":"hardlink","items":[{"fromPath":"/a.txt","toPath":"/b.txt"}]}`
+	req := httptest.NewRequest(http.MethodPatch, "/public/api/resources?hash=mediashare", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, err := publicPatchHandler(rec, req, d)
+	if status != http.StatusForbidden || err == nil {
+		t.Fatalf("status=%d err=%v, want 403 with error", status, err)
+	}
+}

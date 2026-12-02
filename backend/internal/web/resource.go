@@ -1782,6 +1782,11 @@ func publicPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	if req.Action == "" {
 		return http.StatusBadRequest, fmt.Errorf("action is required (copy, move, or rename)")
 	}
+	// Refuse here rather than in ResourcePatchHandler: errors returned from it
+	// are reported as 500 below.
+	if req.Action == "hardlink" {
+		return http.StatusForbidden, fmt.Errorf("hardlink is not available in shares")
+	}
 
 	for i := range req.Items {
 		var sanitizedPath string

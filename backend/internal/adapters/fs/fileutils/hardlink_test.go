@@ -127,3 +127,66 @@ func TestHardlinkFileMissingSource(t *testing.T) {
 		t.Fatal("expected error for missing source")
 	}
 }
+
+func TestHardlinkFileDirectoryDoesNotFollowDestinationSymlink(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	dst := filepath.Join(dir, "dst")
+	outside := filepath.Join(dir, "outside")
+	writeTestFile(t, filepath.Join(src, "nested", "b.txt"), "b")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// An existing destination subdirectory is a symlink to somewhere else.
+	if err := os.Symlink(outside, filepath.Join(dst, "nested")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := HardlinkFile(src, dst); err != nil {
+		t.Fatalf("HardlinkFile: %v", err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(outside, "b.txt")); err == nil {
+		t.Fatal("hard link was written through the destination symlink")
+	}
+	info, err := os.Lstat(filepath.Join(dst, "nested"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		t.Fatalf("destination subdirectory should be a real directory, mode=%v", info.Mode())
+	}
+	assertSameFile(t, filepath.Join(src, "nested", "b.txt"), filepath.Join(dst, "nested", "b.txt"))
+}
+
+func TestHardlinkFileReadOnlySourceDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory write permissions")
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	dst := filepath.Join(dir, "dst")
+	writeTestFile(t, filepath.Join(src, "a.txt"), "a")
+	if err := os.Chmod(src, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = os.Chmod(src, 0o755)
+		_ = os.Chmod(dst, 0o755)
+	})
+
+	if err := HardlinkFile(src, dst); err != nil {
+		t.Fatalf("HardlinkFile: %v", err)
+	}
+	assertSameFile(t, filepath.Join(src, "a.txt"), filepath.Join(dst, "a.txt"))
+	info, err := os.Stat(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o555 {
+		t.Fatalf("destination mode = %v, want 0555", info.Mode().Perm())
+	}
+}
