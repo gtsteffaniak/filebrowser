@@ -82,17 +82,17 @@
 import { mutations, state, getters } from "@/store/index.ts";
 import FileList from "../files/FileList.vue";
 import { resourcesApi } from "@/api/index.js";
-import buttons from "@/utils/buttons.js";
-import { checkConflict } from "@/utils/upload.ts";
-import { url } from "@/utils/index.ts";
+import buttons from "@/utils/ui/buttons.js";
+import { checkConflict } from "@/utils/transfer/upload.ts";
+import url from "@/utils/files/url.js";
 import { notify } from "@/notify/index.ts";
 import {
   notifyMoveCopyComplete,
   notifyOperationError,
   notifyMoveCopyFailure,
   extractMoveCopyErrorMessage,
-} from "@/utils/appNotifications.js";
-import { goToItemNotificationButton } from "@/utils/notificationActions.js";
+} from "@/notify/appNotifications.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.js";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 import PathPickerButton from "@/components/files/PathPickerButton.vue";
 import ListingFilter from "@/components/files/ListingFilter.vue";

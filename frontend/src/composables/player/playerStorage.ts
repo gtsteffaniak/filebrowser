@@ -1,5 +1,5 @@
 import { TRANSCODE_HLS_MODES, type TranscodeHlsMode } from "@/player/transcoding/transcodeMode.ts";
-import { getObjectProperty } from "@/utils/object.js";
+import { getObjectProperty } from "@/utils/browser/object.js";
 import { parseTranscodeModeFromQuery } from "@/player/playback/playbackQuery.ts";
 import type { PlaybackQuery } from "@/player/playback/playbackQuery.ts";
 

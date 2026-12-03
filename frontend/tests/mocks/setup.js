@@ -82,7 +82,7 @@ vi.mock('@/store', () => {
   };
 });
 
-vi.mock('@/utils/constants', () => {
+vi.mock('@/utils/config/constants', () => {
   return {
     globalVars: {
       baseURL: "/files/",

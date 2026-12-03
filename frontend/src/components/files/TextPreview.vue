@@ -26,8 +26,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { getters } from "@/store/index.ts";
-import { applyHighlightTheme, loadHljs } from "@/utils/highlight.ts";
-import { parseDelimited } from "@/utils/delimited.ts";
+import { applyHighlightTheme, loadHljs } from "@/utils/preview/highlight.ts";
+import { parseDelimited } from "@/utils/preview/csv.ts";
 import {
   fetchTextPreview,
   getRenderedTextPreview,
@@ -35,12 +35,12 @@ import {
   releaseTextPreview,
   setRenderedTextPreview,
   textPreviewCacheKey,
-} from "@/utils/textPreview.ts";
+} from "@/utils/preview/textPreview.ts";
 import {
   renderMarkdownTile,
   sanitizeTileHtml,
   type TextPreviewPayload,
-} from "@/utils/textPreviewRender.ts";
+} from "@/utils/preview/textPreviewRender.ts";
 
 const props = defineProps<{
   /** Text preview API URL (see getTextPreviewURL / getTextPreviewURLPublic). */

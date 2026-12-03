@@ -5,7 +5,7 @@
 <script>
 import { onMounted } from "vue";
 import { mutations } from "@/store/index.ts"; // Import your store's mutations
-import { scheduleFullIcons } from "@/utils/loadFullIcons.js";
+import { scheduleFullIcons } from "@/utils/ui/loadFullIcons.js";
 
 mutations.setLoading("main-app", true);
 export default {

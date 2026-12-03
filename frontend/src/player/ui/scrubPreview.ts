@@ -1,7 +1,7 @@
 import type Plyr from "plyr";
 import { errorName, type PlayerError } from "@/player/playerErrors.ts";
 import { getters } from "@/store/index.ts";
-import { fetchPreviewImage } from "@/utils/previewRequests.ts";
+import { fetchPreviewImage } from "@/utils/preview/previewRequests.ts";
 
 const SCRUB_PREVIEW_CLASS = "fb-scrub-preview";
 const SCRUB_PREVIEW_VISIBLE_CLASS = "fb-scrub-preview--visible";

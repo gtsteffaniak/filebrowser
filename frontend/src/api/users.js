@@ -1,6 +1,6 @@
 import { fetchURL, fetchJSON } from "@/api/utils.ts"
-import { getApiPath, getPublicApiPath } from '@/utils/url.js'
-import { getObjectProperty, setObjectProperty } from "@/utils/object.js"
+import { getApiPath, getPublicApiPath } from '@/utils/files/url.js'
+import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.js"
 import { notify } from "@/notify/index.ts"
 import { state } from "@/store/state.ts"
 import { mutations } from "@/store/mutations.ts"

@@ -29,10 +29,10 @@ import type { PropType } from "vue";
 import type { Ace } from "ace-builds";
 import i18n from "@/i18n/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
-import { createAsyncComponent } from "@/utils/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import Scrollbar from "@/components/files/Scrollbar.vue";
 import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
-import { createScrollSyncGuard } from "@/utils/markdownScrollSync.ts";
+import { createScrollSyncGuard } from "@/utils/preview/markdownScrollSync.ts";
 
 const MD_SPLIT_PERCENT_KEY = "mdSplitPercent";
 const LIVE_CONTENT_INTERVAL_MS = 185; // Throttle preview updates to avoid performance issues

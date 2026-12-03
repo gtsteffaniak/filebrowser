@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/notify", () => ({ notify: { showError: vi.fn() } }));
-vi.mock("@/utils/url.js", () => ({
+vi.mock("@/utils/files/url.js", () => ({
   getApiPath: (_path, params) => JSON.stringify(params),
 }));
 vi.mock("./utils", () => ({ fetchURL: vi.fn(), fetchJSON: vi.fn() }));

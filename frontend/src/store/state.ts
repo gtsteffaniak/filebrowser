@@ -1,7 +1,7 @@
 import { markRaw, reactive } from 'vue';
 import { detectLocale } from "@/i18n/index.ts";
-import { globalVars } from "@/utils/constants.ts";
-import { normalizeDarkMode, systemPrefersDark } from "@/utils/theme.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { normalizeDarkMode, systemPrefersDark } from "@/utils/ui/theme.js";
 import type { NotificationHistoryEntry } from "@/notify/types.ts";
 import type { StoreState } from "./types.ts";
 

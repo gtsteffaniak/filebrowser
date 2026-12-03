@@ -127,13 +127,13 @@ import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
-import { url } from "@/utils/index.ts";
-import { globalVars } from "@/utils/constants.ts";
-import { debounce } from "@/utils/debounce.js";
-import { sortedItems } from "@/utils/sort.ts";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
-import { isTypeAheadSessionActive } from "@/utils/listingTypeAhead.js";
-import { shouldIgnoreOutsideTap } from "@/utils/tooltipHelp.js";
+import url from "@/utils/files/url.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { debounce } from "@/utils/browser/timing.ts";
+import { sortedItems } from "@/utils/listing/sort.ts";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { isTypeAheadSessionActive } from "@/utils/listing/listingTypeAhead.js";
+import { shouldIgnoreOutsideTap } from "@/utils/ui/tooltipHelp.js";
 
 defineOptions({ name: "search" });
 

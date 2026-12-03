@@ -25,13 +25,13 @@
 
 <script>
 import SettingsTable from "@/components/settings/Table.vue";
-import { formatTimestamp } from "@/utils/moment.ts";
+import { formatTimestamp } from "@/utils/listing/moment.ts";
 import {
   buildActivityDetailRows,
   activityEventLabel,
   activityRowPath,
   activityRowSource,
-} from "@/utils/activityDetails.js";
+} from "@/utils/activity/activityDetails.js";
 
 export default {
   name: "ActivityEventDetails",

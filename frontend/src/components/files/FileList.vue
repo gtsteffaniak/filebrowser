@@ -79,13 +79,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import type { MediaMetadata } from "@/types/media.ts";
-import { url } from "@/utils/index.ts";
+import url from "@/utils/files/url.js";
 import { resourcesApi } from "@/api/index.js";
 import ListingHeader from "@/components/files/ListingHeader.vue";
 import ListingItem from "@/components/files/ListingItem.vue";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
-import { sortedItems } from "@/utils/sort.ts";
+import { sortedItems } from "@/utils/listing/sort.ts";
 import { findScrollParents, findScroller, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import { useI18n } from "@/i18n/index.ts";
 

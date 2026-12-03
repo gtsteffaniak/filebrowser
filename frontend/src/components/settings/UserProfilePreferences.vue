@@ -762,14 +762,14 @@
 
 <script>
 import { notify } from "@/notify/index.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.js";
 import { getters, mutations } from "@/store/index.ts";
-import { getObjectProperty, setObjectProperty } from "@/utils/object.js";
-import { normalizeDarkMode } from "@/utils/theme.js";
+import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
+import { normalizeDarkMode } from "@/utils/ui/theme.js";
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
 import ProfilePreferenceToggle from "@/components/settings/ProfilePreferenceToggle.vue";
 import ProfileEnforceSwitch from "@/components/settings/ProfileEnforceSwitch.vue";

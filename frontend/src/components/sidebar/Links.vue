@@ -165,20 +165,20 @@ import {
   showHoverComponentTooltip,
   showHoverTooltip,
   useTapForTooltip,
-} from "@/utils/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.js";
 import ProgressBar from "@/components/ProgressBar.vue";
-import { goToItem } from "@/utils/url.js";
-import { getIconClass } from "@/utils/material-symbols.js";
-import { baseSidebarCategory, isRootOnlySidebarCategory, isSourceSidebarCategory } from "@/utils/sidebarCategory.ts";
-import { getObjectProperty } from '@/utils/object.js';
+import { goToItem } from "@/utils/files/url.js";
+import { getIconClass } from "@/utils/ui/material-symbols.js";
+import { baseSidebarCategory, isRootOnlySidebarCategory, isSourceSidebarCategory } from "@/utils/users/sidebarCategory.ts";
+import { getObjectProperty } from '@/utils/browser/object.js';
 import IndexInfo from "@/components/files/IndexInfo.vue";
-import { globalVars } from "@/utils/constants.ts";
-import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/toolAccess.js";
-import { showShareDownloadPrompt } from "@/utils/download.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
+import { showShareDownloadPrompt } from "@/utils/transfer/download.js";
 import ShareInfo from "@/components/files/ShareInfo.vue";
 import FileTree from '@/components/files/FileTree.vue';
 import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
-import { slideEnter, slideLeave } from "@/utils/transitions.ts";
+import { slideEnter, slideLeave } from "@/utils/ui/transitions.ts";
 import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 export default {
   name: "SidebarLinks",

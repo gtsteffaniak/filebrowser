@@ -51,9 +51,9 @@
 </template>
 
 <script>
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { installAvailable, promptInstall } from "@/utils/pwaInstall.js";
+import { installAvailable, promptInstall } from "@/utils/browser/pwaInstall.js";
 import SidebarGeneral from "./General.vue";
 import SidebarSettings from "./Settings.vue";
 

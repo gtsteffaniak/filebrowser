@@ -100,9 +100,9 @@
 <script>
 import { state, getters, mutations } from "@/store/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
-import throttle from "@/utils/throttle.js";
-import { previewViews } from "@/utils/constants.ts";
-import { url } from "@/utils/index.ts";
+import { throttle } from "@/utils/browser/timing.ts";
+import { previewViews } from "@/utils/config/constants.ts";
+import url from "@/utils/files/url.js";
 import { resourcesApi } from "@/api/index.js";
 import { navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import {
@@ -110,7 +110,7 @@ import {
   isInLeftNavTapZone,
   isInRightNavHoverZone,
   isInRightNavTapZone,
-} from "@/utils/navigationEdgeZones.js";
+} from "@/utils/ui/navigationEdgeZones.js";
 
 export default {
   name: "NextPrevious",

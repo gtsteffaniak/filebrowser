@@ -1,6 +1,6 @@
 import { state } from "@/store/index.ts";
 import type { ReqObject } from "@/types/files.ts";
-import { getParentDir, pathsMatch } from "@/utils/url.js";
+import { getParentDir, pathsMatch } from "@/utils/files/url.js";
 
 interface ListingCacheEntry {
   res: ReqObject;

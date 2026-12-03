@@ -9,7 +9,7 @@
 
 <script>
 import SettingsButton from "@/components/settings/SettingsButton.vue";
-import { navigateActivityViewerHref } from "@/utils/activityViewerLink.js";
+import { navigateActivityViewerHref } from "@/utils/activity/activityViewerLink.js";
 
 export default {
   name: "ActivityViewerButton",

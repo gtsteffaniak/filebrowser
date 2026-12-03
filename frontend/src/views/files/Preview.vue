@@ -53,12 +53,12 @@ import FloatingActionButton from "@/components/settings/FloatingActionButton.vue
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { createAsyncComponent } from "@/utils/asyncComponent.js";
-import { globalVars } from "@/utils/constants.ts";
-import { isRawImageMimeType } from "@/utils/mimetype.js";
-import { shouldUsePdfPreviewFallback } from "@/utils/pdfPreview.js";
-import { countMediaInListing } from "@/utils/slideshow.ts";
-import { removeTrailingSlash } from "@/utils/url.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { isRawImageMimeType } from "@/utils/files/mimetype.js";
+import { isChromiumBasedBrowser } from "@/utils/browser/userAgent.ts";
+import { countMediaInListing } from "@/utils/preview/slideshow.ts";
+import { removeTrailingSlash } from "@/utils/files/url.js";
 
 const ExtendedImage = createAsyncComponent(() => import("@/components/files/ExtendedImage.vue"));
 
@@ -113,7 +113,8 @@ const isPdf = computed(
     !getters.fileViewingDisabled(state.req.name ?? "") &&
     (state.req.type?.toLowerCase() === "application/pdf" || state.req.name?.toLowerCase().endsWith(".pdf") === true),
 );
-const usePdfPreviewFallback = computed(() => isPdf.value && shouldUsePdfPreviewFallback());
+// Skip in-app PDF iframe on mobile Chromium; show open/download fallback instead.
+const usePdfPreviewFallback = computed(() => isPdf.value && getters.isMobile() && isChromiumBasedBrowser());
 
 const raw = computed(() => {
   const viewToken = state.req.viewToken;
