@@ -1,6 +1,6 @@
 import type { ShallowRef } from "vue";
-import type Plyr from "plyr";
 import type { EmbeddedMetadata } from "@/composables/player/useEmbeddedArtwork.ts";
+import type { PlaybackStore } from "@/composables/player/useMediaPlayer.ts";
 import { state } from "@/store/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { getNextItem, navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
@@ -28,7 +28,7 @@ export function buildMediaSessionInfo(
 }
 
 /** Browser Media Session metadata, transport handlers and playback state for one player. */
-export function useMediaSession(player: Readonly<ShallowRef<Plyr | null>>) {
+export function useMediaSession(player: Readonly<ShallowRef<PlaybackStore | null>>) {
   let ownerId = 0;
 
   function owns(): boolean {
@@ -63,11 +63,11 @@ export function useMediaSession(player: Readonly<ShallowRef<Plyr | null>>) {
     if (!owns()) return;
     const current = player.value;
     if (current) {
-      navigator.mediaSession.playbackState = current.playing ? "playing" : "paused";
+      navigator.mediaSession.playbackState = current.paused ? "paused" : "playing";
       if (navigator.mediaSession.setPositionState) {
         navigator.mediaSession.setPositionState({
           duration: current.duration,
-          playbackRate: current.speed || 1,
+          playbackRate: current.playbackRate || 1,
           position: current.currentTime,
         });
       }
@@ -99,13 +99,25 @@ export function useMediaSession(player: Readonly<ShallowRef<Plyr | null>>) {
     const actionHandlers: [MediaSessionAction, MediaSessionActionHandler][] = [
       ["play", () => player.value?.play()],
       ["pause", () => player.value?.pause()],
-      ["seekbackward", (details) => player.value?.rewind(details.seekOffset || 10)],
-      ["seekforward", (details) => player.value?.forward(details.seekOffset || 10)],
+      [
+        "seekbackward",
+        (details) => {
+          const current = player.value;
+          if (current) void current.seek(Math.max(0, current.currentTime - (details.seekOffset || 10)));
+        },
+      ],
+      [
+        "seekforward",
+        (details) => {
+          const current = player.value;
+          if (current) void current.seek(Math.min(current.duration, current.currentTime + (details.seekOffset || 10)));
+        },
+      ],
       [
         "seekto",
         (details) => {
           if (player.value && details.seekTime !== undefined) {
-            player.value.currentTime = details.seekTime;
+            void player.value.seek(details.seekTime);
           }
         },
       ],
