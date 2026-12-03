@@ -423,10 +423,10 @@ import { notify } from "@/notify/index.ts";
 import { shareApi } from "@/api/index.js";
 import { availableTools } from "@/utils/users/toolAccess.js";
 import { getIconClass } from "@/utils/ui/material-symbols.js";
-import FileList from "../files/FileList.vue";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
-import YamlEditorPanel from "@/components/prompts/YamlEditorPanel.vue";
+import FileList from "../files/listing/FileList.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
+import YamlEditorPanel from "@/components/prompts/admin/YamlEditorPanel.vue";
 import { createDragReorder } from "@/utils/ui/dragAndDropReorder.js";
 import { CORE_SCHEMA, dump, load, mergeTag } from "js-yaml";
 import {

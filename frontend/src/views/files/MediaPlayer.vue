@@ -43,8 +43,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { mediaApi, resourcesApi } from "@/api/index.js";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import PreviewShell from "@/components/files/PreviewShell.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
+import PreviewShell from "@/components/files/preview/PreviewShell.vue";
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { ReqObject } from "@/types/files.ts";

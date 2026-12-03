@@ -95,7 +95,7 @@ const TRACE_SYMBOL_SOURCES: Record<
   { file: string; line?: number; symbol?: string }
 > = {
   updateScrollableContent: {
-    file: "frontend/src/components/files/Scrollbar.vue",
+    file: "frontend/src/components/ui/Scrollbar.vue",
     line: 219,
     symbol: "updateScrollableContent",
   },
@@ -277,7 +277,7 @@ export function buildContributors(
       detail:
         "ListingItem.vue constructs one IntersectionObserver per row in mounted(); " +
         "cost grows linearly with row count and observer callbacks fire on every scroll frame.",
-      source: { file: "frontend/src/components/files/ListingItem.vue", line: 373, symbol: "mounted()" },
+      source: { file: "frontend/src/components/files/listing/ListingItem.vue", line: 373, symbol: "mounted()" },
       severity: listingItems >= 5000 ? "high" : listingItems >= 500 ? "medium" : "low",
       contributionMs: Math.round(io * 0.05),
       evidence: {

@@ -23,7 +23,7 @@
 </template>
 
 <script>
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 
 export default {
   name: "SettingsButton",

@@ -21,7 +21,7 @@ import { state, mutations, getters } from "@/store/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { ensureViewToken, requestViewIdentity, getCachedViewToken, getRequestViewToken } from "@/api/viewToken.js";
 import { useI18n } from "@/i18n/index.ts";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 
 const { t } = useI18n();
 

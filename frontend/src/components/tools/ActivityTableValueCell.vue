@@ -18,7 +18,11 @@ import {
   onComponentTooltipClick,
   onComponentTooltipTouchEnd,
   showHoverComponentTooltip,
-} from "@/utils/ui/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.ts";
+
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").TooltipEventSource} TooltipEventSource */
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").TooltipInteractionEvent} TooltipInteractionEvent */
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").ComponentTooltipInteractionOptions} ComponentTooltipInteractionOptions */
 
 export default {
   name: "ActivityTableValueCell",
@@ -79,9 +83,10 @@ export default {
     },
   },
   methods: {
-    componentPropsMatcher(props) {
-      return props.label === this.label && props.value === this.tooltipText;
-    },
+    /**
+     * @param {TooltipEventSource} event
+     * @returns {void}
+     */
     showComponentTooltip(event) {
       const text = this.tooltipText;
       if (!text || !this.label) {
@@ -97,6 +102,10 @@ export default {
         width: "22rem",
       });
     },
+    /**
+     * @param {TooltipInteractionEvent} event
+     * @returns {void}
+     */
     onBadgeClick(event) {
       const text = this.tooltipText;
       if (!text || !this.label) {
@@ -104,6 +113,10 @@ export default {
       }
       onComponentTooltipClick(this.badgeTooltipOptions(event, text));
     },
+    /**
+     * @param {TooltipInteractionEvent} event
+     * @returns {void}
+     */
     onBadgeTouchEnd(event) {
       const text = this.tooltipText;
       if (!text || !this.label) {
@@ -111,6 +124,11 @@ export default {
       }
       onComponentTooltipTouchEnd(this.badgeTooltipOptions(event, text));
     },
+    /**
+     * @param {TooltipInteractionEvent} event
+     * @param {string} text
+     * @returns {ComponentTooltipInteractionOptions}
+     */
     badgeTooltipOptions(event, text) {
       return {
         event,
@@ -120,9 +138,12 @@ export default {
           value: text,
         },
         width: "22rem",
-        propsMatcher: (props) => this.componentPropsMatcher(props),
       };
     },
+    /**
+     * @param {TooltipEventSource} event
+     * @returns {void}
+     */
     onBadgeMouseEnter(event) {
       this.showComponentTooltip(event);
     },
