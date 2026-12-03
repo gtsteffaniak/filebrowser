@@ -14,8 +14,7 @@
     "types": [
       "node",
       "vite/client",
-      "vitest/globals",
-      "@intlify/unplugin-vue-i18n/messages"
+      "vitest/globals"
     ]
   }
 }
