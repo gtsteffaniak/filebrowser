@@ -1,17 +1,13 @@
-import type { ShallowRef } from "vue";
-import type Plyr from "plyr";
-import { getSettingsElements } from "./settingsElements.ts";
 import { CAPTION_SIZE_IDS, getStoredCaptionSize } from "./playerStorage.ts";
 
 interface CaptionSizeOptions {
-  player: Readonly<ShallowRef<Plyr | null>>;
-  isVisible: () => boolean;
+  getContainer: () => HTMLElement | null;
 }
 
-/** Caption size class on the player container and the settings button visibility */
-export function useCaptionSize({ player, isVisible }: CaptionSizeOptions) {
+/** Caption size class on the player container */
+export function useCaptionSize({ getContainer }: CaptionSizeOptions) {
   function applyCaptionSizeClass(): void {
-    const el = player.value?.elements?.container;
+    const el = getContainer();
     if (!el) {
       return;
     }
@@ -21,18 +17,5 @@ export function useCaptionSize({ player, isVisible }: CaptionSizeOptions) {
     el.classList.add(`caption-size--${getStoredCaptionSize()}`);
   }
 
-  function syncCaptionSizeSettingsVisibility(): void {
-    const current = player.value;
-    const btn = current ? getSettingsElements(current)?.buttons?.captionSize : undefined;
-    if (!btn) {
-      return;
-    }
-    if (isVisible()) {
-      btn.removeAttribute("hidden");
-    } else {
-      btn.setAttribute("hidden", "");
-    }
-  }
-
-  return { applyCaptionSizeClass, syncCaptionSizeSettingsVisibility };
+  return { applyCaptionSizeClass };
 }

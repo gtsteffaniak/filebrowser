@@ -1,14 +1,10 @@
-import type { ShallowRef } from "vue";
-import type Plyr from "plyr";
 import { getters, state } from "@/store/index.ts";
 
 interface MediaKeyboardOptions {
-  player: Readonly<ShallowRef<Plyr | null>>;
   getPreviewType: () => "audio" | "video";
   cyclePlaybackModes: () => void;
   toggleSingleLoop: () => void;
   showQueuePrompt: () => void;
-  flashSkipFeedback: (rewind: boolean) => void;
   /** Opens/closes the desktop side panel (audio only). */
   toggleDesktopPanel: () => void;
 }
@@ -29,13 +25,6 @@ export function useMediaKeyboard(options: MediaKeyboardOptions) {
       event.preventDefault();
       if (key === "p") options.cyclePlaybackModes();
       else options.toggleSingleLoop();
-      return;
-    }
-    // left/right arrows for seek feedback
-    if (key === "arrowleft" || key === "arrowright") {
-      if (!options.player.value || state.prompts.length > 0) return;
-      event.preventDefault();
-      options.flashSkipFeedback(key === "arrowleft");
       return;
     }
     // "Q" open/close panel on desktop audio, queue prompt on video
