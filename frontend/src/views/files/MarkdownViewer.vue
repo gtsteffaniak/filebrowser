@@ -34,7 +34,7 @@
 
 <script setup lang="ts">
 import type { HLJSApi } from 'highlight.js';
-import type { Token } from "marked";
+import type { Token, TokensList } from "marked";
 import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { Marked } from "marked";
@@ -690,13 +690,12 @@ function parseMarkdown(markdown: string, filePath: string, source: string): { ke
   };
   let line = 0;
   const parts: { key: string; line: number; html: string; codeLine?: number }[] = [];
-  let group: { needsRewrite: unknown; html: string; raw: string; line: number; depth: number } | null = null;
+  let group: { needsRewrite: boolean; html: string; raw: string; line: number; depth: number } | null = null;
   for (const token of tokens) {
     let html: string;
     try {
-      const single = [token as never] as Token[] & { links?: Record<string, unknown> };
-      single.links = (tokens as Token[] & { links?: Record<string, unknown> }).links ?? {};
-      html = parser.parser(single as never);
+      const single = Object.assign([token], { links: (tokens as TokensList).links ?? {} }) as TokensList;
+      html = parser.parser(single);
     } catch (_e) {
       html = "";
     }
@@ -706,8 +705,8 @@ function parseMarkdown(markdown: string, filePath: string, source: string): { ke
     // For code blocks, work out the exact line the code content starts, from the token own raw/text offset,so
     // the scroll anchors can be placed correctly
     let codeLine: number | null = null;
-    if (token.type === "code" && typeof (token as { text?: unknown }).text === "string") {
-      const codeText = (token as { text: string }).text;
+    if (token.type === "code" && typeof token.text === "string") {
+      const codeText: string = token.text;
       const offset = token.raw.indexOf(codeText);
       if (offset !== -1) {
         codeLine = line + (token.raw.slice(0, offset).match(/\n/g) || []).length;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, defineComponent, h, ref, type App } from "vue";
-import type { fileListItemIndex } from "@/store/types.ts";
+import type { FileListItemIndex } from "@/types/files.ts";
 import type { VirtualListingHandle } from "@/utils/listing/virtualListing.ts";
 
 const { state, mutations, getters, router, typeAhead } = vi.hoisted(() => ({
@@ -46,7 +46,7 @@ import { useListingKeyboard } from "../useListingKeyboard.ts";
 const items = [
   { index: 0, name: "a", path: "/a", type: "file", source: "data" },
   { index: 1, name: "b", path: "/b", type: "file", source: "data" },
-] as fileListItemIndex[];
+] as FileListItemIndex[];
 
 let options: Partial<Parameters<typeof useListingKeyboard>[0]> = {};
 const Host = defineComponent({

@@ -18,7 +18,13 @@ export function getObjectProperty(obj, key) {
   return obj[prop];
 }
 
-/** @returns {Record<string, unknown>} */
+/**
+ * @template T
+ * @param {Record<string, T> | null | undefined} obj
+ * @param {string | number} key
+ * @param {T} value
+ * @returns {Record<string, T>}
+ */
 export function setObjectProperty(obj, key, value) {
   const prop = normalizeKey(key);
   if (prop === null) {
@@ -29,7 +35,12 @@ export function setObjectProperty(obj, key, value) {
   return result;
 }
 
-/** @returns {Record<string, unknown>} */
+/**
+ * @template T
+ * @param {Record<string, T> | null | undefined} obj
+ * @param {string | number} key
+ * @returns {Record<string, T>}
+ */
 export function omitObjectProperty(obj, key) {
   const prop = normalizeKey(key);
   if (obj === null || obj === undefined || prop === null || !Object.hasOwn(obj, prop)) {

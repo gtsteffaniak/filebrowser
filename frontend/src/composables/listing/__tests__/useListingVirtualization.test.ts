@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, defineComponent, h, nextTick, ref, shallowRef, type App } from "vue";
-import type { fileListItemIndex } from "@/store/types.ts";
+import type { FileListItemIndex } from "@/types/files.ts";
 
 const { getters, state } = vi.hoisted(() => ({
   getters: { viewMode: () => "list" },
@@ -68,13 +68,13 @@ function installLayout() {
   Element.prototype.scrollIntoView = vi.fn();
 }
 
-function item(index: number): fileListItemIndex {
-  return { index, name: `item-${index}`, path: `/item-${index}`, type: "file", source: "data" } as fileListItemIndex;
+function item(index: number): FileListItemIndex {
+  return { index, name: `item-${index}`, path: `/item-${index}`, type: "file", source: "data" } as FileListItemIndex;
 }
 const range = (from: number, count: number) => Array.from({ length: count }, (_, i) => item(from + i));
 
-const dirs = shallowRef<fileListItemIndex[]>([]);
-const files = shallowRef<fileListItemIndex[]>([]);
+const dirs = shallowRef<FileListItemIndex[]>([]);
+const files = shallowRef<FileListItemIndex[]>([]);
 let api: ReturnType<typeof useListingVirtualization>;
 let scroller: HTMLElement;
 let scrollerClass = "scroll-wrapper";

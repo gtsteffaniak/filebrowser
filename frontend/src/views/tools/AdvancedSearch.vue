@@ -184,8 +184,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import type { FileListItem, fileListItemIndex, ReqObject } from "@/store/types.ts";
-import { useRoute } from "vue-router";
+import type { FileListItem, FileListItemIndex, ReqObject } from "@/types/files.ts";
+import { type LocationQuery, useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
 import { toolsApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
@@ -210,7 +210,7 @@ import { useMouseSelection } from "@/composables/listing/useRectangleSelection.t
 import { useListingContextMenu } from "@/composables/listing/useListingContextMenu.ts";
 import { getObjectProperty, setObjectProperty } from '@/utils/object.js';
 
-type QueryRecord = Record<string, unknown>;
+type QueryRecord = LocationQuery;
 type NormalizedQuery = Record<string, string | string[]>;
 
 interface SearchResultRow {
@@ -224,7 +224,7 @@ interface SearchResultRow {
 }
 
 interface ItemsChangedEvent {
-  succeeded?: unknown[];
+  succeeded?: SearchResultRow[];
 }
 
 /**
@@ -398,7 +398,7 @@ const listingView = useTemplateRef<HTMLElement>("listingView");
 const resultLimit = ref(Math.min(500, globalVars.searchResultsLimit || 1000));
 const termInputs = ref<string[]>([""]);
 const termsJoinAnd = ref(false);
-const sourceEnabledFlags = ref<QueryRecord>({});
+const sourceEnabledFlags = ref<Record<string, boolean>>({});
 const sourceScopedPaths = ref<Record<string, string>>({});
 const loading = ref(false);
 const error = ref<string | null>(null);
@@ -451,8 +451,8 @@ const selectedSourceNames = computed({
   get() {
     return activeSources.value;
   },
-  set(names: unknown) {
-    const selected = Array.isArray(names) ? (names as string[]) : [];
+  set(names: string[]) {
+    const selected = Array.isArray(names) ? names : [];
     let nextFlags = { ...sourceEnabledFlags.value };
     for (const name of sourceNameList.value) {
       nextFlags = setObjectProperty(nextFlags, name, selected.includes(name));
@@ -792,7 +792,7 @@ function applyQueryFromRoute() {
   }
 
   if (colonPairs.length > 0) {
-    let nextFlags: QueryRecord = Object.fromEntries(catalogue.map(name => [name, false]));
+    let nextFlags: Record<string, boolean> = Object.fromEntries(catalogue.map(name => [name, false]));
     const scopedPathBySource = Object.fromEntries(
       colonPairs.map(pair => [pair.source, pair.path])
     );
@@ -899,7 +899,7 @@ function selectedItemKeys() {
 function restoreSelection(keys: string[]) {
   const known = new Set(keys);
   mutations.setSelected(
-    (state.req.items as fileListItemIndex[])
+    (state.req.items as FileListItemIndex[])
       .filter((item) => known.has(listingItemKey(item)))
       .map((item) => item.index),
   );
