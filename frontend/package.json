@@ -29,6 +29,7 @@
   "dependencies": {
     "@likecoin/epub-ts": "^0.7.4",
     "@onlyoffice/document-editor-vue": "^1.7.0",
+    "@videojs/html": "^10.7.1",
     "ace-builds": "^1.45.2",
     "chart.js": "^4.6.2",
     "dompurify": "^3.5.1",

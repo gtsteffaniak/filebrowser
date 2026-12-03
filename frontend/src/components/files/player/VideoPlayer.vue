@@ -89,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import "@videojs/html/video/player";
 import type Plyr from "plyr";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";

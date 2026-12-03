@@ -109,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import "@videojs/html/audio/player";
 import type Plyr from "plyr";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import AudioPanel from "@/components/files/player/AudioPanel.vue";
