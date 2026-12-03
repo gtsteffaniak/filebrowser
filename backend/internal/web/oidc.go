@@ -280,6 +280,14 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	if stateErr != nil {
 		return status, stateErr
 	}
+	// Providers report denials (RFC 6749 4.1.2.1) via error params and send no code.
+	if e := r.URL.Query().Get("error"); e != "" {
+		logger.Warningf("OIDC provider returned error %q: %q", e, r.URL.Query().Get("error_description"))
+		return http.StatusForbidden, fmt.Errorf("identity provider returned error: %s", e)
+	}
+	if code == "" {
+		return http.StatusBadRequest, fmt.Errorf("missing OIDC authorization code")
+	}
 
 	oauth2Config := &oauth2.Config{
 		ClientID:     oidcCfg.ClientID,
