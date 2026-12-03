@@ -298,6 +298,20 @@
 	},
 	"overrides": [
 		{
+			"includes": ["src/components/files/player/skin/**"],
+			"linter": {
+				"rules": {
+					"a11y": { "useButtonType": "off" },
+					"correctness": { "noUnknownProperty": "off" },
+					"style": { "noDescendingSpecificity": "off" },
+					"suspicious": {
+						"noDuplicateProperties": "off",
+						"noDuplicateSelectors": "off"
+					}
+				}
+			}
+		},
+		{
 			"includes": ["tests/playwright/**"],
 			"linter": {
 				"rules": {
