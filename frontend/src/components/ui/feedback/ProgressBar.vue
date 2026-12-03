@@ -315,9 +315,7 @@ export default {
         style.padding = '0 0.5em';
         style.boxSizing = 'border-box';
         style.zIndex = this.valBackground !== null ? 2 : undefined;
-      }
-
-      if (
+      } else if (
         this.textPosition === "top" ||
         this.textPosition === "middle"
       )

@@ -7,7 +7,7 @@ import {
 } from "./test-setup.ts";
 
 // Perform authentication and store auth state
-async function globalSetup() {
+export default async function globalSetup() {
   const browser: Browser = await firefox.launch();
   const context = await browser.newContext();
   const page: Page = await context.newPage();
@@ -81,5 +81,3 @@ async function globalSetup() {
   await context.storageState({ path: "./loginAuth.json" });
   await browser.close();
 }
-
-export default globalSetup;
