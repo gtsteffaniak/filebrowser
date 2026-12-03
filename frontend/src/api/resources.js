@@ -368,6 +368,7 @@ export async function download(format, files, shareHash = "") {
   setTimeout(() => {
     document.body.removeChild(link)
   }, 100)
+  return undefined
 }
 
 function shareDownloadFetchInit(method = "GET", extraHeaders = {}) {

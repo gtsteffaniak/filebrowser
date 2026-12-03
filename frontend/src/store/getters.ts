@@ -647,8 +647,7 @@ export const getters = {
       if (getters.isMobile()) {
         return "menu";
       }
-    }
-    if (cv === "listingView") {
+    } else if (cv === "listingView") {
       return "menu";
     }
     return "close";

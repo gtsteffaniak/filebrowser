@@ -113,13 +113,11 @@ export async function analyzeTrace(
       const name = e.name ?? "unknown";
       // Blink's forced synchronous layout markers.
       if (
-        name === "Layout" &&
-        (String(e.args?.beginData ?? "").includes("forced") ||
-          (e.args && "dirtyObjects" in e.args && forcedMarker(e)))
+        (name === "Layout" &&
+          (String(e.args?.beginData ?? "").includes("forced") ||
+            (e.args && "dirtyObjects" in e.args && forcedMarker(e)))) ||
+        (/^Layout$/.test(name) && isForced(e))
       ) {
-        forcedLayoutEvents += 1;
-        forcedLayoutMs += e.dur;
-      } else if (/^Layout$/.test(name) && isForced(e)) {
         forcedLayoutEvents += 1;
         forcedLayoutMs += e.dur;
       }

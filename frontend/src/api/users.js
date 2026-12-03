@@ -104,7 +104,7 @@ export async function update(user, which, options = {}) {
     throw new Error('users.update requires at least one field name in which')
   }
   if (user.username === 'anonymous') {
-    return
+    return undefined
   }
 
   const mergedHeaders = { ...(options.headers || {}) }
@@ -166,6 +166,7 @@ export async function update(user, which, options = {}) {
       })
     })
   }
+  return undefined
 }
 
 // PATCH /api/users/pinned-items (add by default; ?action=remove to unpin)
@@ -227,4 +228,5 @@ export async function deleteUser(username, options = {}) {
       })
     })
   }
+  return undefined
 }

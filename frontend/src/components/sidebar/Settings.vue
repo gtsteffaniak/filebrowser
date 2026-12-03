@@ -138,7 +138,7 @@ export default {
     headerClick(setting) {
       if (!this.canExpand(setting)) return this.setView(`${setting.id}-main`);
       if (this.isSectionActive(setting)) return this.expandSection(setting);
-      this.setView(`${setting.id}-${this.visibleSections(setting)[0].id}`);
+      return this.setView(`${setting.id}-${this.visibleSections(setting)[0].id}`);
     },
     expandSection(setting) {
       this.expandedSections[setting.id] = !this.expandedSections[setting.id];

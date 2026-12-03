@@ -1108,8 +1108,7 @@ export default {
       }
       if (this.activityScope === "files" || this.activityScope === "all" || this.activityScope === "access" || this.activityScope === "quotas") {
         this.filterShareHash = "";
-      }
-      if (this.activityScope === "shares") {
+      } else if (this.activityScope === "shares") {
         this.filterSource = "";
         this.filterPath = "";
         this.filterPathGlob = "";
