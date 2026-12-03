@@ -74,7 +74,7 @@ const ctrl = (key: string, target: EventTarget) => {
   target.dispatchEvent(event);
 };
 
-describe("useListingKeyboard", () => {
+describe(useListingKeyboard, () => {
   let host: HTMLElement;
   let app: App;
   const mount = (opts: typeof options = {}) => {
@@ -131,7 +131,7 @@ describe("useListingKeyboard", () => {
     press("ArrowDown");
     ctrl("a", document.body);
     expect(mutations.addSelected).toHaveBeenCalledWith(1);
-    expect(mutations.selectAllItems).toHaveBeenCalledOnce();
+    expect(mutations.selectAllItems).toHaveBeenCalledTimes(1);
   });
 
   it("handles keys typed in text fields by default", () => {
@@ -172,7 +172,7 @@ describe("useListingKeyboard", () => {
     app.unmount();
     mount({ onEscape: () => false });
     press("Escape");
-    expect(mutations.resetSelected).toHaveBeenCalledOnce();
+    expect(mutations.resetSelected).toHaveBeenCalledTimes(1);
   });
 
   it("asks for confirmation on Delete only when the selection can be modified", () => {
@@ -272,7 +272,7 @@ describe("useListingKeyboard", () => {
       const virtual = makeVirtual();
       mount({ virtual });
       ctrl("a", document.body);
-      expect(mutations.selectAllItems).toHaveBeenCalledOnce();
+      expect(mutations.selectAllItems).toHaveBeenCalledTimes(1);
     });
   });
 });

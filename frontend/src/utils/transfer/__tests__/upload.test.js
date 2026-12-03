@@ -212,7 +212,7 @@ describe("upload stall detection", () => {
 });
 
 
-describe("numberedName", () => {
+describe(numberedName, () => {
   it("puts the suffix before the extension", () => {
     expect(numberedName("DSCF8750.MOV", 1)).toBe("DSCF8750_01.MOV");
     expect(numberedName("a.b.mov", 12)).toBe("a.b_12.mov");
@@ -221,7 +221,7 @@ describe("numberedName", () => {
   });
 });
 
-describe("isSameSize", () => {
+describe(isSameSize, () => {
   it("accepts the exact size and the 4 KiB block-rounded disk usage", () => {
     expect(isSameSize(2500000, 2500000)).toBe(true);
     expect(isSameSize(2502656, 2500000)).toBe(true);
@@ -469,7 +469,7 @@ describe("hasOngoingUploads", () => {
   });
 });
 
-describe("summarizeUploads", () => {
+describe(summarizeUploads, () => {
   const item = (status, size, progress = 0, type = "file") => ({ status, size, progress, type });
 
   it("counts files and bytes, ignoring folders", () => {
@@ -501,7 +501,7 @@ describe("summarizeUploads", () => {
   });
 });
 
-describe("UploadRateMeter", () => {
+describe(UploadRateMeter, () => {
   const MiB = 1024 * 1024;
   const bytes = (entries) => new Map(entries);
 
@@ -542,7 +542,7 @@ describe("UploadRateMeter", () => {
   });
 });
 
-describe("uploadedBytesById", () => {
+describe(uploadedBytesById, () => {
   it("maps each file to the bytes it sent, ignoring folders", () => {
     const queue = [
       { id: 1, status: "completed", size: 100, progress: 100, type: "file" },
@@ -553,7 +553,7 @@ describe("uploadedBytesById", () => {
   });
 });
 
-describe("formatRemainingTime", () => {
+describe(formatRemainingTime, () => {
   it("rounds up to seconds, then minutes, then hours and minutes", () => {
     expect(formatRemainingTime(0.2, "en")).toBe("1 sec");
     expect(formatRemainingTime(44.1, "en")).toBe("45 sec");

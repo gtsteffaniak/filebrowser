@@ -3,7 +3,7 @@ import { cdpDurationSecondsToMs } from "./perf-cdp.ts";
 import { buildContributors, buildRootCauseParagraph } from "./perf-report.ts";
 import type { TraceAnalysis } from "./perf-trace.ts";
 
-describe("cdpDurationSecondsToMs", () => {
+describe(cdpDurationSecondsToMs, () => {
   it("converts fractional seconds to rounded milliseconds", () => {
     expect(cdpDurationSecondsToMs(1.5)).toBe(1500);
     expect(cdpDurationSecondsToMs(0.056306)).toBe(56);
@@ -11,7 +11,7 @@ describe("cdpDurationSecondsToMs", () => {
   });
 });
 
-describe("buildRootCauseParagraph", () => {
+describe(buildRootCauseParagraph, () => {
   it("prints CDP window and durations in milliseconds", () => {
     const text = buildRootCauseParagraph({
       browser: "chromium",
@@ -65,7 +65,7 @@ describe("buildRootCauseParagraph", () => {
   });
 });
 
-describe("buildContributors", () => {
+describe(buildContributors, () => {
   it("includes chromium trace hotspots for app functions", () => {
     const trace: TraceAnalysis = {
       tracePath: "/tmp/trace.json",

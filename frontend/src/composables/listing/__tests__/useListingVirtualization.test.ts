@@ -137,7 +137,7 @@ const group = (key: string) => document.querySelector<HTMLElement>(`[data-virtua
 const renderedIn = (key: string) =>
   Array.from(group(key).querySelectorAll<HTMLElement>(".listing-item")).map((el) => Number(el.dataset.index));
 
-describe("useListingVirtualization", () => {
+describe(useListingVirtualization, () => {
   let host: HTMLElement;
   let app: App;
 

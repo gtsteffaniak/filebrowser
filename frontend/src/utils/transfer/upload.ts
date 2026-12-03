@@ -395,7 +395,7 @@ class UploadManager {
     this.quotaBatchAborted = false;
 
     if (await rejectUploadIfQuotaExceeded(basePath, items)) {
-      return;
+      return undefined;
     }
 
     // Pre-upload conflict check for top-level directories
@@ -411,7 +411,7 @@ class UploadManager {
       if (topLevelDirs.size > 0) {
         // First try using state.req.items if available (regular uploads)
         const existingItems = new Set((state.req.items || []).map((i) => i.name));
-        let conflictingDirs = [...topLevelDirs].filter(dir => existingItems.has(dir));
+        let conflictingDirs = [...topLevelDirs.intersection(existingItems)];
         let probedDirs = new Set<string>();
 
         // If state.req.items is not available (upload shares), probe the server
@@ -459,7 +459,7 @@ class UploadManager {
             (resolution) => this.resolveConflict(basePath, items, resolution),
             { allowRename: true }
           );
-          return;
+          return undefined;
         }
         // Store probed directories so we can skip them in queue processing
         this.probedDirs = probedDirs;
@@ -480,7 +480,7 @@ class UploadManager {
             (resolution) => this.resolveConflict(basePath, items, resolution),
             { allowRename: false }
           );
-          return;
+          return undefined;
         }
       }
     }

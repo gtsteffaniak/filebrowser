@@ -32,7 +32,7 @@ import {
   getCachedViewToken,
 } from "../viewToken.js";
 
-describe("requestViewIdentity", () => {
+describe(requestViewIdentity, () => {
   it("returns empty string for missing request", () => {
     expect(requestViewIdentity(null)).toBe("");
     expect(requestViewIdentity(undefined)).toBe("");
@@ -73,7 +73,7 @@ describe("requestViewIdentity", () => {
   });
 });
 
-describe("refreshViewToken", () => {
+describe(refreshViewToken, () => {
   beforeEach(() => {
     sessionStorage.clear();
     shareState.isShare = true;

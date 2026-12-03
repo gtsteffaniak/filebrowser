@@ -4,7 +4,7 @@ import { hasSiblingFile, resolveAssetFilePath } from "../threeAssetUrl.js";
 const MODEL = "/3D Prints/Snap/model.stl";
 const TEXTURES_DIR = { name: "textures", type: "directory" };
 
-describe("resolveAssetFilePath", () => {
+describe(resolveAssetFilePath, () => {
   it("passes through blob, data and external URLs (returns null)", () => {
     expect(resolveAssetFilePath("blob:http://x/abc", { modelPath: MODEL })).toBeNull();
     expect(resolveAssetFilePath("data:image/png;base64,AAAA", { modelPath: MODEL })).toBeNull();
@@ -135,7 +135,7 @@ describe("resolveAssetFilePath", () => {
   });
 });
 
-describe("hasSiblingFile", () => {
+describe(hasSiblingFile, () => {
   it("returns true when the listing is unknown so the request is still attempted", () => {
     expect(hasSiblingFile(undefined, "model.mtl")).toBe(true);
   });

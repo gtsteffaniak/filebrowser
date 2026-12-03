@@ -58,8 +58,11 @@
           :options="addListTypeOptions"
           :aria-label="t('access.allowDeny')"
         />
+        <button v-if="addType === 'all'" type="button" class="button form-button flat-left form-compact" @click="addEntries([])">
+          <i class="material-symbols-outlined">add</i>
+        </button>
         <EntityPickerButton
-          v-if="addType !== 'all'"
+          v-else
           :kind="addType"
           multiple
           compact
@@ -68,9 +71,6 @@
           :exclude="existingNames"
           @selected="addEntries"
         />
-        <button v-else type="button" class="button form-button flat-left form-compact" @click="addEntries([])">
-          <i class="material-symbols-outlined">add</i>
-        </button>
       </div>
       <!-- Cascade Delete Toggle -->
       <div v-if="entries.length > 0" class="cascade-toggle-section settings-items">

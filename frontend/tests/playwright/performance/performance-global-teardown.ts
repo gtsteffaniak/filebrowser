@@ -10,7 +10,7 @@ import { perfResultsDir } from "./perf-helpers.ts";
  * This can now throw, which is intentional: a run that produced no
  * measurements must fail rather than write an empty report and exit green.
  */
-async function globalTeardown() {
+export default async function globalTeardown() {
   let browserVersion = "unknown";
   try {
     const raw = JSON.parse(
@@ -26,5 +26,3 @@ async function globalTeardown() {
 
   await writeFinalArtifacts({ browserVersion });
 }
-
-export default globalTeardown;

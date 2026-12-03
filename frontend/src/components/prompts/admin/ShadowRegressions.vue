@@ -33,10 +33,7 @@
     </div>
     <div class="incompatible" :style="incompatibleStyle">
       <div class="incompatible-title">{{ $t("media.shadowIncompatibleTitle") }}</div>
-      <div v-if="!incompatible.length" class="incompatible-empty">
-        {{ $t("media.shadowIncompatibleEmpty") }}
-      </div>
-      <table v-else class="incompatible-table">
+      <table v-if="incompatible.length" class="incompatible-table">
         <thead>
           <tr>
             <th>{{ $t("media.shadowIncompatibleFile") }}</th>
@@ -54,6 +51,9 @@
           </tr>
         </tbody>
       </table>
+      <div v-else class="incompatible-empty">
+        {{ $t("media.shadowIncompatibleEmpty") }}
+      </div>
     </div>
     <div class="editor-container">
       <Editor

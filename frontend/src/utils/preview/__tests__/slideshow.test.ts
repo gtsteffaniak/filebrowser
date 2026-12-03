@@ -16,7 +16,7 @@ import {
 } from "@/utils/config/slideshowConfig.ts";
 import { slidesFromListing, shuffled, mediaInfo, countMediaInListing } from "@/utils/preview/slideshow.ts";
 
-describe("effectiveMaxItemsCap", () => {
+describe(effectiveMaxItemsCap, () => {
   it("uses the server limit when it is below the hard cap", () => {
     expect(effectiveMaxItemsCap(1000)).toBe(1000);
   });
@@ -32,7 +32,7 @@ describe("effectiveMaxItemsCap", () => {
   });
 });
 
-describe("mediaInfo", () => {
+describe(mediaInfo, () => {
   it("classifies images and videos by extension when no mime type is given", () => {
     expect(mediaInfo("photo.jpg", "")).toEqual({ kind: "image", preview: null });
     expect(mediaInfo("clip.mp4", "")).toEqual({ kind: "video", preview: null });
@@ -53,7 +53,7 @@ describe("mediaInfo", () => {
   });
 });
 
-describe("slidesFromListing", () => {
+describe(slidesFromListing, () => {
   it("keeps images and videos, drops folders and other files, in listing order", () => {
     const listing = [
       { name: "a.jpg", path: "/pics/a.jpg", type: "image/jpeg" },
@@ -95,7 +95,7 @@ describe("slidesFromListing", () => {
   });
 });
 
-describe("shuffled", () => {
+describe(shuffled, () => {
   it("returns a permutation without mutating the input", () => {
     const input = [1, 2, 3, 4, 5];
     const out = shuffled(input);

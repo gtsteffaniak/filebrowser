@@ -5,7 +5,7 @@ import {
   sanitizePostLoginRedirect,
 } from '../safeRedirect.js';
 
-describe('sanitizePostLoginRedirect', () => {
+describe(sanitizePostLoginRedirect, () => {
   it('returns default for missing or unsafe values', () => {
     expect(sanitizePostLoginRedirect(undefined)).toBe('/files/');
     expect(sanitizePostLoginRedirect('//evil.example/')).toBe('/files/');
@@ -30,7 +30,7 @@ describe('sanitizePostLoginRedirect', () => {
   });
 });
 
-describe('sanitizeLogoutDestination', () => {
+describe(sanitizeLogoutDestination, () => {
   it('rejects cross-origin overrides', () => {
     const fallback = 'http://localhost/login';
     expect(
@@ -49,7 +49,7 @@ describe('sanitizeLogoutDestination', () => {
   });
 });
 
-describe('postLoginRedirectForServer', () => {
+describe(postLoginRedirectForServer, () => {
   it('prefixes router-relative paths with baseURL', () => {
     expect(postLoginRedirectForServer('/files/', '/app/')).toBe('/app/files/');
   });

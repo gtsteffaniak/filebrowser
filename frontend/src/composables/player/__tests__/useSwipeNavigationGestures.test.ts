@@ -52,7 +52,7 @@ function drag(surface: HTMLElement, dx: number, dy: number) {
   document.dispatchEvent(new MouseEvent("mouseup", { clientX: 200 + dx, clientY: 200 + dy, bubbles: true }));
 }
 
-describe("useSwipeNavigationGestures", () => {
+describe(useSwipeNavigationGestures, () => {
   beforeEach(() => {
     vi.useFakeTimers();
     state.navigation.enabled = true;
