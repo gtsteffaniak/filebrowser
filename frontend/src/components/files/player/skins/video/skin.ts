@@ -14,6 +14,7 @@ import {
   playIcon,
   qualityIcon,
   restartIcon,
+  seekIcon,
   speedIcon,
   spinnerIcon,
   switchesIcon,
@@ -76,6 +77,7 @@ import "@videojs/html/ui/volume-indicator-fill";
 import "@videojs/html/ui/volume-indicator-value";
 import "@videojs/html/ui/status-indicator";
 import "@videojs/html/ui/status-indicator-value";
+import "@videojs/html/ui/seek-button";
 import "@videojs/html/ui/seek-indicator";
 import "@videojs/html/ui/seek-indicator-value";
 
@@ -93,6 +95,7 @@ registerIcons("neutral", {
 	play: playIcon,
 	quality: qualityIcon,
 	restart: restartIcon,
+	seek: seekIcon,
 	speed: speedIcon,
 	spinner: spinnerIcon,
 	switches: switchesIcon,

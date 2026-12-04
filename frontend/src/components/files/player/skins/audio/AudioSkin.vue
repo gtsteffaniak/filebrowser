@@ -21,6 +21,19 @@
 <media-controls-content class="audio-controls audio-controls-content">
 <media-tooltip-group>
 <media-controls-group class="audio-controls-start">
+<media-seek-button seconds="-10" class="media-button media-seek-button" id="vjs-W_MfTVYB-0-2-trigger">
+<div class="media-seek-button-content">
+<media-icon family="neutral" name="seek" class="media-button-icon media-seek-button-backward-icon">
+</media-icon>
+<span class="media-seek-button-label media-seek-button-backward-label">10</span>
+</div>
+</media-seek-button>
+<media-tooltip trigger="vjs-W_MfTVYB-0-2-trigger" boundary="viewport" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+<media-tooltip-label>
+</media-tooltip-label>
+<media-tooltip-shortcut class="media-tooltip-shortcut">
+</media-tooltip-shortcut>
+</media-tooltip>
 <div class="audio-play-button">
 <media-buffering-indicator class="media-buffering-indicator audio-play-button-buffering-indicator">
 <media-icon family="neutral" name="spinner" class="media-buffering-indicator-spinner-icon">
@@ -41,19 +54,6 @@
 </media-tooltip-shortcut>
 </media-tooltip>
 </div>
-<media-seek-button seconds="-10" class="media-button media-seek-button" id="vjs-W_MfTVYB-0-2-trigger">
-<div class="media-seek-button-content">
-<media-icon family="neutral" name="seek" class="media-button-icon media-seek-button-backward-icon">
-</media-icon>
-<span class="media-seek-button-label media-seek-button-backward-label">10</span>
-</div>
-</media-seek-button>
-<media-tooltip trigger="vjs-W_MfTVYB-0-2-trigger" boundary="viewport" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
-<media-tooltip-label>
-</media-tooltip-label>
-<media-tooltip-shortcut class="media-tooltip-shortcut">
-</media-tooltip-shortcut>
-</media-tooltip>
 <media-seek-button seconds="10" class="media-button media-seek-button" id="vjs-W_MfTVYB-0-3-trigger">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon">

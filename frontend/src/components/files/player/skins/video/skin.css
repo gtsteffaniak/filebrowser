@@ -248,24 +248,6 @@ media-container video::-webkit-media-text-track-container {
     --media-object-fit: contain;
     --media-video-border-radius: 0;
   }
-
-  @media (width >= 1280px) {
-    .media-skin:fullscreen {
-      --media-scale: 1.25;
-    }
-  }
-
-  @media (width >= 1536px) {
-    .media-skin:fullscreen {
-      --media-scale: 1.5;
-    }
-  }
-
-  @media (width >= 1920px) {
-    .media-skin:fullscreen {
-      --media-scale: 1.75;
-    }
-  }
 }
 
 @layer base.preset {
@@ -3664,6 +3646,32 @@ media-container video::-webkit-media-text-track-container {
       .video-controls-settings-button {
       display: none;
     }
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-seek-button-backward-icon {
+    scale: -1 1;
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-seek-button-backward-label {
+    left: -1px;
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-seek-button-content {
+    display: grid;
+    position: relative;
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-seek-button-forward-label {
+    right: -1px;
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-seek-button-label {
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.7em;
+    font-weight: 500;
+    position: absolute;
+    bottom: -3px;
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="video"])

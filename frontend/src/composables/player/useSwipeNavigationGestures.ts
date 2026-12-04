@@ -94,12 +94,12 @@ export function useSwipeNavigationGestures({
       return;
     }
     const transition = gestureSnapBack
-      ? 'transform 0.22s cubic-bezier(0.32, 0.72, 0, 1)'
+      ? 'translate 0.22s cubic-bezier(0.32, 0.72, 0, 1)'
       : 'none';
     el.style.transition = transition;
     const x = dragOffsetX;
     const y = dragOffsetY;
-    el.style.transform = x || y ? `translate(${x}px, ${y}px)` : '';
+    el.style.translate = x || y ? `${x}px ${y}px` : '';
   }
   function edgeCommitState() {
     const ax = Math.abs(edgeDx);
