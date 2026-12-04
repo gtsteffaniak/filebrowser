@@ -4,6 +4,7 @@
   <div
     v-if="enabled && hasPrevious"
     class="nav-zone nav-zone-left"
+    data-interactive
     :style="leftZoneStyle"
     @touchstart="(e) => { handleTouchStart(e); toggleNavigation(e); }"
     @touchmove="handleTouchMove"
@@ -13,6 +14,7 @@
   <div
     v-if="enabled && hasNext"
     class="nav-zone nav-zone-right"
+    data-interactive
     @touchstart="(e) => { handleTouchStart(e); toggleNavigation(e); }"
     @touchmove="handleTouchMove"
   ></div>

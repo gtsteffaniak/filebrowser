@@ -3,6 +3,7 @@
     v-if="showZone"
     ref="zoneEl"
     class="fab-zone"
+    data-interactive
     :class="[`fab-zone--${position}`, { 'fab-zone--interactive': interactiveZone, 'fab-zone--fullscreen': fullscreenHost, 'fab-zone--behind-overlay': behindOverlay }]"
     :style="zoneStyle"
     @pointerenter="handleZoneEnter"

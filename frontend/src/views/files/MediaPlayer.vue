@@ -413,97 +413,45 @@ async function subtitles(isStale: () => boolean, outcome: { failed: boolean }): 
 
 </script>
 
-<style src="plyr/dist/plyr.css"></style>
-
 <style>
-.plyr,
-.plyr__video-wrapper,
-.plyr video {
-  -webkit-tap-highlight-color: transparent;
-}
-
-.plyr__video-wrapper:focus,
-.plyr video:focus {
-  outline: none;
-}
-
 .media-player {
   height: 100%;
   width: 100%;
 }
 
-.plyr {
-  --plyr-color-main: var(--primaryColor);
-  --plyr-video-background: rgb(0 0 0 / 100%);
-  --plyr-focus-visible-color: var(--primaryColor);
-  --plyr-audio-control-color: #fff;
-  --plyr-menu-background: rgb(0 0 0 / 70%);
-  --plyr-menu-color: #fff;
-  --plyr-menu-border-shadow-color: rgb(0 0 0 / 50%);
-  --plyr-menu-radius: 12px;
-  --plyr-menu-shadow: 0 1px 2px rgb(0 0 0 / 50%);
-  --plyr-control-radius: 12px;
-  --plyr-control-icon-size: 16px;
-  --plyr-control-spacing: 8px;
-  --plyr-control-padding: 6px;
-  --plyr-tooltip-background: rgb(0 0 0 / 80%);
-  --plyr-tooltip-color: #fff;
-  --plyr-video-controls-background: linear-gradient(
-    transparent,
-    rgb(0 0 0 / 70%)
-  );
+.vjs-skin-host {
+  --media-accent-color: var(--primaryColor);
+  --media-accent-text-color: white;
+  --media-focus-ring-color: var(--primaryColor);
+  --media-border-radius: var(--borderRadius);
+  --media-font-family: inherit;
 
-  overflow: visible;
-  background-color: rgb(216 216 216);
-  box-shadow: 0 2px 6px rgb(88 88 88 / 45%);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.plyr__controls {
-  color: black;
-}
-
-.plyr .plyr__controls {
-  display: flex;
-  flex-direction: row;
-  gap: 8px;
+.vjs-skin-host button.media-button {
+  display: grid;
+  padding: 0;
+  min-width: 0;
   background-color: transparent;
+  transition-property: background-color, color, outline-offset, scale;
+  transition-duration: var(--media-duration);
 }
 
-.plyr .plyr__controls__items {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: nowrap;
+.vjs-skin-host button.media-button:hover {
+  box-shadow: none !important;
+  transform: none;
 }
 
-.plyr .plyr__control {
-  transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease;
-  flex-shrink: 0;
-  display: flex;
-  min-width: 2em;
-  justify-content: center;
-  align-items: center;
+.vjs-skin-host button.media-button:focus-visible,
+.vjs-skin-host button.media-button[aria-expanded="true"] {
+  background-color: var(--media-accent);
+  color: var(--media-accent-foreground);
 }
 
-.plyr .plyr__progress__container {
-  flex: 100%;
-  margin: 0;
-}
-
-@media (width <= 768px) {
-  .plyr .plyr__control[data-plyr="rewind"],
-  .plyr .plyr__control[data-plyr="fast-forward"] {
-    display: none;
-  }
-}
-
-@media (width <= 550px) {
-  .plyr__volume {
-    display: none;
-  }
+.vjs-skin-host button.media-button:not([aria-disabled="true"]):hover {
+  background-color: var(--media-accent);
+  color: var(--media-accent-foreground);
 }
 
 .av-preview-loading {

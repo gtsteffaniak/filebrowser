@@ -1,12 +1,8 @@
 import "@videojs/html/i18n";
 import { registerIcons } from "@videojs/html/icons/element/register";
 import {
-  airPlayEnterIcon,
-  airPlayExitIcon,
   captionsOffIcon,
   captionsOnIcon,
-  castEnterIcon,
-  castExitIcon,
   checkIcon,
   chevronIcon,
   fullscreenEnterIcon,
@@ -16,8 +12,8 @@ import {
   pipEnterIcon,
   pipExitIcon,
   playIcon,
+  qualityIcon,
   restartIcon,
-  speechIcon,
   speedIcon,
   spinnerIcon,
   switchesIcon,
@@ -40,11 +36,9 @@ import "@videojs/html/ui/controls-backdrop";
 import "@videojs/html/ui/controls-content";
 import "@videojs/html/ui/tooltip-group";
 import "@videojs/html/ui/controls-group";
-import "@videojs/html/ui/airplay-button";
 import "@videojs/html/ui/tooltip";
 import "@videojs/html/ui/tooltip-label";
 import "@videojs/html/ui/tooltip-shortcut";
-import "@videojs/html/ui/cast-button";
 import "@videojs/html/ui/pip-button";
 import "@videojs/html/ui/fullscreen-button";
 import "@videojs/html/ui/play-button";
@@ -69,10 +63,9 @@ import "@videojs/html/ui/menu";
 import "@videojs/html/ui/menu-content";
 import "@videojs/html/ui/menu-item";
 import "@videojs/html/ui/menu-separator";
-import "@videojs/html/ui/quality-radio-group";
+import "@videojs/html/ui/menu-radio-group";
 import "@videojs/html/ui/menu-radio-item";
 import "@videojs/html/ui/menu-item-indicator";
-import "@videojs/html/ui/audio-track-radio-group";
 import "@videojs/html/ui/playback-rate-radio-group";
 import "@videojs/html/ui/captions-radio-group";
 import "@videojs/html/ui/hotkey";
@@ -87,12 +80,8 @@ import "@videojs/html/ui/seek-indicator";
 import "@videojs/html/ui/seek-indicator-value";
 
 registerIcons("neutral", {
-	"airplay-enter": airPlayEnterIcon,
-	"airplay-exit": airPlayExitIcon,
 	"captions-off": captionsOffIcon,
 	"captions-on": captionsOnIcon,
-	"cast-enter": castEnterIcon,
-	"cast-exit": castExitIcon,
 	check: checkIcon,
 	chevron: chevronIcon,
 	"fullscreen-enter": fullscreenEnterIcon,
@@ -102,8 +91,8 @@ registerIcons("neutral", {
 	"pip-enter": pipEnterIcon,
 	"pip-exit": pipExitIcon,
 	play: playIcon,
+	quality: qualityIcon,
 	restart: restartIcon,
-	speech: speechIcon,
 	speed: speedIcon,
 	spinner: spinnerIcon,
 	switches: switchesIcon,

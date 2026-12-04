@@ -4,12 +4,9 @@ type CustomElement = DefineComponent<Record<string, unknown>>;
 
 declare module "vue" {
   interface GlobalComponents {
-    "media-airplay-button": CustomElement;
-    "media-audio-track-radio-group": CustomElement;
     "media-buffering-indicator": CustomElement;
     "media-captions-button": CustomElement;
     "media-captions-radio-group": CustomElement;
-    "media-cast-button": CustomElement;
     "media-container": CustomElement;
     "media-controls": CustomElement;
     "media-controls-backdrop": CustomElement;
@@ -24,7 +21,9 @@ declare module "vue" {
     "media-fullscreen-button": CustomElement;
     "media-gesture": CustomElement;
     "media-hotkey": CustomElement;
+    "media-i18n": CustomElement;
     "media-icon": CustomElement;
+    "media-menu-radio-group": CustomElement;
     "media-menu": CustomElement;
     "media-menu-content": CustomElement;
     "media-menu-item": CustomElement;
@@ -37,7 +36,6 @@ declare module "vue" {
     "media-playback-rate-button": CustomElement;
     "media-playback-rate-radio-group": CustomElement;
     "media-poster": CustomElement;
-    "media-quality-radio-group": CustomElement;
     "media-seek-button": CustomElement;
     "media-seek-indicator": CustomElement;
     "media-seek-indicator-value": CustomElement;

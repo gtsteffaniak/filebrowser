@@ -134,7 +134,7 @@
 </media-tooltip-shortcut>
 </media-tooltip>
 <!-- i18n-ignore -->
-<button type="button" commandfor="vjs--eDG6u6W-0-popup" class="media-button media-settings-menu-trigger video-controls-settings-button" id="vjs-_OARb-OU-0-4-trigger">
+<button type="button" commandfor="player-settings-menu" class="media-button media-settings-menu-trigger video-controls-settings-button" id="vjs-_OARb-OU-0-4-trigger">
 <media-icon family="neutral" name="gear" class="media-button-icon-base media-settings-menu-trigger-icon">
 </media-icon>
 <media-text class="media-settings-menu-trigger-label" token="menu.settings">Settings</media-text>
@@ -143,120 +143,8 @@
 <media-tooltip trigger="vjs-_OARb-OU-0-4-trigger" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
 <media-text token="menu.settings">Settings</media-text>
 </media-tooltip>
-<!-- i18n-ignore -->
-<media-menu side="top" align="center" class="media-popup media-popup-surface media-menu-popup media-menu-resizable-popup" id="vjs--eDG6u6W-0-popup">
-<media-menu-content class="media-menu-content">
-<media-menu-item commandfor="vjs-fDSdeoi6-0-content" class="media-menu-trigger-item">
-<media-icon family="neutral" name="switches" class="media-menu-trigger-item-icon">
-</media-icon>
-<media-text token="menu.quality">Quality</media-text>
-<span class="media-menu-hint">
-<span data-part="value" class="media-menu-hint-label">
-</span>
-<media-icon family="neutral" name="chevron" class="media-menu-forward-chevron">
-</media-icon>
-</span>
-</media-menu-item>
-<media-menu-content class="media-menu-content" id="vjs-fDSdeoi6-0-content">
-<media-menu-item class="media-menu-back-item">
-<media-icon family="neutral" name="chevron" class="media-menu-back-chevron">
-</media-icon>
-<media-text token="menu.quality">Quality</media-text>
-</media-menu-item>
-<media-menu-separator class="media-menu-separator">
-</media-menu-separator>
-<media-quality-radio-group class="media-menu-radio-group"></media-quality-radio-group>
-</media-menu-content>
-<media-menu-item commandfor="vjs-Anz3L5fU-0-content" class="media-menu-trigger-item">
-<media-icon family="neutral" name="speech" class="media-menu-trigger-item-icon">
-</media-icon>
-<media-text token="menu.audio">Audio</media-text>
-<span class="media-menu-hint">
-<span data-part="value" class="media-menu-hint-label">
-</span>
-<media-icon family="neutral" name="chevron" class="media-menu-forward-chevron">
-</media-icon>
-</span>
-</media-menu-item>
-<media-menu-content class="media-menu-content" id="vjs-Anz3L5fU-0-content">
-<media-menu-item class="media-menu-back-item">
-<media-icon family="neutral" name="chevron" class="media-menu-back-chevron">
-</media-icon>
-<media-text token="menu.audio">Audio</media-text>
-</media-menu-item>
-<media-menu-separator class="media-menu-separator">
-</media-menu-separator>
-<media-audio-track-radio-group class="media-menu-radio-group"></media-audio-track-radio-group>
-</media-menu-content>
-<media-menu-item commandfor="vjs-Ms-0xzm8-0-content" class="media-menu-trigger-item">
-<media-icon family="neutral" name="speed" class="media-menu-trigger-item-icon">
-</media-icon>
-<media-text token="menu.speed">Speed</media-text>
-<span class="media-menu-hint">
-<span data-part="value" class="media-menu-hint-label">
-</span>
-<media-icon family="neutral" name="chevron" class="media-menu-forward-chevron">
-</media-icon>
-</span>
-</media-menu-item>
-<media-menu-content class="media-menu-content" id="vjs-Ms-0xzm8-0-content">
-<media-menu-item class="media-menu-back-item">
-<media-icon family="neutral" name="chevron" class="media-menu-back-chevron">
-</media-icon>
-<media-text token="menu.speed">Speed</media-text>
-</media-menu-item>
-<media-menu-separator class="media-menu-separator">
-</media-menu-separator>
-<media-playback-rate-radio-group class="media-menu-radio-group"></media-playback-rate-radio-group>
-</media-menu-content>
-<media-menu-item commandfor="vjs-Q-rFPHiH-0-content" class="media-menu-trigger-item">
-<media-icon family="neutral" name="captions-off" class="media-menu-trigger-item-icon">
-</media-icon>
-<media-text token="menu.captions">Captions</media-text>
-<span class="media-menu-hint">
-<span data-part="value" class="media-menu-hint-label">
-</span>
-<media-icon family="neutral" name="chevron" class="media-menu-forward-chevron">
-</media-icon>
-</span>
-</media-menu-item>
-<media-menu-content class="media-menu-content" id="vjs-Q-rFPHiH-0-content">
-<media-menu-item class="media-menu-back-item">
-<media-icon family="neutral" name="chevron" class="media-menu-back-chevron">
-</media-icon>
-<media-text token="menu.captions">Captions</media-text>
-</media-menu-item>
-<media-menu-separator class="media-menu-separator">
-</media-menu-separator>
-<media-captions-radio-group class="media-menu-radio-group"></media-captions-radio-group>
-</media-menu-content>
-</media-menu-content>
-</media-menu>
+<slot name="settings" />
 <media-controls-group class="video-controls-trailing">
-<media-cast-button class="media-button media-cast-button video-controls-cast-button" id="vjs-_OARb-OU-0-5-trigger">
-<media-icon family="neutral" name="cast-enter" class="media-button-icon media-cast-button-enter-icon">
-</media-icon>
-<media-icon family="neutral" name="cast-exit" class="media-button-icon media-cast-button-exit-icon">
-</media-icon>
-</media-cast-button>
-<media-tooltip trigger="vjs-_OARb-OU-0-5-trigger" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
-<media-tooltip-label>
-</media-tooltip-label>
-<media-tooltip-shortcut class="media-tooltip-shortcut">
-</media-tooltip-shortcut>
-</media-tooltip>
-<media-airplay-button class="media-button media-airplay-button video-controls-airplay-button" id="vjs-_OARb-OU-0-6-trigger">
-<media-icon family="neutral" name="airplay-enter" class="media-button-icon media-airplay-button-enter-icon">
-</media-icon>
-<media-icon family="neutral" name="airplay-exit" class="media-button-icon media-airplay-button-exit-icon">
-</media-icon>
-</media-airplay-button>
-<media-tooltip trigger="vjs-_OARb-OU-0-6-trigger" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
-<media-tooltip-label>
-</media-tooltip-label>
-<media-tooltip-shortcut class="media-tooltip-shortcut">
-</media-tooltip-shortcut>
-</media-tooltip>
 <media-pip-button class="media-button media-pip-button video-controls-pip-button" id="vjs-_OARb-OU-0-7-trigger">
 <media-icon family="neutral" name="pip-enter" class="media-button-icon media-pip-button-enter-icon">
 </media-icon>
@@ -292,13 +180,9 @@
 </media-hotkey>
 <media-hotkey keys="m" action="toggleMuted">
 </media-hotkey>
-<media-hotkey keys="ArrowRight" action="seekStep">
+<media-hotkey keys="ArrowRight" action="seekStep" value="10">
 </media-hotkey>
-<media-hotkey keys="ArrowLeft" action="seekStep">
-</media-hotkey>
-<media-hotkey keys="l" action="seekStep">
-</media-hotkey>
-<media-hotkey keys="j" action="seekStep">
+<media-hotkey keys="ArrowLeft" action="seekStep" value="-10">
 </media-hotkey>
 <media-hotkey keys="ArrowUp" action="volumeStep">
 </media-hotkey>
@@ -324,11 +208,11 @@
 </media-gesture>
 <media-gesture type="tap" action="toggleControls" pointer="touch">
 </media-gesture>
-<media-gesture type="doubletap" action="seekStep" region="left">
+<media-gesture type="doubletap" action="seekStep" value="-10" region="left">
 </media-gesture>
 <media-gesture type="doubletap" action="toggleFullscreen" region="center">
 </media-gesture>
-<media-gesture type="doubletap" action="seekStep" region="right">
+<media-gesture type="doubletap" action="seekStep" value="10" region="right">
 </media-gesture>
 <media-status-announcer class="media-status-announcer">
 </media-status-announcer>
@@ -384,6 +268,7 @@ import "./skin.ts";
 
 defineSlots<{
   default?(): unknown;
+  settings?(): unknown;
   poster?(): unknown;
   thumbnail?(): unknown;
 }>();
