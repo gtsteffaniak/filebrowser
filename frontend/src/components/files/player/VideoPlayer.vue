@@ -420,6 +420,8 @@ const swipe = useSwipeNavigationGestures({
   getPreviewType: () => "video",
   isMobileLyricsActive: () => false,
   getGestureSurface: doubleTap.getGestureSurface,
+  // Only the picture follows the finger; controls and floating buttons stay put.
+  getSwipeTargets: () => [videoElement.value, getContainerElement()?.querySelector<HTMLElement>("media-poster")],
   isControlOrMenuTarget: doubleTap.isControlOrMenuTarget,
   onNavigatePrevious: () => emit("navigate-previous"),
   onNavigateNext: () => emit("navigate-next"),

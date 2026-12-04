@@ -17,6 +17,8 @@ interface SwipeNavigationOptions {
   isMobileLyricsActive: () => boolean;
   /** The element the touch/mouse listeners are attached to. */
   getGestureSurface: () => HTMLElement | null | undefined;
+  /** The elements the swipe moves; defaults to the gesture surface. */
+  getSwipeTargets?: () => ReadonlyArray<HTMLElement | null | undefined>;
   isControlOrMenuTarget: (target: EventTarget | null) => boolean;
   onNavigatePrevious: () => void;
   onNavigateNext: () => void;
@@ -34,6 +36,7 @@ export function useSwipeNavigationGestures({
   getPreviewType,
   isMobileLyricsActive,
   getGestureSurface,
+  getSwipeTargets,
   isControlOrMenuTarget,
   onNavigatePrevious,
   onNavigateNext,
@@ -70,8 +73,13 @@ export function useSwipeNavigationGestures({
   const swipeGesturesActive = computed(
     () =>
       !!player.value &&
-      !isMobileLyricsActive(),
+      !isMobileLyricsActive() &&
+      state.prompts.length === 0,
   );
+  /** A settings menu of the skin is open: the press that closes it must not start a swipe. */
+  function isSkinMenuOpen(): boolean {
+    return !!getGestureSurface()?.querySelector('media-menu[data-open]');
+  }
   const navigationGestureAllowed = computed(
     () => state.navigation.enabled && getters.currentPrompt() === null,
   );
@@ -88,18 +96,26 @@ export function useSwipeNavigationGestures({
     return navigationGestureAllowed.value && state.navigation.nextLink !== "";
   });
 
+  let movedTargets: HTMLElement[] = [];
   function applySwipeTransform() {
-    const el = getGestureSurface();
-    if (!el) {
-      return;
+    const targets = (getSwipeTargets?.() ?? [getGestureSurface()]).filter((el): el is HTMLElement => !!el);
+    // A target replaced mid-gesture (e.g. a file swap) must not keep a stale offset.
+    for (const el of movedTargets) {
+      if (!targets.includes(el)) {
+        el.style.transition = '';
+        el.style.translate = '';
+      }
     }
+    movedTargets = targets;
     const transition = gestureSnapBack
       ? 'translate 0.22s cubic-bezier(0.32, 0.72, 0, 1)'
       : 'none';
-    el.style.transition = transition;
     const x = dragOffsetX;
     const y = dragOffsetY;
-    el.style.translate = x || y ? `${x}px ${y}px` : '';
+    for (const el of targets) {
+      el.style.transition = transition;
+      el.style.translate = x || y ? `${x}px ${y}px` : '';
+    }
   }
   function edgeCommitState() {
     const ax = Math.abs(edgeDx);
@@ -390,7 +406,7 @@ export function useSwipeNavigationGestures({
     }
   }
   function onSwipeMouseDown(event: MouseEvent) {
-    if (event.button !== 0 || !swipeGesturesActive.value) return;
+    if (event.button !== 0 || !swipeGesturesActive.value || isSkinMenuOpen()) return;
     // Don't start a gesture if we are selecting some text
     if ((window.getSelection()?.toString().length ?? 0) > 0) return;
     if (isControlOrMenuTarget(event.target)) {
@@ -418,6 +434,7 @@ export function useSwipeNavigationGestures({
     }
     if (!swipeGesturesActive.value || event.touches.length !== 1) return;
     swipeActiveTouchId = null;
+    if (isSkinMenuOpen()) return;
     // Don't start a gesture if we are selecting some text
     if ((window.getSelection()?.toString().length ?? 0) > 0) return;
     if (isControlOrMenuTarget(event.target)) {
