@@ -1,5 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import type Plyr from "plyr";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -13,7 +12,6 @@ import {
   getModeLabel,
   toggleSingleLoop as nextSingleLoop,
 } from "@/player/playback/playbackQueue.ts";
-import { getPlayerI18n, getSettingsElements } from "./settingsElements.ts";
 
 type ToastType = "mode" | "loop" | "cleared";
 /** The fields the queue identifies items by */
@@ -25,11 +23,10 @@ interface PlaybackQueueOptions {
   /** The listing of the folder the file lives in. */
   getListing: () => FileListItem[] | null | undefined;
   onQueueChange: () => void;
-  applyMenus: () => void;
 }
 
 /** Queue, loop and playback modes, the mode toast and the hand-built playback/loop settings menus. */
-export function usePlaybackQueue({ getReq, getListing, onQueueChange, applyMenus }: PlaybackQueueOptions) {
+export function usePlaybackQueue({ getReq, getListing, onQueueChange }: PlaybackQueueOptions) {
   const { t } = useI18n();
 
   const queueCount = computed(() => state.playbackQueue.queue.length || 0);
@@ -160,172 +157,45 @@ export function usePlaybackQueue({ getReq, getListing, onQueueChange, applyMenus
     { immediate: true },
   );
 
-  watch(playbackMode, async (newMode, oldMode) => {
+  watch(playbackMode, (newMode, oldMode) => {
     if (newMode === oldMode) return;
     if (oldMode !== undefined) {
       toastType.value = newMode === "single" ? "cleared" : "mode";
       showToast();
     }
     onQueueChange();
-    await nextTick();
-    applyMenus();
   });
-  watch(loop, async (newVal, oldVal) => {
+  watch(loop, (newVal, oldVal) => {
     if (newVal === oldVal) return;
     toastType.value = "loop";
     showToast();
     onQueueChange();
-    await nextTick();
-    applyMenus();
   });
   watch(currentQueueIndex, onQueueChange);
 
-  // --- Plyr settings menus (Plyr-specific DOM -- should be rewritten with the Video.js 10 migration) ---
-  const playbackMenuInitialized = ref(false);
-  const loopMenuInitialized = ref(false);
-  let playbackButtons: NodeListOf<HTMLButtonElement> | null = null;
-  let playbackValueSpan: HTMLElement | null = null;
-  let loopButtons: NodeListOf<HTMLButtonElement> | null = null;
-  let loopValueSpan: HTMLElement | null = null;
-
-  function resetPlaybackMenuState(): void {
-    playbackMenuInitialized.value = false;
-    loopMenuInitialized.value = false;
-    playbackButtons = null;
-    playbackValueSpan = null;
-    loopButtons = null;
-    loopValueSpan = null;
+  function setPlaybackMode(value: "single" | "sequential" | "shuffle"): void {
+    if (value === "single") {
+      clearPlaybackQueue();
+      return;
+    }
+    const listing = getListing();
+    if (!listing) return;
+    cycleMode(playbackMode.value, {
+      listing,
+      currentItem: getReq(),
+      isShare: getters.isShare(),
+      targetMode: value,
+    });
   }
 
-  function setChecked(buttons: NodeListOf<HTMLButtonElement> | null, value: string): void {
-    if (!buttons) return;
-    for (const btn of buttons) {
-      btn.setAttribute("aria-checked", String(btn.getAttribute("value") === value));
-    }
-  }
-
-  /** Builds the playback menu once, then only updates its checked state and label. */
-  function applyPlaybackMenu(plyr: Plyr): void {
-    const settings = getSettingsElements(plyr);
-    const playbackBtn = settings?.buttons?.playback;
-    const playbackPanel = settings?.panels?.playback;
-    if (!playbackBtn || !playbackPanel) return;
-    playbackBtn.removeAttribute("hidden");
-    const title = getPlayerI18n(plyr)?.playback || "Playback";
-    const currentLabel = getModeLabel(playbackMode.value, queueCount.value);
-
-    if (!playbackMenuInitialized.value) {
-      const menu = playbackPanel.querySelector('div[role="menu"]') as HTMLElement;
-      menu.innerHTML = `
-              <button data-plyr="playback" type="button" role="menuitemradio" class="plyr__control" value="single">
-                <span>${getModeLabel("single")}</span>
-              </button>
-              <button data-plyr="playback" type="button" role="menuitemradio" class="plyr__control" value="sequential">
-                <span>${getModeLabel("sequential")}</span>
-              </button>
-              <button data-plyr="playback" type="button" role="menuitemradio" class="plyr__control" value="shuffle">
-                <span>${getModeLabel("shuffle")}</span>
-              </button>
-            `;
-      const buttons = menu.querySelectorAll<HTMLButtonElement>('button[data-plyr="playback"]');
-      playbackButtons = buttons;
-      setChecked(buttons, playbackMode.value);
-      for (const btn of buttons) {
-        btn.addEventListener("click", (event) => {
-          const value = (event.currentTarget as HTMLElement).getAttribute("value");
-          if (value !== "single" && value !== "sequential" && value !== "shuffle") return;
-          const listing = getListing();
-          if (value === "single") {
-            clearPlaybackQueue();
-          } else {
-            if (!listing) return;
-            cycleMode(playbackMode.value, {
-              listing,
-              currentItem: getReq(),
-              isShare: getters.isShare(),
-              targetMode: value,
-            });
-          }
-          if (playbackValueSpan) playbackValueSpan.textContent = getModeLabel(value);
-          setChecked(buttons, value);
-        });
-      }
-      const valueSpan = playbackBtn.querySelector<HTMLElement>("span .plyr__menu__value");
-      if (valueSpan) {
-        valueSpan.textContent = currentLabel;
-        playbackValueSpan = valueSpan;
-      } else {
-        const label = playbackBtn.querySelector("span") as HTMLElement;
-        label.innerHTML = `${title}: <span class="plyr__menu__value">${currentLabel}</span>`;
-        playbackValueSpan = playbackBtn.querySelector<HTMLElement>("span .plyr__menu__value");
-      }
-      playbackMenuInitialized.value = true;
-    } else {
-      setChecked(playbackButtons, playbackMode.value);
-      if (playbackValueSpan) {
-        playbackValueSpan.textContent = currentLabel;
-      }
-    }
-  }
-
-  /** Builds the loop menu (off, loop all, loop single) once, then only updates it. */
-  function applyLoopMenu(plyr: Plyr): void {
-    const settings = getSettingsElements(plyr);
-    const loopBtn = settings?.buttons?.loop;
-    const loopPanel = settings?.panels?.loop;
-    if (!loopBtn || !loopPanel) return;
-    loopBtn.removeAttribute("hidden");
-    const loopTitle = t("player.loop");
-    const currentLoopLabel = getLoopLabel(loop.value);
-
-    if (!loopMenuInitialized.value) {
-      const menu = loopPanel.querySelector('div[role="menu"]') as HTMLElement;
-      menu.innerHTML = `
-              <button data-plyr="loop" type="button" role="menuitemradio" class="plyr__control" value="off">
-                <span>${getLoopLabel("off")}</span>
-              </button>
-              <button data-plyr="loop" type="button" role="menuitemradio" class="plyr__control" value="all">
-                <span>${getLoopLabel("all")}</span>
-              </button>
-              <button data-plyr="loop" type="button" role="menuitemradio" class="plyr__control" value="single">
-                <span>${getLoopLabel("single")}</span>
-              </button>
-            `;
-      const buttons = menu.querySelectorAll<HTMLButtonElement>('button[data-plyr="loop"]');
-      loopButtons = buttons;
-      setChecked(buttons, loop.value);
-      for (const btn of buttons) {
-        btn.addEventListener("click", (event) => {
-          const value = (event.currentTarget as HTMLElement).getAttribute("value");
-          if (value !== "off" && value !== "all" && value !== "single") return;
-          if (value !== loop.value) {
-            mutations.setPlaybackQueue({
-              queue: playbackQueue.value,
-              currentIndex: currentQueueIndex.value,
-              mode: playbackMode.value,
-              loop: value,
-            });
-          }
-          if (loopValueSpan) loopValueSpan.textContent = getLoopLabel(value);
-          setChecked(buttons, value);
-        });
-      }
-      const valueSpan = loopBtn.querySelector<HTMLElement>("span .plyr__menu__value");
-      if (valueSpan) {
-        valueSpan.textContent = currentLoopLabel;
-        loopValueSpan = valueSpan;
-      } else {
-        const label = loopBtn.querySelector("span") as HTMLElement;
-        label.innerHTML = `${loopTitle}: <span class="plyr__menu__value">${currentLoopLabel}</span>`;
-        loopValueSpan = loopBtn.querySelector<HTMLElement>("span .plyr__menu__value");
-      }
-      loopMenuInitialized.value = true;
-    } else {
-      setChecked(loopButtons, loop.value);
-      if (loopValueSpan) {
-        loopValueSpan.textContent = currentLoopLabel;
-      }
-    }
+  function setLoop(value: "off" | "all" | "single"): void {
+    if (value === loop.value) return;
+    mutations.setPlaybackQueue({
+      queue: playbackQueue.value,
+      currentIndex: currentQueueIndex.value,
+      mode: playbackMode.value,
+      loop: value,
+    });
   }
 
   return {
@@ -343,10 +213,7 @@ export function usePlaybackQueue({ getReq, getListing, onQueueChange, applyMenus
     toggleSingleLoop,
     cyclePlaybackModes,
     setupPlaybackQueue,
-    playbackMenuInitialized,
-    loopMenuInitialized,
-    applyPlaybackMenu,
-    applyLoopMenu,
-    resetPlaybackMenuState,
+    setPlaybackMode,
+    setLoop,
   };
 }

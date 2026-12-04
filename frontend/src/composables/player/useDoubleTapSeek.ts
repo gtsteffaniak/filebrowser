@@ -3,21 +3,22 @@
 
 import { onBeforeUnmount, ref } from "vue";
 import type { ShallowRef } from "vue";
-import type Plyr from "plyr";
 import { getters, mutations, state } from "@/store/index.ts";
-import { globalVars } from "@/utils/config/constants.ts";
 import { zoneFromClientX } from "@/player/playback/gestureZones.ts";
-import { enableOverlaidHintController } from "@/player/ui/overlaidHintController.ts";
 import { isInLeftNavTapZone, isInRightNavTapZone } from "@/utils/ui/navigationEdgeZones.js";
-import { getPlayerSeekTime } from "./settingsElements.ts";
 import type { GestureState } from "./useGestureState.ts";
+import type { PlaybackStore } from "./useMediaPlayer.ts";
+
+const SEEK_STEP_SECONDS = 10;
 
 interface DoubleTapSeekOptions {
-  player: Readonly<ShallowRef<Plyr | null>>;
+  player: Readonly<ShallowRef<PlaybackStore | null>>;
   gestures: GestureState;
   getPreviewType: () => "audio" | "video";
   /** Gesture surface of the audio player (the whole player) */
   getAudioGestureRoot: () => HTMLElement | null | undefined;
+  /** Gesture surface of the video player (the `<media-container>`) */
+  getVideoGestureRoot: () => HTMLElement | null | undefined;
   /** Starts playback from the surface; the owner decides about transcode offers. */
   requestPlay: () => void;
 }
@@ -28,6 +29,7 @@ export function useDoubleTapSeek({
   gestures,
   getPreviewType,
   getAudioGestureRoot,
+  getVideoGestureRoot,
   requestPlay,
 }: DoubleTapSeekOptions) {
   let cancelEdgeClick: (() => void) | null = null;
@@ -40,8 +42,6 @@ export function useDoubleTapSeek({
   let skipFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
   let doubleTapSeekCleanup: (() => void) | null = null;
   let rewindForwardFeedback: (() => void) | null = null;
-  let overlaidHintCleanup: (() => void) | null = null;
-  let overlaidHintApi: ReturnType<typeof enableOverlaidHintController> | null = null;
   let ignoreClickUntil = 0;
 
   function setupDoubleTapSeek() {
@@ -76,7 +76,7 @@ export function useDoubleTapSeek({
     };
     const OVERLAID_BUTTON_TOUCH_PADDING = 8;
     const isOverlaidButtonHit = (clientX: number, clientY: number) => {
-      const btn = player.value?.elements?.container?.querySelector('.plyr__control--overlaid');
+      const btn = getVideoGestureRoot()?.querySelector('.video-controls-center-button');
       if (!btn) return false;
       const r = btn.getBoundingClientRect();
       if (!r.width || !r.height) return false;
@@ -95,17 +95,16 @@ export function useDoubleTapSeek({
 
       const current = player.value;
       if (!current) return;
-      const step = getPlayerSeekTime(current) || 10;
       const cur = current.currentTime;
       const dur = current.duration;
-      const next = rewind ? cur - step : cur + step;
+      const next = rewind ? cur - SEEK_STEP_SECONDS : cur + SEEK_STEP_SECONDS;
       const max = Number.isFinite(dur) && dur > 0 ? dur : next;
-      current.currentTime = Math.max(0, Math.min(next, max));
+      void current.seek(Math.max(0, Math.min(next, max)));
       flashSkipFeedback(rewind);
     };
 
     const togglePlayPause = () => {
-      if (player.value?.playing) {
+      if (player.value && !player.value.paused) {
         player.value.pause();
         return;
       }
@@ -282,12 +281,12 @@ export function useDoubleTapSeek({
 
   function setupRewindForwardFeedback() {
     clearRewindForwardFeedback();
-    const container = player.value?.elements?.container;
+    const container = getVideoGestureRoot();
     if (!container) {
       return;
     }
-    const rewind = container.querySelector('[data-plyr="rewind"]');
-    const forward = container.querySelector('[data-plyr="fast-forward"]');
+    const rewind = container.querySelector('.media-seek-button[data-direction="backward"]');
+    const forward = container.querySelector('.media-seek-button[data-direction="forward"]');
     if (!rewind && !forward) {
       return;
     }
@@ -308,29 +307,6 @@ export function useDoubleTapSeek({
     rewindForwardFeedback = null;
   }
 
-  function setupOverlaidHintController() {
-    teardownOverlaidHintController();
-    if (!player.value) {
-      return;
-    }
-    const api = enableOverlaidHintController({
-      player: player.value,
-      hasStartedPlayback: () => hasStartedPlayback.value,
-      baseUrl: globalVars.baseURL,
-      isPlaying: (state.playbackQueue.isPlaying || false),
-    });
-    overlaidHintApi = api;
-    overlaidHintCleanup = api.cleanup;
-  }
-
-  function teardownOverlaidHintController() {
-    if (typeof overlaidHintCleanup === 'function') {
-      overlaidHintCleanup();
-    }
-    overlaidHintCleanup = null;
-    overlaidHintApi = null;
-  }
-
 
   function getGestureSurface() {
     if (
@@ -340,24 +316,17 @@ export function useDoubleTapSeek({
     ) {
       return getAudioGestureRoot();
     }
-    if (!player.value?.elements) {
-      return null;
-    }
-    if (player.value.elements.wrapper) {
-      return player.value.elements.wrapper;
-    }
-    return player.value.elements.container ?? null;
+    return getVideoGestureRoot() ?? null;
   }
 
   function isControlOrMenuTarget(target: EventTarget | null | undefined): boolean {
     const el = target as Element | null | undefined;
     if (!el || typeof el.closest !== 'function') return false;
-    if (el.closest('.plyr__control--overlaid')) {
+    if (el.closest('.video-controls-center-button')) {
       return true;
     }
     return !!el.closest(
-      '.plyr__controls, .plyr__control, .plyr__menu__container, .plyr__menu, ' +
-      '[data-plyr="seek"], .plyr__progress, [data-plyr="volume"], .plyr__volume, ' +
+      'media-controls-content, .media-button, media-time-slider, media-volume-slider, .media-popup, ' +
       '.audio-side-panel .sliding-tab, ' +
       '.fab-button, ' +
       '.audio-side-panel .lyric-line, ' +
@@ -366,14 +335,6 @@ export function useDoubleTapSeek({
       '.audio-side-panel .clear-queue-btn, ' +
       '.lyrics-mobile .lyric-line'
     );
-  }
-
-  function resetOverlaidHints(): void {
-    overlaidHintApi?.reset();
-  }
-
-  function syncOverlaidHintPlayback(isPlaying: boolean): void {
-    overlaidHintApi?.syncPlayback(isPlaying);
   }
 
   onBeforeUnmount(() => {
@@ -394,10 +355,6 @@ export function useDoubleTapSeek({
     cancelPendingEdgeClick: () => cancelEdgeClick?.(),
     setupRewindForwardFeedback,
     clearRewindForwardFeedback,
-    setupOverlaidHintController,
-    teardownOverlaidHintController,
-    resetOverlaidHints,
-    syncOverlaidHintPlayback,
     getGestureSurface,
     isControlOrMenuTarget,
   };

@@ -1,5 +1,8 @@
 <template>
   <div class="media-player">
+    <!-- vue-tsc resolves <audio-player> to this component (same file name); it is the Video.js element at runtime. -->
+    <!-- @vue-ignore -->
+    <audio-player ref="playerElement" class="audio-player-element">
     <div
       ref="gestureRoot"
       class="audio-player-container audio-player-container--gestures"
@@ -97,6 +100,7 @@
         :speed-toast-message="speedToastMessage"
       />
     </div>
+    </audio-player>
     <FloatingActionButton
       v-if="isMobile"
       icon="queue_music"
@@ -110,13 +114,12 @@
 
 <script setup lang="ts">
 import "@videojs/html/audio/player";
-import type Plyr from "plyr";
+import type { AudioPlayerStore } from "@videojs/html";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import AudioPanel from "@/components/files/player/AudioPanel.vue";
 import LyricsList from "@/components/files/player/LyricsList.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
-import { getSettingsElements, isSettingsMenuOpen } from "@/composables/player/settingsElements.ts";
 import {
   readAlbumArtSize,
   readDesktopPanelOpen,
@@ -141,7 +144,6 @@ import { buildMediaSessionInfo, useMediaSession } from "@/composables/player/use
 import { usePlaybackQueue } from "@/composables/player/usePlaybackQueue.ts";
 import { useSwipeNavigationGestures } from "@/composables/player/useSwipeNavigationGestures.ts";
 import { useI18n } from "@/i18n/index.ts";
-import { enableSeekOnRelease, type SeekablePlayer } from "@/player/ui/seekOnRelease.ts";
 import { getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { getTypeFromMime } from "@/utils/files/files.js";
@@ -179,8 +181,9 @@ const emit = defineEmits<PlayerEmits>();
 
 const { t } = useI18n();
 
-// The Plyr instance is held in a shallow ref, it's a third-party object and must not be deep-proxied.
-const player = shallowRef<Plyr | null>(null);
+// The Video.js store is held in a shallow ref, it's a third-party object and must not be deep-proxied.
+const player = shallowRef<AudioPlayerStore | null>(null);
+const playerElement = useTemplateRef<HTMLElement & { readonly store: AudioPlayerStore }>("playerElement");
 const audioElement = useTemplateRef<HTMLAudioElement>("audioElement");
 const gestureRoot = useTemplateRef<HTMLElement>("gestureRoot");
 
@@ -241,7 +244,6 @@ const playbackQueueState = usePlaybackQueue({
   getReq: () => props.req,
   getListing: () => props.listing,
   onQueueChange: updateMediaSessionNavHandlers,
-  applyMenus: ensurePlaybackModeApplied,
 });
 const {
   queueCount,
@@ -253,22 +255,16 @@ const {
   showQueuePrompt,
   toggleSingleLoop,
   cyclePlaybackModes,
-  playbackMenuInitialized,
-  loopMenuInitialized,
-  applyPlaybackMenu,
-  applyLoopMenu,
-  resetPlaybackMenuState,
 } = playbackQueueState;
 
 const shouldAutoplay = computed(() => props.autoPlayEnabled);
-
-let seekOnReleaseCleanup: (() => void) | null = null;
 
 const doubleTap = useDoubleTapSeek({
   player,
   gestures,
   getPreviewType: () => "audio",
   getAudioGestureRoot: () => gestureRoot.value,
+  getVideoGestureRoot: () => null,
   requestPlay: () => {
     void Promise.resolve(player.value?.play()).catch(() => {});
   },
@@ -278,7 +274,6 @@ const {
   skipFeedbackSide,
   skipFeedbackIcon,
   skipFeedbackKey,
-  flashSkipFeedback,
   setupDoubleTapSeek,
   teardownDoubleTapSeek,
   setupRewindForwardFeedback,
@@ -309,6 +304,7 @@ const {
 } = useMediaPlayer({
   kind: "audio",
   player,
+  getPlayerElement: () => playerElement.value,
   getMediaElement: () => audioElement.value,
   getRequestedFile: () => props.req,
   onPlaybackState: updateMediaSessionPlaybackState,
@@ -316,48 +312,19 @@ const {
   restoreSource: restoreFileSource,
 });
 const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
-  player,
   getPreviewType: () => "audio",
   cyclePlaybackModes,
   toggleSingleLoop,
   showQueuePrompt,
-  flashSkipFeedback,
   toggleDesktopPanel: () => {
     showDesktopPanel.value = !showDesktopPanel.value;
   },
 });
 
-/** Plyr-specific: builds the hand-made playback and loop menus (innerHTML); rewritten with the Video.js 10 migration. */
-function applyPlayerSettings(plyr: Plyr): void {
-  try {
-    applyPlaybackMenu(plyr);
-    applyLoopMenu(plyr);
-  } catch (error) {
-    console.error("Error applying custom settings:", error);
-  }
-}
-
-/** Rebuilds the custom menus when Plyr re-rendered them or a mode changed while a menu is open. */
-function ensurePlaybackModeApplied(): void {
-  if (!player.value) return;
-  try {
-    const settings = getSettingsElements(player.value);
-    const menuOpen = isSettingsMenuOpen(player.value);
-    const needPlayback = settings?.buttons?.playback && !playbackMenuInitialized.value;
-    const needLoop = settings?.buttons?.loop && !loopMenuInitialized.value;
-    if (menuOpen || needPlayback || needLoop) {
-      applyPlayerSettings(player.value);
-    }
-  } catch (error) {
-    console.error("Error ensuring playback mode applied:", error);
-  }
-}
-
 // --- Mount / teardown ---
 function setupPlayerEvents(): void {
   if (!player.value) return;
   setupSharedEvents();
-  ensurePlaybackModeApplied();
   setupDoubleTapSeek();
   setupSwipeGestures();
   setupRewindForwardFeedback();
@@ -420,11 +387,10 @@ async function mountPlayer(): Promise<void> {
     lifecycle.mountedFile = resolveMountedFileKey(props.req?.source, props.req?.path);
     await stripPlaybackTimeFromUrl();
     if (!audioElement.value || lifecycle.tornDown || player.value) return;
-    createPlayer();
+    await createPlayer();
     if (!player.value) return;
     setupMediaSession(mediaSessionInfo());
     setupPlayerEvents();
-    seekOnReleaseCleanup = enableSeekOnRelease(player.value as Plyr & SeekablePlayer);
   } finally {
     lifecycle.mountInProgress = false;
   }
@@ -448,10 +414,6 @@ function destroy(): void {
   if (lifecycle.tornDown) return;
   lifecycle.tornDown = true;
   cleanupAlbumArt();
-  if (seekOnReleaseCleanup) {
-    seekOnReleaseCleanup();
-    seekOnReleaseCleanup = null;
-  }
   lifecycle.mountedFile = null;
   const media = getActiveMediaElement();
 
@@ -466,7 +428,6 @@ function destroy(): void {
     clearMediaSession();
   }
   destroyPlayer(media);
-  resetPlaybackMenuState();
 }
 
 function onPageHide(event: PageTransitionEvent): void {

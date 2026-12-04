@@ -1,4 +1,4 @@
-import type Plyr from "plyr";
+import type { PlaybackStore } from "../useMediaPlayer.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick, reactive, ref, shallowRef } from "vue";
 import { getTranscodeSessions } from "@/api/transcode.ts";
@@ -67,21 +67,20 @@ function setup({
   video = null,
   route,
 }: { query?: Record<string, string>; player?: unknown; video?: HTMLVideoElement | null; route?: { query: Record<string, string>; path: string; hash: string } } = {}) {
-  const hooks = { onOfferShown: vi.fn(), onPlaybackStart: vi.fn(), onModeMenuChange: vi.fn() };
+  const hooks = { onOfferShown: vi.fn(), onPlaybackStart: vi.fn() };
   const { result } = withSetup(() =>
     useTranscodePlayback({
-      player: shallowRef(player as Plyr | null),
+      player: shallowRef(player as PlaybackStore | null),
       shouldAutoplay: ref<boolean>(false),
       getReq: () => REQ,
       getRaw: () => "/raw/a.mp4",
       getRoute: () => (route ?? { query, path: "/files/a.mp4", hash: "" }) as never,
       getVideoElement: () => video,
       getPlaybackMedia: () => video,
-      getNativePlay: () => null,
+      getContainerElement: () => null,
       isTornDown: () => false,
       isPlaybackLoading: () => false,
       onStreamAttach: vi.fn(),
-      ensurePlaybackModeApplied: vi.fn(),
       ...hooks,
     }),
   );
@@ -266,7 +265,7 @@ describe("useTranscodePlayback start and offer ownership", () => {
     it("does not start playback of a paused player at 0:00", async () => {
       const video = document.createElement("video");
       video.play = vi.fn(() => Promise.resolve());
-      const player = { currentTime: 0, playing: false, play: vi.fn(() => Promise.resolve()) };
+      const player = { currentTime: 0, paused: true, target: document.createElement("video"), play: vi.fn(() => Promise.resolve()) };
       const { transcode } = setup({ query: { transcode: "balanced" }, player, video });
       transcode.initTranscodeModeFromRoute();
       expect(transcode.transcodeMode.value).toBe("balanced");

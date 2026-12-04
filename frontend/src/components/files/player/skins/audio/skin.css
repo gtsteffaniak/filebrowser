@@ -541,10 +541,8 @@ media-container video::-webkit-media-text-track-container {
     );
     font-size: calc(var(--media-spacing) * 3.25);
     -webkit-font-smoothing: auto;
-    -moz-osx-font-smoothing: auto;
     outline-offset: -4px;
     transition-property: outline-offset, outline-color;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-fast);
     --spacing: var(--media-spacing);
     outline: 2px solid #0000;
@@ -584,8 +582,8 @@ media-container video::-webkit-media-text-track-container {
     display: none;
   }
 
-  .media-container > slot::slotted(video),
-  :scope.media-container > slot::slotted(video) {
+  .media-container > video,
+  :scope.media-container > video {
     border-radius: inherit;
     object-fit: var(--media-object-fit, contain);
     object-position: var(--media-object-position, center);
@@ -631,6 +629,16 @@ media-container video::-webkit-media-text-track-container {
     }
   }
 
+  :where(.media-skin[data-theme="neutral"])
+    .media-button:where(
+      :focus-visible,
+      [aria-expanded="true"],
+      [data-highlighted]
+    ):where(:not([aria-disabled="true"])) {
+    background-color: var(--media-accent);
+    color: var(--media-accent-foreground);
+  }
+
   :where(.media-skin[data-theme="neutral"]) .media-button:focus-visible {
     outline-offset: 2px;
     outline-color: var(--media-ring);
@@ -659,16 +667,6 @@ media-container video::-webkit-media-text-track-container {
       transition-property: background-color, color;
       scale: 1;
     }
-  }
-
-  :where(.media-skin[data-theme="neutral"])
-    .media-button:where(
-      :focus-visible,
-      [aria-expanded="true"],
-      [data-highlighted]
-    ):where(:not([aria-disabled="true"])) {
-    background-color: var(--media-accent);
-    color: var(--media-accent-foreground);
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="audio"])
@@ -726,7 +724,6 @@ media-container video::-webkit-media-text-track-container {
     -webkit-backdrop-filter: var(--media-backdrop-filter-dialog);
     backdrop-filter: var(--media-backdrop-filter-dialog);
     transition-property: opacity, filter, scale;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-slower);
     border-radius: 9999px;
     outline-style: none;
@@ -811,6 +808,14 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"]) .media-popup[data-side="top"] {
     transform-origin: bottom;
     --media-popup-translate-y-distance: var(--media-popup-translate-distance);
+  }
+
+  :where(.media-skin[data-theme="neutral"][data-preset="audio"]) .media-popup {
+    color: inherit;
+    border-style: solid;
+    border-width: 0;
+    margin: 0;
+    overflow: visible;
   }
 
   :where(.media-skin[data-theme="neutral"])
@@ -929,7 +934,6 @@ media-container video::-webkit-media-text-track-container {
     height: var(--media-icon-size, calc(var(--media-spacing) * 4.5));
     filter: drop-shadow(0 1px 0 var(--media-shadow-current-color));
     transition-property: opacity, scale;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration);
     text-shadow: inherit;
     grid-row-start: 1;
@@ -1192,7 +1196,6 @@ media-container video::-webkit-media-text-track-container {
       var(--media-shadow-thumb);
     outline-offset: -2px;
     transition-property: opacity, height, width, outline-offset, scale;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-slider);
     -webkit-user-select: none;
     user-select: none;
@@ -1267,7 +1270,6 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"]) .media-slider {
     cursor: pointer;
     transition-property: --media-slider-fill, --media-slider-buffer;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-slider);
     border-radius: 9999px;
     outline-style: none;
@@ -1480,22 +1482,13 @@ media-container video::-webkit-media-text-track-container {
 
   :where(.media-skin[data-theme="neutral"]) .media-playback-rate-button {
     font-variant-numeric: tabular-nums;
-  }
-
-  @supports not (text-fit: shrink) {
-    :where(.media-skin[data-theme="neutral"]) .media-playback-rate-button {
-      font-size: min(
-        1em,
-        calc(4em / (var(--media-playback-rate-length, 3) + 1))
-      );
-    }
+    font-size: min(1em, calc(4em / (var(--media-playback-rate-length, 3) + 1)));
   }
 
   :where(.media-skin[data-theme="neutral"]) .media-playback-rate-button:after {
     text-align: center;
     white-space: nowrap;
     content: attr(data-rate) "×";
-    text-fit: shrink;
     width: 80%;
     min-width: 0;
   }
@@ -1528,7 +1521,6 @@ media-container video::-webkit-media-text-track-container {
     font-variant-numeric: tabular-nums;
     outline-offset: -2px;
     transition-property: background-color, color;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-fast);
     -webkit-user-select: none;
     user-select: none;
@@ -1537,6 +1529,16 @@ media-container video::-webkit-media-text-track-container {
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
     position: relative;
+  }
+
+  :where(.media-skin[data-theme="neutral"])
+    .media-menu-radio-item:where(
+      :focus-visible,
+      [aria-expanded="true"],
+      [data-highlighted]
+    ):where(:not([aria-disabled="true"])) {
+    background-color: var(--media-accent);
+    color: var(--media-accent-foreground);
   }
 
   :where(.media-skin[data-theme="neutral"])
@@ -1562,16 +1564,6 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"])
     .media-menu-radio-item[data-availability="unsupported"] {
     display: none;
-  }
-
-  :where(.media-skin[data-theme="neutral"])
-    .media-menu-radio-item:where(
-      :focus-visible,
-      [aria-expanded="true"],
-      [data-highlighted]
-    ):where(:not([aria-disabled="true"])) {
-    background-color: var(--media-accent);
-    color: var(--media-accent-foreground);
   }
 
   @supports (top: anchor(top)) {
@@ -1610,14 +1602,6 @@ media-container video::-webkit-media-text-track-container {
     )
     .media-menu-radio-item-icon {
     color: inherit;
-  }
-
-  :where(.media-skin[data-theme="neutral"][data-preset="audio"]) .media-popup {
-    color: inherit;
-    border-style: solid;
-    border-width: 0;
-    margin: 0;
-    overflow: visible;
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="audio"])
@@ -1698,7 +1682,6 @@ media-container video::-webkit-media-text-track-container {
     .media-menu-content {
     overscroll-behavior: none;
     transition-property: translate, filter;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-menu);
     anchor-scope: --media-menu-item-highlight-anchor;
     outline-style: none;
@@ -1897,7 +1880,6 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"][data-preset="audio"]) .media-slider {
     cursor: pointer;
     transition-property: --media-slider-fill, --media-slider-buffer;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-slider);
     border-radius: 9999px;
     outline-style: none;
@@ -1969,7 +1951,6 @@ media-container video::-webkit-media-text-track-container {
     z-index: 1;
     opacity: 0;
     transition-property: opacity, scale;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-slow);
     content: "";
     background-color: currentColor;
@@ -2041,7 +2022,6 @@ media-container video::-webkit-media-text-track-container {
     opacity: 0;
     filter: blur(var(--media-hidden-blur));
     transition-property: filter, opacity, scale;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration);
     transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
     position: absolute;
@@ -2197,7 +2177,6 @@ media-container video::-webkit-media-text-track-container {
     .media-time-duration-value {
     font-variant-numeric: tabular-nums;
     transition-property: opacity;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-slow);
     transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
     display: none;
@@ -2269,7 +2248,6 @@ media-container video::-webkit-media-text-track-container {
     font-variant-numeric: tabular-nums;
     outline-offset: -2px;
     transition-property: outline-color, outline-offset;
-    transition-duration: 0.15s;
     transition-duration: var(--media-duration-fast);
     border-radius: 0.25rem;
     outline: 2px solid #0000;

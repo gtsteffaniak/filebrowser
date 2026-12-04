@@ -18,8 +18,11 @@ vi.mock("@/store/index.ts", () => ({
 
 function fakePlayer(fullscreenActive = false) {
   return {
-    fullscreen: { active: fullscreenActive, exit: vi.fn(), toggle: vi.fn() },
-    speed: 1,
+    isFullscreen: fullscreenActive,
+    exitFullscreen: vi.fn(),
+    requestFullscreen: vi.fn(),
+    playbackRate: 1,
+    setPlaybackRate: vi.fn(),
   };
 }
 
@@ -30,7 +33,7 @@ function setup({ previewType = "video" as "audio" | "video", player = fakePlayer
   const { result: swipe } = withSetup(() => {
     const gestures = useGestureState();
     return useSwipeNavigationGestures({
-      // biome-ignore lint/suspicious/noExplicitAny: minimal fake of the Plyr instance
+      // biome-ignore lint/suspicious/noExplicitAny: minimal fake of the store
       player: shallowRef(player as any),
       gestures,
       getPreviewType: () => previewType,
@@ -99,18 +102,18 @@ describe(useSwipeNavigationGestures, () => {
     const { surface, callbacks } = setup({ player });
     drag(surface, 0, 120);
     vi.advanceTimersByTime(500);
-    expect(player.fullscreen.exit).toHaveBeenCalledTimes(1);
+    expect(player.exitFullscreen).toHaveBeenCalledTimes(1);
     expect(callbacks.close).not.toHaveBeenCalled();
   });
 
   it("toggles fullscreen on a long upward swipe for video only", () => {
     const video = setup();
     drag(video.surface, 0, -120);
-    expect(video.player.fullscreen.toggle).toHaveBeenCalledTimes(1);
+    expect(video.player.requestFullscreen).toHaveBeenCalledTimes(1);
 
     const audio = setup({ previewType: "audio" });
     drag(audio.surface, 0, -120);
-    expect(audio.player.fullscreen.toggle).not.toHaveBeenCalled();
+    expect(audio.player.requestFullscreen).not.toHaveBeenCalled();
   });
 
   it("ignores gestures while the mobile lyrics overlay is open", () => {

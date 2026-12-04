@@ -1,4 +1,4 @@
-import type Plyr from "plyr";
+import type { PlaybackStore } from "../useMediaPlayer.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref, shallowRef } from "vue";
 import { getTranscodeSessions } from "@/api/transcode.ts";
@@ -37,22 +37,20 @@ function setup(query: Record<string, string> = {}) {
   const hooks = {
     onOfferShown: vi.fn(),
     onPlaybackStart: vi.fn(),
-    onModeMenuChange: vi.fn(),
   };
   const { result } = withSetup(() =>
     useTranscodePlayback({
-      player: shallowRef<Plyr | null>(null),
+      player: shallowRef<PlaybackStore | null>(null),
       shouldAutoplay: ref<boolean>(false),
       getReq: () => REQ,
       getRaw: () => "/raw/a.wmv",
       getRoute: () => ({ query, path: "/files/a.wmv", hash: "" }) as never,
       getVideoElement: () => null,
       getPlaybackMedia: () => null,
-      getNativePlay: () => null,
+      getContainerElement: () => null,
       isTornDown: () => false,
       isPlaybackLoading: () => false,
       onStreamAttach: vi.fn(),
-      ensurePlaybackModeApplied: vi.fn(),
       ...hooks,
     }),
   );
