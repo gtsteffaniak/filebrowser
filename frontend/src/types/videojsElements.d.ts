@@ -28,13 +28,17 @@ declare module "vue" {
     "media-menu": CustomElement;
     "media-menu-content": CustomElement;
     "media-menu-item": CustomElement;
+    "media-menu-item-indicator": CustomElement;
+    "media-menu-radio-item": CustomElement;
     "media-menu-separator": CustomElement;
     "media-mute-button": CustomElement;
     "media-pip-button": CustomElement;
     "media-play-button": CustomElement;
+    "media-playback-rate-button": CustomElement;
     "media-playback-rate-radio-group": CustomElement;
     "media-poster": CustomElement;
     "media-quality-radio-group": CustomElement;
+    "media-seek-button": CustomElement;
     "media-seek-indicator": CustomElement;
     "media-seek-indicator-value": CustomElement;
     "media-slider-buffer": CustomElement;

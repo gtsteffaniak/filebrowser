@@ -83,9 +83,9 @@
       </template>
       <!-- Audio controls -->
       <div class="audio-controls-container">
-        <div class="media-audio-container">
+        <AudioSkin>
           <audio :src="raw" :type="req.type" :autoplay="shouldAutoplay" @play="handlePlay" ref="audioElement"></audio>
-        </div>
+        </AudioSkin>
       </div>
       <PlayerOverlays
         :skip-visible="skipFeedbackVisible"
@@ -120,6 +120,7 @@ import AudioPanel from "@/components/files/player/AudioPanel.vue";
 import LyricsList from "@/components/files/player/LyricsList.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
+import AudioSkin from "@/components/files/player/skins/audio/AudioSkin.vue";
 import {
   readAlbumArtSize,
   readDesktopPanelOpen,
