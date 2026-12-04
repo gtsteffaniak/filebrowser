@@ -429,6 +429,12 @@ async function subtitles(isStale: () => boolean, outcome: { failed: boolean }): 
   -webkit-tap-highlight-color: transparent;
 }
 
+/* App overlays teleported into the fullscreen container would inherit the skin's font size. */
+.vjs-skin-host [data-interactive] {
+  font-size: 1rem;
+  line-height: normal;
+}
+
 .vjs-skin-host button.media-button {
   display: grid;
   padding: 0;
