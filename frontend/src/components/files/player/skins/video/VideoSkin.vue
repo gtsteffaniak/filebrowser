@@ -42,7 +42,7 @@
 <media-controls-content class="video-controls video-controls-content video-controls-wrap">
 <media-tooltip-group>
 <media-controls-group class="video-controls-start">
-<media-seek-button seconds="-10" class="media-button media-seek-button" id="vjs-seek-back-trigger">
+<media-seek-button :seconds="-10" class="media-button media-seek-button" id="vjs-seek-back-trigger">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon media-seek-button-backward-icon">
 </media-icon>
@@ -69,7 +69,7 @@
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<media-seek-button seconds="10" class="media-button media-seek-button" id="vjs-seek-forward-trigger">
+<media-seek-button :seconds="10" class="media-button media-seek-button" id="vjs-seek-forward-trigger">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon">
 </media-icon>
@@ -90,13 +90,13 @@
 <media-icon family="neutral" name="volume-high" class="media-button-icon media-mute-button-high-icon">
 </media-icon>
 </media-mute-button>
-<media-tooltip trigger="vjs-_OARb-OU-0-2-trigger" delay="0" sticky side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+<media-tooltip trigger="vjs-_OARb-OU-0-2-trigger" :delay="0" sticky side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
 <media-tooltip-label>
 </media-tooltip-label>
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<media-volume-popover open-on-hover delay="200" close-delay="100" side="right" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-volume-popover" id="vjs-j0SgKLtw-0-popup">
+<media-volume-popover open-on-hover :delay="200" :close-delay="100" side="right" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-volume-popover" id="vjs-j0SgKLtw-0-popup">
 <media-volume-slider class="media-slider media-volume-slider" thumb-alignment="edge" orientation="horizontal">
 <media-slider-track class="media-slider-track">
 <media-slider-fill class="media-slider-fill">
@@ -202,9 +202,9 @@
 </media-hotkey>
 <media-hotkey keys="m" action="toggleMuted">
 </media-hotkey>
-<media-hotkey keys="ArrowRight" action="seekStep" value="10">
+<media-hotkey keys="ArrowRight" action="seekStep" :value="10">
 </media-hotkey>
-<media-hotkey keys="ArrowLeft" action="seekStep" value="-10">
+<media-hotkey keys="ArrowLeft" action="seekStep" :value="-10">
 </media-hotkey>
 <media-hotkey keys="ArrowUp" action="volumeStep">
 </media-hotkey>
@@ -212,9 +212,9 @@
 </media-hotkey>
 <media-hotkey keys="0-9" action="seekToPercent">
 </media-hotkey>
-<media-hotkey keys="Home" action="seekToPercent" value="0">
+<media-hotkey keys="Home" action="seekToPercent" :value="0">
 </media-hotkey>
-<media-hotkey keys="End" action="seekToPercent" value="100">
+<media-hotkey keys="End" action="seekToPercent" :value="100">
 </media-hotkey>
 <media-hotkey keys="&gt;" action="speedUp">
 </media-hotkey>
@@ -230,11 +230,11 @@
 </media-gesture>
 <media-gesture type="tap" action="toggleControls" pointer="touch">
 </media-gesture>
-<media-gesture type="doubletap" action="seekStep" value="-10" region="left">
+<media-gesture type="doubletap" action="seekStep" :value="-10" region="left">
 </media-gesture>
 <media-gesture type="doubletap" action="toggleFullscreen" region="center">
 </media-gesture>
-<media-gesture type="doubletap" action="seekStep" value="10" region="right">
+<media-gesture type="doubletap" action="seekStep" :value="10" region="right">
 </media-gesture>
 <media-status-announcer class="media-status-announcer">
 </media-status-announcer>

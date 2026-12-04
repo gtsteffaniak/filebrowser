@@ -25,6 +25,8 @@ interface SwipeNavigationOptions {
   onClosePreview: () => void;
 }
 
+const SWIPE_NOT_A_TAP_PX = 10;
+
 /**
  * Edge/swipe gestures for audio and video: horizontal swipe to the
  * previous/next file, vertical swipe down to close (or leave fullscreen), swipe
@@ -73,8 +75,7 @@ export function useSwipeNavigationGestures({
   const swipeGesturesActive = computed(
     () =>
       !!player.value &&
-      !isMobileLyricsActive() &&
-      state.prompts.length === 0,
+      !isMobileLyricsActive(),
   );
   /** A settings menu of the skin is open: the press that closes it must not start a swipe. */
   function isSkinMenuOpen(): boolean {
@@ -653,8 +654,28 @@ export function useSwipeNavigationGestures({
     surface.addEventListener('touchend', onSwipeTouchEnd, touchOpts);
     surface.addEventListener('touchcancel', onSwipeTouchCancel, touchOpts);
     surface.addEventListener('mousedown', onSwipeMouseDown);
+    let pressStart: { x: number; y: number } | null = null;
+    const onPressDown = (event: PointerEvent) => {
+      pressStart = event.isPrimary && !isControlOrMenuTarget(event.target) ? { x: event.clientX, y: event.clientY } : null;
+    };
+    const onPressUp = (event: PointerEvent) => {
+      const start = pressStart;
+      pressStart = null;
+      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > SWIPE_NOT_A_TAP_PX) {
+        event.stopImmediatePropagation();
+      }
+    };
+    const onPressCancel = () => {
+      pressStart = null;
+    };
+    surface.addEventListener('pointerdown', onPressDown, true);
+    surface.addEventListener('pointerup', onPressUp, true);
+    surface.addEventListener('pointercancel', onPressCancel, true);
 
     swipeCleanup = () => {
+      surface.removeEventListener('pointerdown', onPressDown, true);
+      surface.removeEventListener('pointerup', onPressUp, true);
+      surface.removeEventListener('pointercancel', onPressCancel, true);
       surface.removeEventListener('touchstart', onSwipeTouchStart, touchOpts);
       surface.removeEventListener('touchmove', onSwipeTouchMove, touchOpts);
       surface.removeEventListener('touchend', onSwipeTouchEnd, touchOpts);
