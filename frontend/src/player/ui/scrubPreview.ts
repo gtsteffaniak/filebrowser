@@ -1,4 +1,3 @@
-import type Plyr from "plyr";
 import { errorName, type PlayerError } from "@/player/playerErrors.ts";
 import { getters } from "@/store/index.ts";
 import { fetchPreviewImage } from "@/utils/preview/previewRequests.ts";
@@ -34,6 +33,11 @@ export interface ScrubPreviewHorizontalBounds {
 }
 
 export interface ScrubPreviewOptions {
+  container: HTMLElement | null | undefined;
+  media: HTMLMediaElement;
+  progress: HTMLElement | null | undefined;
+  seek: HTMLInputElement | null | undefined;
+  isFullscreen: () => boolean;
   buildPreviewUrl: (atPercentage: number) => string;
   formatTime?: (seconds: number) => string;
   getDuration?: () => number;
@@ -151,17 +155,16 @@ export function fitScrubPreviewImageSize(
   };
 }
 
-export function getScrubPreviewMount(player: Plyr): HTMLElement {
+export function getScrubPreviewMount(container: HTMLElement | null | undefined, isFullscreen: boolean): HTMLElement {
   const doc = document as Document & { webkitFullscreenElement?: Element | null };
   const fsEl = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
-  const container = player?.elements?.container;
   if (fsEl instanceof HTMLElement) {
     if (container instanceof HTMLElement && (fsEl === container || fsEl.contains(container))) {
       return fsEl;
     }
     return fsEl;
   }
-  if (container instanceof HTMLElement && player?.fullscreen?.active) {
+  if (container instanceof HTMLElement && isFullscreen) {
     return container;
   }
   return container instanceof HTMLElement ? container : document.body;
@@ -171,11 +174,13 @@ let cachedRemPx: number | null = null;
 let isResizeBound = false;
 
 /** bounds for the popup accounting for the sidebar width if open */
-export function getScrubPreviewHorizontalBounds(player: Plyr): ScrubPreviewHorizontalBounds {
+export function getScrubPreviewHorizontalBounds(
+  container: HTMLElement | null | undefined,
+  isFullscreen: boolean,
+): ScrubPreviewHorizontalBounds {
   let left = 0;
   let right = window.innerWidth;
 
-  const container = player?.elements?.container;
   if (container instanceof HTMLElement) {
     const rect = container.getBoundingClientRect();
     if (rect.width > 0) {
@@ -183,7 +188,7 @@ export function getScrubPreviewHorizontalBounds(player: Plyr): ScrubPreviewHoriz
       right = rect.right;
     }
   }
-  if (getters.isSidebarVisible() && !player?.fullscreen?.active) {
+  if (getters.isSidebarVisible() && !isFullscreen) {
     if (!cachedRemPx) {
       cachedRemPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       if (!isResizeBound) {
@@ -227,16 +232,13 @@ export function positionScrubPreviewPopup(
   popup.style.top = `${progressRect.top}px`;
 }
 
-interface ScrubPlayerInternals {
-  media: HTMLMediaElement;
-  elements: {
-    progress?: HTMLElement | null;
-    inputs?: { seek?: HTMLInputElement };
-  };
-}
-
-export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): () => void {
+export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
   const {
+    container,
+    media,
+    progress,
+    seek,
+    isFullscreen,
     buildPreviewUrl,
     formatTime = formatScrubPreviewTime,
     previewWidthPx = DEFAULT_PREVIEW_WIDTH_PX,
@@ -245,10 +247,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     scrubPercentStep = DEFAULT_SCRUB_PERCENT_STEP,
   } = options;
 
-  const player = plyr as Plyr & ScrubPlayerInternals;
-  const { elements } = player;
-  const progress = elements?.progress;
-  const seek = elements?.inputs?.seek;
   if (!progress || !seek || typeof buildPreviewUrl !== "function") {
     return () => {};
   }
@@ -282,7 +280,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   popup.append(frame, arrowEl);
 
   const ensurePopupMounted = () => {
-    const mount = getScrubPreviewMount(player);
+    const mount = getScrubPreviewMount(container, isFullscreen());
     if (popup.parentElement !== mount) {
       mount.appendChild(popup);
     }
@@ -297,8 +295,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     }
   };
 
-  player.on("enterfullscreen", onFullscreenChange);
-  player.on("exitfullscreen", onFullscreenChange);
   document.addEventListener("fullscreenchange", onFullscreenChange);
   document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 
@@ -329,7 +325,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
 
   const getViewport = () => {
     const progressRect = progress.getBoundingClientRect();
-    const bounds = getScrubPreviewHorizontalBounds(player);
+    const bounds = getScrubPreviewHorizontalBounds(container, isFullscreen());
     return {
       progressTop: progressRect.top,
       viewportWidth: bounds.right - bounds.left,
@@ -349,7 +345,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
 
   let lastKnownAspect: number | null = null;
   const getPlaceholderAspect = () => {
-    const media = player.media;
     if (media instanceof HTMLVideoElement) {
       const w = media.videoWidth;
       const h = media.videoHeight;
@@ -464,7 +459,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
       return;
     }
     const progressRect = progress.getBoundingClientRect();
-    const bounds = getScrubPreviewHorizontalBounds(player);
+    const bounds = getScrubPreviewHorizontalBounds(container, isFullscreen());
     positionScrubPreviewPopup(popup, progressRect, clientX, bounds);
     // clamp to the progress bar edges
     const arrowClientX = Math.max(progressRect.left, Math.min(progressRect.right, clientX));
@@ -474,7 +469,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   const updateTimeLabel = (percent: number) => {
     const duration = typeof options.getDuration === "function"
       ? options.getDuration()
-      : player.duration;
+      : media.duration;
     if (!Number.isFinite(duration) || duration <= 0) {
       timeEl.textContent = formatTime(0);
       return;
@@ -776,8 +771,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     seek.removeEventListener("change", onScrubEnd);
     progress.removeEventListener("mousemove", onProgressHoverMove);
     progress.removeEventListener("mouseleave", onProgressHoverLeave);
-    player.off("enterfullscreen", onFullscreenChange);
-    player.off("exitfullscreen", onFullscreenChange);
     document.removeEventListener("fullscreenchange", onFullscreenChange);
     document.removeEventListener("webkitfullscreenchange", onFullscreenChange);
     for (const url of cache.values()) {

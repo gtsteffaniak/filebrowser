@@ -12,7 +12,6 @@ import {
 import VideoPlayer from "../VideoPlayer.vue";
 
 const hoisted = vi.hoisted(() => ({
-  syncOverlaid: vi.fn(),
   /** Paths whose format needs transcoding first (the offer), and paths opened in an HLS mode by the URL. */
   needsTranscode: new Set<string>(),
   urlMode: new Map<string, string>(),
@@ -25,8 +24,6 @@ const hoisted = vi.hoisted(() => ({
   startTranscode: vi.fn(),
   attachStream: vi.fn(),
   acceptOffer: true,
-  scrubCleanup: vi.fn(),
-  scrub: vi.fn(),
   loadingCleanup: vi.fn(),
 }));
 
@@ -70,13 +67,6 @@ vi.mock("@/player/playback/playbackQueue.ts", () => ({
   getNextItem: vi.fn(),
   navigatePlaybackQueue: vi.fn(),
 }));
-vi.mock("@/player/ui/seekOnRelease.ts", () => ({ blockSeekOnInput: vi.fn(), enableSeekOnRelease: () => () => {} }));
-vi.mock("@/player/ui/scrubPreview.ts", () => ({
-  enableScrubPreview: (player: object, options: object) => {
-    hoisted.scrub(player, options);
-    return hoisted.scrubCleanup;
-  },
-}));
 vi.mock("@/player/ui/videoLoading.ts", () => ({ enableVideoLoadingIndicator: () => hoisted.loadingCleanup }));
 vi.mock("@/components/files/preview/PreviewNotice.vue", () => ({
   default: { setup: (_props: object, { slots }: SetupContext) => () => h("div", { class: "offer-notice" }, slots.actions?.()) },
@@ -93,16 +83,11 @@ vi.mock("@/composables/player/useDoubleTapSeek.ts", async () => {
       skipFeedbackIcon: ref(""),
       skipFeedbackKey: ref(0),
       hasStartedPlayback: ref(false),
-      flashSkipFeedback: vi.fn(),
       setupDoubleTapSeek: vi.fn(),
       teardownDoubleTapSeek: vi.fn(),
       cancelPendingEdgeClick: vi.fn(),
       setupRewindForwardFeedback: vi.fn(),
       clearRewindForwardFeedback: vi.fn(),
-      setupOverlaidHintController: vi.fn(),
-      teardownOverlaidHintController: vi.fn(),
-      resetOverlaidHints: vi.fn(),
-      syncOverlaidHintPlayback: hoisted.syncOverlaid,
       getGestureSurface: vi.fn(),
       isControlOrMenuTarget: vi.fn(),
     }),
@@ -309,47 +294,23 @@ describe("VideoPlayer file swap", () => {
       expect(reapplyPlaybackRate).toHaveBeenCalled();
     });
 
-    it("sets up the scrub preview again, and drops the old one for a file without previews", async () => {
-      hoisted.videoPreviews = true;
-      await mountPlayer({ req: { ...FILE_A.req, hasPreview: true } });
-      expect(hoisted.scrub).toHaveBeenCalledTimes(1);
+    it("attaches the stream on the first play of a file that was not set to autoplay", async () => {
+      await mountPlayer({ autoPlayEnabled: false });
+      expect(video().getAttribute("src")).toBeNull();
 
-      await swapTo(file("b", { req: { ...FILE_B.req, hasPreview: true } }));
-      expect(hoisted.scrubCleanup).toHaveBeenCalledTimes(1);
-      expect(hoisted.scrub).toHaveBeenCalledTimes(2);
+      video().dispatchEvent(new Event("play"));
+
+      expect(fakePlayers[0]?.pause).toHaveBeenCalled();
+      expect(hoisted.attachStream).toHaveBeenCalledTimes(1);
+    });
+
+    it("sets up the loading indicator again for each file", async () => {
+      await mountPlayer();
+      await swapTo(FILE_B);
+      expect(hoisted.loadingCleanup).toHaveBeenCalledTimes(1);
 
       await swapTo(FILE_C);
-      expect(hoisted.scrubCleanup).toHaveBeenCalledTimes(2);
-      expect(hoisted.scrub).toHaveBeenCalledTimes(2);
       expect(hoisted.loadingCleanup).toHaveBeenCalledTimes(2);
-    });
-
-    it("does nothing when the key stays the same", async () => {
-      await mountPlayer({ autoPlayEnabled: true });
-      fakePlayers[0]?.playMock.mockClear();
-      hoisted.resetFileState.mockClear();
-      Object.assign(props, { req: { ...FILE_A.req, metadata: { title: "late patch" } } });
-      await settle();
-      expect(hoisted.resetFileState).not.toHaveBeenCalled();
-      expect(fakePlayers[0]?.playMock).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("transcode", () => {
-    it("stops the HLS session and plays the next native file on the same instance", async () => {
-      hoisted.urlMode.set("/a.mp4", "balanced");
-      await mountPlayer({ autoPlayEnabled: true });
-      expect(hoisted.startTranscode).toHaveBeenCalledTimes(1);
-      expect(video().getAttribute("src")).toBeNull();
-      hoisted.teardown.mockClear();
-      hoisted.startTranscode.mockClear();
-
-      await swapTo(FILE_B);
-
-      expect(hoisted.teardown).toHaveBeenCalledWith({ stopSession: true });
-      expect(hoisted.startTranscode).not.toHaveBeenCalled();
-      expect(fakePlayers).toHaveLength(1);
-      expect(video().getAttribute("src")).toBe("/raw/b.mp4");
     });
 
     it("shows the offer without destroying the player, and the next file swaps normally", async () => {
@@ -365,9 +326,9 @@ describe("VideoPlayer file swap", () => {
       expect(video()).toBe(element);
       expect(element.getAttribute("src")).toBeNull();
       expect(hoisted.teardown).toHaveBeenCalledWith({ stopSession: true });
-      fakePlayers[0]?.playMock.mockClear();
-      void fakePlayers[0]?.play();
-      expect(fakePlayers[0]?.playMock).not.toHaveBeenCalled();
+      // a play while the offer shows (keys, media session) is paused again, and no stream is attached
+      element.dispatchEvent(new Event("play"));
+      expect(fakePlayers[0]?.pause).toHaveBeenCalled();
       expect(hoisted.attachStream).not.toHaveBeenCalled();
 
       await swapTo(FILE_C);

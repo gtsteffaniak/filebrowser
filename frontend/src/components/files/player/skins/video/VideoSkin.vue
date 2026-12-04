@@ -1,6 +1,6 @@
-<media-container class="media-skin media-container video-skin" data-theme="neutral" data-preset="video">
-<slot>
-</slot>
+<template>
+<media-container class="media-skin media-container video-skin vjs-skin-host" data-theme="neutral" data-preset="video">
+<slot />
 <media-poster class="media-poster">
 <slot name="poster">
 <img alt="" decoding="async" class="media-poster-image">
@@ -95,18 +95,12 @@
 </media-controls-group>
 <media-controls-group class="video-time-slider-group">
 <media-time-slider class="media-slider media-time-slider">
-<media-time-slider-chapters class="media-time-slider-chapters">
-<template>
-<div class="media-time-slider-chapter">
 <media-slider-track class="media-slider-track media-time-slider-chapter-track">
 <media-slider-buffer class="media-slider-buffer media-time-slider-chapter-layer">
 </media-slider-buffer>
 <media-slider-fill class="media-slider-fill media-time-slider-chapter-layer">
 </media-slider-fill>
 </media-slider-track>
-</div>
-</template>
-</media-time-slider-chapters>
 <media-slider-thumb class="media-slider-thumb media-time-slider-thumb">
 </media-slider-thumb>
 <media-slider-preview class="media-slider-preview" overflow="clamp">
@@ -139,14 +133,17 @@
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<button commandfor="vjs--eDG6u6W-0-popup" class="media-button media-settings-menu-trigger video-controls-settings-button" id="vjs-_OARb-OU-0-4-trigger">
+<!-- i18n-ignore -->
+<button type="button" commandfor="vjs--eDG6u6W-0-popup" class="media-button media-settings-menu-trigger video-controls-settings-button" id="vjs-_OARb-OU-0-4-trigger">
 <media-icon family="neutral" name="gear" class="media-button-icon-base media-settings-menu-trigger-icon">
 </media-icon>
 <media-text class="media-settings-menu-trigger-label" token="menu.settings">Settings</media-text>
 </button>
+<!-- i18n-ignore -->
 <media-tooltip trigger="vjs-_OARb-OU-0-4-trigger" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
 <media-text token="menu.settings">Settings</media-text>
 </media-tooltip>
+<!-- i18n-ignore -->
 <media-menu side="top" align="center" class="media-popup media-popup-surface media-menu-popup media-menu-resizable-popup" id="vjs--eDG6u6W-0-popup">
 <media-menu-content class="media-menu-content">
 <media-menu-item commandfor="vjs-fDSdeoi6-0-content" class="media-menu-trigger-item">
@@ -168,24 +165,7 @@
 </media-menu-item>
 <media-menu-separator class="media-menu-separator">
 </media-menu-separator>
-<media-quality-radio-group class="media-menu-radio-group">
-<template>
-<media-menu-radio-item class="media-menu-radio-item">
-<span>
-<span data-part="label">
-</span>
-<sup data-part="tier" class="media-menu-tier">
-</sup>
-</span>
-<span data-part="badge" class="media-menu-badge">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon family="neutral" name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-</template>
-</media-quality-radio-group>
+<media-quality-radio-group class="media-menu-radio-group"></media-quality-radio-group>
 </media-menu-content>
 <media-menu-item commandfor="vjs-Anz3L5fU-0-content" class="media-menu-trigger-item">
 <media-icon family="neutral" name="speech" class="media-menu-trigger-item-icon">
@@ -206,18 +186,7 @@
 </media-menu-item>
 <media-menu-separator class="media-menu-separator">
 </media-menu-separator>
-<media-audio-track-radio-group class="media-menu-radio-group">
-<template>
-<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon family="neutral" name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-</template>
-</media-audio-track-radio-group>
+<media-audio-track-radio-group class="media-menu-radio-group"></media-audio-track-radio-group>
 </media-menu-content>
 <media-menu-item commandfor="vjs-Ms-0xzm8-0-content" class="media-menu-trigger-item">
 <media-icon family="neutral" name="speed" class="media-menu-trigger-item-icon">
@@ -238,18 +207,7 @@
 </media-menu-item>
 <media-menu-separator class="media-menu-separator">
 </media-menu-separator>
-<media-playback-rate-radio-group class="media-menu-radio-group">
-<template>
-<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon family="neutral" name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-</template>
-</media-playback-rate-radio-group>
+<media-playback-rate-radio-group class="media-menu-radio-group"></media-playback-rate-radio-group>
 </media-menu-content>
 <media-menu-item commandfor="vjs-Q-rFPHiH-0-content" class="media-menu-trigger-item">
 <media-icon family="neutral" name="captions-off" class="media-menu-trigger-item-icon">
@@ -270,20 +228,7 @@
 </media-menu-item>
 <media-menu-separator class="media-menu-separator">
 </media-menu-separator>
-<media-captions-radio-group class="media-menu-radio-group">
-<template>
-<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label">
-</span>
-<span data-part="badge" class="media-menu-badge">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon family="neutral" name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-</template>
-</media-captions-radio-group>
+<media-captions-radio-group class="media-menu-radio-group"></media-captions-radio-group>
 </media-menu-content>
 </media-menu-content>
 </media-menu>
@@ -432,3 +377,17 @@
 </media-status-indicator>
 </div>
 </media-container>
+</template>
+
+<script setup lang="ts">
+import "./skin.ts";
+
+defineSlots<{
+  default?(): unknown;
+  poster?(): unknown;
+  thumbnail?(): unknown;
+}>();
+
+</script>
+
+<style src="./skin.css"></style>

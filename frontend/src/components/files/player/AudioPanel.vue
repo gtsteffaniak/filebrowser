@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import type Plyr from "plyr";
+import type { PlaybackStore } from "@/composables/player/useMediaPlayer.ts";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import PlaybackQueue from "@/components/prompts/viewers/PlaybackQueue.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
@@ -43,7 +43,7 @@ import type { VisualizerConfig } from "@/utils/config/visualizerConfig.ts";
 const props = withDefaults(
   defineProps<{
     lyrics?: LyricLines;
-    player?: Plyr | null;
+    player?: PlaybackStore | null;
     audioContext?: AudioContext | null;
     /** MediaElementAudioSourceNode, see https://developer.mozilla.org/en-US/docs/Web/API/MediaElementAudioSourceNode */
     audioSource?: MediaElementAudioSourceNode | null;
@@ -487,7 +487,7 @@ function drawVisualizer(runId: number) {
     return;
   }
   // idle while paused, once the bars and peaks have settled
-  const playing = props.player ? props.player.playing : true;
+  const playing = props.player ? !props.player.paused : true;
   if (!playing && settledFrames >= 3) {
     scheduleFrame(runId);
     return;

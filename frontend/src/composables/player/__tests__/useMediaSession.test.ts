@@ -1,4 +1,4 @@
-import type Plyr from "plyr";
+import type { PlaybackStore } from "../useMediaPlayer.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shallowRef } from "vue";
 import { useMediaSession } from "../useMediaSession.ts";
@@ -25,7 +25,7 @@ describe(useMediaSession, () => {
   });
 
   function setup() {
-    const player = shallowRef({ playing: false, duration: 0, speed: 1, currentTime: 0 } as Plyr);
+    const player = shallowRef<PlaybackStore | null>({ paused: true, duration: 0, playbackRate: 1, currentTime: 0 } as PlaybackStore);
     return useMediaSession(player);
   }
 
