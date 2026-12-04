@@ -981,7 +981,7 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"]) .media-title {
     pointer-events: none;
     isolation: isolate;
-    z-index: 20;
+    z-index: 2;
     transform-origin: top;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1546,7 +1546,7 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-status-indicators {
     pointer-events: none;
-    z-index: 20;
+    z-index: 2;
     color: var(--media-controls-foreground);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     place-items: center;
@@ -3296,7 +3296,7 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-controls-backdrop {
     pointer-events: none;
-    z-index: 10;
+    z-index: 1;
     border-radius: inherit;
     background-image: var(--media-controls-gradient);
     background-size: 100% var(--media-controls-bottom-gradient-height);
@@ -3343,7 +3343,7 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-controls-center {
     pointer-events: none;
-    z-index: 30;
+    z-index: 2;
     align-items: center;
     gap: calc(var(--media-spacing) * 6);
     transition-property: filter, opacity, scale;
@@ -3511,7 +3511,7 @@ media-container video::-webkit-media-text-track-container {
     .video-controls-content {
     inset-inline: calc(var(--media-spacing) * 0.5);
     bottom: calc(var(--media-spacing) * 0.5);
-    z-index: 30;
+    z-index: 2;
     align-items: center;
     column-gap: calc(var(--media-spacing) * 2);
     border-radius: var(--media-controls-radius);
