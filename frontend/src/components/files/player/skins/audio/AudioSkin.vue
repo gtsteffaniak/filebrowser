@@ -1,6 +1,6 @@
-<media-container class="media-skin media-container audio-skin" data-theme="neutral" data-preset="audio">
-<slot>
-</slot>
+<template>
+<media-container class="media-skin media-container audio-skin vjs-skin-host" data-theme="neutral" data-preset="audio">
+<slot />
 <media-error-dialog class="audio-dialog-root">
 <media-dialog-backdrop class="audio-dialog-backdrop">
 </media-dialog-backdrop>
@@ -130,16 +130,6 @@
 <media-menu side="top" align="center" boundary="viewport" class="media-popup media-popup-surface media-menu-popup audio-settings-menu-popup" id="vjs-ALt053S7-0-popup">
 <media-menu-content class="media-menu-content">
 <media-playback-rate-radio-group class="media-menu-radio-group">
-<template>
-<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label">
-</span>
-<media-menu-item-indicator force-mount class="media-menu-item-indicator">
-<media-icon family="neutral" name="check" class="media-menu-radio-item-icon">
-</media-icon>
-</media-menu-item-indicator>
-</media-menu-radio-item>
-</template>
 </media-playback-rate-radio-group>
 </media-menu-content>
 </media-menu>
@@ -156,10 +146,6 @@
 <media-hotkey keys="ArrowRight" action="seekStep">
 </media-hotkey>
 <media-hotkey keys="ArrowLeft" action="seekStep">
-</media-hotkey>
-<media-hotkey keys="l" action="seekStep">
-</media-hotkey>
-<media-hotkey keys="j" action="seekStep">
 </media-hotkey>
 <media-hotkey keys="ArrowUp" action="volumeStep">
 </media-hotkey>
@@ -178,3 +164,14 @@
 <media-status-announcer class="media-status-announcer">
 </media-status-announcer>
 </media-container>
+</template>
+
+<script setup lang="ts">
+import "./skin.ts";
+
+defineSlots<{
+  default?(): unknown;
+}>();
+</script>
+
+<style src="./skin.css"></style>

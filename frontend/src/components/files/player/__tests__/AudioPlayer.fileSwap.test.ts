@@ -172,7 +172,7 @@ describe("AudioPlayer file swap", () => {
     removeMediaSession();
   });
 
-  it("keeps the Plyr instance and the element, and swaps src, metadata, artwork and media session", async () => {
+  it("keeps the player and the element, and swaps src, metadata, artwork and media session", async () => {
     await mountPlayer({});
     const audio = container.querySelector("audio");
     const handlers = session.setActionHandler.mock.calls.length;
