@@ -74,6 +74,17 @@ export function useDoubleTapSeek({
       const rect = surface.getBoundingClientRect();
       return zoneFromClientX(clientX, rect);
     };
+    if (getPreviewType() === 'video') {
+      // Video.js gestures own seeking and play/pause; only peek the nav chrome on edge taps.
+      const onPointerUp = (event: PointerEvent) => {
+        if (isControlOrMenuTarget(event.target)) return;
+        const zone = zoneFromSurfaceX(event.clientX);
+        if (zone === 'left' || zone === 'right') peekNavChromeForEdgeTap(event.clientX, zone);
+      };
+      surface.addEventListener('pointerup', onPointerUp, { passive: true });
+      doubleTapSeekCleanup = () => surface.removeEventListener('pointerup', onPointerUp);
+      return;
+    }
     const OVERLAID_BUTTON_TOUCH_PADDING = 8;
     const isOverlaidButtonHit = (clientX: number, clientY: number) => {
       const btn = getVideoGestureRoot()?.querySelector('.video-controls-center-button');

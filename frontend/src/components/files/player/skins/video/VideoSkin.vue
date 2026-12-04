@@ -6,10 +6,6 @@
 <img alt="" decoding="async" class="media-poster-image">
 </slot>
 </media-poster>
-<media-buffering-indicator class="media-buffering-indicator">
-<media-icon family="neutral" name="spinner" class="media-buffering-indicator-spinner-icon">
-</media-icon>
-</media-buffering-indicator>
 <media-error-dialog class="media-dialog-root">
 <media-dialog-backdrop class="media-dialog-backdrop">
 </media-dialog-backdrop>
@@ -46,6 +42,19 @@
 <media-controls-content class="video-controls video-controls-content video-controls-wrap">
 <media-tooltip-group>
 <media-controls-group class="video-controls-start">
+<media-seek-button seconds="-10" class="media-button media-seek-button" id="vjs-seek-back-trigger">
+<div class="media-seek-button-content">
+<media-icon family="neutral" name="seek" class="media-button-icon media-seek-button-backward-icon">
+</media-icon>
+<span class="media-seek-button-label media-seek-button-backward-label">10</span>
+</div>
+</media-seek-button>
+<media-tooltip trigger="vjs-seek-back-trigger" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+<media-tooltip-label>
+</media-tooltip-label>
+<media-tooltip-shortcut class="media-tooltip-shortcut">
+</media-tooltip-shortcut>
+</media-tooltip>
 <media-play-button class="media-button media-play-button video-controls-play-button" id="vjs-_OARb-OU-0-trigger">
 <media-icon family="neutral" name="restart" class="media-button-icon media-play-button-restart-icon">
 </media-icon>
@@ -55,6 +64,19 @@
 </media-icon>
 </media-play-button>
 <media-tooltip trigger="vjs-_OARb-OU-0-trigger" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+<media-tooltip-label>
+</media-tooltip-label>
+<media-tooltip-shortcut class="media-tooltip-shortcut">
+</media-tooltip-shortcut>
+</media-tooltip>
+<media-seek-button seconds="10" class="media-button media-seek-button" id="vjs-seek-forward-trigger">
+<div class="media-seek-button-content">
+<media-icon family="neutral" name="seek" class="media-button-icon">
+</media-icon>
+<span class="media-seek-button-label media-seek-button-forward-label">10</span>
+</div>
+</media-seek-button>
+<media-tooltip trigger="vjs-seek-forward-trigger" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
 <media-tooltip-label>
 </media-tooltip-label>
 <media-tooltip-shortcut class="media-tooltip-shortcut">

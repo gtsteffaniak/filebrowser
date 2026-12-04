@@ -7,6 +7,8 @@ interface MediaKeyboardOptions {
   showQueuePrompt: () => void;
   /** Opens/closes the desktop side panel (audio only). */
   toggleDesktopPanel: () => void;
+  /** The skin's `<media-container>`; its ArrowLeft/ArrowRight seek hotkeys are guarded when given. */
+  getContainer?: () => HTMLElement | null | undefined;
 }
 
 /** Player shortcuts: P (playback mode), L (loop), Q (queue/panel) and arrow-key seek feedback */
@@ -42,12 +44,38 @@ export function useMediaKeyboard(options: MediaKeyboardOptions) {
     }
   }
 
+  /**
+   * Keeps arrow-key seeking at the Video.js hotkey's 10 s step: held keys do not repeat, and a focused
+   * time slider (which would step 1 s and block the hotkey) hands its arrows to the hotkey instead.
+   */
+  function guardSeekKeys(event: KeyboardEvent): void {
+    if (!event.isTrusted || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const target = event.target as Element | null;
+    if (target?.closest?.("media-menu, media-menu-content, media-volume-slider, input, textarea, select")) return;
+    const onSlider = Boolean(target?.closest?.("media-time-slider"));
+    if (!event.repeat && !onSlider) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (!event.repeat) {
+      options.getContainer?.()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: event.key, code: event.code, bubbles: true, cancelable: true }),
+      );
+    }
+  }
+
+  let guardedContainer: HTMLElement | null = null;
+
   function attachKeyboard(): void {
     document.addEventListener("keydown", handleKeydown);
+    guardedContainer = options.getContainer?.() ?? null;
+    guardedContainer?.addEventListener("keydown", guardSeekKeys, true);
   }
 
   function detachKeyboard(): void {
     document.removeEventListener("keydown", handleKeydown);
+    guardedContainer?.removeEventListener("keydown", guardSeekKeys, true);
+    guardedContainer = null;
   }
 
   return { attachKeyboard, detachKeyboard };

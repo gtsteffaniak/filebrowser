@@ -1,5 +1,6 @@
 <template>
   <div
+    v-if="skipIcon"
     class="video-skip-feedback-layer"
     :class="{
       'video-skip-feedback-layer--visible': skipVisible,
@@ -23,10 +24,10 @@
 
 <script setup lang="ts">
 defineProps<{
-  skipVisible: boolean;
-  skipSide: "left" | "right";
-  skipIcon: string;
-  skipKey: number;
+  skipVisible?: boolean;
+  skipSide?: "left" | "right";
+  skipIcon?: string;
+  skipKey?: number;
   toastVisible: boolean;
   toastIcon: string;
   toastMessage: string;

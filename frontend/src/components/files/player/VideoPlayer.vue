@@ -81,10 +81,6 @@
             <LoadingSpinner size="large" />
           </div>
           <PlayerOverlays
-            :skip-visible="skipFeedbackVisible"
-            :skip-side="skipFeedbackSide"
-            :skip-icon="skipFeedbackIcon"
-            :skip-key="skipFeedbackKey"
             :toast-visible="toastVisible"
             :toast-icon="toastIcon"
             :toast-message="playbackModeMessage"
@@ -96,14 +92,16 @@
       </video-player>
       </media-i18n>
     </div>
-    <FloatingActionButton
-      v-if="!transcodeOffer"
-      icon="queue_music"
-      :badge="queueCount"
-      group="media-controls"
-      @press="showQueuePrompt"
-      :label="t('player.QueueButtonHint')"
-    />
+    <Teleport :to="fullscreenHost" :disabled="!fullscreenHost">
+      <FloatingActionButton
+        v-if="!transcodeOffer"
+        icon="queue_music"
+        :badge="queueCount"
+        group="media-controls"
+        @press="showQueuePrompt"
+        :label="t('player.QueueButtonHint')"
+      />
+    </Teleport>
   </div>
 </template>
 
@@ -123,6 +121,7 @@ import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { useDoubleTapSeek } from "@/composables/player/useDoubleTapSeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
+import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { useFullscreenState } from "@/composables/player/useFullscreenState.ts";
 import { useGestureState } from "@/composables/player/useGestureState.ts";
 import { useMediaKeyboard } from "@/composables/player/useMediaKeyboard.ts";
@@ -197,6 +196,7 @@ const props = withDefaults(
 const emit = defineEmits<PlayerEmits>();
 
 const { t, locale } = useI18n();
+const fullscreenHost = useFullscreen();
 const route = useRoute();
 const mediaLang = computed(() => toStandardLocale(locale.value));
 const captionSize = ref<CaptionSize>(getStoredCaptionSize());
@@ -410,15 +410,9 @@ const doubleTap = useDoubleTapSeek({
   requestPlay,
 });
 const {
-  skipFeedbackVisible,
-  skipFeedbackSide,
-  skipFeedbackIcon,
-  skipFeedbackKey,
   hasStartedPlayback,
   setupDoubleTapSeek,
   teardownDoubleTapSeek,
-  setupRewindForwardFeedback,
-  clearRewindForwardFeedback,
 } = doubleTap;
 const swipe = useSwipeNavigationGestures({
   player,
@@ -472,6 +466,7 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
   toggleSingleLoop,
   showQueuePrompt,
   toggleDesktopPanel: () => undefined, // the desktop panel exists only in AudioPlayer
+  getContainer: () => getContainerElement(),
 });
 
 /** Captions menu: show format only (e.g. `.srt`, `.ass`), not the video basename. */
@@ -539,7 +534,6 @@ function teardownPlayer(): void {
   if (player.value) {
     teardownSwipeGestures();
     teardownDoubleTapSeek();
-    clearRewindForwardFeedback();
     clearMediaSession();
   }
   destroyPlayer(media);
@@ -803,7 +797,6 @@ function setupPlayerEvents(): void {
   applyCaptionSizeClass();
   setupDoubleTapSeek();
   setupSwipeGestures();
-  setupRewindForwardFeedback();
 }
 
 onMounted(async () => {
@@ -898,24 +891,32 @@ defineExpose({ destroy });
 <style>
 .vjs-skin-host video::cue {
   color: #fff;
-  background-color: rgb(0 0 0 / 70%);
-  font-size: 100%;
+  background-color: transparent;
+  font-size: var(--fb-captions-font-size, max(24px, 4vmin));
+  font-weight: 700;
+  line-height: 150%;
+  text-shadow:
+    0.0625em 0.0625em 0 #000,
+    -0.0625em 0.0625em 0 #000,
+    -0.0625em -0.0625em 0 #000,
+    0.0625em -0.0625em 0 #000,
+    0 0.08em 0.2em rgb(0 0 0 / 55%);
 }
 
-.vjs-skin-host.caption-size--small video::cue {
-  font-size: 75%;
+.vjs-skin-host.caption-size--small {
+  --fb-captions-font-size: max(16px, 2.5vmin);
 }
 
-.vjs-skin-host.caption-size--medium video::cue {
-  font-size: 100%;
+.vjs-skin-host.caption-size--medium {
+  --fb-captions-font-size: max(24px, 4vmin);
 }
 
-.vjs-skin-host.caption-size--large video::cue {
-  font-size: 140%;
+.vjs-skin-host.caption-size--large {
+  --fb-captions-font-size: max(32px, 5vmin);
 }
 
-.vjs-skin-host.caption-size--xlarge video::cue {
-  font-size: 180%;
+.vjs-skin-host.caption-size--xlarge {
+  --fb-captions-font-size: max(40px, 5.5vmin);
 }
 
 .fb-scrub-preview {
