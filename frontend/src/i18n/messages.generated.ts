@@ -941,6 +941,10 @@ export interface MessageParams {
   "editor.json.invalidJSON": "message";
   "player.loop": never;
   "player.captionSize": never;
+  "player.captionSizeSmall": never;
+  "player.captionSizeMedium": never;
+  "player.captionSizeLarge": never;
+  "player.captionSizeXLarge": never;
   "player.playbackMode": never;
   "player.clearQueue": never;
   "player.LoopSingle": never;

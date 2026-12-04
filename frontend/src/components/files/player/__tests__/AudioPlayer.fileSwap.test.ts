@@ -11,7 +11,10 @@ import {
 import AudioPlayer from "../AudioPlayer.vue";
 
 vi.mock("@/composables/player/useMediaPlayer.ts", () => import("@/composables/player/__tests__/mediaTestUtils.ts"));
-vi.mock("@/i18n/index.ts", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/i18n/index.ts", () => ({
+  useI18n: () => ({ t: (key: string) => key, locale: { value: "en" } }),
+  toStandardLocale: (id: string) => id,
+}));
 vi.mock("@/router/index.ts", () => ({
   router: { currentRoute: { value: { query: {}, path: "/files/src/a.mp3", hash: "" } }, replace: vi.fn() },
 }));

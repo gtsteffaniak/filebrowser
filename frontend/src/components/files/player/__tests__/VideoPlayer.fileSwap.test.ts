@@ -28,7 +28,10 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock("@/composables/player/useMediaPlayer.ts", () => import("@/composables/player/__tests__/mediaTestUtils.ts"));
-vi.mock("@/i18n/index.ts", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/i18n/index.ts", () => ({
+  useI18n: () => ({ t: (key: string) => key, locale: { value: "en" } }),
+  toStandardLocale: (id: string) => id,
+}));
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: {}, path: "/files/src/a.mp4" }) }));
 vi.mock("@/router/index.ts", () => ({
   router: { currentRoute: { value: { query: {}, path: "/files/src/a.mp4", hash: "" } }, replace: vi.fn() },
@@ -74,6 +77,7 @@ vi.mock("@/components/files/preview/PreviewNotice.vue", () => ({
 vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useDoubleTapSeek.ts", async () => {
   const { ref } = await import("vue");
   return {
@@ -116,6 +120,9 @@ vi.mock("@/composables/player/usePlaybackQueue.ts", async () => {
       queueCount: ref(0),
       playbackQueue: ref([]),
       loop: ref("off"),
+      playbackMode: ref("single"),
+      setPlaybackMode: vi.fn(),
+      setLoop: vi.fn(),
       toastVisible: ref(false),
       toastType: ref("mode"),
       toastIcon: ref(""),

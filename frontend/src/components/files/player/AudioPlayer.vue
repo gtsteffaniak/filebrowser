@@ -1,5 +1,6 @@
 <template>
   <div class="media-player">
+    <media-i18n :lang="mediaLang">
     <!-- vue-tsc resolves <audio-player> to this component (same file name); it is the Video.js element at runtime. -->
     <!-- @vue-ignore -->
     <audio-player ref="playerElement" class="audio-player-element">
@@ -101,6 +102,7 @@
       />
     </div>
     </audio-player>
+    </media-i18n>
     <FloatingActionButton
       v-if="isMobile"
       icon="queue_music"
@@ -144,7 +146,7 @@ import {
 import { buildMediaSessionInfo, useMediaSession } from "@/composables/player/useMediaSession.ts";
 import { usePlaybackQueue } from "@/composables/player/usePlaybackQueue.ts";
 import { useSwipeNavigationGestures } from "@/composables/player/useSwipeNavigationGestures.ts";
-import { useI18n } from "@/i18n/index.ts";
+import { toStandardLocale, useI18n } from "@/i18n/index.ts";
 import { getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { getTypeFromMime } from "@/utils/files/files.js";
@@ -180,7 +182,8 @@ const props = withDefaults(
 
 const emit = defineEmits<PlayerEmits>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const mediaLang = computed(() => toStandardLocale(locale.value));
 
 // The Video.js store is held in a shallow ref, it's a third-party object and must not be deep-proxied.
 const player = shallowRef<AudioPlayerStore | null>(null);
@@ -684,50 +687,16 @@ defineExpose({ destroy });
 </style>
 
 <style>
-.plyr.plyr--audio {
+.audio-skin {
   border-radius: var(--borderRadius);
   backdrop-filter: var(--panel-blur);
   background-color: var(--alt-background);
 }
 
-.audio-controls-container .plyr .plyr__controls {
-  color: var(--textPrimary);
-}
-
-@media (width <= 768px) {
-  .plyr--audio .plyr__control {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .plyr--audio .plyr__progress__container {
-    margin: 10px 0;
-  }
-  .plyr--audio .plyr__controls__items {
-    justify-content: center;
-    gap: 12px;
-  }
-  .plyr--audio .plyr__control--play {
-    transform: scale(1.25);
-  }
-}
-
 /* For small tablets and phones with big screen */
 @media (width <= 740px) {
-  .plyr.plyr--audio {
-    padding: 1em;
+  .audio-skin {
     border-radius: 0;
-  }
-  .plyr--audio .plyr__controls {
-    padding: 0;
-    gap: 5px;
-  }
-}
-
-@media (width <= 550px) {
-  /* Time playing */
-  .plyr--audio .plyr__time {
-    font-size: 14px;
-    margin: 0 5px;
   }
 }
 </style>

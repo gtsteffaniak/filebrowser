@@ -1,6 +1,6 @@
 <template>
   <Teleport :to="fullscreenHost || 'body'" :disabled="!fullscreenHost">
-  <div class="popup-preview" v-show="sourceInfo" ref="popup" :style="popupStyle"
+  <div class="popup-preview" data-interactive v-show="sourceInfo" ref="popup" :style="popupStyle"
     :class="{ 'popup-preview--3d': sourceInfo && sourceInfo.type === '3d', 'popup-preview--text': sourceInfo && sourceInfo.type === 'text' }">
     <div v-if="sourceInfo && sourceInfo.type === '3d' && sourceInfo.fbdata" class="popup-preview__3d">
       <ThreeJs

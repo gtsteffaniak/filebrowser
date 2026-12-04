@@ -38,10 +38,24 @@
         'video-player-container--transcode-switching': transcodeSwitchInProgress,
       }"
     >
+      <media-i18n :lang="mediaLang">
       <!-- vue-tsc resolves <video-player> to this component (same file name); it is the Video.js element at runtime. -->
       <!-- @vue-ignore -->
       <video-player ref="playerElement" class="video-player-element">
         <VideoSkin>
+          <template #settings>
+            <PlayerSettingsMenu
+              :show-captions="hasSubtitles"
+              :caption-size="captionSize"
+              :playback-mode="playbackMode"
+              :loop="loop"
+              :transcode="transcodeMenu"
+              @caption-size="onCaptionSize"
+              @playback-mode="setPlaybackMode"
+              @loop="setLoop"
+              @transcode-mode="onTranscodeModeSelect"
+            />
+          </template>
           <video
             ref="videoElement"
             :type="req.type"
@@ -80,6 +94,7 @@
           />
         </VideoSkin>
       </video-player>
+      </media-i18n>
     </div>
     <FloatingActionButton
       v-if="!transcodeOffer"
@@ -103,6 +118,7 @@ import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
+import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { useDoubleTapSeek } from "@/composables/player/useDoubleTapSeek.ts";
@@ -120,8 +136,17 @@ import { buildMediaSessionInfo, useMediaSession } from "@/composables/player/use
 import { usePlaybackQueue } from "@/composables/player/usePlaybackQueue.ts";
 import { useSwipeNavigationGestures } from "@/composables/player/useSwipeNavigationGestures.ts";
 import { useTranscodePlayback } from "@/composables/player/useTranscodePlayback.ts";
-import { useI18n } from "@/i18n/index.ts";
+import { toStandardLocale, useI18n } from "@/i18n/index.ts";
+import { getStoredCaptionSize, setStoredCaptionSize, type CaptionSize } from "@/composables/player/playerStorage.ts";
+import { primePlay } from "@/player/playback/playbackIntent.ts";
 import { transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
+import {
+  isTranscodeHlsMode,
+  isTranscodeMode,
+  normalizeTranscodeMode,
+  TRANSCODE_HLS_MODES,
+  type TranscodeHlsMode,
+} from "@/player/transcoding/transcodeMode.ts";
 import { enableVideoLoadingIndicator, type VideoLoadingIndicator } from "@/player/ui/videoLoading.ts";
 import { getters, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -171,8 +196,10 @@ const props = withDefaults(
 
 const emit = defineEmits<PlayerEmits>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
+const mediaLang = computed(() => toStandardLocale(locale.value));
+const captionSize = ref<CaptionSize>(getStoredCaptionSize());
 
 // The Video.js store is held in a shallow ref: it is a third-party object and must not be deep-proxied.
 const player = shallowRef<VideoPlayerStore | null>(null);
@@ -219,6 +246,9 @@ const {
   queueCount,
   playbackQueue,
   loop,
+  playbackMode,
+  setPlaybackMode,
+  setLoop,
   toastVisible,
   toastType,
   toastIcon,
@@ -231,6 +261,9 @@ const {
 const shouldAutoplay = computed(() => props.autoPlayEnabled || playbackQueue.value.length > 1);
 
 const {
+  transcodeMode,
+  transcodeEnabled,
+  switchTranscodeMode,
   transcodeSwitchInProgress,
   transcodeOffer,
   transcodePlayback,
@@ -273,7 +306,6 @@ const {
   isPlaybackLoading: () => videoPlaybackLoading.value,
   onStreamAttach: () => videoLoadingCleanup?.expectPlayback?.(),
   onPlaybackStart: () => emit("playback-start"),
-  // The offer hides the player but keeps it alive: only the media and the session are stopped.
   onOfferShown,
 });
 /** The offer is on screen: stop the media and the HLS session, the instance stays for the next file or the accept. */
@@ -281,6 +313,53 @@ function onOfferShown(): void {
   releaseFile();
   videoPlaybackLoading.value = false;
 }
+
+function getTranscodeModeLabel(mode: string): string {
+  switch (normalizeTranscodeMode(mode)) {
+    case "datasaver":
+      return t("general.dataSaver", { suffix: "" });
+    case "balanced":
+      return t("general.balanced", { suffix: "" });
+    case "quality":
+      return t("general.quality", { suffix: "" });
+    default:
+      return t("general.off", { suffix: "" });
+  }
+}
+
+const transcodeProfileOptions = computed<TranscodeHlsMode[]>(() => {
+  const live = state.mediaSettings?.profiles;
+  const configured: readonly string[] = Array.isArray(live) ? live : TRANSCODE_HLS_MODES;
+  return configured.filter(isTranscodeHlsMode);
+});
+const transcodeMenu = computed(() => {
+  if (!transcodeEnabled.value || !getters.isLoggedIn() || getters.isShare()) {
+    return null;
+  }
+  return {
+    mode: transcodeMode.value,
+    options: ["native", ...transcodeProfileOptions.value].map((value) => ({
+      value,
+      label: getTranscodeModeLabel(value),
+    })),
+    disabled: transcodeSwitchInProgress.value,
+  };
+});
+
+function onTranscodeModeSelect(value: string): void {
+  if (transcodeSwitchInProgress.value || !isTranscodeMode(value)) {
+    return;
+  }
+  const playPrime = player.value && !player.value.paused ? primePlay(getActiveMediaElement()) : null;
+  void switchTranscodeMode(value, { playPrime });
+}
+
+function onCaptionSize(size: CaptionSize): void {
+  setStoredCaptionSize(size);
+  captionSize.value = size;
+  applyCaptionSizeClass();
+}
+
 // --- Transcode offer (shown instead of the player when native playback is not possible) ---
 /** True while the pre-mount "does this need transcoding?" check runs, so the player is not flashed first. */
 const offerCheckPending = ref(false);
@@ -817,6 +896,28 @@ defineExpose({ destroy });
 </style>
 
 <style>
+.vjs-skin-host video::cue {
+  color: #fff;
+  background-color: rgb(0 0 0 / 70%);
+  font-size: 100%;
+}
+
+.vjs-skin-host.caption-size--small video::cue {
+  font-size: 75%;
+}
+
+.vjs-skin-host.caption-size--medium video::cue {
+  font-size: 100%;
+}
+
+.vjs-skin-host.caption-size--large video::cue {
+  font-size: 140%;
+}
+
+.vjs-skin-host.caption-size--xlarge video::cue {
+  font-size: 180%;
+}
+
 .fb-scrub-preview {
   position: fixed;
   z-index: 2147483646;

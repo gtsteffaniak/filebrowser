@@ -127,7 +127,6 @@ audio-player:not(:defined) {
 }
 
 .clickable:hover,
-.plyr .plyr__control:hover,
 button:hover,
 .action:hover,
 .listing-item.drag-hover {

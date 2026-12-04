@@ -1008,6 +1008,10 @@
   "player": {
     "loop": "Loop",
     "captionSize": "Caption size",
+    "captionSizeSmall": "Small",
+    "captionSizeMedium": "Medium",
+    "captionSizeLarge": "Large",
+    "captionSizeXLarge": "Extra large",
     "playbackMode": "Playback",
     "clearQueue": "Clear queue",
     "LoopSingle": "Loop single",
