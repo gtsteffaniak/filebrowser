@@ -124,7 +124,7 @@ import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
-import { useDoubleTapSeek } from "@/composables/player/useDoubleTapSeek.ts";
+import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { useFullscreenState } from "@/composables/player/useFullscreenState.ts";
@@ -407,26 +407,16 @@ const showTranscodeSessionList = computed(() => {
   return (transcodeOffer.value?.sessions?.length ?? 0) > 0;
 });
 
-const doubleTap = useDoubleTapSeek({
-  player,
-  gestures,
-  getPreviewType: () => "video",
-  getAudioGestureRoot: () => null,
-  getVideoGestureRoot: () => getContainerElement(),
-});
-const {
-  setupDoubleTapSeek,
-  teardownDoubleTapSeek,
-} = doubleTap;
+const { setupNavChromePeek, teardownNavChromePeek } = useNavChromePeek({ getSurface: () => getContainerElement() });
 const swipe = useSwipeNavigationGestures({
   player,
   gestures,
   getPreviewType: () => "video",
   isMobileLyricsActive: () => false,
-  getGestureSurface: doubleTap.getGestureSurface,
+  getGestureSurface: () => getContainerElement(),
   // Only the picture follows the finger; controls and floating buttons stay put.
   getSwipeTargets: () => [videoElement.value, getContainerElement()?.querySelector<HTMLElement>("media-poster")],
-  isControlOrMenuTarget: doubleTap.isControlOrMenuTarget,
+  isControlOrMenuTarget,
   onNavigatePrevious: () => emit("navigate-previous"),
   onNavigateNext: () => emit("navigate-next"),
   onClosePreview: () => emit("close-preview"),
@@ -527,7 +517,7 @@ function teardownPlayer(): void {
 
   if (player.value) {
     teardownSwipeGestures();
-    teardownDoubleTapSeek();
+    teardownNavChromePeek();
     clearMediaSession();
   }
   destroyPlayer(media);
@@ -814,7 +804,7 @@ function setupPlayerEvents(): void {
   captionPreference = createCaptionPreferenceSync(player.value);
   captionPreference.sync();
   subscribeStore(captionPreference.sync);
-  setupDoubleTapSeek();
+  setupNavChromePeek();
   setupSwipeGestures();
 }
 

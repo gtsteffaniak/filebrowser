@@ -1,11 +1,16 @@
+import "@videojs/html/i18n";
 import { registerIcons } from "@videojs/html/icons/element/register";
 import {
   checkIcon,
+  chevronIcon,
+  gearIcon,
   pauseIcon,
   playIcon,
   restartIcon,
   seekIcon,
+  speedIcon,
   spinnerIcon,
+  switchesIcon,
   volumeHighIcon,
   volumeLowIcon,
   volumeOffIcon,
@@ -38,20 +43,33 @@ import "@videojs/html/ui/time";
 import "@videojs/html/ui/time-separator";
 import "@videojs/html/ui/menu";
 import "@videojs/html/ui/menu-content";
+import "@videojs/html/ui/menu-item";
+import "@videojs/html/ui/menu-separator";
+import "@videojs/html/ui/menu-radio-group";
 import "@videojs/html/ui/menu-radio-item";
 import "@videojs/html/ui/menu-item-indicator";
 import "@videojs/html/ui/playback-rate-radio-group";
 import "@videojs/html/ui/hotkey";
+import "@videojs/html/ui/gesture";
 import "@videojs/html/ui/status-announcer";
-import "@videojs/html/ui/playback-rate-button";
+import "@videojs/html/ui/volume-indicator";
+import "@videojs/html/ui/volume-indicator-fill";
+import "@videojs/html/ui/volume-indicator-value";
+import "@videojs/html/ui/status-indicator";
+import "@videojs/html/ui/seek-indicator";
+import "@videojs/html/ui/seek-indicator-value";
 
 registerIcons("neutral", {
 	check: checkIcon,
+	chevron: chevronIcon,
+	gear: gearIcon,
 	pause: pauseIcon,
 	play: playIcon,
 	restart: restartIcon,
 	seek: seekIcon,
+	speed: speedIcon,
 	spinner: spinnerIcon,
+	switches: switchesIcon,
 	"volume-high": volumeHighIcon,
 	"volume-low": volumeLowIcon,
 	"volume-off": volumeOffIcon

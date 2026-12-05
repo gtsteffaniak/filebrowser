@@ -17,6 +17,7 @@
 </div>
 </media-dialog-popup>
 </media-error-dialog>
+<div class="audio-controls-bar">
 <media-controls visibility="always">
 <media-controls-content class="audio-controls audio-controls-content">
 <media-tooltip-group>
@@ -104,24 +105,22 @@
 </media-slider-thumb>
 </media-volume-slider>
 </media-volume-popover>
-<media-playback-rate-button commandfor="vjs-ALt053S7-0-popup" class="media-button media-playback-rate-button" id="vjs-W_MfTVYB-0-5-trigger">
-</media-playback-rate-button>
-<media-tooltip trigger="vjs-W_MfTVYB-0-5-trigger" boundary="viewport" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
-<media-tooltip-label>
-</media-tooltip-label>
-<media-tooltip-shortcut class="media-tooltip-shortcut">
-</media-tooltip-shortcut>
+<!-- i18n-ignore -->
+<button type="button" commandfor="player-settings-menu" class="media-button media-settings-menu-trigger audio-controls-settings-button" id="vjs-audio-settings-trigger">
+<media-icon family="neutral" name="gear" class="media-button-icon-base media-settings-menu-trigger-icon">
+</media-icon>
+<media-text class="media-settings-menu-trigger-label" token="menu.settings">Settings</media-text>
+</button>
+<!-- i18n-ignore -->
+<media-tooltip trigger="vjs-audio-settings-trigger" boundary="viewport" side="top" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+<media-text token="menu.settings">Settings</media-text>
 </media-tooltip>
-<media-menu side="top" align="center" boundary="viewport" class="media-popup media-popup-surface media-menu-popup audio-settings-menu-popup" id="vjs-ALt053S7-0-popup">
-<media-menu-content class="media-menu-content">
-<media-playback-rate-radio-group class="media-menu-radio-group">
-</media-playback-rate-radio-group>
-</media-menu-content>
-</media-menu>
+<slot name="settings" />
 </media-controls-group>
 </media-tooltip-group>
 </media-controls-content>
 </media-controls>
+</div>
 <media-hotkey keys="Space" action="togglePaused">
 </media-hotkey>
 <media-hotkey keys="k" action="togglePaused">
@@ -146,8 +145,38 @@
 </media-hotkey>
 <media-hotkey keys="&lt;" action="speedDown">
 </media-hotkey>
+<media-gesture type="doubletap" action="seekStep" :value="-10" region="left">
+</media-gesture>
+<media-gesture type="doubletap" action="seekStep" :value="10" region="right">
+</media-gesture>
 <media-status-announcer class="media-status-announcer">
 </media-status-announcer>
+<div class="audio-status-indicators">
+<media-volume-indicator class="media-indicator media-volume-indicator">
+<media-volume-indicator-fill class="media-indicator-content media-volume-indicator-fill">
+<media-icon family="neutral" name="volume-high" class="media-volume-indicator-high-icon">
+</media-icon>
+<media-icon family="neutral" name="volume-low" class="media-volume-indicator-low-icon">
+</media-icon>
+<media-icon family="neutral" name="volume-off" class="media-volume-indicator-off-icon">
+</media-icon>
+<media-volume-indicator-value class="media-volume-indicator-value">
+</media-volume-indicator-value>
+</media-volume-indicator-fill>
+</media-volume-indicator>
+<media-seek-indicator class="media-seek-indicator">
+<media-icon family="neutral" name="chevron" class="media-seek-indicator-icon">
+</media-icon>
+<media-seek-indicator-value class="media-seek-indicator-value">
+</media-seek-indicator-value>
+</media-seek-indicator>
+<media-status-indicator actions="togglePaused" class="media-playback-status-indicator">
+<media-icon family="neutral" name="play" class="media-playback-status-indicator-play-icon">
+</media-icon>
+<media-icon family="neutral" name="pause" class="media-playback-status-indicator-pause-icon">
+</media-icon>
+</media-status-indicator>
+</div>
 </media-container>
 </template>
 
@@ -156,8 +185,10 @@ import "./skin.ts";
 
 defineSlots<{
   default?(): unknown;
+  settings?(): unknown;
   "time-slider"?(): unknown;
 }>();
 </script>
 
 <style src="./skin.css"></style>
+<style src="./extras.css"></style>

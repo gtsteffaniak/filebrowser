@@ -18,6 +18,7 @@
           :key="index"
           :class="{ active: syncedLyrics && !line.untimed && line.timestamp === lyrics[activeLyricIndex]?.timestamp, 'no-seek': !isSeekable(line) }"
           class="lyric-line"
+          data-interactive
           @click.stop="isSeekable(line) && seek(line.timestamp)"
           @keydown.enter.stop.prevent="isSeekable(line) && seek(line.timestamp)"
           @keydown.space.stop.prevent="isSeekable(line) && seek(line.timestamp)"

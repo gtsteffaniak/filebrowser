@@ -4,11 +4,21 @@
     <!-- vue-tsc resolves <audio-player> to this component (same file name); it is the Video.js element at runtime. -->
     <!-- @vue-ignore -->
     <audio-player ref="playerElement" class="audio-player-element">
-    <div
-      ref="gestureRoot"
+    <AudioSkin
       class="audio-player-container audio-player-container--gestures"
       :class="{ 'audio-player-container--lyrics-open': mobileLyricsActive }"
     >
+      <template #time-slider>
+        <PlayerTimeSlider :store="player" variant="audio" />
+      </template>
+      <template #settings>
+        <PlayerSettingsMenu
+          :playback-mode="playbackMode"
+          :loop="loop"
+          @playback-mode="setPlaybackMode"
+          @loop="setLoop"
+        />
+      </template>
       <!-- Desktop panel button, will auto‑hide only when panel is closed -->
       <FloatingActionButton
         v-if="!isMobile"
@@ -82,20 +92,8 @@
           <LyricsList v-model:scroll-locked="mobileLyricsScrollLocked" compact :lyrics="lyrics" :player="player" />
         </div>
       </template>
-      <!-- Audio controls -->
-      <div class="audio-controls-container">
-        <AudioSkin>
-          <template #time-slider>
-            <PlayerTimeSlider :store="player" variant="audio" />
-          </template>
-          <audio :src="raw" :type="req.type" :autoplay="shouldAutoplay" @play="handlePlay" ref="audioElement"></audio>
-        </AudioSkin>
-      </div>
+      <audio :src="raw" :type="req.type" :autoplay="shouldAutoplay" @play="handlePlay" ref="audioElement"></audio>
       <PlayerOverlays
-        :skip-visible="skipFeedbackVisible"
-        :skip-side="skipFeedbackSide"
-        :skip-icon="skipFeedbackIcon"
-        :skip-key="skipFeedbackKey"
         :toast-visible="toastVisible"
         :toast-icon="toastIcon"
         :toast-message="playbackModeMessage"
@@ -103,7 +101,7 @@
         :speed-toast-visible="speedToastVisible"
         :speed-toast-message="speedToastMessage"
       />
-    </div>
+    </AudioSkin>
     </audio-player>
     </media-i18n>
     <FloatingActionButton
@@ -125,6 +123,7 @@ import AudioPanel from "@/components/files/player/AudioPanel.vue";
 import LyricsList from "@/components/files/player/LyricsList.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
+import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
 import AudioSkin from "@/components/files/player/skins/audio/AudioSkin.vue";
 import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
 import {
@@ -138,7 +137,7 @@ import {
 import { createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { useAudioVisualizer } from "@/composables/player/useAudioVisualizer.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
-import { useDoubleTapSeek } from "@/composables/player/useDoubleTapSeek.ts";
+import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useGestureState } from "@/composables/player/useGestureState.ts";
 import { useMediaKeyboard } from "@/composables/player/useMediaKeyboard.ts";
 import {
@@ -194,7 +193,6 @@ const mediaLang = computed(() => toStandardLocale(locale.value));
 const player = shallowRef<AudioPlayerStore | null>(null);
 const playerElement = useTemplateRef<HTMLElement & { readonly store: AudioPlayerStore }>("playerElement");
 const audioElement = useTemplateRef<HTMLAudioElement>("audioElement");
-const gestureRoot = useTemplateRef<HTMLElement>("gestureRoot");
 
 // --- Metadata and album art ---
 // Storage keys (plyrAlbumArtSize, plyrShowDesktopPanel, plyrShowMobileLyrics)
@@ -257,6 +255,9 @@ const playbackQueueState = usePlaybackQueue({
 const {
   queueCount,
   loop,
+  playbackMode,
+  setPlaybackMode,
+  setLoop,
   toastVisible,
   toastType,
   toastIcon,
@@ -268,28 +269,14 @@ const {
 
 const shouldAutoplay = computed(() => props.autoPlayEnabled);
 
-const doubleTap = useDoubleTapSeek({
-  player,
-  gestures,
-  getPreviewType: () => "audio",
-  getAudioGestureRoot: () => gestureRoot.value,
-  getVideoGestureRoot: () => null,
-});
-const {
-  skipFeedbackVisible,
-  skipFeedbackSide,
-  skipFeedbackIcon,
-  skipFeedbackKey,
-  setupDoubleTapSeek,
-  teardownDoubleTapSeek,
-} = doubleTap;
+const { setupNavChromePeek, teardownNavChromePeek } = useNavChromePeek({ getSurface: () => getContainerElement() });
 const swipe = useSwipeNavigationGestures({
   player,
   gestures,
   getPreviewType: () => "audio",
   isMobileLyricsActive: () => mobileLyricsActive.value,
-  getGestureSurface: doubleTap.getGestureSurface,
-  isControlOrMenuTarget: doubleTap.isControlOrMenuTarget,
+  getGestureSurface: () => getContainerElement(),
+  isControlOrMenuTarget,
   onNavigatePrevious: () => emit("navigate-previous"),
   onNavigateNext: () => emit("navigate-next"),
   onClosePreview: () => emit("close-preview"),
@@ -301,6 +288,7 @@ const {
   setupSharedEvents,
   subscribeStore,
   getActiveMediaElement,
+  getContainerElement,
   stopMediaElement,
   releaseFile,
   setMountedFile,
@@ -324,6 +312,7 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
   toggleDesktopPanel: () => {
     showDesktopPanel.value = !showDesktopPanel.value;
   },
+  getContainer: () => getContainerElement(),
 });
 
 // --- Mount / teardown ---
@@ -333,7 +322,7 @@ function setupPlayerEvents(): void {
   const syncPlaybackPreferences = createPlaybackPreferenceSync(player.value, getActiveMediaElement);
   syncPlaybackPreferences();
   subscribeStore(syncPlaybackPreferences);
-  setupDoubleTapSeek();
+  setupNavChromePeek();
   setupSwipeGestures();
 }
 
@@ -428,7 +417,7 @@ function destroy(): void {
   }
   if (player.value) {
     teardownSwipeGestures();
-    teardownDoubleTapSeek();
+    teardownNavChromePeek();
     cleanupAudioVisualizer();
     clearMediaSession();
   }
@@ -648,12 +637,6 @@ defineExpose({ destroy });
   vertical-align: middle;
 }
 
-.audio-controls-container {
-  width: 100%;
-  border-radius: var(--borderRadius);
-  margin: -2px;
-}
-
 /* For small tablets and phones with big screen */
 @media (width <= 740px) {
   .audio-player-container {
@@ -688,15 +671,16 @@ defineExpose({ destroy });
 </style>
 
 <style>
-.audio-skin {
+.audio-controls-bar {
+  width: 100%;
+  margin: -2px;
   border-radius: var(--borderRadius);
   backdrop-filter: var(--panel-blur);
-  background-color: var(--alt-background);
 }
 
 /* For small tablets and phones with big screen */
 @media (width <= 740px) {
-  .audio-skin {
+  .audio-controls-bar {
     border-radius: 0;
   }
 }

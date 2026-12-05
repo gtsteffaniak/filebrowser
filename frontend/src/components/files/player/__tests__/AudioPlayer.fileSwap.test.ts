@@ -47,6 +47,7 @@ vi.mock("@/components/files/player/LyricsList.vue", () => ({ default: { render: 
 vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useAudioVisualizer.ts", () => ({
   useAudioVisualizer: () => ({
     audioContext: { value: null },
@@ -56,21 +57,9 @@ vi.mock("@/composables/player/useAudioVisualizer.ts", () => ({
     cleanupAudioVisualizer: vi.fn(),
   }),
 }));
-vi.mock("@/composables/player/useDoubleTapSeek.ts", () => ({
-  useDoubleTapSeek: () => ({
-    skipFeedbackVisible: { value: false },
-    skipFeedbackSide: { value: "left" },
-    skipFeedbackIcon: { value: "" },
-    skipFeedbackKey: { value: 0 },
-    flashSkipFeedback: vi.fn(),
-    setupDoubleTapSeek: vi.fn(),
-    teardownDoubleTapSeek: vi.fn(),
-    cancelPendingEdgeClick: vi.fn(),
-    setupRewindForwardFeedback: vi.fn(),
-    clearRewindForwardFeedback: vi.fn(),
-    getGestureSurface: vi.fn(),
-    isControlOrMenuTarget: vi.fn(),
-  }),
+vi.mock("@/composables/player/useNavChromePeek.ts", () => ({
+  useNavChromePeek: () => ({ setupNavChromePeek: vi.fn(), teardownNavChromePeek: vi.fn() }),
+  isControlOrMenuTarget: vi.fn(),
 }));
 vi.mock("@/composables/player/useSwipeNavigationGestures.ts", () => ({
   useSwipeNavigationGestures: () => ({

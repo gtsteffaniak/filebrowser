@@ -79,25 +79,10 @@ vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: {
 vi.mock("@/components/files/player/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/composables/player/useDoubleTapSeek.ts", async () => {
-  const { ref } = await import("vue");
-  return {
-    useDoubleTapSeek: () => ({
-      skipFeedbackVisible: ref(false),
-      skipFeedbackSide: ref("left"),
-      skipFeedbackIcon: ref(""),
-      skipFeedbackKey: ref(0),
-      hasStartedPlayback: ref(false),
-      setupDoubleTapSeek: vi.fn(),
-      teardownDoubleTapSeek: vi.fn(),
-      cancelPendingEdgeClick: vi.fn(),
-      setupRewindForwardFeedback: vi.fn(),
-      clearRewindForwardFeedback: vi.fn(),
-      getGestureSurface: vi.fn(),
-      isControlOrMenuTarget: vi.fn(),
-    }),
-  };
-});
+vi.mock("@/composables/player/useNavChromePeek.ts", () => ({
+  useNavChromePeek: () => ({ setupNavChromePeek: vi.fn(), teardownNavChromePeek: vi.fn() }),
+  isControlOrMenuTarget: vi.fn(),
+}));
 vi.mock("@/composables/player/useSwipeNavigationGestures.ts", async () => {
   const { ref } = await import("vue");
   return {
