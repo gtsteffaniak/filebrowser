@@ -1,10 +1,5 @@
 @layer base.theme, base.preset, base.preferences, components, utilities;
 
-.vjs-skin-host {
-  width: 100%;
-  display: grid;
-}
-
 @layer base.theme {
   @media (width >= 1280px) {
     .media-skin:fullscreen {

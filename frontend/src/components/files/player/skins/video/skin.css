@@ -1,10 +1,5 @@
 @layer base.theme, base.preset, base.preferences, components, utilities;
 
-.vjs-skin-host {
-  width: 100%;
-  display: block;
-}
-
 @layer base.preset {
   .media-skin:is([data-preset="video"], [data-preset="live-video"]) {
     --media-frame-border: var(--media-border-color, #0000001a);

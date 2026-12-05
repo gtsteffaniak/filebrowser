@@ -38,6 +38,11 @@ media-container video::-webkit-media-text-track-container {
   font-family: inherit;
 }
 
+.vjs-skin-host {
+  width: 100%;
+  display: block;
+}
+
 .vjs-skin-host:focus {
   outline: none !important;
 }
