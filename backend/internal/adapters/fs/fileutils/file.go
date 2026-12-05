@@ -159,13 +159,18 @@ func copySingleFile(source, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
-
-	// Copy the contents of the file.
-	if err = copyFileContents(dst, src); err != nil {
+	err = copyFileContents(dst, src)
+	if err == nil {
+		if syncErr := dst.Sync(); syncErr != nil && !errors.Is(syncErr, syscall.EINVAL) {
+			err = syncErr
+		}
+	}
+	if closeErr := dst.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		return err
 	}
-
 	// Preserve source file permissions
 	// Handle chmod errors gracefully (e.g., in rootless containers where chmod may be restricted)
 	err = os.Chmod(dest, sourcePerms)
