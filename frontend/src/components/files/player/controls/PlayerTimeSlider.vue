@@ -5,6 +5,7 @@
     class="media-slider"
     :class="isVideo ? 'media-time-slider' : 'audio-time-slider'"
     :label="seekLabel"
+    :step="0.01"
     @value-change="onValueChange"
     @value-commit="onValueCommit"
     @pointermove="onPointerMove"

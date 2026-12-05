@@ -74,7 +74,7 @@
             playsinline
           >
             <track kind="captions" v-for="sub in subtitlesList" :key="sub.src" :src="sub.src"
-              :label="sub.name || subtitleTrackLabel(sub)" :srclang="sub.srclang || sub.language"
+              :label="subtitleTrackLabel(sub)" :srclang="sub.srclang || sub.language"
               :data-badge="getSubtitleLanguageBadge(sub.language, sub.srclang)" />
           </video>
           <div
