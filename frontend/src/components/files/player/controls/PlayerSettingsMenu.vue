@@ -234,11 +234,38 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
+/** Fills each generated caption item's language badge from its `<track data-badge>` */
+function fillCaptionLanguages(group: HTMLElement): void {
+  const video = (group.closest("media-container") ?? document).querySelector("video");
+  const tracks = Array.from(video?.querySelectorAll<HTMLTrackElement>('track[kind="captions"], track[kind="subtitles"]') ?? []);
+  const items = Array.from(group.querySelectorAll<HTMLElement>('media-menu-radio-item:not([data-track="off"])'));
+  for (const [index, item] of items.entries()) {
+    const part = item.querySelector<HTMLElement>('[data-part~="lang"]');
+    if (!part) continue;
+    const badge = tracks[index]?.dataset.badge ?? "";
+    part.textContent = badge;
+    part.hidden = !badge;
+  }
+}
+
+const captionLanguageObservers = new WeakMap<HTMLElement, MutationObserver>();
+
 const vRadioItemTemplate: Directive<HTMLElement, boolean> = {
+  mounted(el, binding) {
+    if (!binding.value) return;
+    const observer = new MutationObserver(() => fillCaptionLanguages(el));
+    observer.observe(el, { childList: true });
+    captionLanguageObservers.set(el, observer);
+    fillCaptionLanguages(el);
+  },
+  unmounted(el) {
+    captionLanguageObservers.get(el)?.disconnect();
+    captionLanguageObservers.delete(el);
+  },
   created(el, binding) {
     const template = document.createElement("template");
     template.innerHTML = `<media-menu-radio-item class="media-menu-radio-item">
-<span data-part="label"></span>${binding.value ? '\n<span data-part="badge" class="media-menu-badge"></span>' : ""}
+<span data-part="label"></span>${binding.value ? '\n<span data-part="lang" class="media-menu-badge media-menu-lang-badge" hidden></span>\n<span data-part="badge" class="media-menu-badge"></span>' : ""}
 <media-menu-item-indicator force-mount class="media-menu-item-indicator">
 <media-icon family="neutral" name="check" class="media-menu-radio-item-icon"></media-icon>
 </media-menu-item-indicator>

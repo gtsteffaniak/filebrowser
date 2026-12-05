@@ -74,7 +74,8 @@
             playsinline
           >
             <track kind="captions" v-for="sub in subtitlesList" :key="sub.src" :src="sub.src"
-              :label="sub.name || subtitleTrackLabel(sub)" :srclang="sub.srclang || sub.language" />
+              :label="sub.name || subtitleTrackLabel(sub)" :srclang="sub.srclang || sub.language"
+              :data-badge="getSubtitleLanguageBadge(sub.language, sub.srclang)" />
           </video>
           <div
             v-if="videoPlaybackLoading || transcodeSwitchInProgress"
@@ -162,7 +163,7 @@ import { enableVideoLoadingIndicator, type VideoLoadingIndicator } from "@/playe
 import { getters, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import type { SubtitleTrack as FileSubtitleTrack } from "@/types/media.ts";
-import { getSubtitleFormatExtension } from "@/player/tracks/subtitles.ts";
+import { getSubtitleFormatExtension, getSubtitleLanguageBadge } from "@/player/tracks/subtitles.ts";
 
 interface VideoFile extends PlayerFile {
   modified?: string;

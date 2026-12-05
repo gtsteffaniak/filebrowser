@@ -1020,6 +1020,12 @@
     font-weight: 600;
   }
 
+  :where(.media-skin[data-theme="neutral"]) .media-menu-lang-badge {
+    margin-inline-end: auto;
+    background-color: color-mix(in oklab, currentColor 20%, transparent);
+    letter-spacing: 0.04em;
+  }
+
   :where(.media-skin[data-theme="neutral"]) .media-menu-tier {
     opacity: 0.7;
     padding-inline-start: calc(var(--media-spacing) * 0.5);
