@@ -176,6 +176,7 @@
 <media-icon family="neutral" name="pause" class="media-playback-status-indicator-pause-icon">
 </media-icon>
 </media-status-indicator>
+<slot name="indicators" />
 </div>
 </media-container>
 </template>
@@ -186,6 +187,7 @@ import { seekThroughHotkey } from "../shared/ui.ts";
 defineSlots<{
   default?(): unknown;
   settings?(): unknown;
+  indicators?(): unknown;
   "time-slider"?(): unknown;
 }>();
 </script>

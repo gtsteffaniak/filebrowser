@@ -8,7 +8,7 @@
       50%,
       calc(var(--media-spacing) * 60)
     );
-    --media-caption-controls-y: calc(var(--media-spacing) * -16);
+    --media-caption-controls-y: calc(var(--media-spacing) * -14);
     --media-slider-preview-offset: calc(var(--media-spacing) * 9);
   }
 
@@ -111,7 +111,7 @@
       40%,
       calc(var(--media-spacing) * 44)
     );
-    --media-caption-controls-y: calc(var(--media-spacing) * -14);
+    --media-caption-controls-y: calc(var(--media-spacing) * -12);
     --media-slider-preview-offset: calc(var(--media-spacing) * 11);
   }
 
@@ -125,14 +125,14 @@
       transparent 40% 60%,
       #0006
     );
-    --media-caption-controls-y: calc(var(--media-spacing) * -18);
+    --media-caption-controls-y: calc(var(--media-spacing) * -16);
   }
 
   .media-skin:is(
     [data-preset="video"],
     [data-preset="live-video"]
   )[data-theme="scaffold"] {
-    --media-caption-controls-y: calc(var(--media-spacing) * -20);
+    --media-caption-controls-y: calc(var(--media-spacing) * -18);
   }
 
   @supports (color: oklch(from red l c h)) and
@@ -202,34 +202,19 @@
     --media-caption-track-y: calc(var(--media-spacing) * -3);
   }
 
-  :where(.media-skin) video::-webkit-media-text-track-container {
-    z-index: 20;
-    scale: 0.98;
-    translate: 0 var(--media-caption-track-y);
-    transition: translate var(--media-caption-track-duration) ease-out;
-    transition-delay: var(--media-caption-track-delay);
-    font-family: inherit;
-  }
-
   :where(.media-skin)[data-controls-visible] {
     --media-caption-track-y: var(--media-caption-controls-y);
   }
 
-  :where(.media-skin)[data-theme="compat"]
-    video::-webkit-media-text-track-container {
-    translate: none;
-    scale: none;
-    transform: translateY(var(--media-caption-track-y, 0px)) scale(0.98);
-    transition-property: transform;
-  }
-
   @container media-root (width < 42rem) {
-    :where(.media-skin)[data-theme="default"][data-controls-visible] video {
-      --media-caption-track-y: calc(var(--media-spacing) * -14);
+    :where(.media-skin)[data-theme="default"][data-controls-visible]
+      .media-captions-overlay {
+      --media-caption-track-y: calc(var(--media-spacing) * -12);
     }
 
-    :where(.media-skin)[data-theme="neutral"][data-controls-visible] video {
-      --media-caption-track-y: calc(var(--media-spacing) * -17);
+    :where(.media-skin)[data-theme="neutral"][data-controls-visible]
+      .media-captions-overlay {
+      --media-caption-track-y: calc(var(--media-spacing) * -15);
     }
   }
 
