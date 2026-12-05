@@ -3,7 +3,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, useTemplateRef, watch } from "vue";
+import { onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
 
 const props = defineProps<{ media: HTMLVideoElement | null }>();
 
@@ -69,6 +69,7 @@ watch(
 );
 
 onBeforeUnmount(detach);
+onMounted(sync);
 </script>
 
 <style scoped>

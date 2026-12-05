@@ -1,9 +1,8 @@
 <template>
   <div class="media-player">
     <media-i18n :lang="mediaLang">
-    <!-- vue-tsc resolves <audio-player> to this component (same file name); it is the Video.js element at runtime. -->
     <!-- @vue-ignore -->
-    <audio-player ref="playerElement" class="audio-player-element">
+    <audio-player ref="playerElement" class="audio-player-element" default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2">
     <AudioSkin
       class="audio-player-container audio-player-container--gestures"
       :class="{ 'audio-player-container--lyrics-open': mobileLyricsActive }"
@@ -255,6 +254,7 @@ const {
   setPlaybackMode,
   setLoop,
   toastVisible,
+  toastCount,
   toastType,
   toastIcon,
   playbackModeMessage,
@@ -278,7 +278,7 @@ const swipe = useSwipeNavigationGestures({
   onClosePreview: () => emit("close-preview"),
 });
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
-const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
+const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastCount, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
 
 function onSpeed(rate: number): void {
   showPlayerToast({ icon: "speed", message: `${rate}x` });

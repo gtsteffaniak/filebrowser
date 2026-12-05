@@ -27,3 +27,12 @@ func TestScanSidecarSubtitlesSplitsByOwner(t *testing.T) {
 	require.Equal(t, "movie.sbv", extra[0].Name)
 	require.Equal(t, "movie.lrc", extra[1].Name)
 }
+
+func TestScanSidecarSubtitlesIgnoresVideoNameSegment(t *testing.T) {
+	names := []string{"Show.HD.sbv", "Show.HD.en.sbv"}
+	got := scanSidecarSubtitles("Show.HD.mkv", names, func(string) bool { return true })
+	require.Equal(t, []utils.SubtitleTrack{
+		{Name: "Show.HD.sbv", Codec: "sbv"},
+		{Name: "Show.HD.en.sbv", Language: "en", Codec: "sbv"},
+	}, got)
+}

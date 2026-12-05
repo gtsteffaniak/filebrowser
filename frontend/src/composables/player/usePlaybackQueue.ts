@@ -37,6 +37,7 @@ export function usePlaybackQueue({ getReq, getListing, onQueueChange }: Playback
 
   // --- Toast ---
   const toastVisible = ref(false);
+  const toastCount = ref(0);
   /** 'mode' for the playback modes, 'loop' for loop, 'cleared' when the queue is cleared. */
   const toastType = ref<ToastType>("mode");
   let toastTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -46,6 +47,7 @@ export function usePlaybackQueue({ getReq, getListing, onQueueChange }: Playback
       clearTimeout(toastTimeout);
     }
     toastVisible.value = true;
+    toastCount.value++;
     toastTimeout = setTimeout(() => {
       toastVisible.value = false;
     }, 1500);
@@ -205,6 +207,7 @@ export function usePlaybackQueue({ getReq, getListing, onQueueChange }: Playback
     playbackMode,
     loop,
     toastVisible,
+    toastCount,
     toastType,
     toastIcon,
     playbackModeMessage,
