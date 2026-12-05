@@ -95,6 +95,14 @@
       </video-player>
       </media-i18n>
     </div>
+    <ScrubPreview
+      ref="scrubPreview"
+      :get-media="getActiveMediaElement"
+      :get-slider="() => timeSlider?.getElement()"
+      :get-container="getContainerElement"
+      :build-preview-url="buildScrubPreviewUrl"
+      :get-duration="getPlaybackDuration"
+    />
     <Teleport :to="fullscreenHost" :disabled="!fullscreenHost">
       <FloatingActionButton
         v-if="!transcodeOffer"
@@ -121,6 +129,7 @@ import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
 import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
 import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
+import ScrubPreview from "@/components/files/player/ScrubPreview.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { removeExtension } from "@/utils/files/files.js";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
@@ -151,7 +160,6 @@ import {
   TRANSCODE_HLS_MODES,
   type TranscodeHlsMode,
 } from "@/player/transcoding/transcodeMode.ts";
-import { enableScrubPreview } from "@/player/ui/scrubPreview.ts";
 import { enableVideoLoadingIndicator, type VideoLoadingIndicator } from "@/player/ui/videoLoading.ts";
 import { getters, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -212,11 +220,11 @@ const player = shallowRef<VideoPlayerStore | null>(null);
 const playerElement = useTemplateRef<HTMLElement & { readonly store: VideoPlayerStore }>("playerElement");
 const videoElement = useTemplateRef<HTMLVideoElement>("videoElement");
 const timeSlider = useTemplateRef<InstanceType<typeof PlayerTimeSlider>>("timeSlider");
+const scrubPreview = useTemplateRef<InstanceType<typeof ScrubPreview>>("scrubPreview");
 
 /** Centered spinner while the video is loading or buffering. */
 const videoPlaybackLoading = ref(false);
 
-let scrubPreviewCleanup: (() => void) | null = null;
 let videoLoadingCleanup: VideoLoadingIndicator | null = null;
 
 // --- Derived state ---
@@ -499,10 +507,7 @@ function teardownPlayer(): void {
   }
   lifecycle.tornDown = true;
   cleanupAlbumArt();
-  if (scrubPreviewCleanup) {
-    scrubPreviewCleanup();
-    scrubPreviewCleanup = null;
-  }
+  scrubPreview.value?.stop();
   if (videoLoadingCleanup) {
     videoLoadingCleanup();
     videoLoadingCleanup = null;
@@ -742,26 +747,18 @@ function getPlaybackDuration(): number {
   return 0;
 }
 
+function buildScrubPreviewUrl(atPercentage: number): string {
+  const base = getters.isShare()
+    ? getPreviewURLPublic(props.req.path ?? "", "large")
+    : `${getPreviewURL(props.req.source, props.req.path, props.req.modified)}&size=large`;
+  return `${base}&atPercentage=${atPercentage}`;
+}
+
 function setupScrubPreview(): void {
-  scrubPreviewCleanup?.();
-  scrubPreviewCleanup = null;
-  const media = getActiveMediaElement();
-  if (!scrubPreviewEnabled.value || !media) {
-    return;
+  scrubPreview.value?.stop();
+  if (scrubPreviewEnabled.value) {
+    scrubPreview.value?.start();
   }
-  scrubPreviewCleanup = enableScrubPreview({
-    container: getContainerElement(),
-    media,
-    slider: timeSlider.value?.getElement(),
-    isFullscreen: () => player.value?.isFullscreen ?? false,
-    buildPreviewUrl: (atPercentage: number) => {
-      const base = getters.isShare()
-        ? getPreviewURLPublic(props.req.path ?? "", "large")
-        : `${getPreviewURL(props.req.source, props.req.path, props.req.modified)}&size=large`;
-      return `${base}&atPercentage=${atPercentage}`;
-    },
-    getDuration: () => getPlaybackDuration(),
-  });
 }
 
 function setupVideoLoadingIndicator(): void {
@@ -913,118 +910,6 @@ defineExpose({ destroy });
     -0.0625em -0.0625em 0 #000,
     0.0625em -0.0625em 0 #000,
     0 0.08em 0.2em rgb(0 0 0 / 55%);
-}
-
-.fb-scrub-preview {
-  position: fixed;
-  z-index: 2147483646;
-  pointer-events: none;
-  transform: translate(-50%, calc(-100% - 14px));
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.12s ease;
-}
-
-.fb-scrub-preview--visible {
-  opacity: 1;
-  visibility: visible;
-}
-
-.fb-scrub-preview__frame {
-  overflow: hidden;
-  position: relative;
-  max-height: 600px;
-  max-width: 600px;
-  border-radius: 14px;
-  background: #000;
-  border: 2px solid var(--primaryColor);
-  box-shadow:
-    0 0 0 1px rgb(0 0 0 / 35%),
-    0 6px 20px rgb(0 0 0 / 55%),
-    0 0 12px color-mix(in srgb, var(--primaryColor) 35%, transparent);
-}
-
-.fb-scrub-preview__frame::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 44%;
-  background: linear-gradient(to top, rgb(0 0 0 / 60%), rgb(0 0 0 / 0%));
-  pointer-events: none;
-}
-
-.fb-scrub-preview__frame img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.fb-scrub-preview__loading {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(0 0 0 / 45%);
-}
-
-.fb-scrub-preview__loading[hidden] {
-  display: none;
-}
-
-.fb-scrub-preview__frame--loading:not(.fb-scrub-preview__frame--empty) .fb-scrub-preview__loading {
-  background: rgb(0 0 0 / 50%);
-}
-
-.fb-scrub-preview__frame--loading:not(.fb-scrub-preview__frame--empty) img {
-  opacity: 1;
-}
-
-.fb-scrub-preview__loading .loader {
-  position: relative;
-  z-index: 1;
-}
-
-.fb-scrub-preview__time {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  transform: translateX(-50%);
-  z-index: 1;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1;
-  color: #fff;
-  white-space: nowrap;
-  text-shadow:
-    0 1px 3px rgb(0 0 0 / 90%),
-    0 0 8px rgb(0 0 0 / 60%);
-  pointer-events: none;
-}
-
-.fb-scrub-preview__arrow {
-  position: absolute;
-  top: calc(100% - 2px);
-  transform: translateX(-50%);
-  width: 14px;
-  height: 8px;
-  pointer-events: none;
-}
-
-.fb-scrub-preview__arrow::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-top: 8px solid var(--primaryColor);
 }
 
 .video-player-container .vjs-skin-host {
