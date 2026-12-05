@@ -181,7 +181,7 @@
 </template>
 
 <script setup lang="ts">
-import "./skin.ts";
+import "../shared/ui.ts";
 
 defineSlots<{
   default?(): unknown;
@@ -190,5 +190,6 @@ defineSlots<{
 }>();
 </script>
 
+<style src="../shared/skin.css"></style>
 <style src="./skin.css"></style>
-<style src="./extras.css"></style>
+<style src="./overrides.css"></style>
