@@ -35,8 +35,7 @@ export interface ScrubPreviewHorizontalBounds {
 export interface ScrubPreviewOptions {
   container: HTMLElement | null | undefined;
   media: HTMLMediaElement;
-  progress: HTMLElement | null | undefined;
-  seek: HTMLInputElement | null | undefined;
+  slider: HTMLElement | null | undefined;
   isFullscreen: () => boolean;
   buildPreviewUrl: (atPercentage: number) => string;
   formatTime?: (seconds: number) => string;
@@ -99,29 +98,23 @@ export function scrubClientXFromEvent(event?: Event | null): number | null {
 }
 
 export function scrubPercentFromEvent(
-  progress: HTMLElement,
-  seek: HTMLInputElement,
+  slider: HTMLElement,
   event: Event,
   step = DEFAULT_SCRUB_PERCENT_STEP,
 ): number {
-  return quantizeScrubPercent(scrubRawPercentFromEvent(progress, seek, event), step);
+  return quantizeScrubPercent(scrubRawPercentFromEvent(slider, event), step);
 }
 
-export function scrubRawPercentFromEvent(progress: HTMLElement, seek: HTMLInputElement, event: Event): number {
+export function scrubRawPercentFromEvent(slider: HTMLElement, event: Event): number {
   const clientX = scrubClientXFromEvent(event);
-  if (progress && clientX !== null) {
-    const rect = progress.getBoundingClientRect();
-    if (rect.width > 0) {
-      const raw = ((clientX - rect.left) / rect.width) * 100;
-      return Math.max(0, Math.min(100, raw));
-    }
-  }
-  if (!seek) {
+  if (clientX === null) {
     return 0;
   }
-  const attr = seek.getAttribute("seek-value");
-  const raw = attr !== null && attr !== "" ? Number(attr) : Number(seek.value);
-  return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
+  const rect = slider.getBoundingClientRect();
+  if (!(rect.width > 0)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
 }
 
 export function fitScrubPreviewImageSize(
@@ -236,8 +229,7 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
   const {
     container,
     media,
-    progress,
-    seek,
+    slider,
     isFullscreen,
     buildPreviewUrl,
     formatTime = formatScrubPreviewTime,
@@ -247,7 +239,7 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
     scrubPercentStep = DEFAULT_SCRUB_PERCENT_STEP,
   } = options;
 
-  if (!progress || !seek || typeof buildPreviewUrl !== "function") {
+  if (!slider || typeof buildPreviewUrl !== "function") {
     return () => {};
   }
 
@@ -324,7 +316,7 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
   };
 
   const getViewport = () => {
-    const progressRect = progress.getBoundingClientRect();
+    const progressRect = slider.getBoundingClientRect();
     const bounds = getScrubPreviewHorizontalBounds(container, isFullscreen());
     return {
       progressTop: progressRect.top,
@@ -458,7 +450,7 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
     if (clientX === null) {
       return;
     }
-    const progressRect = progress.getBoundingClientRect();
+    const progressRect = slider.getBoundingClientRect();
     const bounds = getScrubPreviewHorizontalBounds(container, isFullscreen());
     positionScrubPreviewPopup(popup, progressRect, clientX, bounds);
     // clamp to the progress bar edges
@@ -637,7 +629,7 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
   };
 
   const handlePreviewPosition = (event: Event) => {
-    const rawPercent = scrubRawPercentFromEvent(progress, seek, event);
+    const rawPercent = scrubRawPercentFromEvent(slider, event);
     const percentInt = Math.max(
       MIN_SCRUB_FETCH_PERCENT,
       Math.min(quantizeScrubPercent(rawPercent, scrubPercentStep), MAX_SCRUB_FETCH_PERCENT),
@@ -687,20 +679,6 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
     scheduleFetch();
   };
 
-  const onDocumentMove = (event: Event) => {
-    if (!scrubbing) {
-      return;
-    }
-    handlePreviewPosition(event);
-  };
-
-  const onScrubMove = (event: Event) => {
-    if (!scrubbing) {
-      return;
-    }
-    handlePreviewPosition(event);
-  };
-
   const cancelHoverPreview = () => {
     hovering = false;
     if (scrubbing) {
@@ -713,8 +691,12 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
     hide();
   };
 
-  const onProgressHoverMove = (event: Event) => {
+  const onPointerMove = (event: PointerEvent) => {
     if (scrubbing) {
+      handlePreviewPosition(event);
+      return;
+    }
+    if (event.pointerType === "touch") {
       return;
     }
     hovering = true;
@@ -725,23 +707,16 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
     cancelHoverPreview();
   };
 
-  const onScrubStart = (event: Event) => {
+  const onScrubStart = (event: PointerEvent) => {
+    if (slider.hasAttribute("data-disabled")) {
+      return;
+    }
     scrubbing = true;
-    document.addEventListener("mousemove", onDocumentMove);
-    document.addEventListener("touchmove", onDocumentMove, { passive: true });
-    document.addEventListener("mouseup", onScrubEnd);
-    document.addEventListener("touchend", onScrubEnd);
-    document.addEventListener("touchcancel", onScrubEnd);
     handlePreviewPosition(event);
   };
 
   const onScrubEnd = () => {
     scrubbing = false;
-    document.removeEventListener("mousemove", onDocumentMove);
-    document.removeEventListener("touchmove", onDocumentMove);
-    document.removeEventListener("mouseup", onScrubEnd);
-    document.removeEventListener("touchend", onScrubEnd);
-    document.removeEventListener("touchcancel", onScrubEnd);
     if (!hovering) {
       pendingPercent = null;
       clearFetchSchedule();
@@ -751,26 +726,24 @@ export function enableScrubPreview(options: ScrubPreviewOptions): () => void {
     }
   };
 
-  seek.addEventListener("mousedown", onScrubStart);
-  seek.addEventListener("touchstart", onScrubStart, { passive: true });
-  seek.addEventListener("input", onScrubMove);
-  seek.addEventListener("mouseup", onScrubEnd);
-  seek.addEventListener("touchend", onScrubEnd);
-  seek.addEventListener("change", onScrubEnd);
-  progress.addEventListener("mousemove", onProgressHoverMove);
-  progress.addEventListener("mouseleave", onProgressHoverLeave);
+  slider.addEventListener("pointerdown", onScrubStart);
+  slider.addEventListener("pointermove", onPointerMove);
+  slider.addEventListener("pointerup", onScrubEnd);
+  slider.addEventListener("pointercancel", onScrubEnd);
+  slider.addEventListener("lostpointercapture", onScrubEnd);
+  slider.addEventListener("drag-end", onScrubEnd);
+  slider.addEventListener("pointerleave", onProgressHoverLeave);
 
   return () => {
     onScrubEnd();
     cancelHoverPreview();
-    seek.removeEventListener("mousedown", onScrubStart);
-    seek.removeEventListener("touchstart", onScrubStart);
-    seek.removeEventListener("input", onScrubMove);
-    seek.removeEventListener("mouseup", onScrubEnd);
-    seek.removeEventListener("touchend", onScrubEnd);
-    seek.removeEventListener("change", onScrubEnd);
-    progress.removeEventListener("mousemove", onProgressHoverMove);
-    progress.removeEventListener("mouseleave", onProgressHoverLeave);
+    slider.removeEventListener("pointerdown", onScrubStart);
+    slider.removeEventListener("pointermove", onPointerMove);
+    slider.removeEventListener("pointerup", onScrubEnd);
+    slider.removeEventListener("pointercancel", onScrubEnd);
+    slider.removeEventListener("lostpointercapture", onScrubEnd);
+    slider.removeEventListener("drag-end", onScrubEnd);
+    slider.removeEventListener("pointerleave", onProgressHoverLeave);
     document.removeEventListener("fullscreenchange", onFullscreenChange);
     document.removeEventListener("webkitfullscreenchange", onFullscreenChange);
     for (const url of cache.values()) {

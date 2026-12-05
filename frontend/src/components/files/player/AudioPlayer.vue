@@ -85,6 +85,9 @@
       <!-- Audio controls -->
       <div class="audio-controls-container">
         <AudioSkin>
+          <template #time-slider>
+            <PlayerTimeSlider :store="player" variant="audio" />
+          </template>
           <audio :src="raw" :type="req.type" :autoplay="shouldAutoplay" @play="handlePlay" ref="audioElement"></audio>
         </AudioSkin>
       </div>
@@ -123,6 +126,7 @@ import LyricsList from "@/components/files/player/LyricsList.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
 import AudioSkin from "@/components/files/player/skins/audio/AudioSkin.vue";
+import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
 import {
   readAlbumArtSize,
   readDesktopPanelOpen,

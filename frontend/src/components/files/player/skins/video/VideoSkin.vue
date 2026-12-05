@@ -116,31 +116,7 @@
 </media-time-group>
 </media-controls-group>
 <media-controls-group class="video-time-slider-group">
-<media-time-slider class="media-slider media-time-slider">
-<media-slider-track class="media-slider-track media-time-slider-chapter-track">
-<media-slider-buffer class="media-slider-buffer media-time-slider-chapter-layer">
-</media-slider-buffer>
-<media-slider-fill class="media-slider-fill media-time-slider-chapter-layer">
-</media-slider-fill>
-</media-slider-track>
-<media-slider-thumb class="media-slider-thumb media-time-slider-thumb">
-</media-slider-thumb>
-<media-slider-preview class="media-slider-preview" overflow="clamp">
-<media-slider-thumbnail class="media-slider-preview-content media-popup-surface media-slider-thumbnail">
-<slot name="thumbnail">
-<img alt="" aria-hidden="true" decoding="async" class="media-slider-thumbnail-image">
-</slot>
-<media-icon family="neutral" name="spinner" class="media-slider-thumbnail-spinner-icon">
-</media-icon>
-</media-slider-thumbnail>
-<div class="media-slider-preview-content media-time-slider-preview-content">
-<media-time-slider-chapter-title class="media-time-slider-chapter-title">
-</media-time-slider-chapter-title>
-<media-slider-value class="media-time-slider-value" type="pointer">
-</media-slider-value>
-</div>
-</media-slider-preview>
-</media-time-slider>
+<slot name="time-slider" />
 </media-controls-group>
 <media-controls-group class="video-controls-end">
 <media-captions-button class="media-button media-captions-button video-controls-captions-button" id="vjs-_OARb-OU-0-3-trigger">
@@ -291,6 +267,7 @@ import "./skin.ts";
 defineSlots<{
   default?(): unknown;
   settings?(): unknown;
+  "time-slider"?(): unknown;
   poster?(): unknown;
   thumbnail?(): unknown;
 }>();

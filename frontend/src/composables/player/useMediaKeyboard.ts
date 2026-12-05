@@ -53,7 +53,7 @@ export function useMediaKeyboard(options: MediaKeyboardOptions) {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const target = event.target as Element | null;
     if (target?.closest?.("media-menu, media-menu-content, media-volume-slider, input, textarea, select")) return;
-    const onSlider = Boolean(target?.closest?.("media-time-slider"));
+    const onSlider = Boolean(target?.closest?.("[data-time-slider]"));
     if (!event.repeat && !onSlider) return;
     event.stopPropagation();
     event.preventDefault();
