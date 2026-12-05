@@ -1,6 +1,5 @@
 <template>
   <div class="media-player">
-    <!-- Native playback is not possible: the offer takes the place of the player, which stays mounted but hidden -->
     <PreviewNotice
       v-if="transcodeOffer"
       icon="feedback"
@@ -39,7 +38,6 @@
       }"
     >
       <media-i18n :lang="mediaLang">
-      <!-- vue-tsc resolves <video-player> to this component (same file name), it's the video.js element at runtime -->
       <!-- @vue-ignore -->
       <video-player ref="playerElement" class="video-player-element" :content-title="contentTitle">
         <VideoSkin>
@@ -126,10 +124,10 @@ import { resourcesApi } from "@/api/index.js";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
-import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
-import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
-import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
-import ScrubPreview from "@/components/files/player/ScrubPreview.vue";
+import PlayerOverlays from "@/components/files/player/controls/PlayerOverlays.vue";
+import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
+import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
+import ScrubPreview from "@/components/files/player/controls/ScrubPreview.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { removeExtension } from "@/utils/files/files.js";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
@@ -192,7 +190,7 @@ interface SubtitleTrack {
 
 const props = withDefaults(
   defineProps<{
-    /** Identifies the file; a new key swaps the file on the same player. */
+    /** Identifies the file then a new key swaps the file on the same player. */
     fileKey?: string;
     raw: string;
     req: VideoFile;
@@ -425,7 +423,6 @@ const swipe = useSwipeNavigationGestures({
   getPreviewType: () => "video",
   isMobileLyricsActive: () => false,
   getGestureSurface: () => getContainerElement(),
-  // Only the picture follows the finger; controls and floating buttons stay put.
   getSwipeTargets: () => [videoElement.value, getContainerElement()?.querySelector<HTMLElement>("media-poster")],
   isControlOrMenuTarget,
   onNavigatePrevious: () => emit("navigate-previous"),
@@ -476,7 +473,7 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
   getContainer: () => getContainerElement(),
 });
 
-/** Captions menu: show format only (e.g. `.srt`, `.ass`), not the video basename. */
+/** Captions menu: show format only (e.g. `.srt`, `.ass`), not the video name */
 function subtitleTrackLabel(sub: SubtitleTrack): string {
   const ext = getSubtitleFormatExtension(sub?.name || "");
   return ext || sub?.name || "";
@@ -484,7 +481,7 @@ function subtitleTrackLabel(sub: SubtitleTrack): string {
 
 function resetFilePlaybackState(): void {
   resetFileState();
-  // HLS playback sets the container's aspect ratio from the stream; the next file starts without it.
+  // HLS playback sets the container aspect ratio from the stream
   const container = getContainerElement();
   if (container) {
     container.style.aspectRatio = "";
@@ -497,10 +494,7 @@ function onPageHide(event: PageTransitionEvent): void {
   stopMediaElement();
 }
 
-/**
- * Stops playback and releases the player, listeners, transcode session and album art.
- * Only the final teardown uses it: the offer and swaps keep the player alive.
- */
+/** Stops playback and releases the player, listeners, transcode session and album art */
 function teardownPlayer(): void {
   if (lifecycle.tornDown) {
     return;
@@ -531,16 +525,12 @@ function teardownPlayer(): void {
   destroyPlayer(media);
 }
 
-/** Final teardown: also releases the transcode controller */
 function destroy(): void {
   teardownPlayer();
   disposeTranscodeController({ stopSession: true });
 }
 
-/**
- * The offer's accept button. The player is still alive (the offer only stopped it), so HLS starts on it;
- * a player that was never created (the offer came before the first mount) is created now.
- */
+/** The offer's accept button. The player is still alive, so HLS starts on it */
 async function onStartTranscodeClick(): Promise<void> {
   const generation = swapGeneration;
   const isCurrent = () => generation === swapGeneration && !lifecycle.unmounted;
@@ -590,7 +580,7 @@ function canContinueMount(): boolean {
   return Boolean(videoElement.value) && !lifecycle.tornDown && !player.value;
 }
 
-/** Bumped by every file swap; async work started for an older file compares it and stops. */
+/** Bumped by every src swap async work started for an older file compares it and stops */
 let swapGeneration = 0;
 let captionPreference: ReturnType<typeof createCaptionPreferenceSync> | null = null;
 
@@ -619,10 +609,7 @@ async function mountPlayer(): Promise<void> {
   }
 }
 
-/**
- * Per file, before the new source is attached: the transcode mode from the route and the proactive offer.
- * Returns false when the caller must stop (`isCurrent` turned false, or the offer is showing for this file).
- */
+/** Before the new source is attached: the transcode mode from the route and the proactive offer */
 async function prepareFile(isCurrent: () => boolean): Promise<boolean> {
   setMountedFile(props.req?.source, props.req?.path);
   initTranscodeModeFromRoute();
@@ -639,7 +626,7 @@ async function prepareFile(isCurrent: () => boolean): Promise<boolean> {
   return true;
 }
 
-/** Per instance, once: the player, media session handlers, events and gestures. */
+/** the player, media session handlers, events and gestures. */
 async function setupPlayerInstance(): Promise<void> {
   await createPlayer();
   if (!player.value) {
@@ -691,10 +678,6 @@ async function startFile(): Promise<void> {
   }
 }
 
-/**
- * A new file on the same player (pre-flush: the per-file state is reset before the template computes the new `:src`).
- * Without a player (the first file's offer was showing, a destroy, or an early failure) it creates one for the new file.
- */
 async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
   if (!newKey || newKey === oldKey || lifecycle.unmounted) {
     return;
@@ -809,13 +792,11 @@ function setupPlayerEvents(): void {
 }
 
 onMounted(async () => {
-  // Record the mounted file before any async prepare step so route-leave
-  // detection works while the player is still waiting on subtitles/metadata.
   setMountedFile(props.req?.source, props.req?.path);
   loadMediaMetadata();
   let offerLookupStale = false;
   if (shouldProactivelyOfferTranscode.value) {
-    // Decide before the player appears: an unsupported format gets the offer, not a blank player.
+    // Decide before the player appears
     const generation = swapGeneration;
     offerCheckPending.value = true;
     try {
@@ -912,7 +893,4 @@ defineExpose({ destroy });
     0 0.08em 0.2em rgb(0 0 0 / 55%);
 }
 
-.video-player-container .vjs-skin-host {
-  height: 100%;
-}
 </style>

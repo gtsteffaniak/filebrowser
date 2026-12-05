@@ -119,13 +119,13 @@
 import "@videojs/html/audio/player";
 import type { AudioPlayerStore } from "@videojs/html";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
-import AudioPanel from "@/components/files/player/AudioPanel.vue";
-import LyricsList from "@/components/files/player/LyricsList.vue";
+import AudioPanel from "@/components/files/player/controls/AudioPanel.vue";
+import LyricsList from "@/components/files/player/controls/LyricsList.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
-import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
-import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
+import PlayerOverlays from "@/components/files/player/controls/PlayerOverlays.vue";
+import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
 import AudioSkin from "@/components/files/player/skins/audio/AudioSkin.vue";
-import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
+import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
 import {
   readAlbumArtSize,
   readDesktopPanelOpen,
@@ -674,13 +674,11 @@ defineExpose({ destroy });
 <style>
 .audio-controls-bar {
   width: 100%;
-  margin: -2px;
   border-radius: var(--borderRadius);
   backdrop-filter: var(--panel-blur);
 }
 
-/* For small tablets and phones with big screen */
-@media (width <= 740px) {
+@media (width <= 768px) {
   .audio-controls-bar {
     border-radius: 0;
   }
