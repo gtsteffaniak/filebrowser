@@ -121,7 +121,7 @@ import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.
 import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
 import PlayerToast from "@/components/files/player/controls/PlayerToast.vue";
 import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
-import AudioSkin from "@/components/files/player/skins/audio/AudioSkin.vue";
+import AudioSkin from "@/components/files/player/skins/AudioSkin.vue";
 import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
 import {
   readAlbumArtSize,

@@ -85,7 +85,7 @@ vi.mock("@/components/files/player/controls/PlayerTimeSlider.vue", () => ({ defa
 vi.mock("@/components/files/player/controls/PlayerToast.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/CaptionsOverlay.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/skins/video/VideoSkin.vue", () => ({
+vi.mock("@/components/files/player/skins/VideoSkin.vue", () => ({
   default: { setup: (_props: object, { slots }: SetupContext) => () => h("div", slots.default?.()) },
 }));
 vi.mock("@/composables/player/useNavChromePeek.ts", () => ({
