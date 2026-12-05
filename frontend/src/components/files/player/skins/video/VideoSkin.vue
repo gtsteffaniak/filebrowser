@@ -262,7 +262,35 @@
 </template>
 
 <script setup lang="ts">
-import "./skin.ts";
+import "../shared/ui.ts";
+import { registerIcons } from "@videojs/html/icons/element/register";
+import {
+  captionsOffIcon,
+  captionsOnIcon,
+  fullscreenEnterIcon,
+  fullscreenExitIcon,
+  pipEnterIcon,
+  pipExitIcon,
+  qualityIcon,
+} from "@videojs/html/icons/neutral";
+import "@videojs/html/ui/poster";
+import "@videojs/html/ui/title";
+import "@videojs/html/ui/controls-backdrop";
+import "@videojs/html/ui/pip-button";
+import "@videojs/html/ui/fullscreen-button";
+import "@videojs/html/ui/captions-button";
+import "@videojs/html/ui/captions-radio-group";
+import "@videojs/html/ui/status-indicator-value";
+
+registerIcons("neutral", {
+  "captions-off": captionsOffIcon,
+  "captions-on": captionsOnIcon,
+  "fullscreen-enter": fullscreenEnterIcon,
+  "fullscreen-exit": fullscreenExitIcon,
+  "pip-enter": pipEnterIcon,
+  "pip-exit": pipExitIcon,
+  quality: qualityIcon,
+});
 
 defineSlots<{
   default?(): unknown;
@@ -274,4 +302,5 @@ defineSlots<{
 
 </script>
 
+<style src="../shared/skin.css"></style>
 <style src="./skin.css"></style>
