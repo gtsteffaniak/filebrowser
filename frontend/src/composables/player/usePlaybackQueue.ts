@@ -25,7 +25,7 @@ interface PlaybackQueueOptions {
   onQueueChange: () => void;
 }
 
-/** Queue, loop and playback modes, the mode toast and the hand-built playback/loop settings menus. */
+/** Queue, loop and playback modes, and the mode/loop toast. */
 export function usePlaybackQueue({ getReq, getListing, onQueueChange }: PlaybackQueueOptions) {
   const { t } = useI18n();
 
@@ -208,7 +208,6 @@ export function usePlaybackQueue({ getReq, getListing, onQueueChange }: Playback
     toastType,
     toastIcon,
     playbackModeMessage,
-    showToast,
     showQueuePrompt,
     toggleSingleLoop,
     cyclePlaybackModes,
