@@ -46,7 +46,7 @@ vi.mock("@/components/files/player/controls/AudioPanel.vue", () => ({ default: {
 vi.mock("@/components/files/player/controls/LyricsList.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/controls/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerToast.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useAudioVisualizer.ts", () => ({
   useAudioVisualizer: () => ({

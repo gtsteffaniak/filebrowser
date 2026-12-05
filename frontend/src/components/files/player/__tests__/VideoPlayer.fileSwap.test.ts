@@ -77,8 +77,12 @@ vi.mock("@/components/files/preview/PreviewNotice.vue", () => ({
 vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/controls/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerToast.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/CaptionsOverlay.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/skins/video/VideoSkin.vue", () => ({
+  default: { setup: (_props: object, { slots }: SetupContext) => () => h("div", slots.default?.()) },
+}));
 vi.mock("@/composables/player/useNavChromePeek.ts", () => ({
   useNavChromePeek: () => ({ setupNavChromePeek: vi.fn(), teardownNavChromePeek: vi.fn() }),
   isControlOrMenuTarget: vi.fn(),

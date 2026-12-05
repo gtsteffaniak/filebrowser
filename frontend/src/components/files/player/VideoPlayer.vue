@@ -41,6 +41,9 @@
       <!-- @vue-ignore -->
       <video-player ref="playerElement" class="video-player-element" :content-title="contentTitle">
         <VideoSkin>
+          <template #indicators>
+            <PlayerToast :toast="playerToast" />
+          </template>
           <template #time-slider>
             <PlayerTimeSlider ref="timeSlider" :store="player" variant="video" :time-label="!scrubPreviewEnabled" />
           </template>
@@ -81,14 +84,7 @@
           >
             <LoadingSpinner size="large" />
           </div>
-          <PlayerOverlays
-            :toast-visible="toastVisible"
-            :toast-icon="toastIcon"
-            :toast-message="playbackModeMessage"
-            :toast-loop-state="toastType === 'loop' ? (loop !== 'off' ? 'on' : 'off') : undefined"
-            :speed-toast-visible="speedToastVisible"
-            :speed-toast-message="speedToastMessage"
-          />
+          <CaptionsOverlay :media="videoElement" />
         </VideoSkin>
       </video-player>
       </media-i18n>
@@ -124,12 +120,14 @@ import { resourcesApi } from "@/api/index.js";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
-import PlayerOverlays from "@/components/files/player/controls/PlayerOverlays.vue";
+import CaptionsOverlay from "@/components/files/player/controls/CaptionsOverlay.vue";
+import PlayerToast from "@/components/files/player/controls/PlayerToast.vue";
 import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
 import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
 import ScrubPreview from "@/components/files/player/controls/ScrubPreview.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { removeExtension } from "@/utils/files/files.js";
+import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
@@ -430,6 +428,7 @@ const swipe = useSwipeNavigationGestures({
   onClosePreview: () => emit("close-preview"),
 });
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
+const playerToast = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
 const { onFullscreenEnter, onFullscreenExit } = useFullscreenState({
   onEnter: swipe.resetEdgeGestureImmediate,
   getContainer: () => getContainerElement(),
@@ -879,18 +878,13 @@ defineExpose({ destroy });
 </style>
 
 <style>
+/* Cues are drawn by CaptionsOverlay */
 .vjs-skin-host video::cue {
-  color: #fff;
-  background-color: transparent;
-  font-size: var(--fb-captions-font-size, max(24px, 4vmin));
-  font-weight: 700;
-  line-height: 150%;
-  text-shadow:
-    0.0625em 0.0625em 0 #000,
-    -0.0625em 0.0625em 0 #000,
-    -0.0625em -0.0625em 0 #000,
-    0.0625em -0.0625em 0 #000,
-    0 0.08em 0.2em rgb(0 0 0 / 55%);
+  visibility: hidden;
+  color: transparent;
+  background: transparent;
+  text-shadow: none;
+  opacity: 0;
 }
 
 </style>

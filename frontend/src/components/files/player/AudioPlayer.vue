@@ -8,6 +8,9 @@
       class="audio-player-container audio-player-container--gestures"
       :class="{ 'audio-player-container--lyrics-open': mobileLyricsActive }"
     >
+      <template #indicators>
+        <PlayerToast :toast="playerToast" />
+      </template>
       <template #time-slider>
         <PlayerTimeSlider :store="player" variant="audio" />
       </template>
@@ -93,14 +96,6 @@
         </div>
       </template>
       <audio :src="raw" :type="req.type" :autoplay="shouldAutoplay" @play="handlePlay" ref="audioElement"></audio>
-      <PlayerOverlays
-        :toast-visible="toastVisible"
-        :toast-icon="toastIcon"
-        :toast-message="playbackModeMessage"
-        :toast-loop-state="toastType === 'loop' ? (loop !== 'off' ? 'on' : 'off') : undefined"
-        :speed-toast-visible="speedToastVisible"
-        :speed-toast-message="speedToastMessage"
-      />
     </AudioSkin>
     </audio-player>
     </media-i18n>
@@ -122,7 +117,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import AudioPanel from "@/components/files/player/controls/AudioPanel.vue";
 import LyricsList from "@/components/files/player/controls/LyricsList.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
-import PlayerOverlays from "@/components/files/player/controls/PlayerOverlays.vue";
+import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
+import PlayerToast from "@/components/files/player/controls/PlayerToast.vue";
 import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
 import AudioSkin from "@/components/files/player/skins/audio/AudioSkin.vue";
 import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
@@ -281,6 +277,7 @@ const swipe = useSwipeNavigationGestures({
   onClosePreview: () => emit("close-preview"),
 });
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
+const playerToast = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
 const {
   lifecycle,
   createPlayer,
