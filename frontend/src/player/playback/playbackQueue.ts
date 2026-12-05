@@ -247,7 +247,7 @@ export function getLoopLabel(loop: PlaybackLoop): string {
   switch (loop) {
     case 'all':    return t('player.PlayAllLoopedPlayback');
     case 'single': return t('player.LoopSingle');
-    default:       return t('player.LoopDisabled');
+    default:       return t('general.disabled');
   }
 }
 

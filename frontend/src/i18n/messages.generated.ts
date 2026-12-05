@@ -946,7 +946,6 @@ export interface MessageParams {
   "player.playbackMode": never;
   "player.clearQueue": never;
   "player.LoopSingle": never;
-  "player.LoopDisabled": never;
   "player.PlayAllOncePlayback": never;
   "player.ShuffleAllPlayback": never;
   "player.PlayAllLoopedPlayback": never;
