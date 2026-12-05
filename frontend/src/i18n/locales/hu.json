@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Hány másodpercig maradhat egy feltöltés előrehaladás nélkül, mielőtt szüneteltetjük. Növelje lassú vagy instabil kapcsolatoknál, illetve ha a fájlokat lassú lemezekről olvassák. Az 1-nél kisebb értékek az alapértelmezett 10 másodpercet használják.",
     "clearAll": "A befejezett törlésnek el kell távolítania a hibát, a szünetet és a konfliktust.",
     "clearAllDescription": "A befejezett állapot törlése gomb az összes befejezett állapotban lévő feltöltést törli, beleértve a hiba, a szüneteltetés és a konfliktus állapotokat is.",
+    "preserveModTime": "Eredeti módosítási idő megőrzése",
+    "preserveModTimeDescription": "A feltöltött fájlok megőrzik az eszközén lévő módosítási idejüket a feltöltés ideje helyett.",
     "uploadSettings": "Feltöltési beállítások"
   },
   "colors": {
