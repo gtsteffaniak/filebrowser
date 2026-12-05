@@ -274,9 +274,6 @@ const doubleTap = useDoubleTapSeek({
   getPreviewType: () => "audio",
   getAudioGestureRoot: () => gestureRoot.value,
   getVideoGestureRoot: () => null,
-  requestPlay: () => {
-    void Promise.resolve(player.value?.play()).catch(() => {});
-  },
 });
 const {
   skipFeedbackVisible,
@@ -285,8 +282,6 @@ const {
   skipFeedbackKey,
   setupDoubleTapSeek,
   teardownDoubleTapSeek,
-  setupRewindForwardFeedback,
-  clearRewindForwardFeedback,
 } = doubleTap;
 const swipe = useSwipeNavigationGestures({
   player,
@@ -340,7 +335,6 @@ function setupPlayerEvents(): void {
   subscribeStore(syncPlaybackPreferences);
   setupDoubleTapSeek();
   setupSwipeGestures();
-  setupRewindForwardFeedback();
 }
 
 const mediaSessionInfo = () => buildMediaSessionInfo(metadata.value, fileName.value, artworkUrl.value);
@@ -361,7 +355,6 @@ function restoreFileSource(): void {
 async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
   if (!newKey || newKey === oldKey || lifecycle.tornDown) return;
   const generation = ++swapGeneration;
-  doubleTap.cancelPendingEdgeClick();
   releaseFile(swipe.resetEdgeGestureImmediate());
   setMountedFile(props.req?.source, props.req?.path);
   refreshMetadata();
@@ -436,7 +429,6 @@ function destroy(): void {
   if (player.value) {
     teardownSwipeGestures();
     teardownDoubleTapSeek();
-    clearRewindForwardFeedback();
     cleanupAudioVisualizer();
     clearMediaSession();
   }

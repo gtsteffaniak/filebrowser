@@ -11,7 +11,7 @@ interface MediaKeyboardOptions {
   getContainer?: () => HTMLElement | null | undefined;
 }
 
-/** Player shortcuts: P (playback mode), L (loop), Q (queue/panel) and arrow-key seek feedback */
+/** Player shortcuts: P (playback mode), L (loop), Q (queue/panel) and the arrow-key seek guard */
 export function useMediaKeyboard(options: MediaKeyboardOptions) {
   function handleKeydown(event: KeyboardEvent): void {
     if (event.repeat || !event.key) return;

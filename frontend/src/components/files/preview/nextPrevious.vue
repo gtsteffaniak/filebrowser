@@ -583,7 +583,7 @@ export default {
         return;
       }
 
-      // If we're in plyr, only handle arrow keys if Ctrl is pressed
+      // In the media player the arrows seek, so navigation needs Ctrl
       if (this.isMediaFile && !event.ctrlKey || event.repeat) {
         return;
       }
