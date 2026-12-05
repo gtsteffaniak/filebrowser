@@ -3,74 +3,77 @@ import { getObjectProperty } from "@/utils/browser/object.js";
 import { parseTranscodeModeFromQuery } from "@/player/playback/playbackQuery.ts";
 import type { PlaybackQuery } from "@/player/playback/playbackQuery.ts";
 
-// Storage keys keep the legacy "plyr" prefix
-const PLAYER_STORAGE_KEY = "plyr";
-const CAPTION_SIZE_FIELD = "captionSize";
-const DESKTOP_PANEL_KEY = "plyrShowDesktopPanel";
-const MOBILE_LYRICS_KEY = "plyrShowMobileLyrics";
-const ALBUM_ART_SIZE_KEY = "plyrAlbumArtSize";
+const PLAYER_STORAGE_KEY = "filebrowser.player";
+const DESKTOP_PANEL_KEY = "filebrowser.player.showDesktopPanel";
+const MOBILE_LYRICS_KEY = "filebrowser.player.showMobileLyrics";
+const ALBUM_ART_SIZE_KEY = "filebrowser.player.albumArtSize";
 
 export const CAPTION_SIZE_IDS = ["small", "medium", "large", "xlarge"] as const;
 export type CaptionSize = (typeof CAPTION_SIZE_IDS)[number];
 
-const CAPTION_SIZE_LABELS: Record<CaptionSize, string> = {
-  small: "Small",
-  medium: "Medium",
-  large: "Large",
-  xlarge: "Extra large",
-};
-
-export function isCaptionSize(value: unknown): value is CaptionSize {
-  return typeof value === "string" && (CAPTION_SIZE_IDS as readonly string[]).includes(value);
+function asCaptionSize(value: string): CaptionSize | undefined {
+  return CAPTION_SIZE_IDS.find((known) => known === value);
 }
 
-export function getCaptionSizeLabel(size: string): string {
-  return isCaptionSize(size) ? CAPTION_SIZE_LABELS[size] : CAPTION_SIZE_LABELS.medium;
+export function isCaptionSize(value: string): value is CaptionSize {
+  return asCaptionSize(value) !== undefined;
+}
+
+export interface PlayerPreferences {
+  volume?: number;
+  muted?: boolean;
+  playbackRate?: number;
+  /** Language of the caption track the user last chose, becomes `null` if they turned captions off */
+  captionLanguage?: string | null;
+  captionSize?: CaptionSize;
+}
+
+/** Reads the saved player data - a missing value or malformed is left out */
+export function readPlayerPreferences(): PlayerPreferences {
+  const raw = safeRead(() => localStorage, PLAYER_STORAGE_KEY);
+  if (!raw) {
+    return {};
+  }
+  try {
+    const data = JSON.parse(raw);
+    const prefs: PlayerPreferences = {};
+    const volume = getObjectProperty(data, "volume");
+    if (typeof volume === "number" && volume >= 0 && volume <= 1) {
+      prefs.volume = volume;
+    }
+    const muted = getObjectProperty(data, "muted");
+    if (typeof muted === "boolean") {
+      prefs.muted = muted;
+    }
+    const rate = getObjectProperty(data, "playbackRate");
+    if (typeof rate === "number" && rate > 0 && rate <= 16) {
+      prefs.playbackRate = rate;
+    }
+    const language = getObjectProperty(data, "captionLanguage");
+    if (typeof language === "string" || language === null) {
+      prefs.captionLanguage = language;
+    }
+    const size = getObjectProperty(data, "captionSize");
+    if (typeof size === "string") {
+      prefs.captionSize = asCaptionSize(size);
+    }
+    return prefs;
+  } catch {
+    return {};
+  }
+}
+
+/** Merges into the saved player data without dropping the other fields */
+export function writePlayerPreferences(partial: PlayerPreferences): void {
+  safeWrite(() => localStorage, PLAYER_STORAGE_KEY, JSON.stringify({ ...readPlayerPreferences(), ...partial }));
 }
 
 export function getStoredCaptionSize(): CaptionSize {
-  try {
-    const raw = localStorage.getItem(PLAYER_STORAGE_KEY);
-    if (!raw) {
-      return "medium";
-    }
-    const id = getObjectProperty(JSON.parse(raw), CAPTION_SIZE_FIELD);
-    if (isCaptionSize(id)) {
-      return id;
-    }
-  } catch {
-    /* ignore */
-  }
-  return "medium";
+  return readPlayerPreferences().captionSize ?? "medium";
 }
 
-/** Merge into the player's JSON store without clobbering `captions`, `language`, etc. */
-export function mergePlayerStorage(partial: Record<string, unknown>): void {
-  try {
-    let data: Record<string, unknown> = {};
-    const raw = localStorage.getItem(PLAYER_STORAGE_KEY);
-    if (raw) {
-      try {
-        const parsed: unknown = JSON.parse(raw);
-        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-          data = parsed as Record<string, unknown>;
-        }
-      } catch {
-        data = {};
-      }
-    }
-    Object.assign(data, partial);
-    localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify(data));
-  } catch {
-    /* ignore */
-  }
-}
-
-export function setStoredCaptionSize(id: string): void {
-  if (!isCaptionSize(id)) {
-    return;
-  }
-  mergePlayerStorage({ [CAPTION_SIZE_FIELD]: id });
+export function setStoredCaptionSize(id: CaptionSize): void {
+  writePlayerPreferences({ captionSize: id });
 }
 
 function safeRead(storage: () => Storage, key: string): string | null {
@@ -126,7 +129,7 @@ export function loadPreferredTranscodeMode(): TranscodeHlsMode {
   return asHlsMode(safeRead(() => localStorage, TRANSCODE_PREFERENCE_STORAGE_KEY)) ?? DEFAULT_TRANSCODE_MODE;
 }
 
-/** URL transcode param wins; otherwise use localStorage (default quality). */
+/** URL transcode param wins - otherwise localStorage */
 export function resolveTranscodeModeForPlayback(query: PlaybackQuery | undefined): TranscodeHlsMode {
   return parseTranscodeModeFromQuery(query) ?? loadPreferredTranscodeMode();
 }

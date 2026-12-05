@@ -55,6 +55,8 @@ export class FakePlayer {
   playbackRate = 1;
   volume = 1;
   muted = false;
+  volumeAvailability = "available";
+  textTrackList: never[] = [];
   isFullscreen = false;
   handlers: Handlers = {};
   destroy: Mock = vi.fn();

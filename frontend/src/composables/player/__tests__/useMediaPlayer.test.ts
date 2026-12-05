@@ -41,7 +41,6 @@ function setup(kind: "audio" | "video" = "video") {
     target: media,
     destroy: vi.fn(),
     setPlaybackRate: vi.fn(),
-    selectSubtitlesTrack: vi.fn(),
   } as unknown as PlaybackStore & { destroy: Mock };
   const player = shallowRef<PlaybackStore | null>(store);
   const hooks = { destroy: vi.fn(), beforeStopMedia: vi.fn(), onReleaseFile: vi.fn(), restoreSource: vi.fn() };
@@ -94,12 +93,6 @@ describe(useMediaPlayer, () => {
       media.playbackRate = 1;
       reapplyPlaybackRate();
       expect(store.setPlaybackRate).toHaveBeenCalledWith(1.5);
-    });
-
-    it("forgets the selected caption track, so a track at the same index in the next file is enabled", () => {
-      const { releaseFile, store } = setup();
-      releaseFile();
-      expect(store.selectSubtitlesTrack).toHaveBeenCalledWith(null);
     });
 
     it("reports that playback stopped, because load() drops the pause event", () => {
