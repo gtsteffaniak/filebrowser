@@ -1156,6 +1156,7 @@
 
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-controls-center-play {
+    --media-backdrop: var(--primaryColor);
     width: calc(var(--media-spacing) * 14.5) !important;
     height: calc(var(--media-spacing) * 14.5) !important;
     background-color: var(--media-backdrop) !important;
@@ -1562,15 +1563,15 @@
     display: block;
     height: 100% !important;
   }
+
+  /* Cues are drawn by CaptionsOverlay.vue */
+  .video-skin video::cue {
+    visibility: hidden;
+    color: transparent;
+    background: transparent;
+    text-shadow: none;
+    opacity: 0;
+  }
 }
 
 @layer utilities;
-
-/* Cues are drawn by CaptionsOverlay.vue */
-.video-skin video::cue {
-  visibility: hidden;
-  color: transparent;
-  background: transparent;
-  text-shadow: none;
-  opacity: 0;
-}
