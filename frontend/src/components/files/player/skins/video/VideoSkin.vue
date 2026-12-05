@@ -42,7 +42,7 @@
 <media-controls-content class="video-controls video-controls-content video-controls-wrap">
 <media-tooltip-group>
 <media-controls-group class="video-controls-start">
-<media-seek-button :seconds="-10" class="media-button media-seek-button" id="vjs-seek-back-trigger">
+<media-seek-button :seconds="-10" class="media-button media-seek-button" id="vjs-seek-back-trigger" @click.capture="seekThroughHotkey($event, 'ArrowLeft')" @keydown.enter.capture="seekThroughHotkey($event, 'ArrowLeft')" @keyup.space.capture="seekThroughHotkey($event, 'ArrowLeft')">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon media-seek-button-backward-icon">
 </media-icon>
@@ -69,7 +69,7 @@
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<media-seek-button :seconds="10" class="media-button media-seek-button" id="vjs-seek-forward-trigger">
+<media-seek-button :seconds="10" class="media-button media-seek-button" id="vjs-seek-forward-trigger" @click.capture="seekThroughHotkey($event, 'ArrowRight')" @keydown.enter.capture="seekThroughHotkey($event, 'ArrowRight')" @keyup.space.capture="seekThroughHotkey($event, 'ArrowRight')">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon">
 </media-icon>
@@ -262,7 +262,7 @@
 </template>
 
 <script setup lang="ts">
-import "../shared/ui.ts";
+import { seekThroughHotkey } from "../shared/ui.ts";
 import { registerIcons } from "@videojs/html/icons/element/register";
 import {
   captionsOffIcon,

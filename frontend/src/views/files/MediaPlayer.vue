@@ -424,15 +424,33 @@ async function subtitles(isStale: () => boolean, outcome: { failed: boolean }): 
   --media-accent-text-color: white;
   --media-focus-ring-color: var(--primaryColor);
   --media-border-radius: var(--borderRadius);
-  --media-font-family: inherit;
-
-  -webkit-tap-highlight-color: transparent;
+  font-family: inherit;
 }
 
 /* App overlays teleported into the fullscreen container would inherit the skin's font size. */
 .vjs-skin-host [data-interactive] {
   font-size: 1rem;
   line-height: normal;
+}
+
+.vjs-skin-host .media-seek-indicator {
+  padding-inline: calc(var(--fab-size) + 2em);
+}
+
+.vjs-skin-host .media-seek-indicator-icon {
+  width: calc(var(--media-spacing) * 8);
+  height: calc(var(--media-spacing) * 8);
+}
+
+.vjs-skin-host .media-seek-indicator-value {
+  font-size: calc(var(--media-spacing) * 4);
+  font-weight: 600;
+}
+
+@media (width <= 768px), (height <= 500px) {
+  .vjs-skin-host .media-seek-indicator {
+    padding-inline: calc(var(--fab-size-small) + 2em);
+  }
 }
 
 .vjs-skin-host button.media-button {

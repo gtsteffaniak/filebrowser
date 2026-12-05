@@ -75,3 +75,13 @@ registerIcons("neutral", {
 	"volume-low": volumeLowIcon,
 	"volume-off": volumeOffIcon
 });
+
+export function seekThroughHotkey(event: Event, key: "ArrowLeft" | "ArrowRight"): void {
+  const button = event.currentTarget;
+  if (!(button instanceof Element) || (event instanceof KeyboardEvent && event.target !== button)) return;
+  const container = button.closest("media-container");
+  if (!container) return;
+  event.stopImmediatePropagation();
+  event.preventDefault();
+  container.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true }));
+}

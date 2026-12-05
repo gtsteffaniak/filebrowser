@@ -217,7 +217,8 @@ onBeforeUnmount(() => listen(props.player, false));
   user-select: none;
 }
 
-.lyric-line {
+.lyrics-list .lyric-line {
+  margin: 1em 0;
   padding: 0.5em 0;
   opacity: 0.6;
   cursor: pointer;
@@ -293,7 +294,7 @@ onBeforeUnmount(() => listen(props.player, false));
   padding-top: 0.2em;
 }
 
-.compact .lyric-line {
+.compact .lyrics-list .lyric-line {
   padding: 0.2em 0;
   opacity: 0.5;
 }

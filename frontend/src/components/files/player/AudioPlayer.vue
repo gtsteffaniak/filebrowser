@@ -488,6 +488,8 @@ defineExpose({ destroy });
 }
 
 .audio-player-content {
+  font-size: 1rem;
+  line-height: 1.15;
   width: 100%;
   max-width: 1500px;
   margin: 0 auto;

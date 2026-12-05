@@ -34,6 +34,7 @@
     @focus="setHoverNav(true)"
     @blur="setHoverNav(false)"
     class="nav-button nav-previous"
+    data-interactive
     :class="{
       disabled: !hasPrevious,
       dragging: dragState.type === 'previous',
@@ -65,6 +66,7 @@
     @focus="setHoverNav(true)"
     @blur="setHoverNav(false)"
     class="nav-button nav-next"
+    data-interactive
     :class="{ dragging: dragState.type === 'next', active: (dragState.atFullExtent && dragState.type === 'next') || (gestureHint === 'next' && gestureHintCommitReady), 'media-mode': isMediaQueueMode, 'nav-button--hidden': !showNav }"
     :style="nextButtonStyle"
     :aria-label="$t('general.next')"
@@ -82,6 +84,7 @@
     :tabindex="showCloseNavChrome ? 0 : -1"
     @click.prevent="handleClosePreviewClick"
     class="nav-button nav-close"
+    data-interactive
     :class="{
       active: gestureHint === 'close' && gestureHintCommitReady,
       'media-mode': isMediaQueueMode,

@@ -39,9 +39,9 @@
       }"
     >
       <media-i18n :lang="mediaLang">
-      <!-- vue-tsc resolves <video-player> to this component (same file name); it is the Video.js element at runtime. -->
+      <!-- vue-tsc resolves <video-player> to this component (same file name), it's the video.js element at runtime -->
       <!-- @vue-ignore -->
-      <video-player ref="playerElement" class="video-player-element">
+      <video-player ref="playerElement" class="video-player-element" :content-title="contentTitle">
         <VideoSkin>
           <template #time-slider>
             <PlayerTimeSlider ref="timeSlider" :store="player" variant="video" :time-label="!scrubPreviewEnabled" />
@@ -122,6 +122,7 @@ import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
 import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
 import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
+import { removeExtension } from "@/utils/files/files.js";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
@@ -225,6 +226,8 @@ const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbedde
   getMetadata: () => props.req.metadata,
   getFileName: () => fileName.value,
 });
+
+const contentTitle = computed(() => metadata.value?.title || removeExtension(props.req.name));
 
 const scrubPreviewEnabled = computed(() => Boolean(props.req?.hasPreview) && getters.previewPerms().video);
 const artworkUrl = computed(() => {
