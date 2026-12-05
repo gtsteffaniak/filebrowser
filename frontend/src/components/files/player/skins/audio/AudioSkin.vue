@@ -2,9 +2,9 @@
 <media-container class="media-skin media-container audio-skin vjs-skin-host" data-theme="neutral" data-preset="audio">
 <slot />
 <media-error-dialog class="audio-dialog-root">
-<media-dialog-backdrop class="audio-dialog-backdrop">
+<media-dialog-backdrop data-interactive class="audio-dialog-backdrop">
 </media-dialog-backdrop>
-<media-dialog-popup class="audio-dialog-popup">
+<media-dialog-popup data-interactive class="audio-dialog-popup">
 <div class="audio-dialog-content">
 <media-dialog-title class="audio-dialog-title">
 </media-dialog-title>
@@ -22,7 +22,7 @@
 <media-controls-content class="audio-controls audio-controls-content">
 <media-tooltip-group>
 <media-controls-group class="audio-controls-start">
-<media-seek-button :seconds="-10" class="media-button media-seek-button" id="vjs-W_MfTVYB-0-2-trigger" @click.capture="seekThroughHotkey($event, 'ArrowLeft')" @keydown.enter.capture="seekThroughHotkey($event, 'ArrowLeft')" @keyup.space.capture="seekThroughHotkey($event, 'ArrowLeft')">
+<media-seek-button :seconds="-10" class="media-button media-seek-button" id="vjs-W_MfTVYB-0-2-trigger" @click.capture="pressHotkey($event, 'ArrowLeft')" @keydown.enter.capture="pressHotkey($event, 'ArrowLeft')" @keyup.space.capture="pressHotkey($event, 'ArrowLeft')">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon media-seek-button-backward-icon">
 </media-icon>
@@ -40,7 +40,7 @@
 <media-icon family="neutral" name="spinner" class="media-buffering-indicator-spinner-icon">
 </media-icon>
 </media-buffering-indicator>
-<media-play-button class="media-button media-play-button" id="vjs-W_MfTVYB-0-trigger">
+<media-play-button class="media-button media-play-button" id="vjs-W_MfTVYB-0-trigger" @click.capture="pressHotkey($event, 'k')" @keydown.enter.capture="pressHotkey($event, 'k')" @keyup.space.capture="pressHotkey($event, 'k')">
 <media-icon family="neutral" name="restart" class="media-button-icon media-play-button-restart-icon">
 </media-icon>
 <media-icon family="neutral" name="play" class="media-button-icon media-play-button-play-icon">
@@ -55,7 +55,7 @@
 </media-tooltip-shortcut>
 </media-tooltip>
 </div>
-<media-seek-button :seconds="10" class="media-button media-seek-button" id="vjs-W_MfTVYB-0-3-trigger" @click.capture="seekThroughHotkey($event, 'ArrowRight')" @keydown.enter.capture="seekThroughHotkey($event, 'ArrowRight')" @keyup.space.capture="seekThroughHotkey($event, 'ArrowRight')">
+<media-seek-button :seconds="10" class="media-button media-seek-button" id="vjs-W_MfTVYB-0-3-trigger" @click.capture="pressHotkey($event, 'ArrowRight')" @keydown.enter.capture="pressHotkey($event, 'ArrowRight')" @keyup.space.capture="pressHotkey($event, 'ArrowRight')">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon">
 </media-icon>
@@ -125,6 +125,8 @@
 </media-hotkey>
 <media-hotkey keys="k" action="togglePaused">
 </media-hotkey>
+<media-hotkey keys="F13" action="volumeStep" :value="0">
+</media-hotkey>
 <media-hotkey keys="m" action="toggleMuted">
 </media-hotkey>
 <media-hotkey keys="ArrowRight" action="seekStep">
@@ -182,7 +184,7 @@
 </template>
 
 <script setup lang="ts">
-import { seekThroughHotkey } from "../shared/ui.ts";
+import { pressHotkey } from "../shared/ui.ts";
 
 defineSlots<{
   default?(): unknown;

@@ -7,9 +7,9 @@
 </slot>
 </media-poster>
 <media-error-dialog class="media-dialog-root">
-<media-dialog-backdrop class="media-dialog-backdrop">
+<media-dialog-backdrop data-interactive class="media-dialog-backdrop">
 </media-dialog-backdrop>
-<media-dialog-popup class="media-dialog-popup">
+<media-dialog-popup data-interactive class="media-dialog-popup">
 <div class="media-dialog-content">
 <media-dialog-title class="media-dialog-title">
 </media-dialog-title>
@@ -27,7 +27,7 @@
 <media-controls>
 <media-buffering-indicator class="video-controls-center-buffering">
 <media-controls-group class="video-controls-center video-controls-compact-center">
-<media-play-button class="media-button media-play-button video-controls-center-button video-controls-center-play">
+<media-play-button class="media-button media-play-button video-controls-center-button video-controls-center-play" @click.capture="pressHotkey($event, 'k')" @keydown.enter.capture="pressHotkey($event, 'k')" @keyup.space.capture="pressHotkey($event, 'k')">
 <media-icon family="neutral" name="restart" class="media-button-icon media-play-button-restart-icon video-controls-center-play-icon">
 </media-icon>
 <media-icon family="neutral" name="play" class="media-button-icon media-play-button-play-icon video-controls-center-play-icon">
@@ -42,7 +42,7 @@
 <media-controls-content class="video-controls video-controls-content video-controls-wrap">
 <media-tooltip-group>
 <media-controls-group class="video-controls-start">
-<media-seek-button :seconds="-10" class="media-button media-seek-button" id="vjs-seek-back-trigger" @click.capture="seekThroughHotkey($event, 'ArrowLeft')" @keydown.enter.capture="seekThroughHotkey($event, 'ArrowLeft')" @keyup.space.capture="seekThroughHotkey($event, 'ArrowLeft')">
+<media-seek-button :seconds="-10" class="media-button media-seek-button" id="vjs-seek-back-trigger" @click.capture="pressHotkey($event, 'ArrowLeft')" @keydown.enter.capture="pressHotkey($event, 'ArrowLeft')" @keyup.space.capture="pressHotkey($event, 'ArrowLeft')">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon media-seek-button-backward-icon">
 </media-icon>
@@ -55,7 +55,7 @@
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<media-play-button class="media-button media-play-button video-controls-play-button" id="vjs-_OARb-OU-0-trigger">
+<media-play-button class="media-button media-play-button video-controls-play-button" id="vjs-_OARb-OU-0-trigger" @click.capture="pressHotkey($event, 'k')" @keydown.enter.capture="pressHotkey($event, 'k')" @keyup.space.capture="pressHotkey($event, 'k')">
 <media-icon family="neutral" name="restart" class="media-button-icon media-play-button-restart-icon">
 </media-icon>
 <media-icon family="neutral" name="play" class="media-button-icon media-play-button-play-icon">
@@ -69,7 +69,7 @@
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<media-seek-button :seconds="10" class="media-button media-seek-button" id="vjs-seek-forward-trigger" @click.capture="seekThroughHotkey($event, 'ArrowRight')" @keydown.enter.capture="seekThroughHotkey($event, 'ArrowRight')" @keyup.space.capture="seekThroughHotkey($event, 'ArrowRight')">
+<media-seek-button :seconds="10" class="media-button media-seek-button" id="vjs-seek-forward-trigger" @click.capture="pressHotkey($event, 'ArrowRight')" @keydown.enter.capture="pressHotkey($event, 'ArrowRight')" @keyup.space.capture="pressHotkey($event, 'ArrowRight')">
 <div class="media-seek-button-content">
 <media-icon family="neutral" name="seek" class="media-button-icon">
 </media-icon>
@@ -119,7 +119,7 @@
 <slot name="time-slider" />
 </media-controls-group>
 <media-controls-group class="video-controls-end">
-<media-captions-button class="media-button media-captions-button video-controls-captions-button" id="vjs-_OARb-OU-0-3-trigger">
+<media-captions-button class="media-button media-captions-button video-controls-captions-button" id="vjs-_OARb-OU-0-3-trigger" @click.capture="pressHotkey($event, 'c')" @keydown.enter.capture="pressHotkey($event, 'c')" @keyup.space.capture="pressHotkey($event, 'c')">
 <media-icon family="neutral" name="captions-off" class="media-button-icon media-captions-button-off-icon">
 </media-icon>
 <media-icon family="neutral" name="captions-on" class="media-button-icon media-captions-button-on-icon">
@@ -143,7 +143,7 @@
 </media-tooltip>
 <slot name="settings" />
 <media-controls-group class="video-controls-trailing">
-<media-pip-button class="media-button media-pip-button video-controls-pip-button" id="vjs-_OARb-OU-0-7-trigger">
+<media-pip-button class="media-button media-pip-button video-controls-pip-button" id="vjs-_OARb-OU-0-7-trigger" @click.capture="pressHotkey($event, 'i')" @keydown.enter.capture="pressHotkey($event, 'i')" @keyup.space.capture="pressHotkey($event, 'i')">
 <media-icon family="neutral" name="pip-enter" class="media-button-icon media-pip-button-enter-icon">
 </media-icon>
 <media-icon family="neutral" name="pip-exit" class="media-button-icon media-pip-button-exit-icon">
@@ -155,7 +155,7 @@
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<media-fullscreen-button class="media-button media-fullscreen-button video-controls-fullscreen-button" id="vjs-_OARb-OU-0-8-trigger">
+<media-fullscreen-button class="media-button media-fullscreen-button video-controls-fullscreen-button" id="vjs-_OARb-OU-0-8-trigger" @click.capture="pressHotkey($event, 'f')" @keydown.enter.capture="pressHotkey($event, 'f')" @keyup.space.capture="pressHotkey($event, 'f')">
 <media-icon family="neutral" name="fullscreen-enter" class="media-button-icon media-fullscreen-button-enter-icon">
 </media-icon>
 <media-icon family="neutral" name="fullscreen-exit" class="media-button-icon media-fullscreen-button-exit-icon">
@@ -175,6 +175,8 @@
 <media-hotkey keys="Space" action="togglePaused">
 </media-hotkey>
 <media-hotkey keys="k" action="togglePaused">
+</media-hotkey>
+<media-hotkey keys="F13" action="volumeStep" :value="0">
 </media-hotkey>
 <media-hotkey keys="m" action="toggleMuted">
 </media-hotkey>
@@ -208,7 +210,7 @@
 </media-gesture>
 <media-gesture type="doubletap" action="seekStep" :value="-10" region="left">
 </media-gesture>
-<media-gesture type="doubletap" action="toggleFullscreen" region="center">
+<media-gesture type="doubletap" action="togglePaused" region="center">
 </media-gesture>
 <media-gesture type="doubletap" action="seekStep" :value="10" region="right">
 </media-gesture>
@@ -263,7 +265,7 @@
 </template>
 
 <script setup lang="ts">
-import { seekThroughHotkey } from "../shared/ui.ts";
+import { pressHotkey } from "../shared/ui.ts";
 import { registerIcons } from "@videojs/html/icons/element/register";
 import {
   captionsOffIcon,

@@ -2372,3 +2372,11 @@ media-container [slot="poster"] {
 .media-toast-dot--off {
   background: #f44336;
 }
+
+.media-indicator-content {
+  zoom: 1.16;
+}
+
+.video-controls-center-play {
+  --media-backdrop: var(--primaryColor);
+}

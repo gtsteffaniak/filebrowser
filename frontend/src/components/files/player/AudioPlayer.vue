@@ -20,6 +20,7 @@
           :loop="loop"
           @playback-mode="setPlaybackMode"
           @loop="setLoop"
+          @speed="onSpeed"
         />
       </template>
       <!-- Desktop panel button, will auto‑hide only when panel is closed -->
@@ -277,12 +278,17 @@ const swipe = useSwipeNavigationGestures({
   onClosePreview: () => emit("close-preview"),
 });
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
-const playerToast = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
+const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
+
+function onSpeed(rate: number): void {
+  showPlayerToast({ icon: "speed", message: `${rate}x` });
+}
 const {
   lifecycle,
   createPlayer,
   setupSharedEvents,
   subscribeStore,
+  setupVolumeSliderFeedback,
   getActiveMediaElement,
   getContainerElement,
   stopMediaElement,
@@ -318,6 +324,7 @@ function setupPlayerEvents(): void {
   const syncPlaybackPreferences = createPlaybackPreferenceSync(player.value, getActiveMediaElement);
   syncPlaybackPreferences();
   subscribeStore(syncPlaybackPreferences);
+  setupVolumeSliderFeedback();
   setupNavChromePeek();
   setupSwipeGestures();
 }
@@ -678,6 +685,11 @@ defineExpose({ destroy });
 @media (width <= 768px) {
   .audio-controls-bar {
     border-radius: 0;
+  }
+  .audio-controls-content {
+    --media-control-size: calc(var(--media-spacing) * 11.4);
+    --media-icon-size: calc(var(--media-spacing) * 5.4);
+    padding: calc(var(--media-spacing) * 1.4);
   }
 }
 </style>
