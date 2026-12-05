@@ -195,7 +195,6 @@ const playerElement = useTemplateRef<HTMLElement & { readonly store: AudioPlayer
 const audioElement = useTemplateRef<HTMLAudioElement>("audioElement");
 
 // --- Metadata and album art ---
-// Storage keys (plyrAlbumArtSize, plyrShowDesktopPanel, plyrShowMobileLyrics)
 const albumArtSize = ref(readAlbumArtSize());
 const isHovering = ref(false);
 const showDesktopPanel = ref(readDesktopPanelOpen());

@@ -31,17 +31,6 @@ export function isPlayBlockedError(err?: PlayerError | null): boolean {
   return message.includes("user didn") || message.includes("not allowed");
 }
 
-export function isPlayTeardownError(err?: PlayerError | null): boolean {
-  if (!err) {
-    return false;
-  }
-  const { name, message = "" } = errorFields(err);
-  if (name === "AbortError" || name === "NotSupportedError") {
-    return true;
-  }
-  return message.includes("no supported source");
-}
-
 /** Call synchronously during a user gesture; returns a pending play promise. */
 export function primePlay(video?: HTMLMediaElement | null): PlayPrime {
   if (!video) {

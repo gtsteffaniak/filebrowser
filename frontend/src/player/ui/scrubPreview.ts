@@ -97,14 +97,6 @@ export function scrubClientXFromEvent(event?: Event | null): number | null {
   return touch && Number.isFinite(touch.clientX) ? touch.clientX : null;
 }
 
-export function scrubPercentFromEvent(
-  slider: HTMLElement,
-  event: Event,
-  step = DEFAULT_SCRUB_PERCENT_STEP,
-): number {
-  return quantizeScrubPercent(scrubRawPercentFromEvent(slider, event), step);
-}
-
 export function scrubRawPercentFromEvent(slider: HTMLElement, event: Event): number {
   const clientX = scrubClientXFromEvent(event);
   if (clientX === null) {
