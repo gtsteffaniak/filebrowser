@@ -143,8 +143,6 @@ import { useTranscodePlayback } from "@/composables/player/useTranscodePlayback.
 import { toStandardLocale, useI18n } from "@/i18n/index.ts";
 import { getStoredCaptionSize, setStoredCaptionSize, type CaptionSize } from "@/composables/player/playerStorage.ts";
 import { primePlay } from "@/player/playback/playbackIntent.ts";
-import { errorMessage, errorName, type PlayerError } from "@/player/playerErrors.ts";
-import { transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 import {
   isTranscodeHlsMode,
   isTranscodeMode,
@@ -282,7 +280,6 @@ const {
   transcodeStartInProgress,
   isTranscodePlaybackMode,
   wantsTranscodePlayback,
-  formatNeedsTranscode,
   shouldProactivelyOfferTranscode,
   shouldAttachVideoStream,
   nativeVideoSrc,
@@ -416,10 +413,8 @@ const doubleTap = useDoubleTapSeek({
   getPreviewType: () => "video",
   getAudioGestureRoot: () => null,
   getVideoGestureRoot: () => getContainerElement(),
-  requestPlay,
 });
 const {
-  hasStartedPlayback,
   setupDoubleTapSeek,
   teardownDoubleTapSeek,
 } = doubleTap;
@@ -488,7 +483,6 @@ function subtitleTrackLabel(sub: SubtitleTrack): string {
 
 function resetFilePlaybackState(): void {
   resetFileState();
-  hasStartedPlayback.value = false;
   // HLS playback sets the container's aspect ratio from the stream; the next file starts without it.
   const container = getContainerElement();
   if (container) {
@@ -561,21 +555,6 @@ async function onStartTranscodeClick(): Promise<void> {
     return;
   }
   await startFile();
-}
-
-/** Starts playback from the gesture surface or the overlaid play button */
-function requestPlay(): void {
-  if (transcodeSwitchInProgress.value) return;
-  if (formatNeedsTranscode.value && !isTranscodePlaybackMode.value && !transcodeActive.value) {
-    void offerTranscodePlayback();
-    return;
-  }
-  void Promise.resolve(player.value?.play()).catch((playErr: PlayerError) => {
-    transcodeWarn("player.play failed", { message: errorMessage(playErr) });
-    if (errorName(playErr) === "NotSupportedError" && !transcodeActive.value) {
-      void offerTranscodePlayback();
-    }
-  });
 }
 
 function handlePlay(): void {
@@ -724,7 +703,6 @@ async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
   }
   const generation = ++swapGeneration;
   captionPreference?.expectNewTracks();
-  doubleTap.cancelPendingEdgeClick();
   const heldRate = swipe.resetEdgeGestureImmediate();
   offerCheckPending.value = false;
   const isCurrent = () =>
@@ -810,7 +788,6 @@ function setupPlayerEvents(): void {
     transcodePlayback.value?.updatePlayback({ currentTime: player.value?.currentTime, paused });
   setupSharedEvents({
     play: () => {
-      hasStartedPlayback.value = true;
       syncTranscode(false);
     },
     pause: () => {

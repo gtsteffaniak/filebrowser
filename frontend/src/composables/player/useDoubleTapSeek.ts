@@ -1,5 +1,5 @@
-// This file (and related code) can be deleted (or maybe some part of it) once we migrate to Videojs
-// videojs has its own double tap / click gesture to seek built-in.
+// Video: only peeks the navigation chrome on edge taps (Video.js gestures own seek and play).
+// Audio: double-tap seek until the audio skin takes over (Phase 8).
 
 import { onBeforeUnmount, ref } from "vue";
 import type { ShallowRef } from "vue";
@@ -19,8 +19,6 @@ interface DoubleTapSeekOptions {
   getAudioGestureRoot: () => HTMLElement | null | undefined;
   /** Gesture surface of the video player (the `<media-container>`) */
   getVideoGestureRoot: () => HTMLElement | null | undefined;
-  /** Starts playback from the surface; the owner decides about transcode offers. */
-  requestPlay: () => void;
 }
 
 /** Double-tap / double-click seek on the left and right edges */
@@ -30,18 +28,14 @@ export function useDoubleTapSeek({
   getPreviewType,
   getAudioGestureRoot,
   getVideoGestureRoot,
-  requestPlay,
 }: DoubleTapSeekOptions) {
-  let cancelEdgeClick: (() => void) | null = null;
   const skipFeedbackVisible = ref(false);
   const skipFeedbackSide = ref<"left" | "right">("left");
   const skipFeedbackIcon = ref("replay_10");
   const skipFeedbackKey = ref(0);
-  const hasStartedPlayback = ref(false);
 
   let skipFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
   let doubleTapSeekCleanup: (() => void) | null = null;
-  let rewindForwardFeedback: (() => void) | null = null;
   let ignoreClickUntil = 0;
 
   function setupDoubleTapSeek() {
@@ -52,7 +46,6 @@ export function useDoubleTapSeek({
     const surface = getGestureSurface();
     if (!surface || !player.value) return;
 
-    const EDGE_CLICK_MS = 200;
     const TAP_MAX_MOVE_PX = 14;
     let touchStart: { id: number; x: number; y: number } | null = null;
 
@@ -85,20 +78,6 @@ export function useDoubleTapSeek({
       doubleTapSeekCleanup = () => surface.removeEventListener('pointerup', onPointerUp);
       return;
     }
-    const OVERLAID_BUTTON_TOUCH_PADDING = 8;
-    const isOverlaidButtonHit = (clientX: number, clientY: number) => {
-      const btn = getVideoGestureRoot()?.querySelector('.video-controls-center-button');
-      if (!btn) return false;
-      const r = btn.getBoundingClientRect();
-      if (!r.width || !r.height) return false;
-      const cx = r.left + (r.width / 2);
-      const cy = r.top + (r.height / 2);
-      const radius = (Math.min(r.width, r.height) / 2) + OVERLAID_BUTTON_TOUCH_PADDING;
-      const dx = clientX - cx;
-      const dy = clientY - cy;
-      return (dx * dx) + (dy * dy) <= radius * radius;
-    };
-
     const applySeek = (rewind: boolean) => {
       gestures.clearEdgeTapGestureState();
       gestures.clearLongPressTimer();
@@ -114,13 +93,6 @@ export function useDoubleTapSeek({
       flashSkipFeedback(rewind);
     };
 
-    const togglePlayPause = () => {
-      if (player.value && !player.value.paused) {
-        player.value.pause();
-        return;
-      }
-      requestPlay();
-    };
     const handleEdgeZoneTap = (zone: string, event?: Event) => {
       const now = Date.now();
       if (zone === gestures.edgeTapLastZone.value && now - gestures.edgeTapLastTime.value < 300) {
@@ -141,9 +113,6 @@ export function useDoubleTapSeek({
 
     const handleCenterTap = (event?: Event) => {
       gestures.clearEdgeTapGestureState();
-      if (getPreviewType() === 'video') {
-        togglePlayPause();
-      }
       if (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -176,15 +145,6 @@ export function useDoubleTapSeek({
         touchStart.id === t.identifier &&
         Math.hypot(t.clientX - touchStart.x, t.clientY - touchStart.y) > TAP_MAX_MOVE_PX;
       touchStart = null;
-      if (isOverlaidButtonHit(t.clientX, t.clientY)) {
-        if (moved) {
-          gestures.clearEdgeTapGestureState();
-        } else {
-          handleCenterTap(event);
-        }
-        ignoreClickUntil = Date.now() + 500;
-        return;
-      }
       const zone = zoneFromSurfaceX(t.clientX);
       if (zone === 'left' || zone === 'right') {
         handleEdgeZoneTap(zone, event);
@@ -199,14 +159,6 @@ export function useDoubleTapSeek({
       }
       ignoreClickUntil = Date.now() + 500;
     };
-    let edgeClickToggleTimer: ReturnType<typeof setTimeout> | null = null;
-    const clearEdgeClickToggleTimer = () => {
-      if (edgeClickToggleTimer) {
-        clearTimeout(edgeClickToggleTimer);
-        edgeClickToggleTimer = null;
-      }
-    };
-    cancelEdgeClick = clearEdgeClickToggleTimer;
     const onClick = (event: MouseEvent) => {
       if (isControlOrMenuTarget(event.target)) return;
       if (Date.now() < ignoreClickUntil) {
@@ -218,20 +170,7 @@ export function useDoubleTapSeek({
       gestures.clearEdgeTapGestureState();
       const zone = zoneFromSurfaceX(event.clientX);
       if (zone === 'left' || zone === 'right') {
-        if (event.detail >= 2) {
-          clearEdgeClickToggleTimer();
-        } else {
-          clearEdgeClickToggleTimer();
-          edgeClickToggleTimer = setTimeout(() => {
-            edgeClickToggleTimer = null;
-            if (getPreviewType() === 'video') {
-              togglePlayPause();
-            }
-          }, EDGE_CLICK_MS);
-        }
         peekNavChromeForEdgeTap(event.clientX, zone);
-      } else if (getPreviewType() === 'video') {
-        togglePlayPause();
       }
 
       event.preventDefault();
@@ -247,7 +186,6 @@ export function useDoubleTapSeek({
       }
       const zone = zoneFromSurfaceX(event.clientX);
       if (zone === 'left' || zone === 'right') {
-        clearEdgeClickToggleTimer();
         applySeek(zone === 'left');
         event.preventDefault();
         event.stopPropagation();
@@ -264,7 +202,6 @@ export function useDoubleTapSeek({
       surface.removeEventListener('touchend', onTouchEnd);
       surface.removeEventListener('click', onClick);
       surface.removeEventListener('dblclick', onDblClick);
-      clearEdgeClickToggleTimer();
       gestures.clearEdgeTapGestureState();
     };
   }
@@ -288,34 +225,6 @@ export function useDoubleTapSeek({
       skipFeedbackVisible.value = false;
       skipFeedbackTimer = null;
     }, 700);
-  }
-
-  function setupRewindForwardFeedback() {
-    clearRewindForwardFeedback();
-    const container = getVideoGestureRoot();
-    if (!container) {
-      return;
-    }
-    const rewind = container.querySelector('.media-seek-button[data-direction="backward"]');
-    const forward = container.querySelector('.media-seek-button[data-direction="forward"]');
-    if (!rewind && !forward) {
-      return;
-    }
-    const onRewind = () => flashSkipFeedback(true);
-    const onForward = () => flashSkipFeedback(false);
-    rewind?.addEventListener('click', onRewind);
-    forward?.addEventListener('click', onForward);
-    rewindForwardFeedback = () => {
-      rewind?.removeEventListener('click', onRewind);
-      forward?.removeEventListener('click', onForward);
-    };
-  }
-
-  function clearRewindForwardFeedback() {
-    if (typeof rewindForwardFeedback === 'function') {
-      rewindForwardFeedback();
-    }
-    rewindForwardFeedback = null;
   }
 
 
@@ -359,13 +268,9 @@ export function useDoubleTapSeek({
     skipFeedbackSide,
     skipFeedbackIcon,
     skipFeedbackKey,
-    hasStartedPlayback,
     flashSkipFeedback,
     setupDoubleTapSeek,
     teardownDoubleTapSeek,
-    cancelPendingEdgeClick: () => cancelEdgeClick?.(),
-    setupRewindForwardFeedback,
-    clearRewindForwardFeedback,
     getGestureSurface,
     isControlOrMenuTarget,
   };
