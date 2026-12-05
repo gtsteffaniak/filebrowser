@@ -3,19 +3,19 @@
 @layer base.theme {
   @media (width >= 1280px) {
     .media-skin:fullscreen {
-      --media-scale: 1.25;
+      --media-scale: 1;
     }
   }
 
   @media (width >= 1536px) {
     .media-skin:fullscreen {
-      --media-scale: 1.5;
+      --media-scale: 1;
     }
   }
 
   @media (width >= 1920px) {
     .media-skin:fullscreen {
-      --media-scale: 1.75;
+      --media-scale: 1;
     }
   }
 }
@@ -469,6 +469,5 @@
 .media-skin.audio-skin {
   --media-background: var(--surfacePrimary);
   --media-foreground: var(--textPrimary);
-  --media-border: var(--divider);
   --media-muted: var(--surfaceSecondary);
 }

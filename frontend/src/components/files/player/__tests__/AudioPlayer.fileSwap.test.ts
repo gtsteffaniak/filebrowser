@@ -42,12 +42,12 @@ vi.mock("@/player/playback/playbackQueue.ts", () => ({
   getNextItem: vi.fn(),
   navigatePlaybackQueue: vi.fn(),
 }));
-vi.mock("@/components/files/player/AudioPanel.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/LyricsList.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/AudioPanel.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/LyricsList.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useAudioVisualizer.ts", () => ({
   useAudioVisualizer: () => ({
     audioContext: { value: null },

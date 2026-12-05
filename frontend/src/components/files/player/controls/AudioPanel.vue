@@ -34,7 +34,7 @@ import { readSidePanelTab, writeSidePanelTab } from "@/composables/player/player
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import PlaybackQueue from "@/components/prompts/viewers/PlaybackQueue.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
-import LyricsList from "@/components/files/player/LyricsList.vue";
+import LyricsList from "@/components/files/player/controls/LyricsList.vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations, state } from "@/store/index.ts";
 import type { LyricLines } from "@/player/tracks/lyrics.ts";
