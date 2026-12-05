@@ -460,9 +460,15 @@
       .media-indicator-content
     ) {
     border-radius: var(--media-control-radius);
-    background-color: var(--media-controls);
-    backdrop-filter: var(--panel-blur);
+    background-color: transparent;
   }
 }
 
 @layer utilities;
+
+.media-skin.audio-skin {
+  --media-background: var(--surfacePrimary);
+  --media-foreground: var(--textPrimary);
+  --media-border: var(--divider);
+  --media-muted: var(--surfaceSecondary);
+}

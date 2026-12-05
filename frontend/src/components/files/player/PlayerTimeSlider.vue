@@ -36,7 +36,7 @@ import "@videojs/html/ui/slider-thumb";
 import "@videojs/html/ui/slider-preview";
 import type { AudioPlayerStore } from "@videojs/html";
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
-import { formatScrubPreviewTime } from "@/player/ui/scrubPreview.ts";
+import { formatDuration } from "@/utils/files/files.js";
 
 type TimeSliderStore = Pick<
   AudioPlayerStore,
@@ -65,7 +65,7 @@ let unsubscribe: (() => void) | null = null;
 
 function showTime(seconds: number): void {
   if (timeText.value) {
-    timeText.value.textContent = formatScrubPreviewTime(seconds);
+    timeText.value.textContent = formatDuration(seconds) || "0:00";
   }
 }
 
