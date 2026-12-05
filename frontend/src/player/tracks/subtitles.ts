@@ -25,6 +25,18 @@ export function getSubtitleFormatExtension(filename: string | null | undefined):
   return filename.slice(lastDot).toLowerCase()
 }
 
+const UNKNOWN_LANGUAGES = new Set(['und', 'zxx', 'mis', 'mul'])
+
+export function getSubtitleLanguageBadge(...languages: (string | null | undefined)[]): string {
+  for (const language of languages) {
+    const primary = (language ?? '').trim().toLowerCase().split(/[-_]/)[0] ?? ''
+    if (primary && primary !== 'x' && !UNKNOWN_LANGUAGES.has(primary)) {
+      return primary.toUpperCase()
+    }
+  }
+  return ''
+}
+
 /**
  * Strips ASS/SSA override blocks from dialogue text (e.g. {\fad(100,100)\blur3}).
  * Used only when converting .ass / .ssa to VTT. Other formats keep their styling.

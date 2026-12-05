@@ -57,6 +57,7 @@ interface SubtitleSource {
   name: string;
   src: string;
   srclang?: string;
+  language?: string;
 }
 
 interface CommittedSource {
@@ -396,6 +397,7 @@ async function subtitles(isStale: () => boolean, outcome: { failed: boolean }): 
           name: subtitleTrack.name,
           src: vttURL,
           srclang: subtitleTrack.srclang || subtitleTrack.language,
+          language: subtitleTrack.language,
         });
       } else {
         console.warn(
