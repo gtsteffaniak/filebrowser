@@ -337,7 +337,7 @@ export function useDoubleTapSeek({
       return true;
     }
     return !!el.closest(
-      '[data-interactive], media-controls-content, .media-button, media-time-slider, media-volume-slider, .media-popup, ' +
+      '[data-interactive], media-controls-content, .media-button, [data-time-slider], media-volume-slider, .media-popup, ' +
       '.audio-side-panel .sliding-tab, ' +
       '.fab-button, ' +
       '.audio-side-panel .lyric-line, ' +

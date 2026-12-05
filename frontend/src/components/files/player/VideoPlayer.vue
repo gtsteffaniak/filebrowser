@@ -43,6 +43,9 @@
       <!-- @vue-ignore -->
       <video-player ref="playerElement" class="video-player-element">
         <VideoSkin>
+          <template #time-slider>
+            <PlayerTimeSlider ref="timeSlider" :store="player" variant="video" :time-label="!scrubPreviewEnabled" />
+          </template>
           <template #settings>
             <PlayerSettingsMenu
               :show-captions="hasSubtitles"
@@ -117,6 +120,7 @@ import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
 import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
+import PlayerTimeSlider from "@/components/files/player/PlayerTimeSlider.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
@@ -147,6 +151,7 @@ import {
   TRANSCODE_HLS_MODES,
   type TranscodeHlsMode,
 } from "@/player/transcoding/transcodeMode.ts";
+import { enableScrubPreview } from "@/player/ui/scrubPreview.ts";
 import { enableVideoLoadingIndicator, type VideoLoadingIndicator } from "@/player/ui/videoLoading.ts";
 import { getters, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -206,10 +211,12 @@ const captionSize = ref<CaptionSize>(getStoredCaptionSize());
 const player = shallowRef<VideoPlayerStore | null>(null);
 const playerElement = useTemplateRef<HTMLElement & { readonly store: VideoPlayerStore }>("playerElement");
 const videoElement = useTemplateRef<HTMLVideoElement>("videoElement");
+const timeSlider = useTemplateRef<InstanceType<typeof PlayerTimeSlider>>("timeSlider");
 
 /** Centered spinner while the video is loading or buffering. */
 const videoPlaybackLoading = ref(false);
 
+let scrubPreviewCleanup: (() => void) | null = null;
 let videoLoadingCleanup: VideoLoadingIndicator | null = null;
 
 // --- Derived state ---
@@ -496,7 +503,7 @@ function onPageHide(event: PageTransitionEvent): void {
 
 /**
  * Stops playback and releases the player, listeners, transcode session and album art.
- * Only the final teardown (unmount, `destroy()`) uses it: the offer and the file swaps keep the player alive.
+ * Only the final teardown uses it: the offer and swaps keep the player alive.
  */
 function teardownPlayer(): void {
   if (lifecycle.tornDown) {
@@ -504,7 +511,10 @@ function teardownPlayer(): void {
   }
   lifecycle.tornDown = true;
   cleanupAlbumArt();
-
+  if (scrubPreviewCleanup) {
+    scrubPreviewCleanup();
+    scrubPreviewCleanup = null;
+  }
   if (videoLoadingCleanup) {
     videoLoadingCleanup();
     videoLoadingCleanup = null;
@@ -691,9 +701,10 @@ async function restoreFileSource(): Promise<void> {
   await startFile();
 }
 
-/** Per file, once the player exists: loading indicator and the transcode start. */
+/** Per file once the player exists: scrub preview, loading indicator and the transcode start. */
 async function startFile(): Promise<void> {
   resumeFile();
+  setupScrubPreview();
   setupVideoLoadingIndicator();
   if (shouldStartTranscodeWithFile()) {
     await startTranscodePlayback({
@@ -746,6 +757,40 @@ async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
 watch(() => props.fileKey, onFileSwap, { flush: "pre" });
 
 const mediaSessionInfo = () => buildMediaSessionInfo(metadata.value, fileName.value, artworkUrl.value);
+
+function getPlaybackDuration(): number {
+  const fromPlayer = player.value?.duration;
+  if (fromPlayer && Number.isFinite(fromPlayer) && fromPlayer > 0) {
+    return fromPlayer;
+  }
+  const meta = props.req?.metadata?.duration;
+  if (meta && Number.isFinite(meta) && meta > 0) {
+    return meta;
+  }
+  return 0;
+}
+
+function setupScrubPreview(): void {
+  scrubPreviewCleanup?.();
+  scrubPreviewCleanup = null;
+  const media = getActiveMediaElement();
+  if (!scrubPreviewEnabled.value || !media) {
+    return;
+  }
+  scrubPreviewCleanup = enableScrubPreview({
+    container: getContainerElement(),
+    media,
+    slider: timeSlider.value?.getElement(),
+    isFullscreen: () => player.value?.isFullscreen ?? false,
+    buildPreviewUrl: (atPercentage: number) => {
+      const base = getters.isShare()
+        ? getPreviewURLPublic(props.req.path ?? "", "large")
+        : `${getPreviewURL(props.req.source, props.req.path, props.req.modified)}&size=large`;
+      return `${base}&atPercentage=${atPercentage}`;
+    },
+    getDuration: () => getPlaybackDuration(),
+  });
+}
 
 function setupVideoLoadingIndicator(): void {
   const media = getActiveMediaElement();

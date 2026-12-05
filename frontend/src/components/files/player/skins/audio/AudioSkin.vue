@@ -77,22 +77,7 @@
 <media-time class="media-time-duration-value" type="duration">
 </media-time>
 </media-time-group>
-<media-time-slider class="media-slider audio-time-slider">
-<media-slider-track class="media-slider-track">
-<media-slider-buffer class="media-slider-buffer">
-</media-slider-buffer>
-<media-slider-fill class="media-slider-fill">
-</media-slider-fill>
-</media-slider-track>
-<media-slider-thumb class="media-slider-thumb audio-time-slider-thumb">
-</media-slider-thumb>
-<media-slider-preview class="media-slider-preview" overflow="clamp">
-<div class="media-slider-preview-content media-popup-surface media-tooltip audio-time-slider-preview-content">
-<media-slider-value class="audio-time-slider-value" type="pointer">
-</media-slider-value>
-</div>
-</media-slider-preview>
-</media-time-slider>
+<slot name="time-slider" />
 </media-controls-group>
 <media-controls-group class="audio-controls-end">
 <media-mute-button commandfor="vjs-4kthzEOq-0-popup" class="media-button media-mute-button" id="vjs-W_MfTVYB-0-4-trigger">
@@ -171,6 +156,7 @@ import "./skin.ts";
 
 defineSlots<{
   default?(): unknown;
+  "time-slider"?(): unknown;
 }>();
 </script>
 

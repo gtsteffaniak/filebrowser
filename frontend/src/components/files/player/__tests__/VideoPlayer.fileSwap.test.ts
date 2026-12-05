@@ -76,6 +76,7 @@ vi.mock("@/components/files/preview/PreviewNotice.vue", () => ({
 }));
 vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useDoubleTapSeek.ts", async () => {

@@ -39,13 +39,12 @@ declare module "vue" {
     "media-seek-button": CustomElement;
     "media-seek-indicator": CustomElement;
     "media-seek-indicator-value": CustomElement;
+    "media-slider": CustomElement;
     "media-slider-buffer": CustomElement;
     "media-slider-fill": CustomElement;
     "media-slider-preview": CustomElement;
     "media-slider-thumb": CustomElement;
-    "media-slider-thumbnail": CustomElement;
     "media-slider-track": CustomElement;
-    "media-slider-value": CustomElement;
     "media-status-announcer": CustomElement;
     "media-status-indicator": CustomElement;
     "media-status-indicator-value": CustomElement;
@@ -53,8 +52,6 @@ declare module "vue" {
     "media-time": CustomElement;
     "media-time-group": CustomElement;
     "media-time-separator": CustomElement;
-    "media-time-slider": CustomElement;
-    "media-time-slider-chapter-title": CustomElement;
     "media-title": CustomElement;
     "media-tooltip": CustomElement;
     "media-tooltip-group": CustomElement;
