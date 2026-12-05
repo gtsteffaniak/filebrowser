@@ -19,7 +19,7 @@
         <media-icon family="neutral" name="captions-on" class="media-menu-trigger-item-icon"></media-icon>
         <span>{{ t("player.captionSize") }}</span>
         <span class="media-menu-hint">
-          <span class="media-menu-hint-label">{{ captionSizeLabel(captionSize) }}</span>
+          <span class="media-menu-hint-label">{{ getCaptionSizeLabel(captionSize, t) }}</span>
           <media-icon family="neutral" name="chevron" class="media-menu-forward-chevron"></media-icon>
         </span>
       </media-menu-item>
@@ -70,7 +70,11 @@
         <media-text token="menu.captions">Captions</media-text>
       </media-menu-item>
       <media-menu-separator class="media-menu-separator"></media-menu-separator>
-      <media-captions-radio-group v-radio-item-template="true" class="media-menu-radio-group"></media-captions-radio-group>
+      <media-captions-radio-group
+        v-radio-item-template="true"
+        class="media-menu-radio-group"
+        @value-change="onRadioChange($event, onCaptions)"
+      ></media-captions-radio-group>
     </media-menu-content>
 
     <media-menu-content v-if="showCaptions" id="player-menu-caption-size" class="media-menu-content">
@@ -91,7 +95,7 @@
           class="media-menu-radio-item"
           :data-testid="`player-menu-caption-size-${id}`"
         >
-          <span>{{ captionSizeLabel(id) }}</span>
+          <span>{{ getCaptionSizeLabel(id, t) }}</span>
           <media-menu-item-indicator force-mount class="media-menu-item-indicator">
             <media-icon family="neutral" name="check" class="media-menu-radio-item-icon"></media-icon>
           </media-menu-item-indicator>
@@ -106,7 +110,11 @@
         <media-text token="menu.speed">Speed</media-text>
       </media-menu-item>
       <media-menu-separator class="media-menu-separator"></media-menu-separator>
-      <media-playback-rate-radio-group v-radio-item-template="false" class="media-menu-radio-group"></media-playback-rate-radio-group>
+      <media-playback-rate-radio-group
+        v-radio-item-template="false"
+        class="media-menu-radio-group"
+        @value-change="onRadioChange($event, onSpeed)"
+      ></media-playback-rate-radio-group>
     </media-menu-content>
 
     <media-menu-content id="player-menu-playback" class="media-menu-content">
@@ -193,6 +201,7 @@
 <script setup lang="ts">
 import { computed, type Directive } from "vue";
 import { useI18n } from "@/i18n/index.ts";
+import { getCaptionSizeLabel } from "@/composables/player/useCaptionSize.ts";
 import { CAPTION_SIZE_IDS, type CaptionSize, isCaptionSize } from "@/composables/player/playerStorage.ts";
 import { getLoopLabel, getModeLabel } from "@/player/playback/playbackQueue.ts";
 import type { PlaybackLoop, PlaybackMode } from "@/types/media.ts";
@@ -215,7 +224,9 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
+  captions: [value: string];
   captionSize: [value: CaptionSize];
+  speed: [rate: number];
   playbackMode: [value: PlaybackMode];
   loop: [value: PlaybackLoop];
   transcodeMode: [value: string];
@@ -243,23 +254,19 @@ const currentTranscodeLabel = computed(
   () => props.transcode?.options.find((option) => option.value === props.transcode?.mode)?.label ?? "",
 );
 
-function captionSizeLabel(size: CaptionSize): string {
-  switch (size) {
-    case "small":
-      return t("player.captionSizeSmall");
-    case "large":
-      return t("player.captionSizeLarge");
-    case "xlarge":
-      return t("player.captionSizeXLarge");
-    default:
-      return t("player.captionSizeMedium");
-  }
-}
-
 function onRadioChange(event: Event, apply: (value: string) => void): void {
   if (event instanceof CustomEvent && typeof event.detail?.value === "string") {
     apply(event.detail.value);
   }
+}
+
+function onCaptions(value: string): void {
+  emit("captions", value);
+}
+
+function onSpeed(value: string): void {
+  const rate = Number(value);
+  if (Number.isFinite(rate)) emit("speed", rate);
 }
 
 function onCaptionSize(value: string): void {

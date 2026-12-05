@@ -54,7 +54,9 @@
               :playback-mode="playbackMode"
               :loop="loop"
               :transcode="transcodeMenu"
+              @captions="onCaptions"
               @caption-size="onCaptionSize"
+              @speed="onSpeed"
               @playback-mode="setPlaybackMode"
               @loop="setLoop"
               @transcode-mode="onTranscodeModeSelect"
@@ -128,7 +130,7 @@ import ScrubPreview from "@/components/files/player/controls/ScrubPreview.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { removeExtension } from "@/utils/files/files.js";
 import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
-import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
+import { getCaptionSizeLabel, useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
@@ -363,6 +365,7 @@ function onTranscodeModeSelect(value: string): void {
   if (transcodeSwitchInProgress.value || !isTranscodeMode(value)) {
     return;
   }
+  if (value !== transcodeMode.value) showPlayerToast({ icon: "hd", message: getTranscodeModeLabel(value) });
   const playPrime = player.value && !player.value.paused ? primePlay(getActiveMediaElement()) : null;
   void switchTranscodeMode(value, { playPrime });
 }
@@ -371,6 +374,20 @@ function onCaptionSize(size: CaptionSize): void {
   setStoredCaptionSize(size);
   captionSize.value = size;
   applyCaptionSize();
+  showPlayerToast({ icon: "closed_caption", message: getCaptionSizeLabel(size, t) });
+}
+
+function onCaptions(value: string): void {
+  const track = player.value?.textTrackList.find((item) => item.id === value);
+  showPlayerToast(
+    track
+      ? { icon: "closed_caption", message: track.label || track.language }
+      : { icon: "closed_caption_disabled", message: t("general.off", { suffix: "" }) },
+  );
+}
+
+function onSpeed(rate: number): void {
+  showPlayerToast({ icon: "speed", message: `${rate}x` });
 }
 
 // --- Transcode offer (shown instead of the player when native playback is not possible) ---
@@ -428,7 +445,7 @@ const swipe = useSwipeNavigationGestures({
   onClosePreview: () => emit("close-preview"),
 });
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
-const playerToast = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
+const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
 const { onFullscreenEnter, onFullscreenExit } = useFullscreenState({
   onEnter: swipe.resetEdgeGestureImmediate,
   getContainer: () => getContainerElement(),
@@ -438,6 +455,7 @@ const {
   createPlayer,
   setupSharedEvents,
   subscribeStore,
+  setupVolumeSliderFeedback,
   getActiveMediaElement,
   getContainerElement,
   stopMediaElement,
@@ -786,6 +804,7 @@ function setupPlayerEvents(): void {
   captionPreference = createCaptionPreferenceSync(player.value);
   captionPreference.sync();
   subscribeStore(captionPreference.sync);
+  setupVolumeSliderFeedback();
   setupNavChromePeek();
   setupSwipeGestures();
 }

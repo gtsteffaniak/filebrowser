@@ -77,9 +77,8 @@ export function useSwipeNavigationGestures({
       !!player.value &&
       !isMobileLyricsActive(),
   );
-  /** A settings menu of the skin is open: the press that closes it must not start a swipe. */
   function isSkinMenuOpen(): boolean {
-    return !!getGestureSurface()?.querySelector('media-menu[data-open]');
+    return !!getGestureSurface()?.querySelector('media-menu[data-open], media-dialog-popup[data-open]');
   }
   const navigationGestureAllowed = computed(
     () => state.navigation.enabled && getters.currentPrompt() === null,
@@ -224,6 +223,13 @@ export function useSwipeNavigationGestures({
       snapBackTimer = null;
     }
   }
+  function toggleFullscreen() {
+    const surface = getGestureSurface();
+    if (surface?.localName === 'media-container') {
+      surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'f', bubbles: true, cancelable: true }));
+    } else if (player.value?.isFullscreen) void player.value.exitFullscreen?.();
+    else void player.value?.requestFullscreen?.();
+  }
   function findTouchById(list: TouchList, id: number | null): Touch | null {
     if (id === null) return null;
     for (let i = 0; i < list.length; i++) {
@@ -333,7 +339,7 @@ export function useSwipeNavigationGestures({
         syncNavigationGestureHintToStore();
         // If we're in fullscreen, exit fullscreen instead of closing preview
         if (player.value?.isFullscreen) {
-          void player.value.exitFullscreen?.();
+          toggleFullscreen();
         } else {
           dismissCloseTimer = setTimeout(() => {
             dismissCloseTimer = null;
@@ -355,8 +361,7 @@ export function useSwipeNavigationGestures({
         return;
       }
       if (edgeDy <= -edgeCommitY) {
-        if (player.value.isFullscreen) void player.value.exitFullscreen?.();
-        else void player.value.requestFullscreen?.();
+        toggleFullscreen();
         resetEdgeGestureImmediate();
         return;
       }

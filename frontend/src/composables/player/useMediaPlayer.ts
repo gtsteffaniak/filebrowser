@@ -170,6 +170,39 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
       onPlayerEvent(event, handler);
     }
   }
+  function setupVolumeSliderFeedback(): void {
+    const container = getContainerElement();
+    const store = player.value;
+    if (!container || !store) return;
+    let dragging = false;
+    let wheelUntil = 0;
+    let last = { volume: store.volume, muted: store.muted };
+    const onDragStart = (event: Event): void => {
+      dragging = event.target instanceof Element && event.target.closest("media-volume-slider") !== null;
+    };
+    const onDragEnd = (): void => {
+      dragging = false;
+    };
+    const onWheel = (event: Event): void => {
+      if (event.target instanceof Element && event.target.closest("media-volume-slider")) wheelUntil = performance.now() + 300;
+    };
+    container.addEventListener("wheel", onWheel, { passive: true });
+    container.addEventListener("drag-start", onDragStart);
+    container.addEventListener("drag-end", onDragEnd);
+    cleanups.push(() => {
+      container.removeEventListener("wheel", onWheel);
+      container.removeEventListener("drag-start", onDragStart);
+      container.removeEventListener("drag-end", onDragEnd);
+    });
+    subscribeStore(() => {
+      const next = { volume: store.volume, muted: store.muted };
+      const changed = next.volume !== last.volume || next.muted !== last.muted;
+      last = next;
+      if ((dragging || performance.now() < wheelUntil) && changed) {
+        container.dispatchEvent(new KeyboardEvent("keydown", { key: "F13", code: "F13", bubbles: true, cancelable: true }));
+      }
+    });
+  }
 
   function getActiveMediaElement(): HTMLMediaElement | null {
     return options.getMediaElement() ?? null;
@@ -337,6 +370,7 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
     createPlayer,
     onPlayerEvent,
     subscribeStore,
+    setupVolumeSliderFeedback,
     getActiveMediaElement,
     getContainerElement,
     stopMediaElement,

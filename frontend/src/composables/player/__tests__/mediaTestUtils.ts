@@ -111,6 +111,7 @@ export function useMediaPlayer(options: Options) {
       if (fake) fake.handlers = extra;
     },
     subscribeStore: (fn: () => void) => fake?.subscribe(fn),
+    setupVolumeSliderFeedback: () => {},
     getActiveMediaElement: () => fake?.media ?? options.getMediaElement() ?? null,
     getContainerElement: () => null,
     stopMediaElement,

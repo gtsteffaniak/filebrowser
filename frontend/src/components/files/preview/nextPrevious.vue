@@ -90,6 +90,7 @@
       'media-mode': isMediaQueueMode,
       'gesture-flash': gestureHintFlashClose,
       'nav-button--hidden': !showCloseNavChrome,
+      'nav-close--fullscreen': !!fullscreenHost,
     }"
     :style="closeButtonStyle"
   >
@@ -1076,6 +1077,10 @@ export default {
   right: auto;
   margin-top: 0;
   transform: translateX(-50%);
+}
+
+.nav-button.nav-close.nav-close--fullscreen {
+  top: calc(1.25em + env(safe-area-inset-top, 0px));
 }
 
 .nav-button.nav-close:hover,
