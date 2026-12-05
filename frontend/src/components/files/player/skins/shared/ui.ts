@@ -76,7 +76,7 @@ registerIcons("neutral", {
 	"volume-off": volumeOffIcon
 });
 
-export function pressHotkey(event: Event, key: "ArrowLeft" | "ArrowRight" | "k" | "c" | "f" | "i"): void {
+export function pressHotkey(event: Event, key: "ArrowLeft" | "ArrowRight" | "k" | "c" | "f" | "i" | "m"): void {
   const button = event.currentTarget;
   if (!(button instanceof Element) || (event instanceof KeyboardEvent && event.target !== button)) return;
   const container = button.closest("media-container");

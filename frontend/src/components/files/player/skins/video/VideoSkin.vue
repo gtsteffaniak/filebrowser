@@ -82,7 +82,7 @@
 <media-tooltip-shortcut class="media-tooltip-shortcut">
 </media-tooltip-shortcut>
 </media-tooltip>
-<media-mute-button commandfor="vjs-j0SgKLtw-0-popup" class="media-button media-mute-button video-controls-volume-button" id="vjs-_OARb-OU-0-2-trigger">
+<media-mute-button commandfor="vjs-j0SgKLtw-0-popup" class="media-button media-mute-button video-controls-volume-button" id="vjs-_OARb-OU-0-2-trigger" @click.capture="pressHotkey($event, 'm')" @keydown.enter.capture="pressHotkey($event, 'm')" @keyup.space.capture="pressHotkey($event, 'm')">
 <media-icon family="neutral" name="volume-off" class="media-button-icon media-mute-button-off-icon">
 </media-icon>
 <media-icon family="neutral" name="volume-low" class="media-button-icon media-mute-button-low-icon">
