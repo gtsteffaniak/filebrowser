@@ -38,7 +38,7 @@ media-container video::-webkit-media-text-track-container {
 
 .vjs-skin-host {
   width: 100%;
-  display: grid;
+  display: block;
 }
 
 .vjs-skin-host:focus {
