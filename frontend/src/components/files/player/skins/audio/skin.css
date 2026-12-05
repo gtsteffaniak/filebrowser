@@ -2277,7 +2277,6 @@ media-container video::-webkit-media-text-track-container {
   :where(.media-skin[data-theme="neutral"][data-preset="audio"]) .audio-skin,
   :where(.media-skin[data-theme="neutral"][data-preset="audio"]).audio-skin {
     background-color: #0000 !important;
-    height: auto !important;
     overflow: visible !important;
   }
 

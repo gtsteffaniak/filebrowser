@@ -1,16 +1,4 @@
 <template>
-  <div
-    v-if="skipIcon"
-    class="video-skip-feedback-layer"
-    :class="{
-      'video-skip-feedback-layer--visible': skipVisible,
-      'video-skip-feedback-layer--left': skipSide === 'left',
-      'video-skip-feedback-layer--right': skipSide === 'right',
-    }"
-    aria-hidden="true"
-  >
-    <i :key="skipKey" class="material-symbols video-skip-feedback-layer__icon">{{ skipIcon }}</i>
-  </div>
   <div :class="['playback-toast', toastVisible ? 'visible' : '']">
     <i class="material-symbols">{{ toastIcon }}</i>
     <span>{{ toastMessage }}</span>
@@ -24,10 +12,6 @@
 
 <script setup lang="ts">
 defineProps<{
-  skipVisible?: boolean;
-  skipSide?: "left" | "right";
-  skipIcon?: string;
-  skipKey?: number;
   toastVisible: boolean;
   toastIcon: string;
   toastMessage: string;
@@ -38,62 +22,6 @@ defineProps<{
 </script>
 
 <style scoped>
-.video-skip-feedback-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.video-skip-feedback-layer--left {
-  justify-content: flex-start;
-  padding-left: min(22%, 7rem);
-}
-
-.video-skip-feedback-layer--right {
-  justify-content: flex-end;
-  padding-right: min(22%, 7rem);
-}
-
-.video-skip-feedback-layer i.material-symbols.video-skip-feedback-layer__icon {
-  flex-shrink: 0;
-  font-size: clamp(2.5rem, 7vmin, 6rem);
-  line-height: 1;
-  color: rgb(255 255 255 / 96%);
-  filter: drop-shadow(0 2px 16px rgb(0 0 0 / 85%));
-  opacity: 0;
-  transform: scale(0.55);
-  font-variation-settings:
-    "FILL" 1,
-    "wght" 500,
-    "GRAD" 0,
-    "opsz" 40;
-}
-
-.video-skip-feedback-layer--visible
-  i.material-symbols.video-skip-feedback-layer__icon {
-  animation: video-skip-feedback-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1)
-    forwards;
-}
-
-@keyframes video-skip-feedback-pop {
-  0% {
-    opacity: 0;
-    transform: scale(0.55);
-  }
-  28% {
-    opacity: 1;
-    transform: scale(1.12);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-
 .playback-toast {
   position: fixed;
   bottom: 50px;

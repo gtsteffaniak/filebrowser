@@ -242,7 +242,6 @@ export function useSwipeNavigationGestures({
     edgeKind = null;
     edgeDx = 0;
     edgeDy = 0;
-    gestures.setSkipNextTap(200);
     applySwipeTransform();
     mutations.setNavigationGestureHint({});
     snapBackTimer = setTimeout(() => {
@@ -277,8 +276,6 @@ export function useSwipeNavigationGestures({
       releaseLongPressHold();
     }
     resetSwipeVisualState();
-    gestures.clearEdgeTapGestureState();
-    gestures.clearSkipNextTap();
     return heldFromRate;
   }
   function clearDismissAnimTimers() {
@@ -334,7 +331,6 @@ export function useSwipeNavigationGestures({
         edgeKind = null;
         applySwipeTransform();
         syncNavigationGestureHintToStore();
-        gestures.setSkipNextTap(200);
         // If we're in fullscreen, exit fullscreen instead of closing preview
         if (player.value?.isFullscreen) {
           void player.value.exitFullscreen?.();
@@ -369,8 +365,6 @@ export function useSwipeNavigationGestures({
         if (player.value.isFullscreen) void player.value.exitFullscreen?.();
         else void player.value.requestFullscreen?.();
         resetEdgeGestureImmediate();
-        // Set skipNextTap to prevent play/pause toggle
-        gestures.setSkipNextTap(300);
         return;
       }
     }
@@ -498,7 +492,6 @@ export function useSwipeNavigationGestures({
       if (dx > 20 || dy > 20) {
         gestures.clearLongPressTimer();
         gestures.longPressPending.value = false;
-        gestures.clearEdgeTapGestureState();
       }
     }
 
@@ -539,7 +532,6 @@ export function useSwipeNavigationGestures({
       player.value.setPlaybackRate(gestures.longPressPreviousSpeed.value);
     }
     gestures.longPressTriggered.value = false;
-    gestures.clearEdgeTapGestureState();
   }
   function onSwipeTouchEnd(event: TouchEvent) {
     if (!swipeGesturesActive.value) {
@@ -599,7 +591,6 @@ export function useSwipeNavigationGestures({
     const hadLockedKind = edgeKind !== null;
     finishEdgeGesture();
     if (hadLockedKind || ax > 14 || ay > 14) {
-      gestures.clearEdgeTapGestureState();
       event.preventDefault();
     }
   }
