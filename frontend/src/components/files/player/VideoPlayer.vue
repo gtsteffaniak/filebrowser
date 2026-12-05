@@ -128,7 +128,7 @@ import PlayerToast from "@/components/files/player/controls/PlayerToast.vue";
 import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
 import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
 import ScrubPreview from "@/components/files/player/controls/ScrubPreview.vue";
-import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
+import VideoSkin from "@/components/files/player/skins/VideoSkin.vue";
 import { removeExtension } from "@/utils/files/files.js";
 import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
 import { getCaptionSizeLabel, useCaptionSize } from "@/composables/player/useCaptionSize.ts";
