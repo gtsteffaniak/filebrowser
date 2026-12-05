@@ -18,7 +18,7 @@ const MEDIA_SEGMENT = Buffer.from("AAAAGHN0eXBtc2RoAAAAAG1zZGhtc2l4AAAANHNpZHgBA
 
 /**
  * Force ffmpeg availability in the static app-config and advertise transcoding via
- * the live media settings API, so the plyr mode menu appears even when the CI image
+ * the live media settings API, so the transcode mode menu appears even when the CI image
  * lacks ffmpeg. Transcode state is read only from the live API.
  *
  * Hook getElementById so the patch runs when constants.js reads `#app-config`.
@@ -217,11 +217,6 @@ function previewNotice(page: Page) {
   return page.locator(".preview-notice");
 }
 
-/** The native video inside Plyr */
-function plyrVideo(page: Page) {
-  return page.locator(".media-player .plyr video").first();
-}
-
 /**
  * Wait until Preview.vue finishes media enrichment and mounts the async media player
  * chunk (not the WMV transcode-offer screen).
@@ -232,7 +227,7 @@ export async function waitForNativePlayerMounted(page: Page) {
     if (await previewNotice(page).isVisible()) {
       return "notice";
     }
-    if (await plyrVideo(page).isVisible()) {
+    if (await nativeVideo(page).isVisible()) {
       return "player";
     }
     return "pending";
@@ -243,9 +238,7 @@ export async function waitForNativePlayerMounted(page: Page) {
 async function clickPlayControl(page: Page) {
   const video = nativeVideo(page);
   await video.click({ force: true });
-  const playBtn = page.locator(
-    ".media-player .plyr__control--overlaid, .media-player button.plyr__control[data-plyr='play']",
-  ).first();
+  const playBtn = page.locator(".media-player media-play-button").first();
   if (await playBtn.count()) {
     await domClick(playBtn);
   } else {
@@ -308,16 +301,15 @@ export async function startNativeVideoPlayback(page: Page) {
   }).toBe(true);
 }
 
-/** Top-level settings gear only — Plyr also stamps data-plyr="settings" on menu back buttons. */
 export function settingsButton(page: Page) {
-  return page.locator(".media-player button[data-plyr='settings']:not([role='menuitem'])");
+  return page.locator(".media-player button.media-settings-menu-trigger").first();
 }
 
 export function transcodeMenuButton(page: Page) {
-  return page.locator(".media-player button[data-plyr-menu='transcodeMode']");
+  return page.getByTestId("player-menu-transcode");
 }
 
-/** DOM click — Plyr controls are often off-screen / covered in the CI viewport. */
+/** DOM click — player controls are often off-screen / covered in the CI viewport. */
 export async function domClick(locator: Locator) {
   await locator.evaluate((el: HTMLElement) => el.click());
 }
@@ -328,14 +320,12 @@ export async function openTranscodeModeMenu(page: Page) {
   await domClick(settings);
   const transcodeBtn = transcodeMenuButton(page);
   await expect(transcodeBtn).toBeAttached({ timeout: 10_000 });
-  // ensurePlaybackModeApplied should have cleared hidden when transcode is available.
-  await expect(transcodeBtn).not.toHaveAttribute("hidden", { timeout: 10_000 });
   await domClick(transcodeBtn);
 }
 
 export async function selectTranscodeMode(page: Page, mode: string) {
   await openTranscodeModeMenu(page);
-  const option = page.locator(`.media-player button[data-plyr='transcode-mode'][value='${mode}']`);
+  const option = page.getByTestId(`player-menu-transcode-${mode}`);
   await expect(option).toBeAttached({ timeout: 10_000 });
   await domClick(option);
 }

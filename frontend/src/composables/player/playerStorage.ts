@@ -4,9 +4,10 @@ import { parseTranscodeModeFromQuery } from "@/player/playback/playbackQuery.ts"
 import type { PlaybackQuery } from "@/player/playback/playbackQuery.ts";
 
 const PLAYER_STORAGE_KEY = "filebrowser.player";
-const DESKTOP_PANEL_KEY = "filebrowser.player.showDesktopPanel";
-const MOBILE_LYRICS_KEY = "filebrowser.player.showMobileLyrics";
-const ALBUM_ART_SIZE_KEY = "filebrowser.player.albumArtSize";
+const DESKTOP_PANEL_KEY = "player.showDesktopPanel";
+const MOBILE_LYRICS_KEY = "player.showMobileLyrics";
+const ALBUM_ART_SIZE_KEY = "player.albumArtSize";
+const SIDE_PANEL_TAB_KEY = "player.panelTab";
 
 export const CAPTION_SIZE_IDS = ["small", "medium", "large", "xlarge"] as const;
 export type CaptionSize = (typeof CAPTION_SIZE_IDS)[number];
@@ -108,6 +109,14 @@ export function writeMobileLyricsOpen(open: boolean): void {
   safeWrite(() => sessionStorage, MOBILE_LYRICS_KEY, open ? "1" : "0");
 }
 
+export function readSidePanelTab(): string | null {
+  return safeRead(() => localStorage, SIDE_PANEL_TAB_KEY);
+}
+
+export function writeSidePanelTab(tab: string): void {
+  safeWrite(() => localStorage, SIDE_PANEL_TAB_KEY, tab);
+}
+
 export function readAlbumArtSize(): number {
   return Number.parseFloat(safeRead(() => sessionStorage, ALBUM_ART_SIZE_KEY) ?? "") || 24;
 }
@@ -132,10 +141,6 @@ export function loadPreferredTranscodeMode(): TranscodeHlsMode {
 /** URL transcode param wins - otherwise localStorage */
 export function resolveTranscodeModeForPlayback(query: PlaybackQuery | undefined): TranscodeHlsMode {
   return parseTranscodeModeFromQuery(query) ?? loadPreferredTranscodeMode();
-}
-
-export function isTranscodeModeRequestedInUrl(query: PlaybackQuery | undefined): boolean {
-  return parseTranscodeModeFromQuery(query) !== null;
 }
 
 export function savePreferredTranscodeMode(mode: string): void {

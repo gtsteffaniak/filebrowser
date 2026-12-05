@@ -626,27 +626,7 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
       showTranscodeOffer({ enabled: false, canStart: false, sessions: [] });
       return;
     }
-    const requestId = ++offerRequestId;
-    offerLookupPending = true;
-    try {
-      const status = await getTranscodeSessions();
-      if (requestId !== offerRequestId || isTornDown()) {
-        return;
-      }
-      offerLookupPending = false;
-      showTranscodeOffer(normalizeTranscodeSessionStatus(status, {
-          source: getReq()?.source,
-          path: getReq()?.path,
-        }),
-      );
-    } catch (err) {
-      if (requestId !== offerRequestId || isTornDown()) {
-        return;
-      }
-      offerLookupPending = false;
-      console.error("Failed to check transcode sessions:", err);
-      showTranscodeOffer({ enabled: true, canStart: true, sessions: [] });
-    }
+    await loadAndShowTranscodeOffer();
   }
   /** Looks up the session status and shows the offer for it */
   async function loadAndShowTranscodeOffer(): Promise<void> {

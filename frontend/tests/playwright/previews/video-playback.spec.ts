@@ -131,11 +131,11 @@ test("transcode mode menu is shown when the server enables transcoding", async (
   checkForErrors(0, mediaFailures());
 });
 
-/** Marks the live `<video>` and Plyr container; a re-created player would lose both marks. */
+/** Marks the live `<video>` and `<video-player>`; a re-created player would lose both marks. */
 async function tagPlayerElements(page: import("@playwright/test").Page) {
   await nativeVideo(page).evaluate((el: HTMLVideoElement) => {
     el.dataset.reuseProbe = "1";
-    (el.closest(".plyr") as HTMLElement | null)?.setAttribute("data-reuse-probe", "1");
+    (el.closest("video-player") as HTMLElement | null)?.setAttribute("data-reuse-probe", "1");
   });
 }
 
@@ -168,7 +168,7 @@ async function expectPlayerReused(page: import("@playwright/test").Page, fileNam
     .toBe(true);
   await expect(page.locator(".media-player video")).toHaveCount(1);
   await expect(nativeVideo(page)).toHaveAttribute("data-reuse-probe", "1");
-  await expect(page.locator(".media-player .plyr[data-reuse-probe='1']")).toHaveCount(1);
+  await expect(page.locator(".media-player video-player[data-reuse-probe='1']")).toHaveCount(1);
 }
 
 test("next and previous keep the same video element and player", async ({ page, checkForErrors }) => {
@@ -200,7 +200,7 @@ test("fullscreen persists across next and previous", async ({ page, checkForErro
   await tagPlayerElements(page);
 
   await nativeVideo(page).hover();
-  await page.locator(".media-player button[data-plyr='fullscreen']").first().click();
+  await page.locator(".media-player media-fullscreen-button").first().click();
   const isFullscreen = () => page.evaluate(() => document.fullscreenElement !== null);
   await expect.poll(isFullscreen, { timeout: 10_000 }).toBe(true);
 

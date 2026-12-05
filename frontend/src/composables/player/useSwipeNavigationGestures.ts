@@ -334,20 +334,13 @@ export function useSwipeNavigationGestures({
         // If we're in fullscreen, exit fullscreen instead of closing preview
         if (player.value?.isFullscreen) {
           void player.value.exitFullscreen?.();
-          dismissHintTimer = setTimeout(() => {
-            dismissHintTimer = null;
-            dismissFlashActive = false;
-            showDismissHint = false;
-            mutations.setNavigationGestureHint({});
-          }, 420);
-          return;
+        } else {
+          dismissCloseTimer = setTimeout(() => {
+            dismissCloseTimer = null;
+            if (state.prompts.length > 0) return;
+            onClosePreview();
+          }, 120);
         }
-        // Normal close preview
-        dismissCloseTimer = setTimeout(() => {
-          dismissCloseTimer = null;
-          if (state.prompts.length > 0) return;
-          onClosePreview();
-        }, 120);
         dismissHintTimer = setTimeout(() => {
           dismissHintTimer = null;
           dismissFlashActive = false;
