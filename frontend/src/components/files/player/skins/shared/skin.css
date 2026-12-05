@@ -41,6 +41,11 @@ media-container video::-webkit-media-text-track-container {
 .vjs-skin-host {
   width: 100%;
   display: block;
+  --media-accent-color: var(--primaryColor);
+  --media-accent-text-color: white;
+  --media-focus-ring-color: var(--primaryColor);
+  --media-border-radius: var(--borderRadius);
+  font-family: inherit;
 }
 
 .vjs-skin-host:focus {
@@ -50,6 +55,64 @@ media-container video::-webkit-media-text-track-container {
 .vjs-skin-host video,
 .vjs-skin-host audio {
   margin: 0 !important;
+}
+
+/* additions below are unlayered on purpose cuz they must win over the layered skin rules */
+
+.vjs-skin-host [data-interactive] {
+  font-size: 1rem;
+  line-height: normal;
+}
+
+.vjs-skin-host .media-seek-indicator {
+  padding-inline: calc(var(--fab-size) + 2em);
+}
+
+.vjs-skin-host .media-seek-indicator-icon {
+  width: calc(var(--media-spacing) * 8);
+  height: calc(var(--media-spacing) * 8);
+}
+
+.vjs-skin-host .media-seek-indicator-value {
+  font-size: calc(var(--media-spacing) * 4);
+  font-weight: 600;
+}
+
+@media (width <= 768px), (height <= 500px) {
+  .vjs-skin-host .media-seek-indicator {
+    padding-inline: calc(var(--fab-size-small) + 2em);
+  }
+}
+
+@media (width <= 768px) {
+  .vjs-skin-host .media-seek-button {
+    display: none;
+  }
+}
+
+.vjs-skin-host button.media-button {
+  display: grid;
+  padding: 0;
+  min-width: 0;
+  background-color: transparent;
+  transition-property: background-color, color, outline-offset, scale;
+  transition-duration: var(--media-duration);
+}
+
+.vjs-skin-host button.media-button:hover {
+  box-shadow: none !important;
+  transform: none;
+}
+
+.vjs-skin-host button.media-button:focus-visible,
+.vjs-skin-host button.media-button[aria-expanded="true"] {
+  background-color: var(--media-accent);
+  color: var(--media-accent-foreground);
+}
+
+.vjs-skin-host button.media-button:not([aria-disabled="true"]):hover {
+  background-color: var(--media-accent);
+  color: var(--media-accent-foreground);
 }
 
 @layer base.theme {

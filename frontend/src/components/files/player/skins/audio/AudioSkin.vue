@@ -192,4 +192,3 @@ defineSlots<{
 
 <style src="../shared/skin.css"></style>
 <style src="./skin.css"></style>
-<style src="./overrides.css"></style>
