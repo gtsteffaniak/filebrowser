@@ -27,7 +27,12 @@ export function useFullscreenState({ onEnter, getContainer }: FullscreenStateOpt
 
   function onEscapeKey(event: KeyboardEvent): void {
     if (event.key !== "Escape" || state.prompts.length > 0 || state.isSearchActive) return;
-    if (!document.fullscreenElement || getContainer?.()?.querySelector("media-menu[data-open]")) return;
+    if (
+      !document.fullscreenElement ||
+      getContainer?.()?.querySelector("media-menu[data-open], media-dialog-popup[data-open]")
+    ) {
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     void document.exitFullscreen();

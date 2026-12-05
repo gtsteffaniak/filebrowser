@@ -449,8 +449,8 @@ export function useSwipeNavigationGestures({
         gestures.longPressTimer.value = null;
         if (player.value && gestures.longPressPending.value) {
           gestures.longPressPreviousSpeed.value = player.value.playbackRate || 1;
-          player.value.setPlaybackRate(2);
           gestures.longPressTriggered.value = true;
+          player.value.setPlaybackRate(2);
           gestures.longPressPending.value = false;
           // Show toast
           speedToastVisible.value = true;

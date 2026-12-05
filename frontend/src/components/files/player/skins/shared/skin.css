@@ -40,8 +40,13 @@ media-container [slot="poster"] {
   font-family: inherit;
 }
 
-.vjs-skin-host:focus {
-  outline: none !important;
+.vjs-skin-host:focus-visible {
+  outline: 2px solid var(--media-focus-ring-color);
+  outline-offset: 2px;
+}
+
+.vjs-skin-host:focus:not(:focus-visible) {
+  outline: none;
 }
 
 .vjs-skin-host video,

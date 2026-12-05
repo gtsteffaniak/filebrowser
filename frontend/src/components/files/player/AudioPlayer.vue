@@ -321,7 +321,11 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
 function setupPlayerEvents(): void {
   if (!player.value) return;
   setupSharedEvents();
-  const syncPlaybackPreferences = createPlaybackPreferenceSync(player.value, getActiveMediaElement);
+  const syncPlaybackPreferences = createPlaybackPreferenceSync(
+    player.value,
+    getActiveMediaElement,
+    () => gestures.longPressTriggered.value,
+  );
   syncPlaybackPreferences();
   subscribeStore(syncPlaybackPreferences);
   setupVolumeSliderFeedback();

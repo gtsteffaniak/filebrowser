@@ -10,6 +10,7 @@ type PlaybackPreferenceStore = Pick<
 export function createPlaybackPreferenceSync(
   store: PlaybackPreferenceStore,
   getMedia: () => HTMLMediaElement | null | undefined,
+  isRateTemporary: () => boolean = () => false,
 ): () => void {
   let restored = false;
   let last = { volume: store.volume, muted: store.muted, playbackRate: store.playbackRate };
@@ -37,6 +38,7 @@ export function createPlaybackPreferenceSync(
       return;
     }
     const next = { volume: store.volume, muted: store.muted, playbackRate: store.playbackRate };
+    if (isRateTemporary()) next.playbackRate = last.playbackRate;
     if (next.volume === last.volume && next.muted === last.muted && next.playbackRate === last.playbackRate) {
       return;
     }
