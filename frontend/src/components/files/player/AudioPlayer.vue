@@ -679,17 +679,15 @@ defineExpose({ destroy });
 .audio-controls-bar {
   width: 100%;
   border-radius: var(--borderRadius);
-  backdrop-filter: var(--panel-blur);
 }
 
 @media (width <= 768px) {
-  .audio-controls-bar {
-    border-radius: 0;
-  }
   .audio-controls-content {
     --media-control-size: calc(var(--media-spacing) * 11.4);
     --media-icon-size: calc(var(--media-spacing) * 5.4);
     padding: calc(var(--media-spacing) * 1.4);
+    border-radius: 0;
+    backdrop-filter: var(--panel-blur);
   }
 }
 </style>

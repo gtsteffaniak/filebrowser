@@ -81,7 +81,7 @@
 <slot name="time-slider" />
 </media-controls-group>
 <media-controls-group class="audio-controls-end">
-<media-mute-button commandfor="vjs-4kthzEOq-0-popup" class="media-button media-mute-button" id="vjs-W_MfTVYB-0-4-trigger">
+<media-mute-button commandfor="vjs-4kthzEOq-0-popup" class="media-button media-mute-button" id="vjs-W_MfTVYB-0-4-trigger" @click.capture="pressHotkey($event, 'm')" @keydown.enter.capture="pressHotkey($event, 'm')" @keyup.space.capture="pressHotkey($event, 'm')">
 <media-icon family="neutral" name="volume-off" class="media-button-icon media-mute-button-off-icon">
 </media-icon>
 <media-icon family="neutral" name="volume-low" class="media-button-icon media-mute-button-low-icon">
