@@ -21,6 +21,15 @@ export function useMediaKeyboard(options: MediaKeyboardOptions) {
     if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) {
       return;
     }
+    if (target === document.body && state.prompts.length === 0 && !event.shiftKey) {
+      const forwarded = key === " " ? "k" : event.key === "ArrowLeft" || event.key === "ArrowRight" ? event.key : null;
+      const container = options.getContainer?.();
+      if (forwarded && container) {
+        event.preventDefault();
+        container.dispatchEvent(new KeyboardEvent("keydown", { key: forwarded, code: forwarded, bubbles: true, cancelable: true }));
+        return;
+      }
+    }
     // 'P' and 'L' keys for playback mode and loop
     if ((key === "p" || key === "l") && state.prompts.length === 0) {
       event.stopPropagation();
