@@ -131,6 +131,7 @@ import {
   writeDesktopPanelOpen,
   writeMobileLyricsOpen,
 } from "@/composables/player/playerStorage.ts";
+import { createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { useAudioVisualizer } from "@/composables/player/useAudioVisualizer.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
 import { useDoubleTapSeek } from "@/composables/player/useDoubleTapSeek.ts";
@@ -299,6 +300,7 @@ const {
   lifecycle,
   createPlayer,
   setupSharedEvents,
+  subscribeStore,
   getActiveMediaElement,
   stopMediaElement,
   releaseFile,
@@ -329,6 +331,9 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
 function setupPlayerEvents(): void {
   if (!player.value) return;
   setupSharedEvents();
+  const syncPlaybackPreferences = createPlaybackPreferenceSync(player.value, getActiveMediaElement);
+  syncPlaybackPreferences();
+  subscribeStore(syncPlaybackPreferences);
   setupDoubleTapSeek();
   setupSwipeGestures();
   setupRewindForwardFeedback();

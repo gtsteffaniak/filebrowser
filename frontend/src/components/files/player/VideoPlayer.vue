@@ -119,6 +119,7 @@ import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
 import PlayerSettingsMenu from "@/components/files/player/PlayerSettingsMenu.vue";
 import VideoSkin from "@/components/files/player/skins/video/VideoSkin.vue";
 import { useCaptionSize } from "@/composables/player/useCaptionSize.ts";
+import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { useDoubleTapSeek } from "@/composables/player/useDoubleTapSeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
@@ -228,7 +229,7 @@ const artworkUrl = computed(() => {
     : `${getPreviewURL(props.req.source, props.req.path, props.req.modified)}&size=original`;
 });
 
-const { applyCaptionSizeClass } = useCaptionSize({ getContainer: () => getContainerElement() });
+const { applyCaptionSize } = useCaptionSize({ getContainer: () => getContainerElement(), getSize: () => captionSize.value });
 const {
   setupMediaSession,
   updateMediaSessionMetadata,
@@ -357,7 +358,7 @@ function onTranscodeModeSelect(value: string): void {
 function onCaptionSize(size: CaptionSize): void {
   setStoredCaptionSize(size);
   captionSize.value = size;
-  applyCaptionSizeClass();
+  applyCaptionSize();
 }
 
 // --- Transcode offer (shown instead of the player when native playback is not possible) ---
@@ -487,20 +488,6 @@ function resetFilePlaybackState(): void {
   }
 }
 
-watch(
-  () => props.subtitlesList,
-  async () => {
-    if (!player.value) {
-      return; // the committed subtitles are in place when the player is created
-    }
-    await nextTick();
-    if (player.value) {
-      applyCaptionSizeClass();
-    }
-  },
-  { deep: true },
-);
-
 function onPageHide(event: PageTransitionEvent): void {
   if (event.persisted) return;
   teardownTranscodePlayback({ stopSession: true, keepalive: true });
@@ -617,6 +604,7 @@ function canContinueMount(): boolean {
 
 /** Bumped by every file swap; async work started for an older file compares it and stops. */
 let swapGeneration = 0;
+let captionPreference: ReturnType<typeof createCaptionPreferenceSync> | null = null;
 
 async function mountPlayer(): Promise<void> {
   if (!canContinueMount() || lifecycle.mountInProgress) {
@@ -723,6 +711,7 @@ async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
     return;
   }
   const generation = ++swapGeneration;
+  captionPreference?.expectNewTracks();
   doubleTap.cancelPendingEdgeClick();
   const heldRate = swipe.resetEdgeGestureImmediate();
   offerCheckPending.value = false;
@@ -794,9 +783,14 @@ function setupPlayerEvents(): void {
     wasFullscreen = fullscreen;
     if (fullscreen) void onFullscreenEnter();
     else onFullscreenExit();
-    applyCaptionSizeClass();
   });
-  applyCaptionSizeClass();
+  applyCaptionSize();
+  const syncPlaybackPreferences = createPlaybackPreferenceSync(player.value, getActiveMediaElement);
+  syncPlaybackPreferences();
+  subscribeStore(syncPlaybackPreferences);
+  captionPreference = createCaptionPreferenceSync(player.value);
+  captionPreference.sync();
+  subscribeStore(captionPreference.sync);
   setupDoubleTapSeek();
   setupSwipeGestures();
 }
@@ -903,22 +897,6 @@ defineExpose({ destroy });
     -0.0625em -0.0625em 0 #000,
     0.0625em -0.0625em 0 #000,
     0 0.08em 0.2em rgb(0 0 0 / 55%);
-}
-
-.vjs-skin-host.caption-size--small {
-  --fb-captions-font-size: max(16px, 2.5vmin);
-}
-
-.vjs-skin-host.caption-size--medium {
-  --fb-captions-font-size: max(24px, 4vmin);
-}
-
-.vjs-skin-host.caption-size--large {
-  --fb-captions-font-size: max(32px, 5vmin);
-}
-
-.vjs-skin-host.caption-size--xlarge {
-  --fb-captions-font-size: max(40px, 5.5vmin);
 }
 
 .fb-scrub-preview {

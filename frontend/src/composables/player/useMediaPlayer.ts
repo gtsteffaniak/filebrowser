@@ -33,7 +33,6 @@ export type PlaybackStore = Pick<
   | "setVolume"
   | "setMuted"
   | "setPlaybackRate"
-  | "selectSubtitlesTrack"
 >;
 
 export interface MountedFileKey {
@@ -201,17 +200,11 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
     }
   }
 
-  /** Captions start off for every file; the store keeps the last shown track otherwise. */
-  function resetCaptionTrack(): void {
-    if (player.value?.target) player.value.selectSubtitlesTrack(null);
-  }
-
   /** Stops the current file and keeps the player alive; the playback rate survives the `load()`. */
   function releaseFile(intendedRate?: number): void {
     const media = getActiveMediaElement();
     if (media) media.defaultPlaybackRate = intendedRate ?? media.playbackRate;
     stopMediaElement(media);
-    resetCaptionTrack();
     options.onReleaseFile?.();
     releasedFor = lifecycle.mountedFile;
   }
