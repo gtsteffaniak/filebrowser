@@ -154,6 +154,10 @@ function fitScrubPreviewImageSize(
 let cachedRemPx: number | null = null;
 let isResizeBound = false;
 
+function invalidateRemPx(): void {
+  cachedRemPx = null;
+}
+
 /** bounds for the popup accounting for the sidebar width if open */
 function getScrubPreviewHorizontalBounds(
   container: HTMLElement | null | undefined,
@@ -173,7 +177,7 @@ function getScrubPreviewHorizontalBounds(
     if (!cachedRemPx) {
       cachedRemPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       if (!isResizeBound) {
-        window.addEventListener("resize", () => { cachedRemPx = null; }, { passive: true });
+        window.addEventListener("resize", invalidateRemPx, { passive: true });
         isResizeBound = true;
       }
     }
@@ -372,11 +376,12 @@ function bind(media: HTMLMediaElement, slider: HTMLElement): (() => void) | null
       setLoading(false);
     }
   };
+  const onImageError = () => {
+    setLoading(false);
+  };
 
   img.addEventListener("load", onImageLoad);
-  img.addEventListener("error", () => {
-    setLoading(false);
-  });
+  img.addEventListener("error", onImageError);
 
   const hide = () => {
     popup.classList.remove(SCRUB_PREVIEW_VISIBLE_CLASS);
@@ -695,6 +700,8 @@ function bind(media: HTMLMediaElement, slider: HTMLElement): (() => void) | null
     cache.clear();
     lastFailedPercent = null;
     hide();
+    img.removeEventListener("load", onImageLoad);
+    img.removeEventListener("error", onImageError);
   };
 }
 
@@ -717,6 +724,7 @@ function stop(): void {
 }
 
 onBeforeUnmount(stop);
+onBeforeUnmount(() => window.removeEventListener("resize", invalidateRemPx));
 
 defineExpose({ start, stop });
 </script>

@@ -25,6 +25,7 @@ const hoisted = vi.hoisted(() => ({
   attachStream: vi.fn(),
   acceptOffer: true,
   loadingCleanup: vi.fn(),
+  enableLoading: vi.fn(),
 }));
 
 vi.mock("@/composables/player/useMediaPlayer.ts", () => import("@/composables/player/__tests__/mediaTestUtils.ts"));
@@ -70,7 +71,11 @@ vi.mock("@/player/playback/playbackQueue.ts", () => ({
   getNextItem: vi.fn(),
   navigatePlaybackQueue: vi.fn(),
 }));
-vi.mock("@/player/ui/videoLoading.ts", () => ({ enableVideoLoadingIndicator: () => hoisted.loadingCleanup }));
+vi.mock("@/player/ui/videoLoading.ts", () => ({ enableVideoLoadingIndicator: (...args: unknown[]) => {
+    hoisted.enableLoading(...args);
+    return hoisted.loadingCleanup;
+  },
+}));
 vi.mock("@/components/files/preview/PreviewNotice.vue", () => ({
   default: { setup: (_props: object, { slots }: SetupContext) => () => h("div", { class: "offer-notice" }, slots.actions?.()) },
 }));
@@ -303,11 +308,15 @@ describe("VideoPlayer file swap", () => {
 
     it("sets up the loading indicator again for each file", async () => {
       await mountPlayer();
+      expect(hoisted.enableLoading).toHaveBeenCalledTimes(1);
+
       await swapTo(FILE_B);
       expect(hoisted.loadingCleanup).toHaveBeenCalledTimes(1);
+      expect(hoisted.enableLoading).toHaveBeenCalledTimes(2);
 
       await swapTo(FILE_C);
       expect(hoisted.loadingCleanup).toHaveBeenCalledTimes(2);
+      expect(hoisted.enableLoading).toHaveBeenCalledTimes(3);
     });
 
     it("shows the offer without destroying the player, and the next file swaps normally", async () => {

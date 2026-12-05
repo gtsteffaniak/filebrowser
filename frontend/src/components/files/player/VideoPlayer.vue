@@ -617,6 +617,18 @@ async function mountPlayer(): Promise<void> {
     if (!player.value) {
       return;
     }
+    if (generation !== swapGeneration) {
+      const current = swapGeneration;
+      const isCurrent = () => current === swapGeneration && !lifecycle.unmounted && !lifecycle.tornDown;
+      if (!(await prepareFile(isCurrent))) {
+        return;
+      }
+      await nextTick(); // the template sets the new src
+      if (!isCurrent()) {
+        return;
+      }
+      reapplyPlaybackRate();
+    }
     await startFile();
   } finally {
     lifecycle.mountInProgress = false;
@@ -799,7 +811,11 @@ function setupPlayerEvents(): void {
     else onFullscreenExit();
   });
   applyCaptionSize();
-  const syncPlaybackPreferences = createPlaybackPreferenceSync(player.value, getActiveMediaElement);
+  const syncPlaybackPreferences = createPlaybackPreferenceSync(
+    player.value,
+    getActiveMediaElement,
+    () => gestures.longPressTriggered.value,
+  );
   syncPlaybackPreferences();
   subscribeStore(syncPlaybackPreferences);
   captionPreference = createCaptionPreferenceSync(player.value);

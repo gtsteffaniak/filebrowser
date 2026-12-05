@@ -503,6 +503,7 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
     const streamUrl = appendMediaFragment(getRaw(), resumeTime ?? 0);
     if (streamUrl && !el.getAttribute("src")) {
       el.dispatchEvent(new Event("emptied"));
+      if (snap?.wasPlaying !== false) onStreamAttach();
       el.setAttribute("src", streamUrl);
       lockedNativeVideoSrc.value = streamUrl;
       if (snap?.wasPlaying !== false) {
