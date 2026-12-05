@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## v2.2.1
+
+ **New Features**:
+  - CLI: `user scope set`, `user scope remove` and `user scope list` grant, change, revoke and list a user's access to sources without the web UI or API (#3518). Changes go through the same validation as the users API: a new grant uses the source defaults, enforced source permissions apply, and a removed `defaultEnabled` source is not re-added on the next start.
+
+ **Bug Fixes**:
+ - A `defaultEnabled` source removed from a user is no longer re-added on the next restart. The decline was kept only in memory and never saved to the database.
+
 ## v2.2.0
 
  **New Features**:
