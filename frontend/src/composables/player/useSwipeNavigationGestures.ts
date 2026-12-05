@@ -644,13 +644,19 @@ export function useSwipeNavigationGestures({
     surface.addEventListener('touchcancel', onSwipeTouchCancel, touchOpts);
     surface.addEventListener('mousedown', onSwipeMouseDown);
     let pressStart: { x: number; y: number } | null = null;
+    let pressMaxDistance = 0;
     const onPressDown = (event: PointerEvent) => {
       pressStart = event.isPrimary && !isControlOrMenuTarget(event.target) ? { x: event.clientX, y: event.clientY } : null;
+      pressMaxDistance = 0;
+    };
+    const onPressMove = (event: PointerEvent) => {
+      if (!pressStart || !event.isPrimary) return;
+      pressMaxDistance = Math.max(pressMaxDistance, Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y));
     };
     const onPressUp = (event: PointerEvent) => {
       const start = pressStart;
       pressStart = null;
-      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > SWIPE_NOT_A_TAP_PX) {
+      if (start && Math.max(pressMaxDistance, Math.hypot(event.clientX - start.x, event.clientY - start.y)) > SWIPE_NOT_A_TAP_PX) {
         event.stopImmediatePropagation();
       }
     };
@@ -658,11 +664,13 @@ export function useSwipeNavigationGestures({
       pressStart = null;
     };
     surface.addEventListener('pointerdown', onPressDown, true);
+    surface.addEventListener('pointermove', onPressMove, true);
     surface.addEventListener('pointerup', onPressUp, true);
     surface.addEventListener('pointercancel', onPressCancel, true);
 
     swipeCleanup = () => {
       surface.removeEventListener('pointerdown', onPressDown, true);
+      surface.removeEventListener('pointermove', onPressMove, true);
       surface.removeEventListener('pointerup', onPressUp, true);
       surface.removeEventListener('pointercancel', onPressCancel, true);
       surface.removeEventListener('touchstart', onSwipeTouchStart, touchOpts);

@@ -10,6 +10,7 @@ export interface PlayerToast {
 
 interface PlayerToastSources {
   toastVisible: Readonly<Ref<boolean>>;
+  toastCount?: Readonly<Ref<number>>;
   toastType: Readonly<Ref<"mode" | "loop" | "cleared">>;
   toastIcon: Readonly<Ref<string>>;
   playbackModeMessage: Readonly<Ref<string>>;
@@ -30,9 +31,9 @@ export function usePlayerToast(sources: PlayerToastSources) {
     }, 1500);
   }
   watch(
-    () => sources.toastVisible.value,
-    (visible) => {
-      if (visible) menuToast.value = null;
+    () => [sources.toastVisible.value, sources.toastCount?.value],
+    () => {
+      if (sources.toastVisible.value) menuToast.value = null;
     },
   );
   onBeforeUnmount(() => {

@@ -39,7 +39,12 @@
     >
       <media-i18n :lang="mediaLang">
       <!-- @vue-ignore -->
-      <video-player ref="playerElement" class="video-player-element" :content-title="contentTitle">
+      <video-player
+        ref="playerElement"
+        class="video-player-element"
+        :content-title="contentTitle"
+        default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2"
+      >
         <VideoSkin>
           <template #indicators>
             <PlayerToast :toast="playerToast" />
@@ -267,6 +272,7 @@ const {
   setPlaybackMode,
   setLoop,
   toastVisible,
+  toastCount,
   toastType,
   toastIcon,
   playbackModeMessage,
@@ -446,7 +452,7 @@ const swipe = useSwipeNavigationGestures({
   onClosePreview: () => emit("close-preview"),
 });
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
-const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
+const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastCount, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
 const { onFullscreenEnter, onFullscreenExit } = useFullscreenState({
   onEnter: swipe.resetEdgeGestureImmediate,
   getContainer: () => getContainerElement(),
@@ -745,6 +751,12 @@ async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
 }
 
 watch(() => props.fileKey, onFileSwap, { flush: "pre" });
+// Replaced <track> elements (new blob URLs) must restore the saved caption language instead of saving "off".
+watch(
+  () => props.subtitlesList.map((sub) => sub.src).join("\n"),
+  () => captionPreference?.expectNewTracks(),
+  { flush: "pre" },
+);
 
 const mediaSessionInfo = () => buildMediaSessionInfo(metadata.value, fileName.value, artworkUrl.value);
 
