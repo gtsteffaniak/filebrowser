@@ -14,8 +14,9 @@
       <media-slider-fill class="media-slider-fill" :class="{ 'media-time-slider-chapter-layer': isVideo }" />
     </media-slider-track>
     <media-slider-thumb class="media-slider-thumb" :class="isVideo ? 'media-time-slider-thumb' : 'audio-time-slider-thumb'" />
-    <media-slider-preview v-if="timeLabel" class="media-slider-preview" overflow="clamp">
+    <media-slider-preview class="media-slider-preview" overflow="clamp">
       <div
+        v-if="timeLabel"
         :class="isVideo
           ? 'media-slider-preview-content media-time-slider-preview-content'
           : 'media-slider-preview-content media-popup-surface media-tooltip audio-time-slider-preview-content'"
