@@ -160,6 +160,7 @@ import {
 } from "@/plyr/pipSession.js";
 import { isPdfFile } from "@/utils/mediaFile.js";
 import { shouldUsePdfPreviewFallback } from "@/utils/pdfPreview.js";
+import { isViewerRenderedDoc } from "@/utils/renderedDocPreview.ts";
 import { TranscodePlaybackController } from "@/plyr/transcodePlaybackController.js";
 import { isTranscodeAvailable } from "@/plyr/transcodeMode.js";
 export default {
@@ -230,12 +231,11 @@ export default {
       return Boolean(state.req?.hasPreview);
     },
     pdfConvertable() {
-      const ext = `.${state.req.name.split(".").pop().toLowerCase()}`;
-      if (state.user.disableViewingExt.includes(ext)) {
-        return false;
-      }
-      const list = globalVars.docPreviewExtensions || [];
-      return list.includes(ext.slice(1));
+      return isViewerRenderedDoc(
+        state.req.name,
+        globalVars.docPreviewExtensions || [],
+        state.user.disableViewingExt,
+      );
     },
     sidebarShowing() {
       return getters.isSidebarVisible();
