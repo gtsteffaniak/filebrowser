@@ -419,65 +419,6 @@ async function subtitles(isStale: () => boolean, outcome: { failed: boolean }): 
   width: 100%;
 }
 
-.vjs-skin-host {
-  --media-accent-color: var(--primaryColor);
-  --media-accent-text-color: white;
-  --media-focus-ring-color: var(--primaryColor);
-  --media-border-radius: var(--borderRadius);
-  font-family: inherit;
-}
-
-/* App overlays teleported into the fullscreen container would inherit the skin's font size. */
-.vjs-skin-host [data-interactive] {
-  font-size: 1rem;
-  line-height: normal;
-}
-
-.vjs-skin-host .media-seek-indicator {
-  padding-inline: calc(var(--fab-size) + 2em);
-}
-
-.vjs-skin-host .media-seek-indicator-icon {
-  width: calc(var(--media-spacing) * 8);
-  height: calc(var(--media-spacing) * 8);
-}
-
-.vjs-skin-host .media-seek-indicator-value {
-  font-size: calc(var(--media-spacing) * 4);
-  font-weight: 600;
-}
-
-@media (width <= 768px), (height <= 500px) {
-  .vjs-skin-host .media-seek-indicator {
-    padding-inline: calc(var(--fab-size-small) + 2em);
-  }
-}
-
-.vjs-skin-host button.media-button {
-  display: grid;
-  padding: 0;
-  min-width: 0;
-  background-color: transparent;
-  transition-property: background-color, color, outline-offset, scale;
-  transition-duration: var(--media-duration);
-}
-
-.vjs-skin-host button.media-button:hover {
-  box-shadow: none !important;
-  transform: none;
-}
-
-.vjs-skin-host button.media-button:focus-visible,
-.vjs-skin-host button.media-button[aria-expanded="true"] {
-  background-color: var(--media-accent);
-  color: var(--media-accent-foreground);
-}
-
-.vjs-skin-host button.media-button:not([aria-disabled="true"]):hover {
-  background-color: var(--media-accent);
-  color: var(--media-accent-foreground);
-}
-
 .av-preview-loading {
   position: absolute;
   inset: 0;
