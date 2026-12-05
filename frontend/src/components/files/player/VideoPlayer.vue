@@ -143,6 +143,7 @@ import { useTranscodePlayback } from "@/composables/player/useTranscodePlayback.
 import { toStandardLocale, useI18n } from "@/i18n/index.ts";
 import { getStoredCaptionSize, setStoredCaptionSize, type CaptionSize } from "@/composables/player/playerStorage.ts";
 import { primePlay } from "@/player/playback/playbackIntent.ts";
+import { errorMessage, errorName, type PlayerError } from "@/player/playerErrors.ts";
 import { transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 import {
   isTranscodeHlsMode,
@@ -569,9 +570,9 @@ function requestPlay(): void {
     void offerTranscodePlayback();
     return;
   }
-  void Promise.resolve(player.value?.play()).catch((playErr: Error) => {
-    transcodeWarn("player.play failed", { message: playErr?.message });
-    if (playErr?.name === "NotSupportedError" && !transcodeActive.value) {
+  void Promise.resolve(player.value?.play()).catch((playErr: PlayerError) => {
+    transcodeWarn("player.play failed", { message: errorMessage(playErr) });
+    if (errorName(playErr) === "NotSupportedError" && !transcodeActive.value) {
       void offerTranscodePlayback();
     }
   });
