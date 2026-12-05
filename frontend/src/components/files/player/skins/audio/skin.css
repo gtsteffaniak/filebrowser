@@ -2,13 +2,13 @@
 
 @layer base.preset {
   .media-skin:is([data-preset="audio"], [data-preset="live-audio"]) {
-    --media-background: #fff;
-    --media-foreground: #000;
+    --media-background: var(--surfacePrimary);
+    --media-foreground: var(--textPrimary);
     --media-controls: #ffffff80;
     --media-controls-foreground: var(--media-foreground);
     --media-popover: var(--media-controls);
     --media-popover-foreground: var(--media-foreground);
-    --media-muted: #0000001a;
+    --media-muted: var(--surfaceSecondary);
     --media-surface-border: #0000000d;
     --media-primary: var(--media-accent-color, var(--media-foreground));
     --media-border: #0000001a;
@@ -23,11 +23,8 @@
 
   @supports (color: light-dark(red, red)) {
     .media-skin:is([data-preset="audio"], [data-preset="live-audio"]) {
-      --media-background: light-dark(oklch(100% 0 0), oklch(0% 0 0));
-      --media-foreground: light-dark(oklch(0% 0 0), oklch(100% 0 0));
       --media-controls: light-dark(oklch(100% 0 0 / 0.5), oklch(0% 0 0 / 0.4));
       --media-border: light-dark(oklch(0% 0 0 / 0.1), oklch(100% 0 0 / 0.1));
-      --media-muted: light-dark(oklch(0% 0 0 / 0.1), oklch(100% 0 0 / 0.1));
       --media-default-accent-color: light-dark(oklch(0% 0 0), oklch(100% 0 0));
       --media-default-accent-text-color: light-dark(
         oklch(100% 0 0),
@@ -322,6 +319,12 @@
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="audio"])
+    .audio-controls-bar {
+    width: 100%;
+    border-radius: var(--borderRadius);
+  }
+
+  :where(.media-skin[data-theme="neutral"][data-preset="audio"])
     .audio-controls-content {
     z-index: 20;
     align-items: center;
@@ -344,6 +347,17 @@
   :where(.media-skin[data-theme="neutral"][data-preset="audio"])
     .audio-controls-content:where(:dir(rtl), [dir="rtl"], [dir="rtl"] *) {
     flex-direction: row-reverse;
+  }
+
+  @media (width <= 768px) {
+    :where(.media-skin[data-theme="neutral"][data-preset="audio"])
+      .audio-controls-content {
+      --media-control-size: calc(var(--media-spacing) * 11.4);
+      --media-icon-size: calc(var(--media-spacing) * 5.4);
+      padding: calc(var(--media-spacing) * 1.4);
+      border-radius: 0;
+      backdrop-filter: var(--panel-blur);
+    }
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="audio"])
@@ -445,9 +459,3 @@
 }
 
 @layer utilities;
-
-.media-skin.audio-skin {
-  --media-background: var(--surfacePrimary);
-  --media-foreground: var(--textPrimary);
-  --media-muted: var(--surfaceSecondary);
-}
