@@ -77,9 +77,9 @@ onBeforeUnmount(detach);
   position: absolute;
   inset-inline: 0;
   bottom: 0;
-  z-index: 1;
+  z-index: 3;
   box-sizing: border-box;
-  padding: 0 4% 2%;
+  padding: 0 4%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -90,7 +90,7 @@ onBeforeUnmount(detach);
   color: #fff;
   font-size: var(--fb-captions-font-size, max(24px, 4vmin));
   font-weight: 700;
-  line-height: 150%;
+  line-height: 120%;
   text-shadow:
     0.0625em 0.0625em 0 #000,
     -0.0625em 0.0625em 0 #000,

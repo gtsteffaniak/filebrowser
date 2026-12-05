@@ -876,15 +876,3 @@ defineExpose({ destroy });
   opacity: 0.7;
 }
 </style>
-
-<style>
-/* Cues are drawn by CaptionsOverlay */
-.vjs-skin-host video::cue {
-  visibility: hidden;
-  color: transparent;
-  background: transparent;
-  text-shadow: none;
-  opacity: 0;
-}
-
-</style>
