@@ -7,7 +7,7 @@ import { getCachedViewToken } from "@/api/viewToken.js";
 import { useI18n } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { appendMediaFragment, isPlayBlockedError, type PlayPrime } from "@/player/playback/playbackIntent.ts";
-import { errorMessage, type PlayerError } from "@/player/playerErrors.ts";
+import { errorMessage, errorName, type PlayerError } from "@/player/playerErrors.ts";
 import { transcodeLog, transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 import {
   isTranscodeAvailable,
@@ -722,10 +722,10 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
       .then(() => {
         transcodeLog("resumeTranscodePlayback play resolved");
       })
-      .catch((playErr: Error) => {
+      .catch((playErr: PlayerError) => {
         transcodeWarn("player.play failed during transcode attach", {
-          name: playErr?.name,
-          message: playErr?.message,
+          name: errorName(playErr),
+          message: errorMessage(playErr),
         });
         if (isPlayBlockedError(playErr)) {
           armResumeOnNextGesture();
