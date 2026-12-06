@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Максимальная высота выходного изображения в пикселях. Значение 0 позволяет сохранить исходное разрешение.",
     "transcodeProfileAvgBitrate": "Средняя скорость передачи данных (кбит/с)",
     "transcodeProfileAvgBitrateHelp": "Целевой средний битрейт видео в кбит/с. Значение 0 означает сохранение исходного битрейта.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Ограничение скорости передачи данных со стороны продюсера (× в режиме реального времени)",
+    "transcodeReadRateHelp": "Ограничивает скорость генератора транскодирования значением N× скорости ввода в реальном времени (ffmpeg -readrate) для снижения нагрузки на ЦП. Минимальное значение — 1; по умолчанию — 2. Применяется только к заданиям транскодирования; копирование потока выполняется без ограничений."
   },
   "time": {
     "time": "Время{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Участники: {count}",
     "userGroupsCount": "Группы: {count}",
     "groupNameRequired": "Название группы является обязательным полем.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "Название группы должно состоять как минимум из {min} символов.",
     "groupNameTooLong": "Название группы должно содержать не более {max} символов.",
     "groupNameInvalid": "Название группы не должно содержать управляющих символов.",
     "groupExists": "Группа с таким названием уже существует.",

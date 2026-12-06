@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Maximale uitvoerhoogte in pixels. Bij 0 blijft de bronresolutie behouden.",
     "transcodeProfileAvgBitrate": "Gemiddelde bitsnelheid (kbps)",
     "transcodeProfileAvgBitrateHelp": "Beoogde gemiddelde videobitsnelheid in kbps. Bij 0 blijft de bitsnelheid van de bron behouden.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Limiet voor het aantal producenten (× realtime)",
+    "transcodeReadRateHelp": "Beperkt de transcodeer-producer tot N× realtime invoersnelheid (ffmpeg -readrate) om het CPU-gebruik te beperken. Minimaal 1; standaardwaarde is 2. Geldt alleen voor transcodeertaken; stream-copy wordt niet beperkt."
   },
   "time": {
     "time": "Tijd{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Leden: {count}",
     "userGroupsCount": "Groepen: {count}",
     "groupNameRequired": "De groepsnaam is verplicht.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "De groepsnaam moet uit minimaal {min} tekens bestaan.",
     "groupNameTooLong": "De groepsnaam mag maximaal {max} tekens lang zijn.",
     "groupNameInvalid": "De groepsnaam mag geen besturingstekens bevatten.",
     "groupExists": "Er bestaat al een groep met deze naam.",

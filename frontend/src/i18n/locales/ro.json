@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Înălțimea maximă de ieșire în pixeli. Valoarea 0 păstrează rezoluția sursei.",
     "transcodeProfileAvgBitrate": "Rata medie de transfer (kbps)",
     "transcodeProfileAvgBitrateHelp": "Rata de biți medie țintă pentru video, în kbps. Valoarea 0 menține rata de biți a sursei.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Limita de rate a producătorului (× timp real)",
+    "transcodeReadRateHelp": "Limitează viteza de intrare a procesului de transcodare la N× viteza în timp real (ffmpeg -readrate) pentru a reduce încărcarea procesorului. Valoarea minimă este 1; valoarea implicită este 2. Se aplică numai sarcinilor de transcodare; operațiunile de copiere a fluxurilor se execută fără limitări."
   },
   "time": {
     "time": "Ora{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Membri: {count}",
     "userGroupsCount": "Grupuri: {count}",
     "groupNameRequired": "Numele grupului este obligatoriu.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "Numele grupului trebuie să conțină cel puțin {min} e caractere.",
     "groupNameTooLong": "Numele grupului trebuie să aibă cel mult {max} caractere.",
     "groupNameInvalid": "Numele grupului nu trebuie să conțină caractere de control.",
     "groupExists": "Există deja un grup cu acest nume.",

@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "גובה הפלט המרבי בפיקסלים. הערך 0 שומר על רזולוציית המקור.",
     "transcodeProfileAvgBitrate": "קצב העברה ממוצע (kbps)",
     "transcodeProfileAvgBitrateHelp": "קצב הסיביות הממוצע הרצוי של הווידאו ב-kbps. הערך 0 משמר את קצב הסיביות של המקור.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "מגבלת קצב המפיק (× בזמן אמת)",
+    "transcodeReadRateHelp": "מגביל את קצב הקלט בזמן אמת של מפיק הטרנסקוד (N×, באמצעות הפרמטר `-readrate` ב-ffmpeg) כדי להגביל את העומס על המעבד. הערך המינימלי הוא 1; ברירת המחדל היא 2. חל רק על משימות טרנסקוד; פעולות העתקת זרם פועלות ללא הגבלת קצב."
   },
   "time": {
     "time": "זמן{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "חברים: {count}",
     "userGroupsCount": "קבוצות: {count}",
     "groupNameRequired": "יש להזין שם לקבוצה.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "שם הקבוצה חייב להכיל לפחות {min} תווים.",
     "groupNameTooLong": "שם הקבוצה חייב להכיל לכל היותר {max} תווים.",
     "groupNameInvalid": "שם הקבוצה אינו רשאי להכיל תווים מיוחדים.",
     "groupExists": "כבר קיימת קבוצה בשם זה.",
