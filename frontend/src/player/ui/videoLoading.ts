@@ -1,4 +1,3 @@
-import type Plyr from "plyr";
 import { transcodeLog } from "@/player/transcoding/transcodeDebug.ts";
 
 export interface VideoLoadingIndicator {
@@ -6,21 +5,11 @@ export interface VideoLoadingIndicator {
   expectPlayback?: () => void;
 }
 
-export type LoadingMedia = Pick<HTMLMediaElement, "currentSrc" | "src" | "networkState" | "readyState" | "paused">;
-
-/** The part of Plyr that the indicator reads and listens to */
-export interface LoadingPlayer {
-  media: LoadingMedia;
-  on: (event: keyof Plyr.PlyrEventMap, callback: () => void) => void;
-  off: (event: keyof Plyr.PlyrEventMap, callback: () => void) => void;
-}
-
 /** Show a loading indicator while the native video element is fetching or buffering */
 export function enableVideoLoadingIndicator(
-  player: LoadingPlayer,
+  media: HTMLMediaElement | null | undefined,
   onLoadingChange: (loading: boolean) => void,
 ): VideoLoadingIndicator {
-  const media = player?.media;
   if (!media || typeof onLoadingChange !== "function") {
     return () => {};
   }
@@ -112,7 +101,7 @@ export function enableVideoLoadingIndicator(
     sync();
   };
 
-  const handlers: Array<[keyof Plyr.PlyrEventMap, () => void]> = [
+  const handlers: Array<[keyof HTMLMediaElementEventMap, () => void]> = [
     ["play", onPlay],
     ["pause", onPause],
     ["loadstart", onLoadStart],
@@ -126,12 +115,12 @@ export function enableVideoLoadingIndicator(
   ];
 
   for (const [evt, fn] of handlers) {
-    player.on(evt, fn);
+    media.addEventListener(evt, fn);
   }
 
   return Object.assign(() => {
     for (const [evt, fn] of handlers) {
-      player.off(evt, fn);
+      media.removeEventListener(evt, fn);
     }
     onLoadingChange(false);
   }, {

@@ -1,25 +1,31 @@
 import { computed, ref } from "vue";
 import type { ShallowRef } from "vue";
-import type Plyr from "plyr";
+import type { VideoPlayerStore } from "@videojs/html";
 import type { EdgeKind } from "@/player/playback/gestureZones.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { GestureState } from "./useGestureState.ts";
+import type { PlaybackStore } from "./useMediaPlayer.ts";
 
 type NavHintDir = "prev" | "next";
 
 interface SwipeNavigationOptions {
-  player: Readonly<ShallowRef<Plyr | null>>;
+  /** The fullscreen members exist on the video store only */
+  player: Readonly<ShallowRef<(PlaybackStore & Partial<Pick<VideoPlayerStore, "isFullscreen" | "requestFullscreen" | "exitFullscreen">>) | null>>;
   gestures: GestureState;
   getPreviewType: () => "audio" | "video";
   /** The swipe is paused while the mobile lyrics overlay is scrolling */
   isMobileLyricsActive: () => boolean;
   /** The element the touch/mouse listeners are attached to. */
   getGestureSurface: () => HTMLElement | null | undefined;
+  /** The elements the swipe moves; defaults to the gesture surface. */
+  getSwipeTargets?: () => ReadonlyArray<HTMLElement | null | undefined>;
   isControlOrMenuTarget: (target: EventTarget | null) => boolean;
   onNavigatePrevious: () => void;
   onNavigateNext: () => void;
   onClosePreview: () => void;
 }
+
+const SWIPE_NOT_A_TAP_PX = 10;
 
 /**
  * Edge/swipe gestures for audio and video: horizontal swipe to the
@@ -32,6 +38,7 @@ export function useSwipeNavigationGestures({
   getPreviewType,
   isMobileLyricsActive,
   getGestureSurface,
+  getSwipeTargets,
   isControlOrMenuTarget,
   onNavigatePrevious,
   onNavigateNext,
@@ -70,6 +77,9 @@ export function useSwipeNavigationGestures({
       !!player.value &&
       !isMobileLyricsActive(),
   );
+  function isSkinMenuOpen(): boolean {
+    return !!getGestureSurface()?.querySelector('media-menu[data-open], media-dialog-popup[data-open]');
+  }
   const navigationGestureAllowed = computed(
     () => state.navigation.enabled && getters.currentPrompt() === null,
   );
@@ -86,18 +96,26 @@ export function useSwipeNavigationGestures({
     return navigationGestureAllowed.value && state.navigation.nextLink !== "";
   });
 
+  let movedTargets: HTMLElement[] = [];
   function applySwipeTransform() {
-    const el = getGestureSurface();
-    if (!el) {
-      return;
+    const targets = (getSwipeTargets?.() ?? [getGestureSurface()]).filter((el): el is HTMLElement => !!el);
+    // A target replaced mid-gesture (e.g. a file swap) must not keep a stale offset.
+    for (const el of movedTargets) {
+      if (!targets.includes(el)) {
+        el.style.transition = '';
+        el.style.translate = '';
+      }
     }
+    movedTargets = targets;
     const transition = gestureSnapBack
-      ? 'transform 0.22s cubic-bezier(0.32, 0.72, 0, 1)'
+      ? 'translate 0.22s cubic-bezier(0.32, 0.72, 0, 1)'
       : 'none';
-    el.style.transition = transition;
     const x = dragOffsetX;
     const y = dragOffsetY;
-    el.style.transform = x || y ? `translate(${x}px, ${y}px)` : '';
+    for (const el of targets) {
+      el.style.transition = transition;
+      el.style.translate = x || y ? `${x}px ${y}px` : '';
+    }
   }
   function edgeCommitState() {
     const ax = Math.abs(edgeDx);
@@ -205,6 +223,13 @@ export function useSwipeNavigationGestures({
       snapBackTimer = null;
     }
   }
+  function toggleFullscreen() {
+    const surface = getGestureSurface();
+    if (surface?.localName === 'media-container') {
+      surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'f', bubbles: true, cancelable: true }));
+    } else if (player.value?.isFullscreen) void player.value.exitFullscreen?.();
+    else void player.value?.requestFullscreen?.();
+  }
   function findTouchById(list: TouchList, id: number | null): Touch | null {
     if (id === null) return null;
     for (let i = 0; i < list.length; i++) {
@@ -223,7 +248,6 @@ export function useSwipeNavigationGestures({
     edgeKind = null;
     edgeDx = 0;
     edgeDy = 0;
-    gestures.setSkipNextTap(200);
     applySwipeTransform();
     mutations.setNavigationGestureHint({});
     snapBackTimer = setTimeout(() => {
@@ -258,8 +282,6 @@ export function useSwipeNavigationGestures({
       releaseLongPressHold();
     }
     resetSwipeVisualState();
-    gestures.clearEdgeTapGestureState();
-    gestures.clearSkipNextTap();
     return heldFromRate;
   }
   function clearDismissAnimTimers() {
@@ -315,24 +337,16 @@ export function useSwipeNavigationGestures({
         edgeKind = null;
         applySwipeTransform();
         syncNavigationGestureHintToStore();
-        gestures.setSkipNextTap(200);
         // If we're in fullscreen, exit fullscreen instead of closing preview
-        if (player.value?.fullscreen?.active) {
-          player.value.fullscreen.exit();
-          dismissHintTimer = setTimeout(() => {
-            dismissHintTimer = null;
-            dismissFlashActive = false;
-            showDismissHint = false;
-            mutations.setNavigationGestureHint({});
-          }, 420);
-          return;
+        if (player.value?.isFullscreen) {
+          toggleFullscreen();
+        } else {
+          dismissCloseTimer = setTimeout(() => {
+            dismissCloseTimer = null;
+            if (state.prompts.length > 0) return;
+            onClosePreview();
+          }, 120);
         }
-        // Normal close preview
-        dismissCloseTimer = setTimeout(() => {
-          dismissCloseTimer = null;
-          if (state.prompts.length > 0) return;
-          onClosePreview();
-        }, 120);
         dismissHintTimer = setTimeout(() => {
           dismissHintTimer = null;
           dismissFlashActive = false;
@@ -347,10 +361,8 @@ export function useSwipeNavigationGestures({
         return;
       }
       if (edgeDy <= -edgeCommitY) {
-        player.value.fullscreen.toggle();
+        toggleFullscreen();
         resetEdgeGestureImmediate();
-        // Set skipNextTap to prevent play/pause toggle
-        gestures.setSkipNextTap(300);
         return;
       }
     }
@@ -387,7 +399,7 @@ export function useSwipeNavigationGestures({
     }
   }
   function onSwipeMouseDown(event: MouseEvent) {
-    if (event.button !== 0 || !swipeGesturesActive.value) return;
+    if (event.button !== 0 || !swipeGesturesActive.value || isSkinMenuOpen()) return;
     // Don't start a gesture if we are selecting some text
     if ((window.getSelection()?.toString().length ?? 0) > 0) return;
     if (isControlOrMenuTarget(event.target)) {
@@ -415,6 +427,7 @@ export function useSwipeNavigationGestures({
     }
     if (!swipeGesturesActive.value || event.touches.length !== 1) return;
     swipeActiveTouchId = null;
+    if (isSkinMenuOpen()) return;
     // Don't start a gesture if we are selecting some text
     if ((window.getSelection()?.toString().length ?? 0) > 0) return;
     if (isControlOrMenuTarget(event.target)) {
@@ -428,16 +441,16 @@ export function useSwipeNavigationGestures({
     gestures.clearLongPressTimer();
     gestures.longPressPending.value = true;
     gestures.longPressTriggered.value = false;
-    gestures.longPressPreviousSpeed.value = player.value?.speed || 1;
+    gestures.longPressPreviousSpeed.value = player.value?.playbackRate || 1;
 
     // only start timer if not already at 2x
-    if (player.value && player.value.speed !== 2) {
+    if (player.value && player.value.playbackRate !== 2) {
       gestures.longPressTimer.value = window.setTimeout(() => {
         gestures.longPressTimer.value = null;
         if (player.value && gestures.longPressPending.value) {
-          gestures.longPressPreviousSpeed.value = player.value.speed || 1;
-          player.value.speed = 2;
+          gestures.longPressPreviousSpeed.value = player.value.playbackRate || 1;
           gestures.longPressTriggered.value = true;
+          player.value.setPlaybackRate(2);
           gestures.longPressPending.value = false;
           // Show toast
           speedToastVisible.value = true;
@@ -446,7 +459,7 @@ export function useSwipeNavigationGestures({
       }, 500);
     } else {
       // If already at 2x don't change speed again
-      if (player.value?.speed === 2) {
+      if (player.value?.playbackRate === 2) {
         gestures.longPressPending.value = false;
       }
     }
@@ -477,7 +490,6 @@ export function useSwipeNavigationGestures({
       if (dx > 20 || dy > 20) {
         gestures.clearLongPressTimer();
         gestures.longPressPending.value = false;
-        gestures.clearEdgeTapGestureState();
       }
     }
 
@@ -515,10 +527,9 @@ export function useSwipeNavigationGestures({
     gestures.clearLongPressTimer();
     speedToastVisible.value = false;
     if (player.value && gestures.longPressPreviousSpeed.value !== 2) {
-      player.value.speed = gestures.longPressPreviousSpeed.value;
+      player.value.setPlaybackRate(gestures.longPressPreviousSpeed.value);
     }
     gestures.longPressTriggered.value = false;
-    gestures.clearEdgeTapGestureState();
   }
   function onSwipeTouchEnd(event: TouchEvent) {
     if (!swipeGesturesActive.value) {
@@ -578,7 +589,6 @@ export function useSwipeNavigationGestures({
     const hadLockedKind = edgeKind !== null;
     finishEdgeGesture();
     if (hadLockedKind || ax > 14 || ay > 14) {
-      gestures.clearEdgeTapGestureState();
       event.preventDefault();
     }
   }
@@ -589,7 +599,7 @@ export function useSwipeNavigationGestures({
       gestures.clearLongPressTimer();
       speedToastVisible.value = false;
       if (player.value && gestures.longPressPreviousSpeed.value !== 2) {
-        player.value.speed = gestures.longPressPreviousSpeed.value;
+        player.value.setPlaybackRate(gestures.longPressPreviousSpeed.value);
       }
       gestures.longPressTriggered.value = false;
       gestures.longPressPending.value = false;
@@ -633,8 +643,36 @@ export function useSwipeNavigationGestures({
     surface.addEventListener('touchend', onSwipeTouchEnd, touchOpts);
     surface.addEventListener('touchcancel', onSwipeTouchCancel, touchOpts);
     surface.addEventListener('mousedown', onSwipeMouseDown);
+    let pressStart: { x: number; y: number } | null = null;
+    let pressMaxDistance = 0;
+    const onPressDown = (event: PointerEvent) => {
+      pressStart = event.isPrimary && !isControlOrMenuTarget(event.target) ? { x: event.clientX, y: event.clientY } : null;
+      pressMaxDistance = 0;
+    };
+    const onPressMove = (event: PointerEvent) => {
+      if (!pressStart || !event.isPrimary) return;
+      pressMaxDistance = Math.max(pressMaxDistance, Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y));
+    };
+    const onPressUp = (event: PointerEvent) => {
+      const start = pressStart;
+      pressStart = null;
+      if (start && Math.max(pressMaxDistance, Math.hypot(event.clientX - start.x, event.clientY - start.y)) > SWIPE_NOT_A_TAP_PX) {
+        event.stopImmediatePropagation();
+      }
+    };
+    const onPressCancel = () => {
+      pressStart = null;
+    };
+    surface.addEventListener('pointerdown', onPressDown, true);
+    surface.addEventListener('pointermove', onPressMove, true);
+    surface.addEventListener('pointerup', onPressUp, true);
+    surface.addEventListener('pointercancel', onPressCancel, true);
 
     swipeCleanup = () => {
+      surface.removeEventListener('pointerdown', onPressDown, true);
+      surface.removeEventListener('pointermove', onPressMove, true);
+      surface.removeEventListener('pointerup', onPressUp, true);
+      surface.removeEventListener('pointercancel', onPressCancel, true);
       surface.removeEventListener('touchstart', onSwipeTouchStart, touchOpts);
       surface.removeEventListener('touchmove', onSwipeTouchMove, touchOpts);
       surface.removeEventListener('touchend', onSwipeTouchEnd, touchOpts);
@@ -655,7 +693,7 @@ export function useSwipeNavigationGestures({
     gestures.longPressPending.value = false;
     speedToastVisible.value = false;
     if (gestures.longPressTriggered.value && player.value && gestures.longPressPreviousSpeed.value !== 2) {
-      player.value.speed = gestures.longPressPreviousSpeed.value;
+      player.value.setPlaybackRate(gestures.longPressPreviousSpeed.value);
     }
     gestures.longPressTriggered.value = false;
   }
