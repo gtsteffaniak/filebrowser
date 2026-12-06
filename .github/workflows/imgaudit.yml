@@ -5,6 +5,8 @@ on:
     paths:
       - "Dockerfile"
       - "Dockerfile.*"
+      - "**/Dockerfile"
+      - "**/Dockerfile.*"
       - "**/*.Dockerfile"
       - "**/Containerfile"
       - "**/compose.y*ml"
