@@ -336,6 +336,7 @@ defineSlots<{
     );
     --media-caption-controls-y: calc(var(--media-spacing) * -15);
     --media-slider-preview-offset: calc(var(--media-spacing) * 9);
+    --media-video-border-radius: 0;
   }
 
   @supports (color: color-mix(in oklab, red, red)) {
