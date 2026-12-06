@@ -76,6 +76,7 @@ func TestEventTypeFromAction(t *testing.T) {
 		{"copy", EventCopy, true},
 		{"move", EventMove, true},
 		{"rename", EventRename, true},
+		{"hardlink", EventHardlink, true},
 		{"delete", "", false},
 	}
 	for _, tc := range cases {

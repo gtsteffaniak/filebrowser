@@ -1003,21 +1003,42 @@ func moveResourceImpl(isSrcDir bool, sourceIndex, destIndex, realsrc, realdst st
 }
 
 func CopyResource(isSrcDir bool, sourceIndex, destIndex, realsrc, realdst string) error {
+	return duplicateResource("copy", fileutils.CopyFile, isSrcDir, sourceIndex, destIndex, realsrc, realdst)
+}
+
+// HardlinkResource hard links realsrc at realdst (directories are recreated with
+// their files hard linked) and refreshes the affected index entries.
+func HardlinkResource(isSrcDir bool, sourceIndex, destIndex, realsrc, realdst string) error {
+	return duplicateResource("hardlink", fileutils.HardlinkFile, isSrcDir, sourceIndex, destIndex, realsrc, realdst)
+}
+
+// duplicateResource creates realdst from realsrc with op, leaving the source in
+// place, then refreshes the source and destination indexes.
+func duplicateResource(opName string, op func(src, dst string) error, isSrcDir bool, sourceIndex, destIndex, realsrc, realdst string) error {
 	// Check if source and destination are the same file
 	if realsrc == realdst {
-		return fmt.Errorf("cannot copy a file to itself: %s", realsrc)
+		return fmt.Errorf("cannot %s a file to itself: %s", opName, realsrc)
 	}
 
-	// Validate the copy operation before executing
+	// Validate the operation before executing
 	if err := validateMoveDestination(realsrc, realdst, isSrcDir); err != nil {
-		logger.Errorf("[COPY] Copy validation failed: %v", err)
+		logger.Errorf("[%s] validation failed: %v", opName, err)
 		return err
 	}
 
-	// Perform the physical copy
-	err := fileutils.CopyFile(realsrc, realdst)
+	// Perform the physical operation
+	err := op(realsrc, realdst)
 	if err != nil {
-		logger.Errorf("[COPY] Physical copy failed: %v", err)
+		logger.Errorf("[%s] %s -> %s failed: %v", opName, realsrc, realdst, err)
+		// A directory op that failed part way may have left entries in an
+		// existing destination; re-index it so the index matches the disk.
+		if isSrcDir {
+			if _, statErr := os.Lstat(realdst); statErr == nil {
+				if dstIdx := indexing.GetIndex(destIndex); dstIdx != nil && !dstIdx.Config.ResolvedRules.IndexingDisabled {
+					go RefreshIndex(destIndex, realdst, true, true) //nolint:errcheck
+				}
+			}
+		}
 		return err
 	}
 
@@ -1039,14 +1060,14 @@ func CopyResource(isSrcDir bool, sourceIndex, destIndex, realsrc, realdst string
 			go func() {
 				// Recursively index the copied directory tree
 				if err := RefreshIndex(destIndex, realdst, true, true); err != nil {
-					logger.Errorf("[COPY] Failed to index copied directory %s: %v", realdst, err)
+					logger.Errorf("[%s] Failed to index directory %s: %v", opName, realdst, err)
 					return
 				}
 
 				// Refresh parent to update its size
 				parentDir := filepath.Dir(realdst)
 				if err := RefreshIndex(destIndex, parentDir, true, false); err != nil {
-					logger.Errorf("[COPY] Failed to refresh parent %s: %v", parentDir, err)
+					logger.Errorf("[%s] Failed to refresh parent %s: %v", opName, parentDir, err)
 				}
 			}()
 		} else {

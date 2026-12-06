@@ -2324,7 +2324,7 @@ const docTemplate = `{
                 }
             },
             "patch": {
-                "description": "Performs move, copy, or rename operations on multiple resources. All operations are performed atomically.",
+                "description": "Performs move, copy, rename, or hardlink operations on multiple resources. All operations are performed atomically.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2334,7 +2334,7 @@ const docTemplate = `{
                 "tags": [
                     "Resources"
                 ],
-                "summary": "Move, copy, or rename resources",
+                "summary": "Move, copy, rename, or hardlink resources",
                 "parameters": [
                     {
                         "description": "Move/copy request with items and action",
@@ -8879,7 +8879,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "action": {
-                    "description": "\"copy\", \"move\", or \"rename\"",
+                    "description": "\"copy\", \"move\", \"rename\", or \"hardlink\"",
                     "type": "string"
                 },
                 "items": {

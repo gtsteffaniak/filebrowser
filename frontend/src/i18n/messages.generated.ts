@@ -86,6 +86,7 @@ export interface MessageParams {
   "general.verify": "suffix";
   "general.close": "suffix";
   "general.copy": "suffix";
+  "general.hardlink": "suffix";
   "general.paste": never;
   "general.cut": never;
   "general.create": "suffix";
@@ -197,6 +198,7 @@ export interface MessageParams {
   "buttons.copyToClipboard": never;
   "buttons.copyDownloadLinkToClipboard": never;
   "buttons.moveFile": never;
+  "buttons.hardlinkFile": never;
   "buttons.selectMultiple": never;
   "buttons.switchView": never;
   "buttons.pauseAll": never;
@@ -451,6 +453,7 @@ export interface MessageParams {
   "prompts.moveSuccess": never;
   "prompts.newFileSuccess": never;
   "prompts.copySuccess": never;
+  "prompts.hardlinkSuccess": never;
   "prompts.newFile": never;
   "prompts.newFileMessage": never;
   "prompts.renameSuccess": never;
@@ -1126,6 +1129,7 @@ export interface MessageParams {
   "notifications.downloadTitle": never;
   "notifications.moveTitle": never;
   "notifications.copyTitle": never;
+  "notifications.hardlinkTitle": never;
   "notifications.uploadFailedTitle": never;
   "notifications.downloadFailedTitle": never;
   "notifications.operationFailedTitle": never;
