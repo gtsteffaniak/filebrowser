@@ -63,7 +63,7 @@ export function buildPlaybackQueue(
 
   const isCurrent = (item: PartialItem) => {
     if (isShare) {
-      return item.name === currentItem.name;
+      return item.path === currentItem.path;
     }
     const sameSource = !item.source || !currentItem.source || item.source === currentItem.source;
     return sameSource && item.path === currentItem.path;
@@ -316,7 +316,7 @@ export function navigatePlaybackQueue(direction: number): boolean {
 
 function isQueueTarget(item: PartialItem, target: { source?: string; path: string }): boolean {
   if (getters.isShare()) {
-    return item.name === target.path.split('/').filter(Boolean).at(-1);
+    return item.path === target.path;
   }
   return item.path === target.path && (!item.source || !target.source || item.source === target.source);
 }
