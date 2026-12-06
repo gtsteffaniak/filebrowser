@@ -688,7 +688,7 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		return err
 	}
 
-	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
+	if err := ffs.rename(ctx, oldPath, newPath); err != nil {
 		return err
 	}
 	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
@@ -706,6 +706,30 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		},
 	})
 	return nil
+}
+
+// rename moves through fileutils.MoveFile when the source is a webdav.Dir, so a move
+// between two mounts inside one source falls back to copy and remove like the API move.
+// webdav.Dir.Rename is a plain os.Rename, which fails with EXDEV across mounts after the
+// WebDAV library has already removed an overwritten destination.
+func (ffs *filteredFileSystem) rename(ctx context.Context, oldPath, newPath string) error {
+	dir, ok := ffs.fs.(webdav.Dir)
+	if !ok {
+		return ffs.fs.Rename(ctx, oldPath, newPath)
+	}
+	return renameInDir(dir, oldPath, newPath)
+}
+
+func renameInDir(dir webdav.Dir, oldPath, newPath string) error {
+	oldName, newName := path.Clean("/"+oldPath), path.Clean("/"+newPath)
+	if oldName == "/" || newName == "/" {
+		// Like webdav.Dir.Rename, refuse to move the root.
+		return os.ErrInvalid
+	}
+	return fileutils.MoveFile(
+		filepath.Join(string(dir), filepath.FromSlash(oldName)),
+		filepath.Join(string(dir), filepath.FromSlash(newName)),
+	)
 }
 
 func (ffs *filteredFileSystem) Stat(ctx context.Context, requestPath string) (os.FileInfo, error) {
