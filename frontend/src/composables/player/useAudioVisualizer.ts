@@ -46,7 +46,7 @@ export function useAudioVisualizer({ getMediaElement }: AudioVisualizerOptions) 
         }
         const AudioContextCtor: AudioContextConstructor | undefined =
           window.AudioContext ||
-          (window as unknown as { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext;
+          (window as Window & { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext;
         if (!AudioContextCtor) return;
         newContext = new AudioContextCtor({ latencyHint: "playback" });
         const source = newContext.createMediaElementSource(audio);

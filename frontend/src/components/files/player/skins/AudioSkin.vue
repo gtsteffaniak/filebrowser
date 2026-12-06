@@ -184,13 +184,14 @@
 </template>
 
 <script setup lang="ts">
+import type { VNode } from "vue";
 import { pressHotkey } from "./shared/ui.ts";
 
 defineSlots<{
-  default?(): unknown;
-  settings?(): unknown;
-  indicators?(): unknown;
-  "time-slider"?(): unknown;
+  default?(): VNode[];
+  settings?(): VNode[];
+  indicators?(): VNode[];
+  "time-slider"?(): VNode[];
 }>();
 </script>
 
