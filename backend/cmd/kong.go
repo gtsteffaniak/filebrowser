@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/alecthomas/kong"
@@ -208,9 +209,14 @@ func runCLI() (keepGoing bool, dbExists bool) {
 	}
 
 	args := os.Args[1:]
-	// Some Android/Termux launchers duplicate argv[0] in os.Args.
-	if len(os.Args) > 1 && os.Args[1] == os.Args[0] {
-		args = os.Args[2:]
+	// Some Android/Termux launchers prepend the executable path to argv.
+	if len(args) > 0 {
+		if executable, execErr := os.Executable(); execErr == nil &&
+			filepath.Clean(args[0]) == filepath.Clean(executable) {
+			args = args[1:]
+		} else if args[0] == os.Args[0] {
+			args = args[1:]
+		}
 	}
 
 	ctx, err := parser.Parse(args)
