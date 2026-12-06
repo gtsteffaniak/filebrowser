@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Aukeratu ffmpeg-ek aurrebistetarako bihur ditzakeen irudi eta bideo formatuak.",
     "shadowRegressions": "Erregresioak",
     "shadowRegressionsView": "Erregresioak ikusi",
-    "shadowRegressionsViewDescription": "Irek ezazu grabatutako erregresioen soilik irakurtzeko moduko zerrenda bat. Sarrerak soilik erregistratzen dira FILEBROWSER_DEVMODE gaituta dagoenean.",
+    "shadowRegressionsViewDescription": "ffmpeg ez da jada hedabide-eragiketa gehienetarako prozesadore nagusia, baina ffmpeg oraindik itzal moduan exekutatzen da atzerakadak detektatzeko. Atzerakada hauek hemen ikusi eta jakinarazi daitezke.",
     "shadowRegressionsLoadFailed": "Erregresioak kargatzeko huts egin da",
     "shadowRegressionsClearFailed": "Erregresioak ez dira garbitu",
     "shadowRegressionsCleared": "Erregresioak garbitu dira",

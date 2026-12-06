@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Wybierz formaty obrazów i filmów, które ffmpeg może konwertować w celu wyświetlenia podglądu.",
     "shadowRegressions": "Regresje",
     "shadowRegressionsView": "Wyświetl regresje",
-    "shadowRegressionsViewDescription": "Otwórz listę zarejestrowanych regresji w trybie tylko do odczytu. Pozycje są rejestrowane wyłącznie wtedy, gdy włączony jest tryb FILEBROWSER_DEVMODE.",
+    "shadowRegressionsViewDescription": "ffmpeg nie jest już głównym procesorem multimedialnym wykorzystywanym w większości operacji związanych z multimediami, ale nadal działa w trybie cieniowym w celu wykrywania regresji. Regresje te można przeglądać i zgłaszać tutaj.",
     "shadowRegressionsLoadFailed": "Nie udało się załadować regresji",
     "shadowRegressionsClearFailed": "Nie udało się usunąć regresji",
     "shadowRegressionsCleared": "Regresje usunięte",

@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "選擇 ffmpeg 可轉換哪些圖像和影片格式以供預覽。",
     "shadowRegressions": "迴歸分析",
     "shadowRegressionsView": "檢視迴歸分析",
-    "shadowRegressionsViewDescription": "開啟一個僅供讀取的已記錄回歸測試清單。僅當 FILEBROWSER_DEVMODE 啟用時，才會記錄項目。",
+    "shadowRegressionsViewDescription": "ffmpeg 雖然已不再是大多數媒體操作的主要媒體處理器，但仍會以「隱藏模式」執行，以偵測功能退化。這些功能退化可在此處查看並回報。",
     "shadowRegressionsLoadFailed": "無法載入回歸分析",
     "shadowRegressionsClearFailed": "無法清除回歸問題",
     "shadowRegressionsCleared": "迴歸記錄已清除",

@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "ffmpegがプレビュー用に変換できる画像および動画の形式を選択してください。",
     "shadowRegressions": "回帰分析",
     "shadowRegressionsView": "回帰分析を表示",
-    "shadowRegressionsViewDescription": "記録された回帰テストの読み取り専用リストを開きます。エントリは、FILEBROWSER_DEVMODE が有効になっている場合にのみ記録されます。",
+    "shadowRegressionsViewDescription": "ffmpegは、もはやほとんどのメディア処理における主要なメディアプロセッサではなくなりましたが、リグレッションを検出するために、依然としてシャドウモードで実行されています。これらのリグレッションについては、こちらで確認・報告することができます。",
     "shadowRegressionsLoadFailed": "回帰分析の読み込みに失敗しました",
     "shadowRegressionsClearFailed": "回帰テストのクリアに失敗しました",
     "shadowRegressionsCleared": "回帰分析の結果がクリアされました",

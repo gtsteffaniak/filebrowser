@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "ffmpeg'in önizleme amacıyla hangi resim ve video formatlarını dönüştürebileceğini seçin.",
     "shadowRegressions": "Regresyonlar",
     "shadowRegressionsView": "Regresyonları Görüntüle",
-    "shadowRegressionsViewDescription": "Kaydedilmiş regresyonların salt okunur bir listesini açar. Girdiler yalnızca FILEBROWSER_DEVMODE etkinleştirildiğinde kaydedilir.",
+    "shadowRegressionsViewDescription": "ffmpeg artık çoğu medya işlemi için birincil medya işleyicisi değildir, ancak gerilemeleri tespit etmek amacıyla ffmpeg hâlâ arka planda çalıştırılmaktadır. Bu gerilemeler buradan görüntülenebilir ve bildirilebilir.",
     "shadowRegressionsLoadFailed": "Regresyonlar yüklenemedi",
     "shadowRegressionsClearFailed": "Regresyonların temizlenmesi başarısız oldu",
     "shadowRegressionsCleared": "Regresyonlar silindi",

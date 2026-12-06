@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Välj vilka bild- och videoformat som ffmpeg ska kunna konvertera för förhandsgranskning.",
     "shadowRegressions": "Regressioner",
     "shadowRegressionsView": "Visa regressioner",
-    "shadowRegressionsViewDescription": "Öppna en skrivskyddad lista över registrerade regressioner. Poster registreras endast när FILEBROWSER_DEVMODE är aktiverat.",
+    "shadowRegressionsViewDescription": "ffmpeg är inte längre den primära medieprocessorn för de flesta medieoperationer, men ffmpeg körs fortfarande i skuggläge för att upptäcka regressioner. Dessa regressioner kan ses och rapporteras här.",
     "shadowRegressionsLoadFailed": "Det gick inte att ladda regressionerna",
     "shadowRegressionsClearFailed": "Det gick inte att rensa regressionerna",
     "shadowRegressionsCleared": "Regressionerna har rensats",

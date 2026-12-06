@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Valitse kuva- ja videoformaatit, joita ffmpeg saa muuntaa esikatselua varten.",
     "shadowRegressions": "Regressiot",
     "shadowRegressionsView": "Näytä regressiot",
-    "shadowRegressionsViewDescription": "Avaa vain luku -luettelo tallennetuista regressioista. Merkintöjä tehdään vain, kun FILEBROWSER_DEVMODE on käytössä.",
+    "shadowRegressionsViewDescription": "ffmpeg ei ole enää ensisijainen mediakäsittelyohjelma useimmissa mediatoiminnoissa, mutta ffmpeg:tä käytetään edelleen taustatilassa regressioiden havaitsemiseksi. Nämä regressiot voi tarkastella ja ilmoittaa täällä.",
     "shadowRegressionsLoadFailed": "Regressioiden lataaminen epäonnistui.",
     "shadowRegressionsClearFailed": "Regressioiden tyhjentäminen epäonnistui.",
     "shadowRegressionsCleared": "Regressiot tyhjennetty.",
