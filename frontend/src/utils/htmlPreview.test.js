@@ -172,6 +172,23 @@ describe("rewriteCssContent", () => {
     expect(rewriteCssContent(css, "/site/page.html", "src")).toBe(css);
     expect(performance.now() - start).toBeLessThan(1000);
   });
+
+  it("rewrites quoted urls that have spaces inside the quotes", () => {
+    const rewritten = rewriteCssContent(
+      `a { background: url(" ../images/bg.png "); } b { src: url( 'fonts/roboto.woff2 ' ); }`,
+      "/site/page.html",
+      "src",
+    );
+    expect(rewritten).toContain(encodeURIComponent("/images/bg.png"));
+    expect(rewritten).toContain(encodeURIComponent("/site/fonts/roboto.woff2"));
+  });
+
+  it("handles an unterminated quoted url( followed by long whitespace quickly", () => {
+    const css = `body { background: url("${" ".repeat(50000)}a${" ".repeat(50000)}`;
+    const start = performance.now();
+    expect(rewriteCssContent(css, "/site/page.html", "src")).toBe(css);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe("isAllowedTopNavigationUrl", () => {
