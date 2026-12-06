@@ -207,7 +207,13 @@ func runCLI() (keepGoing bool, dbExists bool) {
 		logger.Fatalf("failed to configure CLI: %v", err)
 	}
 
-	ctx, err := parser.Parse(os.Args[1:])
+	args := os.Args[1:]
+	// Some Android/Termux launchers duplicate argv[0] in os.Args.
+	if len(os.Args) > 1 && os.Args[1] == os.Args[0] {
+		args = os.Args[2:]
+	}
+
+	ctx, err := parser.Parse(args)
 	parser.FatalIfErrorf(err)
 
 	resolveConfigPath(&rootCLI.Config)
