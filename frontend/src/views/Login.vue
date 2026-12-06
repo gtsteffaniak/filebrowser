@@ -228,10 +228,10 @@ import { globalVars } from "@/utils/config/constants.ts";
 import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
 import { defaultDarkMode, syncDocumentTheme } from "@/utils/ui/theme.js";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
-import Tooltip from "@/components/Tooltip.vue";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import HalloweenLightning from "@/components/HalloweenLightning.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
+import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
+import HalloweenLightning from "@/components/ui/HalloweenLightning.vue";
 
 function loadRecaptcha(onReady, onError) {
   if (typeof window.grecaptcha !== "undefined") {

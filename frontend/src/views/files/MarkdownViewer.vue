@@ -44,7 +44,7 @@ import { createScrollSyncGuard } from "@/utils/preview/markdownScrollSync.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.js";
 import { globalVars } from "@/utils/config/constants.ts";
 import { isHtmlMimeType } from "@/utils/files/mimetype.js";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import {
   HTML_PREVIEW_SANDBOX,
   buildHtmlPreview,

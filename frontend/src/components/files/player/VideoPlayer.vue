@@ -94,9 +94,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTem
 import { useRoute } from "vue-router";
 import { getPreviewURL, getPreviewURLPublic } from "@/api/resources.js";
 import { resourcesApi } from "@/api/index.js";
-import PreviewNotice from "@/components/files/PreviewNotice.vue";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
 import { getPlayerI18n, getSettingsElements, isSettingsMenuOpen } from "@/composables/player/settingsElements.ts";
 import {

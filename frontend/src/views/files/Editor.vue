@@ -38,8 +38,8 @@ import "ace-builds/src-min-noconflict/theme-tomorrow_night_bright";
 import "ace-builds/src-min-noconflict/mode-yaml";
 import "ace-builds/src-min-noconflict/mode-json";
 import "ace-builds/src-min-noconflict/mode-markdown";
-import EditorToolbar from "@/components/files/EditorToolbar.vue";
-import MarkdownSplitView from "@/components/files/MarkdownSplitView.vue";
+import EditorToolbar from "@/components/files/editor/EditorToolbar.vue";
+import MarkdownSplitView from "@/components/files/editor/MarkdownSplitView.vue";
 import { editorConfig, type EditorConfig } from "@/utils/config/editorConfig.ts";
 import { rejectPutIfQuotaExceeded } from "@/utils/transfer/uploadQuota.js";
 

@@ -47,7 +47,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import type Plyr from "plyr";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { useI18n } from "@/i18n/index.ts";
 import { isSyncedLyrics } from "@/player/tracks/lyrics.ts";
 import type { LyricLine, LyricLines } from "@/player/tracks/lyrics.ts";
