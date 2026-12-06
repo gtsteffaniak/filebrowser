@@ -60,6 +60,7 @@ import { notify } from "@/notify/index.ts";
 import { getFileExtension, removeLeadingDot } from '@/utils/files/files.js';
 import { getTypeInfo, getTypeInfoFromExt } from "@/utils/files/mimetype.js";
 import url from "@/utils/files/url.js";
+import { renameInPlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 export default {
   name: "rename",
@@ -251,6 +252,9 @@ export default {
         }
         notify.showSuccessToast(this.$t("prompts.renameSuccess"));
         this.syncSearchResults(newPath);
+        if (this.item.type !== 'directory') {
+          renameInPlaybackQueue(this.item, this.name, newPath);
+        }
         eventBus.emit('itemsRenamed');
         state.pendingHighlight = { path: newPath, source: getters.isShare() ? state.shareInfo.hash : this.item.source };
         mutations.closeTopPrompt();

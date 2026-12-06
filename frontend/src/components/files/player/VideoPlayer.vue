@@ -45,7 +45,7 @@
         :content-title="contentTitle"
         default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2"
       >
-        <VideoSkin>
+        <VideoSkin :artist="artist">
           <template #indicators>
             <PlayerToast :toast="playerToast" />
           </template>
@@ -157,6 +157,7 @@ import { useTranscodePlayback } from "@/composables/player/useTranscodePlayback.
 import { toStandardLocale, useI18n } from "@/i18n/index.ts";
 import { getStoredCaptionSize, setStoredCaptionSize, type CaptionSize } from "@/composables/player/playerStorage.ts";
 import { primePlay } from "@/player/playback/playbackIntent.ts";
+import { formatArtist } from "@/player/playback/playbackQueue.ts";
 import {
   isTranscodeHlsMode,
   isTranscodeMode,
@@ -240,6 +241,7 @@ const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbedde
 });
 
 const contentTitle = computed(() => metadata.value?.title || removeExtension(props.req.name));
+const artist = computed(() => formatArtist(metadata.value?.artist));
 
 const scrubPreviewEnabled = computed(() => Boolean(props.req?.hasPreview) && getters.previewPerms().video);
 const artworkUrl = computed(() => {
