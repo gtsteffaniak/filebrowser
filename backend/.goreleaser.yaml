@@ -52,9 +52,7 @@ builds:
 
 archives:
   - name_template: >
-      {{- if eq .Os "windows" -}}
-      {{.ProjectName}}{{ if ne .Arch "amd64" }}-{{ .Arch }}{{ end }}
-      {{- else if eq .Arch "arm" -}}
+      {{- if eq .Arch "arm" -}}
       {{.Os}}-arm-{{ .Arm }}-{{.ProjectName}}
       {{- else -}}
       {{.Os}}-{{.Arch}}-{{.ProjectName}}
@@ -63,3 +61,10 @@ archives:
     format_overrides:
       - goos: windows
         formats: ["zip"]
+
+# One checksum file per archive (e.g. linux-amd64-filebrowser.tar.gz.sha256)
+# instead of a single combined checksums.txt. These sit next to the archives
+# on the release — not inside them — so they can actually verify the download.
+checksum:
+  split: true
+  algorithm: sha256
