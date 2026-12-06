@@ -912,11 +912,11 @@ defineSlots<{
     }
 
     :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork:has(+ .media-artist) {
-      padding-top: calc(var(--media-spacing) * 4);
+      padding-top: calc(var(--media-spacing) * 3.25);
     }
 
     :where(.media-skin[data-theme="neutral"]) .media-artist.has-artwork {
-      top: calc(var(--media-spacing) * 9);
+      top: calc(var(--media-spacing) * 8.25);
     }
   }
 
