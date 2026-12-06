@@ -3,7 +3,7 @@ import i18n from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import type { PlaybackLoop, PlaybackMode } from "@/types/media.ts";
-import url from "@/utils/files/url.js";
+import url, { removeTrailingSlash } from "@/utils/files/url.js";
 import { sortedItems } from "@/utils/listing/sort.ts";
 
 const t = i18n.global.t.bind(i18n.global);
@@ -63,7 +63,7 @@ export function buildPlaybackQueue(
 
   const isCurrent = (item: PartialItem) => {
     if (isShare) {
-      return item.path === currentItem.path;
+      return removeTrailingSlash(item.path ?? '') === removeTrailingSlash(currentItem.path ?? '');
     }
     const sameSource = !item.source || !currentItem.source || item.source === currentItem.source;
     return sameSource && item.path === currentItem.path;
@@ -316,7 +316,7 @@ export function navigatePlaybackQueue(direction: number): boolean {
 
 function isQueueTarget(item: PartialItem, target: { source?: string; path: string }): boolean {
   if (getters.isShare()) {
-    return item.path === target.path;
+    return removeTrailingSlash(item.path ?? '') === removeTrailingSlash(target.path);
   }
   return item.path === target.path && (!item.source || !target.source || item.source === target.source);
 }
