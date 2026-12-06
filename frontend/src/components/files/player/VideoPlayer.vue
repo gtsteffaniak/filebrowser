@@ -45,7 +45,7 @@
         :content-title="contentTitle"
         default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2"
       >
-        <VideoSkin :artist="artist">
+        <VideoSkin :artist="artist" :artwork="artworkUrl">
           <template #indicators>
             <PlayerToast :toast="playerToast" />
           </template>
@@ -241,12 +241,21 @@ const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbedde
 });
 
 const contentTitle = computed(() => metadata.value?.title || removeExtension(props.req.name));
+
 const artist = computed(() => formatArtist(metadata.value?.artist));
 
 const scrubPreviewEnabled = computed(() => Boolean(props.req?.hasPreview) && getters.previewPerms().video);
+
+const thumbnailEnabled = computed(() => {
+  if (!scrubPreviewEnabled.value || state.shareInfo?.disableThumbnails) return false;
+  const name = props.req.name ?? "";
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 || !state.user?.disablePreviewExt?.includes(name.slice(dot).toLowerCase());
+});
+
 const artworkUrl = computed(() => {
   if (albumArtUrl.value) return albumArtUrl.value;
-  if (!scrubPreviewEnabled.value) return undefined;
+  if (!thumbnailEnabled.value) return undefined;
   return getters.isShare()
     ? getPreviewURLPublic(props.req.path ?? "", "original")
     : `${getPreviewURL(props.req.source, props.req.path, props.req.modified)}&size=original`;

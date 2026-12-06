@@ -22,9 +22,10 @@
 </div>
 </media-dialog-popup>
 </media-error-dialog>
-<media-title class="media-title">
+<media-title class="media-title" :class="{ 'has-artwork': showArtwork }">
 </media-title>
-<div v-if="artist" class="media-artist">{{ artist }}</div>
+<div v-if="artist" class="media-artist" :class="{ 'has-artwork': showArtwork }">{{ artist }}</div>
+<img v-if="showArtwork" :src="artwork" alt="" decoding="async" class="media-artwork" @error="artworkFailed = true">
 <media-controls>
 <media-buffering-indicator class="video-controls-center-buffering">
 <media-controls-group class="video-controls-center video-controls-compact-center">
@@ -266,6 +267,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref, watch } from "vue";
 import { pressHotkey } from "./shared/ui.ts";
 import { registerIcons } from "@videojs/html/icons/element/register";
 import {
@@ -286,7 +288,13 @@ import "@videojs/html/ui/captions-button";
 import "@videojs/html/ui/captions-radio-group";
 import "@videojs/html/ui/status-indicator-value";
 
-defineProps<{ artist?: string }>();
+const props = defineProps<{ artist?: string; artwork?: string }>();
+
+const artworkFailed = ref(false);
+const showArtwork = computed(() => Boolean(props.artwork) && !artworkFailed.value);
+watch(() => props.artwork, () => {
+  artworkFailed.value = false;
+});
 
 registerIcons("neutral", {
   "captions-off": captionsOffIcon,
@@ -829,6 +837,81 @@ defineSlots<{
     :where(.media-skin[data-theme="neutral"]) .media-artist {
       top: calc(var(--media-spacing) * 10);
       padding-inline: calc(var(--media-spacing) * 6);
+    }
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-artwork {
+    pointer-events: none;
+    z-index: 2;
+    position: absolute;
+    inset-inline-start: calc(var(--media-spacing) * 1.5);
+    top: calc(var(--media-spacing) * 2);
+    width: calc(var(--media-spacing) * 9);
+    height: calc(var(--media-spacing) * 9);
+    object-fit: cover;
+    border-radius: calc(var(--media-spacing) * 1);
+    transition-property: filter, opacity, translate;
+    transition-duration: calc(var(--media-duration-controls) / 2);
+    transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork,
+  :where(.media-skin[data-theme="neutral"]) .media-artist.has-artwork {
+    padding-inline-start: calc(var(--media-spacing) * 12.5);
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork {
+    padding-top: calc(var(--media-spacing) * 4);
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork:has(+ .media-artist) {
+    padding-top: calc(var(--media-spacing) * 2);
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-artist.has-artwork {
+    top: calc(var(--media-spacing) * 7);
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-title:not([data-visible]) ~ .media-artwork {
+    translate: 0
+      calc(min(var(--media-hidden-offset), var(--media-control-size)) * -1);
+    opacity: 0;
+    transition-duration: var(--media-duration-controls);
+  }
+
+  @media (pointer: fine) {
+    :where(.media-skin[data-theme="neutral"]) .media-title:not([data-visible]) ~ .media-artwork {
+      filter: blur(var(--media-hidden-blur));
+    }
+  }
+
+  @container media-root (width < 15rem) {
+    :where(.media-skin[data-theme="neutral"]) .media-artwork {
+      display: none;
+    }
+  }
+
+  @container media-root (width >= 28rem) {
+    :where(.media-skin[data-theme="neutral"]) .media-artwork {
+      inset-inline-start: calc(var(--media-spacing) * 3);
+      top: calc(var(--media-spacing) * 4);
+    }
+
+    :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork,
+    :where(.media-skin[data-theme="neutral"]) .media-artist.has-artwork {
+      padding-inline-start: calc(var(--media-spacing) * 14);
+    }
+
+    :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork {
+      padding-top: calc(var(--media-spacing) * 6);
+    }
+
+    :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork:has(+ .media-artist) {
+      padding-top: calc(var(--media-spacing) * 4);
+    }
+
+    :where(.media-skin[data-theme="neutral"]) .media-artist.has-artwork {
+      top: calc(var(--media-spacing) * 9);
     }
   }
 
