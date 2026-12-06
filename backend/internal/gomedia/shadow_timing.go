@@ -1,0 +1,82 @@
+package gomedia
+
+import (
+	"fmt"
+	"time"
+)
+
+const (
+	// LabelColdIO marks a timing gap that disappears after a warm go-media re-run
+	// (page cache hot). It is stored for visibility but not counted as a product regression.
+	LabelColdIO = "coldIO"
+
+	shadowLoadSuppressThreshold = 10
+	shadowSuppressMaxGoLatency  = 500 * time.Millisecond
+	shadowSuppressMaxRatio      = 5.0
+)
+
+// timeRegressionOutcome decides whether to record a timing comparison and with
+// which label. goWarm may be zero when no warm re-measure ran.
+func timeRegressionOutcome(goCold, goWarm, ff time.Duration, shadowLoad, concurrent int64) (record bool, label string, detail string) {
+	if ff < regressionMinFfmpegLatency {
+		return false, "", ""
+	}
+	if float64(goCold) <= timeRegressionRatio*float64(ff) {
+		return false, "", ""
+	}
+	coldPct := (ms(goCold)/ms(ff) - 1) * 100
+	warmMeasured := goWarm > 0
+	ratio := float64(goCold) / float64(ff)
+	warmOK := warmMeasured && float64(goWarm) <= timeRegressionRatio*float64(ff)
+	underBurst := shadowLoad >= shadowLoadSuppressThreshold || concurrent >= shadowLoadSuppressThreshold
+	if warmOK && underBurst && goCold < shadowSuppressMaxGoLatency && ratio < shadowSuppressMaxRatio {
+		return false, "", ""
+	}
+	if warmOK {
+		detail = fmt.Sprintf("go-media cold %.1fms warm %.1fms vs ffmpeg %.1fms (cold +%.0f%%, warm within threshold)",
+			ms(goCold), ms(goWarm), ms(ff), coldPct)
+		appendLoadDetail(&detail, shadowLoad, concurrent)
+		return true, LabelColdIO, detail
+	}
+	detail = fmt.Sprintf("go-media %.1fms vs ffmpeg %.1fms (+%.0f%%)",
+		ms(goCold), ms(ff), coldPct)
+	if warmMeasured {
+		detail += fmt.Sprintf("; warm %.1fms", ms(goWarm))
+	}
+	appendLoadDetail(&detail, shadowLoad, concurrent)
+	return true, LabelTimeRegression, detail
+}
+
+func appendLoadDetail(detail *string, shadowLoad, concurrent int64) {
+	if concurrent > 0 {
+		*detail += fmt.Sprintf(" [concurrent at start: %d go-media + %d shadow]", concurrent-shadowLoad, shadowLoad)
+	}
+	if shadowLoad > 0 && concurrent == 0 {
+		*detail += fmt.Sprintf(" [under load: %d shadow runs in flight at start]", shadowLoad)
+	}
+}
+
+// shadowWarmLatency re-runs the go-media path without probe cache so ffmpeg's
+// read is not compared to a cold-first go-media sample only.
+func shadowWarmLatency(op, path string) time.Duration {
+	switch op {
+	case "probe":
+		return probeShadowWarmLatency(path)
+	default:
+		return 0
+	}
+}
+
+func probeShadowWarmLatency(path string) time.Duration {
+	if !Enabled() {
+		return 0
+	}
+	start := time.Now()
+	f, info, err := openFileInfo(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	parseProbe(path, f, info.Size())
+	return time.Since(start)
+}
