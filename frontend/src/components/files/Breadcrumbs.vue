@@ -42,6 +42,7 @@ import { getters, mutations, state } from "@/store/index.ts";
 import { encodedPath, joinPath } from "@/utils/url.js";
 import { goToItemNotificationButton } from "@/utils/notificationActions.js";
 import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
+import type { MoveCopyPromptProps, MoveItem, SelectionCandidate } from "@/types/prompts.ts";
 
 type BreadcrumbType = "home" | "normal" | "truncated";
 
@@ -115,21 +116,6 @@ function linkName(link: BreadcrumbLink, source: string): string {
   return link.name;
 }
 
-interface BreadcrumbSelection {
-  source?: string;
-  path?: string;
-  heldSelected?: boolean;
-}
-
-interface PromptProps {
-  items?: unknown;
-  item?: BreadcrumbSelection;
-  sourceName?: string;
-  path?: string;
-  targetPath?: string;
-  targetSource?: string;
-}
-
 function selectionKey(source: string | undefined, path: string) {
   return getters.isShare() ? path : `${source ?? ""}\u0000${path}`;
 }
@@ -137,10 +123,10 @@ function selectionKey(source: string | undefined, path: string) {
 const selectedKeys = computed(() => {
   const keys = new Set<string>();
   for (const prompt of state.prompts) {
-    const promptProps = (prompt.props || {}) as PromptProps;
-    let candidates: BreadcrumbSelection[] = [];
+    const promptProps = (prompt.props || {}) as MoveCopyPromptProps;
+    let candidates: SelectionCandidate[] = [];
     if (Array.isArray(promptProps.items)) {
-      candidates = promptProps.items as BreadcrumbSelection[];
+      candidates = promptProps.items;
     } else if (promptProps.item) {
       candidates = [promptProps.item];
     } else if (promptProps.sourceName && promptProps.path) {
@@ -226,16 +212,6 @@ function dragLeave(event: DragEvent, link: BreadcrumbLink) {
 
 function clearDragState() {
   dragOverItem.value = null;
-}
-
-interface MoveItem {
-  from: string;
-  fromSource: string | undefined;
-  to: string;
-  toSource: string;
-  itemType: string | undefined;
-  isDir: boolean;
-  name: string;
 }
 
 // Normalize paths for comparison

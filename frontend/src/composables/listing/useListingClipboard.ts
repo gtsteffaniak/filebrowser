@@ -1,14 +1,8 @@
 import { resourcesApi } from "@/api/index.js";
+import type { ClipboardEntry } from "@/types/files.ts";
 import { checkConflict } from "@/utils/upload.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
-
-interface ClipboardEntry {
-  from: string;
-  fromSource: string;
-  name: string;
-  isDir: boolean;
-}
 
 interface InternalClipboard {
   key?: string;

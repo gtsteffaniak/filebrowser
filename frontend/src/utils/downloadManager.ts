@@ -21,7 +21,6 @@ export interface DownloadItem {
   status: DownloadStatus;
   file: DownloadFile;
   shareHash: string;
-  chunks: unknown[];
   abortController: AbortController | null;
   archiveFormat?: string | null;
   archiveFiles?: DownloadFile[];
@@ -41,7 +40,6 @@ class DownloadManager {
       status: "pending",
       file,
       shareHash,
-      chunks: [],
       loaded: 0,
       abortController: null,
     };
