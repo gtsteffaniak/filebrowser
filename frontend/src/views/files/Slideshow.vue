@@ -106,7 +106,7 @@ import { state, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { router } from "@/router/index.ts";
 import { ensureViewToken } from "@/api/viewToken.js";
-import { buildItemUrl } from "@/utils/url.js";
+import { buildItemUrl } from "@/utils/files/url.js";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 import { notify } from "@/notify/index.ts";
 import { slideshowConfig } from "@/utils/config/slideshowConfig.ts";
@@ -117,7 +117,7 @@ import {
   slideUrl,
   type SlideshowMediaKind,
   type SlideshowSlide,
-} from "@/utils/slideshow.ts";
+} from "@/utils/preview/slideshow.ts";
 
 /** Directory context passed from Files.vue as `fbdata` (state.req). */
 const props = defineProps<{

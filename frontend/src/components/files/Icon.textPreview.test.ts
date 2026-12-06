@@ -26,7 +26,7 @@ vi.mock("@/store", () => ({
 }));
 
 // The real TextPreview is async and pulls in highlight.js; a stub is enough to detect mounting.
-vi.mock("@/utils/asyncComponent.js", () => ({
+vi.mock("@/utils/browser/asyncComponent.js", () => ({
   createAsyncComponent: () => ({
     name: "TextPreviewStub",
     render: () => h("div", { class: "text-preview" }),

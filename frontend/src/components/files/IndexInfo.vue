@@ -12,7 +12,7 @@
 <script>
 import i18n from "@/i18n/index.ts";
 import { state } from "@/store/index.ts";
-import { fromNow } from "@/utils/moment.ts";
+import { fromNow } from "@/utils/listing/moment.ts";
 import SettingsTable from "@/components/settings/Table.vue";
 
 export default {

@@ -35,7 +35,7 @@
 
 <script>
 import { state, getters } from "@/store/index.ts";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
 import QrcodeVue from "qrcode.vue";
 
 export default {

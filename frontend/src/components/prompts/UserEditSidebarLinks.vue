@@ -16,7 +16,7 @@ import SidebarLinksEditor from "@/components/sidebar/SidebarLinksEditor.vue";
 import {
   getUserEditSession,
   updateUserEditSession,
-} from "@/utils/userEditSession.js";
+} from "@/utils/users/userEditSession.js";
 
 export default {
   name: "user-edit-sidebar-links",

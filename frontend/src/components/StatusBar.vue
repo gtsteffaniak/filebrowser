@@ -46,7 +46,7 @@
 
 <script>
 import { getters, mutations, state } from "@/store/index.ts";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
 
 export default {
   name: "StatusBar",

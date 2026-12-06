@@ -5,10 +5,10 @@ import { onBeforeUnmount, ref } from "vue";
 import type { ShallowRef } from "vue";
 import type Plyr from "plyr";
 import { getters, mutations, state } from "@/store/index.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 import { zoneFromClientX } from "@/player/playback/gestureZones.ts";
 import { enableOverlaidHintController } from "@/player/ui/overlaidHintController.ts";
-import { isInLeftNavTapZone, isInRightNavTapZone } from "@/utils/navigationEdgeZones.js";
+import { isInLeftNavTapZone, isInRightNavTapZone } from "@/utils/ui/navigationEdgeZones.js";
 import { getPlayerSeekTime } from "./settingsElements.ts";
 import type { GestureState } from "./useGestureState.ts";
 

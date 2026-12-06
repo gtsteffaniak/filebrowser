@@ -55,10 +55,10 @@ import { state } from "@/store/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { getters, mutations } from "@/store/index.ts"; // Import your custom store
 import { notify } from "@/notify/index.ts";
-import { url } from "@/utils/index.ts";
-import { goToItemNotificationButton } from "@/utils/notificationActions.js";
-import { getTypeInfoFromExt } from "@/utils/mimetype.js";
-import { getFileExtension, removePrefix } from '@/utils/files.js';
+import url from "@/utils/files/url.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.js";
+import { getTypeInfoFromExt } from "@/utils/files/mimetype.js";
+import { getFileExtension, removeLeadingDot } from '@/utils/files/files.js';
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 export default {
   name: "new-file",
@@ -86,7 +86,7 @@ export default {
     if (usesTemplate) {
       const ext = getFileExtension(this.initialName);
       fileName = this.initialName.slice(0, this.initialName.length - ext.length);
-      fileExtension = removePrefix(ext, ".");
+      fileExtension = removeLeadingDot(ext);
     }
     return {
       usesTemplate,

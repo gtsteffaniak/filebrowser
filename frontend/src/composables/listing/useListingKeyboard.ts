@@ -1,17 +1,17 @@
 import { onBeforeUnmount, onMounted, type Ref } from "vue";
-import downloadFiles from "@/utils/download.js";
+import downloadFiles from "@/utils/transfer/download.js";
 import { resourcesApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
-import { url } from "@/utils/index.ts";
+import url from "@/utils/files/url.js";
 import {
   isTypeAheadSessionActive,
   processTypeAheadKey,
   resetTypeAheadSession,
-} from "@/utils/listingTypeAhead.js";
+} from "@/utils/listing/listingTypeAhead.js";
 import { useListingClipboard } from "@/composables/listing/useListingClipboard.ts";
-import type { VirtualListingHandle } from "@/utils/listing/virtualListing.ts";
+import type { VirtualListingHandle } from "@/utils/listing/virtualListingRegistry.ts";
 
 interface ListingKeyboardOptions {
   container: Ref<HTMLElement | null>;

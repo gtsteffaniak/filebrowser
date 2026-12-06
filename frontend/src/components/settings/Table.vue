@@ -90,7 +90,7 @@
 
 <script>
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import { getObjectProperty } from "@/utils/object.js";
+import { getObjectProperty } from "@/utils/browser/object.js";
 
 function defaultCompare(av, bv) {
   if (av === bv) {

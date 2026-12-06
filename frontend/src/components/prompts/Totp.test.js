@@ -32,7 +32,7 @@ vi.mock('@/store/state.ts', () => ({ state: store.state }));
 vi.mock('@/store/mutations.ts', () => ({ mutations: store.mutations }));
 vi.mock('@/router', () => ({ default: router, router }));
 vi.mock('@/notify', () => ({ notify }));
-vi.mock('@/utils/constants', () => ({ globalVars: { baseURL: '/', recaptcha: false } }));
+vi.mock('@/utils/config/constants', () => ({ globalVars: { baseURL: '/', recaptcha: false } }));
 vi.mock('@/api/utils', () => ({ fetchJSON: vi.fn(), fetchURL: vi.fn() }));
 vi.mock('@/api', async () => ({ authApi: await import('@/api/auth.js') }));
 vi.mock('@/components/prompts/Prompts.vue', () => ({ default: {} }));
@@ -41,7 +41,7 @@ vi.mock('@/components/LoadingSpinner.vue', () => ({ default: {} }));
 vi.mock('qrcode.vue', () => ({ default: { render: () => null } }));
 
 import Login from '@/views/Login.vue';
-import { stopSessionKeepAlive } from '@/utils/auth.js';
+import { stopSessionKeepAlive } from '@/utils/users/auth.js';
 import Totp from './Totp.vue';
 
 const password = 'test password &+%';

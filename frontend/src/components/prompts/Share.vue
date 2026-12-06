@@ -204,21 +204,21 @@
 import { notify } from "@/notify/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { shareApi } from "@/api/index.js";
-import { copyToClipboard } from "@/utils/clipboard.js";
-import { fromNowSeconds } from "@/utils/moment.ts";
-import { buildItemUrl } from "@/utils/url.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { fromNowSeconds } from "@/utils/listing/moment.ts";
+import { buildItemUrl } from "@/utils/files/url.js";
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
 import SettingsTable from "@/components/settings/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import ShareOptionsForm from "@/components/share/ShareOptionsForm.vue";
-import { activityViewerPresets } from "@/utils/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import FileList from "../files/FileList.vue";
 import { eventBus } from "@/store/eventBus.ts";
 import {
   bytesFromCustomAmount,
   customAmountFromBytes,
-} from "@/utils/quotaUnits.js";
-import { applyShareDefaultsToForm } from "@/utils/shareDefaultsForm.ts";
+} from "@/utils/users/quotaUnits.js";
+import { applyShareDefaultsToForm } from "@/utils/users/shareDefaultsForm.ts";
 import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
 //import ViewMode from "@/components/settings/ViewMode.vue";
 

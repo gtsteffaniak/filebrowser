@@ -6,10 +6,10 @@ import { useI18n } from "@/i18n/index.ts";
 import { blockSeekOnInput } from "@/player/ui/seekOnRelease.ts";
 import { router } from "@/router/index.ts";
 import { mutations, state } from "@/store/index.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 import { buildPlaybackQueryPatch, playbackQueryChanged } from "@/player/playback/playbackQuery.ts";
 import { getEndOfMediaAction, navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
-import { buildItemUrl, removeTrailingSlash } from "@/utils/url.js";
+import { buildItemUrl, removeTrailingSlash } from "@/utils/files/url.js";
 
 /** Vue Router and buildItemUrl do not always encode the same characters, so route-leave checks compare both forms. */
 function decodePathSafely(path: string): string {

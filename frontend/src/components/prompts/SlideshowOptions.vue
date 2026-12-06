@@ -73,7 +73,7 @@
 <script>
 import { getters, mutations, state } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
-import { removeLastDir } from "@/utils/url.js";
+import { removeLastDir } from "@/utils/files/url.js";
 import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
 import {
@@ -82,7 +82,7 @@ import {
   SLIDESHOW_DEFAULTS,
   effectiveMaxItemsCap,
 } from "@/utils/config/slideshowConfig.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 
 export default {
   name: "SlideshowOptions",

@@ -48,7 +48,7 @@ import {
   emptyShareDefaultsValues,
   shareDefaultsFromApi,
   shareDefaultsToApiPayload,
-} from "@/utils/shareDefaultsForm.ts";
+} from "@/utils/users/shareDefaultsForm.ts";
 
 export default {
   name: "share-defaults",
