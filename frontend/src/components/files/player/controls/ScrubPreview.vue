@@ -34,6 +34,9 @@ const SCRUB_PREVIEW_VISIBLE_CLASS = "fb-scrub-preview--visible";
 const DEFAULT_MIN_INTERVAL_MS = 500;
 const DEFAULT_PREVIEW_WIDTH_PX = 600;
 const DEFAULT_MAX_PREVIEW_HEIGHT_PX = 600;
+const MOBILE_LANDSCAPE_PREVIEW_WIDTH_PX = 280;
+const MOBILE_LANDSCAPE_MAX_PREVIEW_HEIGHT_PX = 160;
+const MOBILE_LANDSCAPE_QUERY = "(pointer: coarse) and (orientation: landscape)";
 const DEFAULT_PLACEHOLDER_ASPECT = 16 / 9;
 const DEFAULT_SCRUB_PERCENT_STEP = 1;
 const MAX_SCRUB_FETCH_PERCENT = 99; // 99 to never request a preview at the exact end of the media, it was causing an error.
@@ -229,8 +232,7 @@ function bind(media: HTMLMediaElement, slider: HTMLElement): (() => void) | null
   }
   const container = props.getContainer();
   const isFullscreen = () => fullscreenHost.value !== null;
-  const previewWidthPx = DEFAULT_PREVIEW_WIDTH_PX;
-  const previewMaxHeightPx = DEFAULT_MAX_PREVIEW_HEIGHT_PX;
+  const isMobileLandscape = () => window.matchMedia(MOBILE_LANDSCAPE_QUERY).matches;
   const minIntervalMs = DEFAULT_MIN_INTERVAL_MS;
   const scrubPercentStep = DEFAULT_SCRUB_PERCENT_STEP;
 
@@ -301,6 +303,10 @@ function bind(media: HTMLMediaElement, slider: HTMLElement): (() => void) | null
 
   /** Fit the frame from aspect ratio */
   const applyFrameSizeForAspect = (aspect: number) => {
+    const previewWidthPx = isMobileLandscape() ? MOBILE_LANDSCAPE_PREVIEW_WIDTH_PX : DEFAULT_PREVIEW_WIDTH_PX;
+    const previewMaxHeightPx = isMobileLandscape()
+      ? MOBILE_LANDSCAPE_MAX_PREVIEW_HEIGHT_PX
+      : DEFAULT_MAX_PREVIEW_HEIGHT_PX;
     const fitted = fitScrubPreviewImageSize(
       previewWidthPx,
       Math.round(previewWidthPx / aspect),

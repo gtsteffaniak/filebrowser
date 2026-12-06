@@ -82,6 +82,7 @@ import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import url from "@/utils/files/url.js";
 import { removeFromFolderLists } from "@/utils/cache/listingCache.ts";
+import { removeFromPlaybackQueue } from "@/player/playback/playbackQueue.ts";
 
 export interface DeleteItem {
   source?: string;
@@ -272,9 +273,10 @@ async function submit() {
         if (currentItem && deletedItem.source === currentItem.source && deletedItem.path === currentItem.path) {
           removeFromFolderLists(deletedItem);
           mutations.setNavigationTransitioning(true);
-          // Try next, then previous, then parent directory
-          const next = state.navigation.nextItem as FileListItem | null;
-          const prev = state.navigation.previousItem as FileListItem | null;
+          // Follow the playback queue if active, otherwise try next, then previous, then parent dir
+          const queued = getters.isPreviewPlaybackQueueNavMode() ? removeFromPlaybackQueue(deletedItem) : null;
+          const next = (queued ?? state.navigation.nextItem) as FileListItem | null;
+          const prev = (queued ? null : state.navigation.previousItem) as FileListItem | null;
           if (next) {
             url.goToItem(getters.isShare() ? getters.shareHash() : next.source, next.path, undefined, false, getters.isShare());
           } else if (prev) {

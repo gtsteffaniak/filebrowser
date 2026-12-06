@@ -24,6 +24,7 @@
 </media-error-dialog>
 <media-title class="media-title">
 </media-title>
+<div v-if="artist" class="media-artist">{{ artist }}</div>
 <media-controls>
 <media-buffering-indicator class="video-controls-center-buffering">
 <media-controls-group class="video-controls-center video-controls-compact-center">
@@ -284,6 +285,8 @@ import "@videojs/html/ui/fullscreen-button";
 import "@videojs/html/ui/captions-button";
 import "@videojs/html/ui/captions-radio-group";
 import "@videojs/html/ui/status-indicator-value";
+
+defineProps<{ artist?: string }>();
 
 registerIcons("neutral", {
   "captions-off": captionsOffIcon,
@@ -734,6 +737,7 @@ defineSlots<{
     padding-inline: calc(var(--media-spacing) * 4);
     padding-top: calc(var(--media-spacing) * 3.5);
     font-size: calc(var(--media-spacing) * 4);
+    line-height: calc(var(--media-spacing) * 5);
     letter-spacing: -0.0125em;
     color: var(--media-controls-foreground);
     transition-property: filter, opacity, translate;
@@ -779,6 +783,52 @@ defineSlots<{
     :where(.media-skin[data-theme="neutral"]) .media-title {
       padding-inline: calc(var(--media-spacing) * 6);
       padding-top: calc(var(--media-spacing) * 5);
+    }
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-artist {
+    pointer-events: none;
+    z-index: 2;
+    position: absolute;
+    inset-inline: 0;
+    top: calc(var(--media-spacing) * 8.5);
+    overflow: hidden;
+    padding-inline: calc(var(--media-spacing) * 4);
+    font-size: calc(var(--media-spacing) * 3.25);
+    line-height: calc(var(--media-spacing) * 4);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--media-controls-foreground);
+    opacity: 0.75;
+    text-shadow: 0 1px 0 var(--media-shadow-current-color);
+    transition-property: filter, opacity, translate;
+    transition-duration: calc(var(--media-duration-controls) / 2);
+    transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+
+  :where(.media-skin[data-theme="neutral"]) .media-title:not([data-visible]) + .media-artist {
+    translate: 0
+      calc(min(var(--media-hidden-offset), var(--media-control-size)) * -1);
+    opacity: 0;
+    transition-duration: var(--media-duration-controls);
+  }
+
+  @media (pointer: fine) {
+    :where(.media-skin[data-theme="neutral"]) .media-title:not([data-visible]) + .media-artist {
+      filter: blur(var(--media-hidden-blur));
+    }
+  }
+
+  @container media-root (width < 15rem) {
+    :where(.media-skin[data-theme="neutral"]) .media-artist {
+      display: none;
+    }
+  }
+
+  @container media-root (width >= 28rem) {
+    :where(.media-skin[data-theme="neutral"]) .media-artist {
+      top: calc(var(--media-spacing) * 10);
+      padding-inline: calc(var(--media-spacing) * 6);
     }
   }
 
@@ -1815,6 +1865,17 @@ defineSlots<{
     align-items: center;
     gap: var(--media-spacing);
     display: flex;
+  }
+
+  .media-skin[data-preset="video"] :is(.media-time-duration-value, .media-time-separator) {
+    display: inline;
+    color: var(--media-controls-foreground);
+  }
+
+  @supports (color: color-mix(in lab, red, red)) {
+    .media-skin[data-preset="video"] :is(.media-time-duration-value, .media-time-separator) {
+      color: color-mix(in oklab, var(--media-controls-foreground) 60%, transparent);
+    }
   }
 
   @media (pointer: fine) {
