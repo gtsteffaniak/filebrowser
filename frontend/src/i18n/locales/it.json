@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Altezza massima di output in pixel. Il valore 0 mantiene la risoluzione originale.",
     "transcodeProfileAvgBitrate": "Bitrate medio (kbps)",
     "transcodeProfileAvgBitrateHelp": "Bitrate medio desiderato del video in kbps. Il valore 0 mantiene il bitrate originale.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Limite di velocità del produttore (× in tempo reale)",
+    "transcodeReadRateHelp": "Limita la velocità di produzione della transcodifica a N× della velocità di input in tempo reale (ffmpeg -readrate) per limitare il carico sulla CPU. Valore minimo 1; il valore predefinito è 2. Si applica solo ai processi di transcodifica; la copia in streaming viene eseguita senza limitazioni."
   },
   "time": {
     "time": "{prefix}Ora{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Membri: {count}",
     "userGroupsCount": "Gruppi: {count}",
     "groupNameRequired": "Il nome del gruppo è obbligatorio.",
-    "groupNameTooShort": "Il nome del gruppo deve contenere almeno {min} caratteri.",
+    "groupNameTooShort": "Il nome del gruppo deve contenere almeno {min} i caratteri.",
     "groupNameTooLong": "Il nome del gruppo deve contenere al massimo {max} caratteri.",
     "groupNameInvalid": "Il nome del gruppo non deve contenere caratteri di controllo.",
     "groupExists": "Esiste già un gruppo con questo nome.",

@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Muunnetun videon enimmäiskorkeus pikseleinä. Arvo 0 säilyttää alkuperäisen tarkkuuden.",
     "transcodeProfileAvgBitrate": "Keskimääräinen bittinopeus (kbps)",
     "transcodeProfileAvgBitrateHelp": "Videon keskimääräisen bittinopeuden tavoitearvo kilobitteinä sekunnissa. Arvo 0 säilyttää alkuperäisen bittinopeuden.",
-    "transcodeReadRate": "Transkoodauksen nopeusraja (× reaaliaikainen nopeus)",
-    "transcodeReadRateHelp": "Rajoita transkoodauksen syötteen lukunopeus N-kertaiseksi reaaliaikaiseen nopeuteen nähden (ffmpeg -readrate) suorittimen kuormituksen vähentämiseksi. Vähimmäisarvo on 1 ja oletusarvo 2. Rajoitus koskee vain transkoodausta. Mediavirran kopiointia ilman uudelleenkoodausta ei rajoiteta."
+    "transcodeReadRate": "Tuottajan siirtorajoitus (× reaaliaikainen)",
+    "transcodeReadRateHelp": "Rajoittaa transkoodauksen tuotantoa N-kertaiseen reaaliaikaiseen syöttönopeuteen (ffmpeg -readrate) prosessorin kuormituksen rajoittamiseksi. Vähimmäisarvo 1; oletusarvo on 2. Koskee vain transkoodaustehtäviä; stream-copy-tehtävät suoritetaan ilman rajoituksia."
   },
   "time": {
     "time": "{prefix}Aika{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Jäseniä: {count}",
     "userGroupsCount": "Ryhmiä: {count}",
     "groupNameRequired": "Ryhmän nimi on pakollinen.",
-    "groupNameTooShort": "Ryhmän nimessä on oltava vähintään {min} merkkiä.",
+    "groupNameTooShort": "Ryhmän nimen on oltava vähintään {min} merkkiä pitkä.",
     "groupNameTooLong": "Ryhmän nimessä saa olla enintään {max} merkkiä.",
     "groupNameInvalid": "Ryhmän nimi ei saa sisältää ohjausmerkkejä.",
     "groupExists": "Samanniminen ryhmä on jo olemassa.",
