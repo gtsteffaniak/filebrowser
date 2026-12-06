@@ -9,7 +9,10 @@ function normalizeKey(key) {
   return null;
 }
 
-/** @returns {unknown} */
+/**
+ * @template T
+ * @returns {T | undefined}
+ */
 export function getObjectProperty(obj, key) {
   const prop = normalizeKey(key);
   if (obj === null || obj === undefined || prop === null || !Object.hasOwn(obj, prop)) {

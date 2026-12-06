@@ -52,6 +52,24 @@
           <template #time-slider>
             <PlayerTimeSlider ref="timeSlider" :store="player" variant="video" :time-label="!scrubPreviewEnabled" />
           </template>
+          <template #queue>
+            <button
+              type="button"
+              id="video-queue-trigger"
+              class="media-button video-queue-button"
+              aria-keyshortcuts="Q"
+              :aria-label="t('player.QueueButtonHint')"
+              @click="showQueuePrompt"
+            >
+              <i class="material-symbols">queue_music</i>
+              <span v-if="queueCount > 1" class="video-queue-badge">{{ queueCount }}</span>
+            </button>
+            <media-tooltip trigger="video-queue-trigger" side="bottom" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+              <media-tooltip-label>{{ t('player.QueueButtonHint') }}</media-tooltip-label>
+              <!-- i18n-ignore -->
+              <media-tooltip-shortcut class="media-tooltip-shortcut">Q</media-tooltip-shortcut>
+            </media-tooltip>
+          </template>
           <template #settings>
             <PlayerSettingsMenu
               :show-captions="hasSubtitles"
@@ -105,16 +123,6 @@
       :build-preview-url="buildScrubPreviewUrl"
       :get-duration="getPlaybackDuration"
     />
-    <Teleport :to="fullscreenHost" :disabled="!fullscreenHost">
-      <FloatingActionButton
-        v-if="!transcodeOffer"
-        icon="queue_music"
-        :badge="queueCount"
-        group="media-controls"
-        @press="showQueuePrompt"
-        :label="t('player.QueueButtonHint')"
-      />
-    </Teleport>
   </div>
 </template>
 
@@ -127,7 +135,6 @@ import { getPreviewURL, getPreviewURLPublic } from "@/api/resources.js";
 import { resourcesApi } from "@/api/index.js";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
-import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import CaptionsOverlay from "@/components/files/player/controls/CaptionsOverlay.vue";
 import PlayerToast from "@/components/files/player/controls/PlayerToast.vue";
 import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
@@ -140,7 +147,6 @@ import { getCaptionSizeLabel, useCaptionSize } from "@/composables/player/useCap
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
-import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { useFullscreenState } from "@/composables/player/useFullscreenState.ts";
 import { useGestureState } from "@/composables/player/useGestureState.ts";
 import { useMediaKeyboard } from "@/composables/player/useMediaKeyboard.ts";
@@ -215,7 +221,6 @@ const props = withDefaults(
 const emit = defineEmits<PlayerEmits>();
 
 const { t, locale } = useI18n();
-const fullscreenHost = useFullscreen();
 const route = useRoute();
 const mediaLang = computed(() => toStandardLocale(locale.value));
 const captionSize = ref<CaptionSize>(getStoredCaptionSize());
@@ -891,6 +896,36 @@ defineExpose({ destroy });
 </script>
 
 <style scoped>
+.video-queue-button {
+  position: relative;
+  width: var(--media-control-size);
+  height: var(--media-control-size);
+  place-items: center;
+  border: 0;
+  border-radius: var(--media-control-radius);
+  color: var(--media-controls-foreground);
+  cursor: pointer;
+}
+
+.video-queue-button .material-symbols {
+  font-size: calc(var(--media-spacing) * 6);
+  filter: drop-shadow(0 1px 0 var(--media-shadow-current-color));
+}
+
+.video-queue-badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  min-width: 1.1em;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.1em;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 0 3px rgb(0 0 0 / 90%), 0 0 6px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
 .video-player-element {
   display: block;
   width: 100%;

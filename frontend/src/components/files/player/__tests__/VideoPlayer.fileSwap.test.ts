@@ -80,7 +80,6 @@ vi.mock("@/components/files/preview/PreviewNotice.vue", () => ({
   default: { setup: (_props: object, { slots }: SetupContext) => () => h("div", { class: "offer-notice" }, slots.actions?.()) },
 }));
 vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/PlayerToast.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/controls/CaptionsOverlay.vue", () => ({ default: { render: () => null } }));

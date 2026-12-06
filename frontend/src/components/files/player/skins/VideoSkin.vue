@@ -41,6 +41,9 @@
 </media-buffering-indicator>
 <media-controls-backdrop class="video-controls-backdrop video-controls-compact-backdrop">
 </media-controls-backdrop>
+<media-controls-group class="video-controls-queue">
+<slot name="queue" />
+</media-controls-group>
 <media-controls-content class="video-controls video-controls-content video-controls-wrap">
 <media-tooltip-group>
 <media-controls-group class="video-controls-start">
@@ -267,7 +270,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, type VNode, watch } from "vue";
 import { pressHotkey } from "./shared/ui.ts";
 import { registerIcons } from "@videojs/html/icons/element/register";
 import {
@@ -307,12 +310,13 @@ registerIcons("neutral", {
 });
 
 defineSlots<{
-  default?(): unknown;
-  settings?(): unknown;
-  indicators?(): unknown;
-  "time-slider"?(): unknown;
-  poster?(): unknown;
-  thumbnail?(): unknown;
+  default?(): VNode[];
+  settings?(): VNode[];
+  queue?(): VNode[];
+  indicators?(): VNode[];
+  "time-slider"?(): VNode[];
+  poster?(): VNode[];
+  thumbnail?(): VNode[];
 }>();
 
 </script>
@@ -1895,6 +1899,53 @@ defineSlots<{
       .video-controls-wrap {
       flex-wrap: nowrap;
     }
+  }
+
+  :where(.media-skin[data-theme="neutral"][data-preset="video"])
+    .video-controls-queue {
+    z-index: 3;
+    inset-block-start: calc(var(--media-spacing) * 2);
+    inset-inline-end: calc(var(--media-spacing) * 2);
+    transition-property: filter, opacity, translate;
+    transition-duration: calc(var(--media-duration-controls) / 2);
+    transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+    position: absolute;
+  }
+
+  :where(.media-skin[data-theme="neutral"][data-preset="video"])
+    .video-controls-queue:not([data-visible]) {
+    pointer-events: none;
+    translate: 0
+      calc(min(var(--media-hidden-offset), var(--media-control-size)) * -1);
+    opacity: 0;
+    transition-duration: var(--media-duration-controls);
+  }
+
+  @media (pointer: fine) {
+    :where(.media-skin[data-theme="neutral"][data-preset="video"])
+      .video-controls-queue:not([data-visible]) {
+      filter: blur(var(--media-hidden-blur));
+    }
+  }
+
+  @container media-root (width >= 28rem) {
+    :where(.media-skin[data-theme="neutral"][data-preset="video"])
+      .video-controls-queue {
+      inset-block-start: calc(var(--media-spacing) * 3);
+      inset-inline-end: calc(var(--media-spacing) * 3);
+    }
+  }
+
+  @container media-root (width < 15rem) {
+    :where(.media-skin[data-theme="neutral"][data-preset="video"])
+      .video-controls-queue {
+      display: none;
+    }
+  }
+
+  .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-title,
+  .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-artist {
+    padding-inline-end: calc(var(--media-spacing) * 14);
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
