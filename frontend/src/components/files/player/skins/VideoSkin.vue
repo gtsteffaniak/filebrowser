@@ -894,7 +894,7 @@ defineSlots<{
   @container media-root (width >= 28rem) {
     :where(.media-skin[data-theme="neutral"]) .media-artwork {
       inset-inline-start: calc(var(--media-spacing) * 3);
-      top: calc(var(--media-spacing) * 4);
+      top: calc(var(--media-spacing) * 3);
     }
 
     :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork,
@@ -903,7 +903,7 @@ defineSlots<{
     }
 
     :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork {
-      padding-top: calc(var(--media-spacing) * 6);
+      padding-top: calc(var(--media-spacing) * 5);
     }
 
     :where(.media-skin[data-theme="neutral"]) .media-title.has-artwork:has(+ .media-artist) {
@@ -1270,15 +1270,15 @@ defineSlots<{
     .media-time-slider-chapter-track[data-orientation="horizontal"]:before {
     content: "";
     left: calc(
-      var(--media-slider-chapter-start) +
+      var(--media-slider-chapter-start, 0%) +
       var(--media-spacing) *
-      var(--media-chapter-inset-start)
+      var(--media-chapter-inset-start, 0)
     );
     right: calc(
       100% -
-      var(--media-slider-chapter-end) +
+      var(--media-slider-chapter-end, 100%) +
       var(--media-spacing) *
-      var(--media-chapter-inset-end)
+      var(--media-chapter-inset-end, 0)
     );
     clip-path: inset(-1px);
   }
