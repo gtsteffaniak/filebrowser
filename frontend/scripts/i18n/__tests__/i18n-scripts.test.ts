@@ -90,7 +90,7 @@ describe("sync with a different shape in a locale", () => {
   });
 });
 
-describe("maskJs", () => {
+describe(maskJs, () => {
   it("blanks comments and keeps every offset and newline", () => {
     const code = `a(); // t("x")\n/* t("y")\n */ b();`;
     const masked = maskJs(code);
@@ -240,7 +240,7 @@ describe("maskSource for .vue files", () => {
   });
 });
 
-describe("literalCalls", () => {
+describe(literalCalls, () => {
   const calls = (source: string) => [...literalCalls(maskJs(source), maskJs(source, true))];
 
   it("reads a parameter that holds an escaped quote", () => {
@@ -280,7 +280,7 @@ describe("literalCalls", () => {
   });
 });
 
-describe("dynamicCalls", () => {
+describe(dynamicCalls, () => {
   const dynamic = (source: string) => [...dynamicCalls(maskJs(source), maskJs(source, true))].map((call) => call.index);
 
   it("flags a key held in a variable or a property", () => {
@@ -318,7 +318,7 @@ describe("dynamicCalls", () => {
   });
 });
 
-describe("isPassedAround", () => {
+describe(isPassedAround, () => {
   it("flags $t used as a value", () => {
     expect(isPassedAround("return buildRows(this.info, this.$t, locale);")).toBe(true);
     expect(isPassedAround("this.$t.bind(this)")).toBe(true);

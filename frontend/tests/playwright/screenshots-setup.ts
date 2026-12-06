@@ -3,7 +3,7 @@ import { chromium, expect } from "@playwright/test";
 import { loginPlaywrightAdmin } from "./playwright-auth.ts";
 
 // Perform authentication and store auth state
-async function localSetup() {
+export default async function localSetup() {
   const browser: Browser = await chromium.launch();
   const context = await browser.newContext();
   const page: Page = await context.newPage();
@@ -35,5 +35,3 @@ async function localSetup() {
   await context.storageState({ path: "./loginAuth.json" });
   await browser.close();
 }
-
-export default localSetup;

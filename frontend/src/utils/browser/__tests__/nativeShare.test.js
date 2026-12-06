@@ -55,7 +55,7 @@ beforeEach(() => {
   global.fetch = undefined;
 });
 
-describe("canNativeShare", () => {
+describe(canNativeShare, () => {
   it("returns false when navigator.share is unavailable", () => {
     expect(canNativeShare()).toBe(false);
   });
@@ -66,7 +66,7 @@ describe("canNativeShare", () => {
   });
 });
 
-describe("nativeShareFile", () => {
+describe(nativeShareFile, () => {
   it("shows an error when sharing isn't supported at all", async () => {
     await nativeShareFile({ name: "report.xlsx", path: "/report.xlsx" });
     expect(showErrorMock).toHaveBeenCalledWith("Sharing is not supported on this device");

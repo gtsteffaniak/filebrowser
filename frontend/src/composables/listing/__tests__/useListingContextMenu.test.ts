@@ -40,7 +40,7 @@ const menuProps = (extra: Record<string, unknown>) => ({
   props: { showCentered: false, createOnly: true, ...extra },
 });
 
-describe("useListingContextMenu", () => {
+describe(useListingContextMenu, () => {
   let host: HTMLElement;
   let app: App;
   const mount = () => {
@@ -112,7 +112,7 @@ describe("useListingContextMenu", () => {
     vi.advanceTimersByTime(600);
     expect(mutations.showPrompt).not.toHaveBeenCalled();
     rightClick(box);
-    expect(mutations.showPrompt).toHaveBeenCalledOnce();
+    expect(mutations.showPrompt).toHaveBeenCalledTimes(1);
   });
 
   // The results of a search only exist after searching, so the element comes and goes.

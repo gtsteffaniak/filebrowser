@@ -60,9 +60,9 @@ test("public share info JSON (no banner, canEditShare false for anonymous)", asy
 
   // Fails if the API returns the incorrect case: anonymous viewer must not be told they can edit.
   expect(
-    data.canEditShare === true,
+    data.canEditShare,
     `anonymous share info must not set canEditShare to true.\nURL: ${infoUrl}\nBody:\n${payload.text}`,
-  ).toBe(false);
+  ).not.toBe(true);
 
   const sidebarLinks = (data.sidebarLinks ?? []) as Array<{
     name?: string;
@@ -80,7 +80,7 @@ test("public share info JSON (no banner, canEditShare false for anonymous)", asy
   ).toBe(true);
 
   expect(data.shareType).toBe("normal");
-  expect(typeof data.shareURL === "string").toBe(true);
+  expect(typeof data.shareURL).toBe("string");
   expect(String(data.shareURL)).toContain(shareHash);
 });
 

@@ -633,10 +633,7 @@ body.rtl .listing-items {
   }
 
   :where(.listing-items.list, .listing-items.compact .firstGroup, #results)
-    &:where(:first-child)::before,
-  :where(:is(.listing-items:is(.list, .compact), #results) &) + &::before,
-  :where(.listing-items.compact > div:has(> &:last-child) + div + div)
-    > &:where(:first-child)::before {
+    &:where(:first-child)::before {
     border-top: 0;
   }
 
@@ -647,6 +644,12 @@ body.rtl .listing-items {
   :where(.listing-items.compact > div:has(+ div + div > &:first-child))
     > &:where(:last-child)::before {
     border-bottom: 0;
+  }
+
+  :where(:is(.listing-items:is(.list, .compact), #results) &) + &::before,
+  :where(.listing-items.compact > div:has(> &:last-child) + div + div)
+    > &:where(:first-child)::before {
+    border-top: 0;
   }
 
   .tree-row:has(> &:last-child) + .tree-row > &::before {

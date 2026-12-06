@@ -13,6 +13,6 @@ describe("sidebar File actions leave transition", () => {
     collapseLeave(el, done);
     expect(done).not.toHaveBeenCalled();
     vi.advanceTimersByTime(160);
-    expect(done).toHaveBeenCalledOnce();
+    expect(done).toHaveBeenCalledTimes(1);
   });
 });

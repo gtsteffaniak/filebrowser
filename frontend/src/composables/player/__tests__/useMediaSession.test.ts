@@ -12,7 +12,7 @@ vi.mock("@/player/playback/playbackQueue.ts", () => ({ getNextItem: vi.fn(), nav
 
 const INFO = { title: "T", artist: "A", album: "B", artworkSrc: "blob:art" };
 
-describe("useMediaSession", () => {
+describe(useMediaSession, () => {
   let session: FakeMediaSession;
 
   beforeEach(() => {

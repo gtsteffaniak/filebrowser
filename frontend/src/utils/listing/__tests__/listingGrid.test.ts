@@ -39,7 +39,7 @@ describe("grid basics", () => {
   });
 });
 
-describe("moveVertical", () => {
+describe(moveVertical, () => {
   it("keeps the column inside a group", () => {
     // files: row 0 col 1 (flat 10) -> row 1 col 1 (flat 14)
     expect(moveVertical(groups, 4, 10, 1)).toBe(14);
@@ -91,7 +91,7 @@ describe("moveVertical", () => {
   });
 });
 
-describe("visibleRows", () => {
+describe(visibleRows, () => {
   const base = { firstRowTop: 100, rowPitch: 50, rows: 100 };
 
   it("finds the rows that overlap the viewport", () => {
@@ -120,7 +120,7 @@ describe("visibleRows", () => {
   });
 });
 
-describe("windowCovers", () => {
+describe(windowCovers, () => {
   it("only asks for a new window when the screen gets close to the edge", () => {
     const current = { firstRow: 10, endRow: 40 };
     expect(windowCovers(current, { firstRow: 20, endRow: 30 }, 100, 3)).toBe(true);
@@ -138,7 +138,7 @@ describe("windowCovers", () => {
   });
 });
 
-describe("itemRangeOfRows", () => {
+describe(itemRangeOfRows, () => {
   it("converts rows to items and stops at the end of the group", () => {
     expect(itemRangeOfRows({ firstRow: 2, endRow: 4 }, 5, 100)).toEqual({ start: 10, end: 20 });
     expect(itemRangeOfRows({ firstRow: 2, endRow: 4 }, 5, 17)).toEqual({ start: 10, end: 17 });
@@ -146,7 +146,7 @@ describe("itemRangeOfRows", () => {
   });
 });
 
-describe("hitTest", () => {
+describe(hitTest, () => {
   // 2 groups, 3 columns, boxes 90x40 on a 100x50 pitch
   const metrics = { columns: 3, rowPitch: 50, colPitch: 100, itemWidth: 90, itemHeight: 40, offsetX: 5, offsetY: 5 };
   const two = buildGridGroups([

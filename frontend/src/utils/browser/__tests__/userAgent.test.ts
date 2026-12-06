@@ -8,7 +8,7 @@ function setUserAgent(ua: string) {
   });
 }
 
-describe("isChromiumBasedBrowser", () => {
+describe(isChromiumBasedBrowser, () => {
   afterEach(() => {
     setUserAgent("");
   });

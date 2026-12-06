@@ -1241,11 +1241,8 @@ export default {
       };
 
       // Process target and additional fields based on category
-      if (this.newLink.category === "shareInfo") {
-        // ShareInfo is a special action link
-        linkData.target = "#";
-      } else if (this.newLink.category === "download") {
-        // Download is a special action link
+      if (this.newLink.category === "shareInfo" || this.newLink.category === "download") {
+        // ShareInfo and download are special action links
         linkData.target = "#";
       } else if (this.newLink.category === "divider") {
         // Divider is a visual separator with no action
@@ -1259,10 +1256,8 @@ export default {
         linkData.category = this.newLink.category;
         linkData.target = this.newLink.sourcePath || '/';
         linkData.sourceName = this.newLink.sourceName;
-      } else if (this.newLink.category === "share") {
+      } else if (this.newLink.category === "share" || this.newLink.category === "tool") {
         // For shares: target is already the full path /public/share/<hash>/<subpath>
-        linkData.target = this.newLink.target;
-      } else if (this.newLink.category === "tool") {
         linkData.target = this.newLink.target;
       }
 
