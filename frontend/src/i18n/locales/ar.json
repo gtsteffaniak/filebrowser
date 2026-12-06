@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "اختر تنسيقات الصور والفيديو التي يمكن لـ ffmpeg تحويلها لعرضها في المعاينة.",
     "shadowRegressions": "الانحدارات",
     "shadowRegressionsView": "عرض الانحدارات",
-    "shadowRegressionsViewDescription": "فتح قائمة للقراءة فقط تحتوي على حالات الانحدار المسجلة. لا يتم تسجيل الإدخالات إلا عند تمكين FILEBROWSER_DEVMODE.",
+    "shadowRegressionsViewDescription": "لم يعد ffmpeg المعالج الرئيسي للوسائط في معظم العمليات المتعلقة بالوسائط، لكن ffmpeg لا يزال يعمل في الوضع الخفي للكشف عن حالات التراجع في الأداء. يمكن الاطلاع على حالات التراجع هذه والإبلاغ عنها هنا.",
     "shadowRegressionsLoadFailed": "فشل تحميل الانحدارات",
     "shadowRegressionsClearFailed": "فشل مسح حالات التراجع",
     "shadowRegressionsCleared": "تم مسح الانحدارات",

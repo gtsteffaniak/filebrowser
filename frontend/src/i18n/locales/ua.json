@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Виберіть, які формати зображень та відео ffmpeg може конвертувати для попереднього перегляду.",
     "shadowRegressions": "Регресії",
     "shadowRegressionsView": "Переглянути регресії",
-    "shadowRegressionsViewDescription": "Відкрити список зареєстрованих регресій, доступний лише для перегляду. Записи зберігаються лише у разі увімкнення параметра FILEBROWSER_DEVMODE.",
+    "shadowRegressionsViewDescription": "ffmpeg більше не є основним медіапроцесором для більшості операцій з мультимедіа, але ffmpeg все ще працює в «тіньовому» режимі для виявлення регресій. Ці регресії можна переглянути та повідомити про них тут.",
     "shadowRegressionsLoadFailed": "Не вдалося завантажити регресії",
     "shadowRegressionsClearFailed": "Не вдалося усунути регресії",
     "shadowRegressionsCleared": "Регресії видалено",

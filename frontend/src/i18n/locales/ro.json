@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Alegeți formatele de imagine și video pe care ffmpeg le poate converti pentru previzualizări.",
     "shadowRegressions": "Regresii",
     "shadowRegressionsView": "Vizualizare regresii",
-    "shadowRegressionsViewDescription": "Deschide o listă, accesibilă doar în citire, cu regresii înregistrate. Intrările sunt înregistrate numai atunci când FILEBROWSER_DEVMODE este activat.",
+    "shadowRegressionsViewDescription": "ffmpeg nu mai este procesorul media principal pentru majoritatea operațiunilor media, dar ffmpeg este încă rulat în modul „shadow” pentru a detecta regresii. Aceste regresii pot fi vizualizate și raportate aici.",
     "shadowRegressionsLoadFailed": "Nu s-au putut încărca regresii",
     "shadowRegressionsClearFailed": "Nu s-au putut șterge regresii",
     "shadowRegressionsCleared": "Regresiile au fost șterse",

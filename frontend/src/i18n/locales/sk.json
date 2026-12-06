@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Vyberte, ktoré formáty obrázkov a videí má ffmpeg konvertovať na účely náhľadov.",
     "shadowRegressions": "Regresie",
     "shadowRegressionsView": "Zobraziť regresie",
-    "shadowRegressionsViewDescription": "Otvorí zoznam zaznamenaných regresných chýb, ktorý je určený len na čítanie. Položky sa zaznamenávajú iba v prípade, ak je povolený režim FILEBROWSER_DEVMODE.",
+    "shadowRegressionsViewDescription": "ffmpeg už nie je hlavným mediálnym procesorom pre väčšinu operácií s multimédiami, ale ffmpeg sa stále spúšťa v tieňovom režime na detekciu regresných chýb. Tieto regresné chyby si môžete prezrieť a nahlásiť tu.",
     "shadowRegressionsLoadFailed": "Nepodarilo sa načítať regresné analýzy",
     "shadowRegressionsClearFailed": "Nepodarilo sa odstrániť regresie",
     "shadowRegressionsCleared": "Regresie boli vymazané",

@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "ffmpeg가 미리보기를 위해 변환할 이미지 및 동영상 형식을 선택하십시오.",
     "shadowRegressions": "회귀 분석",
     "shadowRegressionsView": "회귀 분석 보기",
-    "shadowRegressionsViewDescription": "기록된 회귀 테스트 목록을 읽기 전용으로 엽니다. 항목은 FILEBROWSER_DEVMODE가 활성화된 경우에만 기록됩니다.",
+    "shadowRegressionsViewDescription": "ffmpeg은 더 이상 대부분의 미디어 작업에 사용되는 주된 미디어 프로세서가 아니지만, 회귀 현상을 감지하기 위해 여전히 섀도우 모드로 실행되고 있습니다. 이러한 회귀 현상은 여기에서 확인하고 보고할 수 있습니다.",
     "shadowRegressionsLoadFailed": "회귀 분석 데이터를 불러오는 데 실패했습니다.",
     "shadowRegressionsClearFailed": "회귀 현상 제거에 실패했습니다.",
     "shadowRegressionsCleared": "회귀 분석이 완료되었습니다",

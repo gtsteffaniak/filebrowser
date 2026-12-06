@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "בחר אילו פורמטים של תמונות ווידאו ffmpeg יוכל להמיר לצורך תצוגה מקדימה.",
     "shadowRegressions": "רגרסיות",
     "shadowRegressionsView": "הצג רגרסיות",
-    "shadowRegressionsViewDescription": "פתח רשימה לקריאה בלבד של רגרסיות שנרשמו. הערכים נרשמים רק כאשר FILEBROWSER_DEVMODE מופעל.",
+    "shadowRegressionsViewDescription": "ffmpeg כבר אינו מעבד המדיה העיקרי עבור מרבית פעולות המדיה, אך הוא עדיין פועל במצב \"צל\" כדי לאתר רגרסיות. ניתן לצפות ברגרסיות אלה ולדווח עליהן כאן.",
     "shadowRegressionsLoadFailed": "לא הצליחו לטעון את הרגרסיות",
     "shadowRegressionsClearFailed": "לא הצליחו לנקות את הרגרסיות",
     "shadowRegressionsCleared": "הרגרסיות נמחקו",

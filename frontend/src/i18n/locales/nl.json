@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Kies welke afbeeldings- en videoformaten ffmpeg mag converteren voor voorbeelden.",
     "shadowRegressions": "Regressies",
     "shadowRegressionsView": "Regressies bekijken",
-    "shadowRegressionsViewDescription": "Open een alleen-lezen lijst met geregistreerde regressies. Er worden alleen vermeldingen geregistreerd wanneer FILEBROWSER_DEVMODE is ingeschakeld.",
+    "shadowRegressionsViewDescription": "ffmpeg is voor de meeste mediabewerkingen niet langer de belangrijkste mediaprocessor, maar ffmpeg wordt nog steeds in de schaduwmodus uitgevoerd om regressies op te sporen. Deze regressies kunnen hier worden bekeken en gemeld.",
     "shadowRegressionsLoadFailed": "Het laden van regressies is mislukt",
     "shadowRegressionsClearFailed": "Het is niet gelukt om de regressies te wissen",
     "shadowRegressionsCleared": "Regressies gewist",

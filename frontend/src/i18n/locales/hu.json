@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Válassza ki, hogy az ffmpeg mely kép- és videóformátumokat konvertálhassa az előnézetekhez.",
     "shadowRegressions": "Regressziók",
     "shadowRegressionsView": "Regressziók megtekintése",
-    "shadowRegressionsViewDescription": "Megnyitja a rögzített regressziók írásvédett listáját. A bejegyzések csak akkor kerülnek rögzítésre, ha a FILEBROWSER_DEVMODE be van kapcsolva.",
+    "shadowRegressionsViewDescription": "Az ffmpeg már nem a legtöbb multimédiás művelet elsődleges feldolgozója, de a regressziók felismerése érdekében továbbra is árnyék üzemmódban fut. Ezek a regressziók itt tekinthetők meg és jelenthetők be.",
     "shadowRegressionsLoadFailed": "A regressziók betöltése nem sikerült",
     "shadowRegressionsClearFailed": "A regressziók törlése nem sikerült",
     "shadowRegressionsCleared": "A regressziók törölve",

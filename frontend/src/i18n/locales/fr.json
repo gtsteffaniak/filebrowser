@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Sélectionnez les formats d'images et de vidéos que FFmpeg peut convertir pour les aperçus.",
     "shadowRegressions": "Régressions",
     "shadowRegressionsView": "Afficher les régressions",
-    "shadowRegressionsViewDescription": "Ouvre une liste en lecture seule des régressions enregistrées. Les entrées ne sont enregistrées que lorsque FILEBROWSER_DEVMODE est activé.",
+    "shadowRegressionsViewDescription": "ffmpeg n'est plus le processeur multimédia principal pour la plupart des opérations multimédias, mais il continue d'être exécuté en mode « shadow » afin de détecter d'éventuelles régressions. Ces régressions peuvent être consultées et signalées ici.",
     "shadowRegressionsLoadFailed": "Échec du chargement des régressions",
     "shadowRegressionsClearFailed": "Échec de la suppression des régressions",
     "shadowRegressionsCleared": "Régressions effacées",
