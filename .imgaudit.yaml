@@ -1,0 +1,7 @@
+fail-on: none
+exclude:
+  - _docker/Dockerfile.playwright-*
+  - _docker/Dockerfile.primecache
+  - _docker/docker-compose.yaml
+ignore-images:
+  - alpine*
