@@ -24,6 +24,9 @@ export interface PlayerPreferences {
   volume?: number;
   muted?: boolean;
   playbackRate?: number;
+  changePitch?: boolean;
+  manualPitch?: boolean;
+  pitchPercent?: number;
   /** Language of the caption track the user last chose, becomes `null` if they turned captions off */
   captionLanguage?: string | null;
   captionSize?: CaptionSize;
@@ -49,6 +52,18 @@ export function readPlayerPreferences(): PlayerPreferences {
     const rate = getObjectProperty(data, "playbackRate");
     if (typeof rate === "number" && rate > 0 && rate <= 16) {
       prefs.playbackRate = rate;
+    }
+    const changePitch = getObjectProperty(data, "changePitch");
+    if (typeof changePitch === "boolean") {
+      prefs.changePitch = changePitch;
+    }
+    const manualPitch = getObjectProperty(data, "manualPitch");
+    if (typeof manualPitch === "boolean") {
+      prefs.manualPitch = manualPitch;
+    }
+    const pitchPercent = getObjectProperty(data, "pitchPercent");
+    if (typeof pitchPercent === "number" && Number.isFinite(pitchPercent)) {
+      prefs.pitchPercent = pitchPercent;
     }
     const language = getObjectProperty(data, "captionLanguage");
     if (typeof language === "string" || language === null) {
