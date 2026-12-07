@@ -117,7 +117,7 @@ func recordRegression(op, path, label, detail, codecs string) {
 
 // Incompatible is a file that go-media does not support and ffmpeg handled. Unlike
 // Regression, it keeps the file path, so the list can show which files these are.
-// It is only produced in shadow (dev) mode.
+// It is only produced in shadow mode (when ffmpeg is available).
 type Incompatible struct {
 	CreatedAt time.Time
 	FileKey   string
@@ -172,9 +172,9 @@ func describeCodecs(v any) string {
 
 // ShadowEnabled reports whether shadow mode is on. Shadow mode runs the
 // ffmpeg implementation after every successful go-media call, so the two can
-// be compared. It is only active in dev mode (FILEBROWSER_DEVMODE=true).
+// be compared. It is on whenever ffmpeg was detected at startup.
 func ShadowEnabled() bool {
-	return settings.Env.IsDevMode
+	return settings.Env.FFmpegAvailable
 }
 
 // shadowFfmpegSem allows one shadow ffmpeg run at a time. Shadow ffmpeg work would

@@ -27,7 +27,7 @@ func probeShadowRuns() int64 {
 // record an error regression.
 func TestConcurrentUnsupportedProbesAreNotErrorRegressions(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 	get := captureRegressions(t)
 	ResetShadowStats()
 	t.Cleanup(ResetShadowStats)
@@ -61,7 +61,7 @@ func TestConcurrentUnsupportedProbesAreNotErrorRegressions(t *testing.T) {
 // gets the go-media result right away and legacy never runs.
 func TestShadowSkippedWhenQueueIsFull(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 
 	filled := 0
 	for len(shadowAdmit) < cap(shadowAdmit) {

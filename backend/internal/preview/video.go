@@ -33,7 +33,7 @@ func (s *Service) GenerateVideoPreview(ctx context.Context, videoPath, previewSi
 	// back to ffmpeg when the container is not a go-media target (AVI, MPEG-TS,
 	// MPEG-PS, ...), the codec or profile is unsupported (WMV1/WMV2, VC-1
 	// Advanced, AV1 above 4K, ...), or the decode fails.
-	// In shadow mode (dev only) the ffmpeg preview also runs, for comparison.
+	// In shadow mode (when ffmpeg is available) the ffmpeg preview also runs, for comparison.
 	// The shadow run can outlive the request, so it uses a context that is not cancelled with it.
 	shadowCtx := context.WithoutCancel(ctx)
 	legacy := func() ([]byte, bool) {
