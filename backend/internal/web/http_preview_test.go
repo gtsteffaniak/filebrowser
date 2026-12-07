@@ -59,10 +59,10 @@ func TestIsViewerOriginalPreview(t *testing.T) {
 	}
 }
 
-func TestViewerConvertedDocExtensionsForSPA(t *testing.T) {
-	got := viewerConvertedDocExtensionsForSPA()
+func TestViewerConvertedDocExtensionsSPA(t *testing.T) {
+	got := viewerConvertedDocExtensionsSPA
 	if len(got) != len(viewerConvertedDocExtensions) {
-		t.Fatalf("viewerConvertedDocExtensionsForSPA() = %v, want %d entries", got, len(viewerConvertedDocExtensions))
+		t.Fatalf("viewerConvertedDocExtensionsSPA = %v, want %d entries", got, len(viewerConvertedDocExtensions))
 	}
 	for i, ext := range got {
 		if strings.HasPrefix(ext, ".") {

@@ -42,22 +42,23 @@ func isClientCancellation(ctx context.Context, err error) bool {
 
 // viewerConvertedDocExtensions are the documents the viewer opens as a rendered image through the
 // "original" preview. The frontend gets the same list as globalVars.docPreviewExtensions
-// (see viewerConvertedDocExtensionsForSPA), so pdfConvertable in Preview.vue stays in sync with it.
+// (see viewerConvertedDocExtensionsSPA), so pdfConvertable in Preview.vue stays in sync with it.
 var viewerConvertedDocExtensions = map[string]bool{
 	".xps": true, ".mobi": true, ".fb2": true, ".cbz": true, ".svg": true,
 	".docx": true, ".pptx": true, ".xlsx": true, ".hwp": true, ".hwpx": true,
 }
 
-// viewerConvertedDocExtensionsForSPA returns viewerConvertedDocExtensions without the leading dot,
-// sorted so the served value is stable across restarts.
-func viewerConvertedDocExtensionsForSPA() []string {
+// viewerConvertedDocExtensionsSPA is viewerConvertedDocExtensions without the leading dot, built once
+// at package init and served read-only as globalVars.docPreviewExtensions. It is sorted so the
+// served value is stable across restarts.
+var viewerConvertedDocExtensionsSPA = func() []string {
 	exts := make([]string, 0, len(viewerConvertedDocExtensions))
 	for ext := range viewerConvertedDocExtensions {
 		exts = append(exts, strings.TrimPrefix(ext, "."))
 	}
 	sort.Strings(exts)
 	return exts
-}
+}()
 
 // isViewerOriginalPreview reports whether a preview request is the viewer opening a file the browser can't
 // display by itself (camera RAW, HEIC/HEIF, rendered documents). Unlike a thumbnail, without it the file can't

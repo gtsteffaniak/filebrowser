@@ -317,7 +317,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"passwordMinLength":      settings.PasswordMinLength(),
 		"ldapAvailable":          settings.Config.Auth.Methods.LdapAuth.Enabled,
 		"ffmpegAvailable":        settings.FFmpegEnabled(),
-		"docPreviewExtensions":   viewerConvertedDocExtensionsForSPA(),
+		"docPreviewExtensions":   viewerConvertedDocExtensionsSPA,
 		"updateAvailable":        utils.GetUpdateAvailableUrl(),
 		"disableNavButtons":      disableNavButtons,
 		"userSelectableThemes":   settings.Config.Frontend.Styling.CustomThemeOptions,
