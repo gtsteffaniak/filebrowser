@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Vyberte, ktoré formáty obrázkov a videí má ffmpeg konvertovať na účely náhľadov.",
     "shadowRegressions": "Regresie",
     "shadowRegressionsView": "Zobraziť regresie",
-    "shadowRegressionsViewDescription": "Otvorí zoznam zaznamenaných regresných chýb, ktorý je určený len na čítanie. Položky sa zaznamenávajú iba v prípade, ak je povolený režim FILEBROWSER_DEVMODE.",
+    "shadowRegressionsViewDescription": "ffmpeg už nie je hlavným mediálnym procesorom pre väčšinu operácií s multimédiami, ale ffmpeg sa stále spúšťa v tieňovom režime na detekciu regresných chýb. Tieto regresné chyby si môžete prezrieť a nahlásiť tu.",
     "shadowRegressionsLoadFailed": "Nepodarilo sa načítať regresné analýzy",
     "shadowRegressionsClearFailed": "Nepodarilo sa odstrániť regresie",
     "shadowRegressionsCleared": "Regresie boli vymazané",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Maximálna výška výstupu v pixeloch. Hodnota 0 zachová rozlíšenie zdroja.",
     "transcodeProfileAvgBitrate": "Priemerná prenosová rýchlosť (kbps)",
     "transcodeProfileAvgBitrateHelp": "Cieľová priemerná prenosová rýchlosť videa v kbps. Hodnota 0 zachová prenosovú rýchlosť zdrojového súboru.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Limit počtu operácií na strane producenta (× v reálnom čase)",
+    "transcodeReadRateHelp": "Obmedzuje rýchlosť producenta transkódovania na N× rýchlosť vstupu v reálnom čase (ffmpeg -readrate), aby sa obmedzilo zaťaženie procesora. Minimálna hodnota je 1; predvolená hodnota je 2. Platí iba pre úlohy transkódovania; kopírovanie streamov prebieha bez obmedzenia."
   },
   "time": {
     "time": "Čas{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Členovia: {count}",
     "userGroupsCount": "Skupiny: {count}",
     "groupNameRequired": "Názov skupiny je povinný.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "Názov skupiny musí mať aspoň {min} ových znakov.",
     "groupNameTooLong": "Názov skupiny nesmie presiahnuť {max} znakov.",
     "groupNameInvalid": "Názov skupiny nesmie obsahovať riadiace znaky.",
     "groupExists": "Skupina s týmto názvom už existuje.",

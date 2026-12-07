@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "ffmpeg가 미리보기를 위해 변환할 이미지 및 동영상 형식을 선택하십시오.",
     "shadowRegressions": "회귀 분석",
     "shadowRegressionsView": "회귀 분석 보기",
-    "shadowRegressionsViewDescription": "기록된 회귀 테스트 목록을 읽기 전용으로 엽니다. 항목은 FILEBROWSER_DEVMODE가 활성화된 경우에만 기록됩니다.",
+    "shadowRegressionsViewDescription": "ffmpeg은 더 이상 대부분의 미디어 작업에 사용되는 주된 미디어 프로세서가 아니지만, 회귀 현상을 감지하기 위해 여전히 섀도우 모드로 실행되고 있습니다. 이러한 회귀 현상은 여기에서 확인하고 보고할 수 있습니다.",
     "shadowRegressionsLoadFailed": "회귀 분석 데이터를 불러오는 데 실패했습니다.",
     "shadowRegressionsClearFailed": "회귀 현상 제거에 실패했습니다.",
     "shadowRegressionsCleared": "회귀 분석이 완료되었습니다",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "픽셀 단위의 최대 출력 높이. 0을 지정하면 원본 해상도를 유지합니다.",
     "transcodeProfileAvgBitrate": "평균 비트레이트 (kbps)",
     "transcodeProfileAvgBitrateHelp": "kbps 단위의 목표 평균 동영상 비트레이트. 0을 지정하면 소스 비트레이트를 유지합니다.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "프로듀서 요청 제한 (× 실시간)",
+    "transcodeReadRateHelp": "CPU 부하를 제한하기 위해 트랜스코드 생성자의 입력 속도를 N× 실시간 입력 속도(ffmpeg -readrate)로 제한합니다. 최소값은 1이며, 기본값은 2입니다. 이 설정은 트랜스코드 작업에만 적용되며, 스트림 복사 작업은 제한 없이 실행됩니다."
   },
   "time": {
     "time": "시간{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "회원: {count}",
     "userGroupsCount": "그룹: {count}",
     "groupNameRequired": "그룹 이름은 필수 항목입니다.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "그룹 이름은 최소 {min} 자 이상이어야 합니다.",
     "groupNameTooLong": "그룹 이름은 최대 {max} 자 이내여야 합니다.",
     "groupNameInvalid": "그룹 이름에는 제어 문자가 포함되어서는 안 됩니다.",
     "groupExists": "이 이름의 그룹이 이미 존재합니다.",

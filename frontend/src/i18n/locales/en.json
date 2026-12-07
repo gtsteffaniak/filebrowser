@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Choose which image and video formats ffmpeg may convert for previews.",
     "shadowRegressions": "Regressions",
     "shadowRegressionsView": "View Regressions",
-    "shadowRegressionsViewDescription": "Open a read-only list of recorded regressions. Entries are only recorded when FILEBROWSER_DEVMODE is enabled.",
+    "shadowRegressionsViewDescription": "ffmpeg is no longer the primary media processor for most media operations, but ffmpeg is still run in shadow mode to detect regresissions. These regressions can be viewed and reported here.",
     "shadowRegressionsLoadFailed": "Failed to load regressions",
     "shadowRegressionsClearFailed": "Failed to clear regressions",
     "shadowRegressionsCleared": "Regressions cleared",

@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Escolha quais formatos de imagem e vídeo o ffmpeg poderá converter para visualização.",
     "shadowRegressions": "Regressões",
     "shadowRegressionsView": "Visualizar regressões",
-    "shadowRegressionsViewDescription": "Abre uma lista somente leitura das regressões registradas. As entradas só são registradas quando FILEBROWSER_DEVMODE está ativado.",
+    "shadowRegressionsViewDescription": "O ffmpeg não é mais o principal processador de mídia para a maioria das operações de mídia, mas ainda é executado em modo de teste para detectar regressões. Essas regressões podem ser visualizadas e relatadas aqui.",
     "shadowRegressionsLoadFailed": "Falha ao carregar os testes de regressão",
     "shadowRegressionsClearFailed": "Não foi possível corrigir as regressões",
     "shadowRegressionsCleared": "Regressões eliminadas",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Altura máxima de saída em pixels. O valor 0 mantém a resolução da fonte.",
     "transcodeProfileAvgBitrate": "Taxa de bits média (kbps)",
     "transcodeProfileAvgBitrateHelp": "Taxa de bits média desejada para o vídeo, em kbps. O valor 0 mantém a taxa de bits da fonte.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Limite de taxa do produtor (× tempo real)",
+    "transcodeReadRateHelp": "Limita a taxa de entrada em tempo real do produtor de transcodificação a N× (ffmpeg -readrate) para reduzir a carga na CPU. Mínimo: 1; valor padrão: 2. Aplica-se apenas a tarefas de transcodificação; a cópia de stream é executada sem restrições."
   },
   "time": {
     "time": "Hora{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Membros: {count}",
     "userGroupsCount": "Grupos: {count}",
     "groupNameRequired": "É obrigatório informar o nome do grupo.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "O nome do grupo deve ter, no mínimo, {min} caracteres.",
     "groupNameTooLong": "O nome do grupo deve ter, no máximo, {max} caracteres.",
     "groupNameInvalid": "O nome do grupo não deve conter caracteres de controle.",
     "groupExists": "Já existe um grupo com esse nome.",
