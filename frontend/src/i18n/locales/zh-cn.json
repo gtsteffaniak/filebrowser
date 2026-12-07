@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "选择 ffmpeg 可用于预览的图像和视频格式。",
     "shadowRegressions": "回归分析",
     "shadowRegressionsView": "查看回归分析",
-    "shadowRegressionsViewDescription": "打开一个只读的已记录回归测试列表。只有在启用了 FILEBROWSER_DEVMODE 时，才会记录条目。",
+    "shadowRegressionsViewDescription": "ffmpeg 虽然已不再是大多数媒体操作的主要媒体处理器，但仍以“影子模式”运行，用于检测回归问题。这些回归问题可在此处查看并报告。",
     "shadowRegressionsLoadFailed": "无法加载回归分析",
     "shadowRegressionsClearFailed": "未能清除回归问题",
     "shadowRegressionsCleared": "回归记录已清除",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "最大输出高度（以像素为单位）。设置为 0 时将保留源分辨率。",
     "transcodeProfileAvgBitrate": "平均比特率（kbps）",
     "transcodeProfileAvgBitrateHelp": "目标视频平均码率（单位：kbps）。设置为 0 时将保留源视频的码率。",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "发布者速率限制（× 实时）",
+    "transcodeReadRateHelp": "将转码生成器的输入速率限制为 N× 实时速率（ffmpeg -readrate），以限制 CPU 负载。最小值为 1；默认值为 2。仅适用于转码任务；流复制操作不受限。"
   },
   "time": {
     "time": "时间{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "成员：{count}",
     "userGroupsCount": "组：{count}",
     "groupNameRequired": "必须填写组名。",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "组名必须至少包含{min} 个字符。",
     "groupNameTooLong": "组名长度不得超过{max} 个字符。",
     "groupNameInvalid": "组名中不得包含控制字符。",
     "groupExists": "已经有一个同名的群组了。",

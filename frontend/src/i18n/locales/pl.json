@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Wybierz formaty obrazów i filmów, które ffmpeg może konwertować w celu wyświetlenia podglądu.",
     "shadowRegressions": "Regresje",
     "shadowRegressionsView": "Wyświetl regresje",
-    "shadowRegressionsViewDescription": "Otwórz listę zarejestrowanych regresji w trybie tylko do odczytu. Pozycje są rejestrowane wyłącznie wtedy, gdy włączony jest tryb FILEBROWSER_DEVMODE.",
+    "shadowRegressionsViewDescription": "ffmpeg nie jest już głównym procesorem multimedialnym wykorzystywanym w większości operacji związanych z multimediami, ale nadal działa w trybie cieniowym w celu wykrywania regresji. Regresje te można przeglądać i zgłaszać tutaj.",
     "shadowRegressionsLoadFailed": "Nie udało się załadować regresji",
     "shadowRegressionsClearFailed": "Nie udało się usunąć regresji",
     "shadowRegressionsCleared": "Regresje usunięte",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Maksymalna wysokość wyjściowa w pikselach. Wartość 0 pozwala zachować rozdzielczość źródłową.",
     "transcodeProfileAvgBitrate": "Średnia przepływność (kbps)",
     "transcodeProfileAvgBitrateHelp": "Docelowa średnia przepływność wideo w kbps. Wartość 0 oznacza zachowanie przepływności źródłowej.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Limit szybkości producenta (× w czasie rzeczywistym)",
+    "transcodeReadRateHelp": "Ogranicza szybkość przetwarzania przez moduł transkodujący do N-krotności tempa wejściowego w czasie rzeczywistym (ffmpeg -readrate), aby ograniczyć obciążenie procesora. Minimalna wartość to 1; domyślnie 2. Dotyczy wyłącznie zadań transkodowania; operacje kopiowania strumieniowego przebiegają bez ograniczeń."
   },
   "time": {
     "time": "Czas{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Członkowie: {count}",
     "userGroupsCount": "Grupy: {count}",
     "groupNameRequired": "Nazwa grupy jest wymagana.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "Nazwa grupy musi składać się z co najmniej {min} znaków.",
     "groupNameTooLong": "Nazwa grupy może zawierać maksymalnie {max} znaków.",
     "groupNameInvalid": "Nazwa grupy nie może zawierać znaków sterujących.",
     "groupExists": "Grupa o tej nazwie już istnieje.",

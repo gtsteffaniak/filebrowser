@@ -1589,6 +1589,18 @@ func extractZipWithEncoding(archivePath, destDir, charset string, policy *extrac
 	return nil
 }
 
+// isTarRootDir reports whether h is the archive's root directory entry
+// (e.g. "", "./", "/", or "./"-style variants), i.e. the extraction
+// destination itself.
+func isTarRootDir(h *tar.Header) bool {
+	if h.Typeflag != tar.TypeDir {
+		return false
+	}
+	name := strings.ReplaceAll(h.Name, "\\", "/") // Windows-style separators
+	name = strings.TrimLeft(name, "/")            // drop absolute-path prefix
+	return path.Clean(name) == "."                // "", "./", "a/.." etc. all clean to "."
+}
+
 func extractTarGz(archivePath, destDir string, policy *extractAccessPolicy) error {
 	if err := preflightTarGz(archivePath, destDir, policy); err != nil {
 		return err
@@ -1615,6 +1627,9 @@ func extractTarGz(archivePath, destDir string, policy *extractAccessPolicy) erro
 		}
 		if err != nil {
 			return err
+		}
+		if isTarRootDir(h) {
+			continue
 		}
 		destPath, err := safeExtractPath(destDir, h.Name)
 		if err != nil {
@@ -1677,6 +1692,9 @@ func preflightTarGz(archivePath, destDir string, policy *extractAccessPolicy) er
 		}
 		if err != nil {
 			return err
+		}
+		if isTarRootDir(h) {
+			continue
 		}
 		destPath, err := safeExtractPath(destDir, h.Name)
 		if err != nil {

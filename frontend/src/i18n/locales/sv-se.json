@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Välj vilka bild- och videoformat som ffmpeg ska kunna konvertera för förhandsgranskning.",
     "shadowRegressions": "Regressioner",
     "shadowRegressionsView": "Visa regressioner",
-    "shadowRegressionsViewDescription": "Öppna en skrivskyddad lista över registrerade regressioner. Poster registreras endast när FILEBROWSER_DEVMODE är aktiverat.",
+    "shadowRegressionsViewDescription": "ffmpeg är inte längre den primära medieprocessorn för de flesta medieoperationer, men ffmpeg körs fortfarande i skuggläge för att upptäcka regressioner. Dessa regressioner kan ses och rapporteras här.",
     "shadowRegressionsLoadFailed": "Det gick inte att ladda regressionerna",
     "shadowRegressionsClearFailed": "Det gick inte att rensa regressionerna",
     "shadowRegressionsCleared": "Regressionerna har rensats",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Maximal utgångshöjd i pixlar. Värdet 0 behåller källans upplösning.",
     "transcodeProfileAvgBitrate": "Genomsnittlig bithastighet (kbps)",
     "transcodeProfileAvgBitrateHelp": "Målvärde för genomsnittlig videobithastighet i kbps. Värdet 0 innebär att källans bithastighet bibehålls.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Begränsning av producentens dataflöde (× realtid)",
+    "transcodeReadRateHelp": "Begränsar transkodningsprocessen till N× realtidsinmatningstakt (ffmpeg -readrate) för att begränsa CPU-användningen. Minsta värde är 1; standardvärdet är 2. Gäller endast transkodningsjobb; strömkopiering körs utan begränsningar."
   },
   "time": {
     "time": "Tid{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Medlemmar: {count}",
     "userGroupsCount": "Grupper: {count}",
     "groupNameRequired": "Gruppnamn är obligatoriskt.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "Gruppnamnet måste bestå av minst {min} tecken.",
     "groupNameTooLong": "Gruppnamnet får innehålla högst {max} tecken.",
     "groupNameInvalid": "Gruppnamnet får inte innehålla specialtecken.",
     "groupExists": "Det finns redan en grupp med det namnet.",

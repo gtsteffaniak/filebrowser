@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Vyberte, které formáty obrázků a videí má ffmpeg převádět pro náhledy.",
     "shadowRegressions": "Regrese",
     "shadowRegressionsView": "Zobrazit regrese",
-    "shadowRegressionsViewDescription": "Otevře seznam zaznamenaných regresí, který je určen pouze ke čtení. Záznamy se ukládají pouze v případě, že je povolena proměnná FILEBROWSER_DEVMODE.",
+    "shadowRegressionsViewDescription": "ffmpeg již není hlavním procesorem pro většinu operací s multimédii, ale stále se spouští ve stínovém režimu za účelem detekce regresí. Tyto regrese lze zobrazit a nahlásit zde.",
     "shadowRegressionsLoadFailed": "Nepodařilo se načíst regresní analýzy",
     "shadowRegressionsClearFailed": "Nepodařilo se odstranit regresní chyby",
     "shadowRegressionsCleared": "Regrese byly odstraněny",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Maximální výstupní výška v pixelech. Hodnota 0 zachová zdrojové rozlišení.",
     "transcodeProfileAvgBitrate": "Průměrná přenosová rychlost (kbps)",
     "transcodeProfileAvgBitrateHelp": "Cílová průměrná přenosová rychlost videa v kbps. Hodnota 0 zachová přenosovou rychlost zdroje.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Omezení počtu požadavků producenta (× v reálném čase)",
+    "transcodeReadRateHelp": "Omezuje rychlost výstupu transkódovače na N× reálného času vstupu (ffmpeg -readrate), aby se snížilo zatížení procesoru. Minimální hodnota je 1; výchozí hodnota je 2. Platí pouze pro úlohy transkódování; kopírování datového proudu probíhá bez omezení."
   },
   "time": {
     "time": "{prefix}Čas{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Členové: {count}",
     "userGroupsCount": "Skupiny: {count}",
     "groupNameRequired": "Název skupiny je povinný.",
-    "groupNameTooShort": "Název skupiny musí mít alespoň {min} znaků.",
+    "groupNameTooShort": "Název skupiny musí mít alespoň {min} ových znaků.",
     "groupNameTooLong": "Název skupiny smí mít maximálně {max} znaků.",
     "groupNameInvalid": "Název skupiny nesmí obsahovat řídicí znaky.",
     "groupExists": "Skupina s tímto názvem již existuje.",

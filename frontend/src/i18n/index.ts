@@ -54,16 +54,39 @@ const idByTag = (tag: string) => Object.keys(locales).find((id) => tagOf(id) ===
 // Converts a locale id to its BCP 47 tag (for the html lang, moment, OnlyOffice)
 export const toStandardLocale = tagOf;
 
-export function detectLocale(): string {
-  const browserLocale = navigator.language.toLowerCase();
-  const prefix = browserLocale.split('-')[0] ?? '';
+function detectLocaleFromTag(browserLocale: string): string | undefined {
+  const normalizedLocale = browserLocale.toLowerCase();
+
+  // Hong Kong Chinese uses the existing Traditional Chinese translation.
+  if (normalizedLocale === 'zh-hk') {
+    return 'zhTW';
+  }
+
+  const prefix = normalizedLocale.split('-')[0] ?? '';
   return (
-    idByTag(browserLocale) ??
+    idByTag(normalizedLocale) ??
     idByTag(prefix) ??
     // 'zh' -> zhCN, 'sv' -> svSE: the first regional variant
-    Object.keys(locales).find((id) => tagOf(id).startsWith(`${prefix}-`)) ??
-    'en'
+    Object.keys(locales).find((id) => tagOf(id).startsWith(`${prefix}-`))
   );
+}
+
+export function detectLocale(): string {
+  // navigator.languages is ordered by preference; keep navigator.language as a fallback.
+  const browserLocales = [...(navigator.languages ?? []), navigator.language];
+
+  for (const browserLocale of browserLocales) {
+    if (!browserLocale) {
+      continue;
+    }
+
+    const detectedLocale = detectLocaleFromTag(browserLocale);
+    if (detectedLocale) {
+      return detectedLocale;
+    }
+  }
+
+  return 'en';
 }
 
 // List of RTL languages

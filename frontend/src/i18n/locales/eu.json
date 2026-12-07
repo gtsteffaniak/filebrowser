@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "Aukeratu ffmpeg-ek aurrebistetarako bihur ditzakeen irudi eta bideo formatuak.",
     "shadowRegressions": "Erregresioak",
     "shadowRegressionsView": "Erregresioak ikusi",
-    "shadowRegressionsViewDescription": "Irek ezazu grabatutako erregresioen soilik irakurtzeko moduko zerrenda bat. Sarrerak soilik erregistratzen dira FILEBROWSER_DEVMODE gaituta dagoenean.",
+    "shadowRegressionsViewDescription": "ffmpeg ez da jada hedabide-eragiketa gehienetarako prozesadore nagusia, baina ffmpeg oraindik itzal moduan exekutatzen da atzerakadak detektatzeko. Atzerakada hauek hemen ikusi eta jakinarazi daitezke.",
     "shadowRegressionsLoadFailed": "Erregresioak kargatzeko huts egin da",
     "shadowRegressionsClearFailed": "Erregresioak ez dira garbitu",
     "shadowRegressionsCleared": "Erregresioak garbitu dira",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Pixeletan irteerako altuera maximoa. 0-k iturburuaren bereizmena mantentzen du.",
     "transcodeProfileAvgBitrate": "Batez besteko bitratea (kbps)",
     "transcodeProfileAvgBitrateHelp": "Helburu bideoaren batez besteko bitratea kbps-tan. 0-k iturburuaren bitratea mantentzen du.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Ekoizlearen tasa-muga (× denbora errealean)",
+    "transcodeReadRateHelp": "Transkodetze-eko ekoizlea N× denbora-errealeko sarrera-abiaduran (ffmpeg -readrate) mugatzen du CPUa mugatzeko. Gutxieneko balioa 1 da; lehenetsitako balioa 2 da. Transkodetze-lanetarako soilik aplikagarria da; stream-copy exekuzioek mugarik gabe funtzionatzen dute."
   },
   "time": {
     "time": "{prefix}Ordua{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Kideak: {count}",
     "userGroupsCount": "Taldeak: {count}",
     "groupNameRequired": "Taldearen izena derrigorrezkoa da.",
-    "groupNameTooShort": "Taldearen izenak gutxienez {min} karaktere izan behar ditu.",
+    "groupNameTooShort": "Taldearen izena gutxienez {min} karaktere izan behar du.",
     "groupNameTooLong": "Taldearen izenak gehienez {max} karaktere izan ditzake.",
     "groupNameInvalid": "Taldearen izenak ezin du kontrol-karaktererik izan.",
     "groupExists": "Badago izen hori duen talde bat.",

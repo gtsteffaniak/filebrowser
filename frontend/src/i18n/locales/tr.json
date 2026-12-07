@@ -709,7 +709,7 @@
     "imageVideoConversionFormatsDescription": "ffmpeg'in önizleme amacıyla hangi resim ve video formatlarını dönüştürebileceğini seçin.",
     "shadowRegressions": "Regresyonlar",
     "shadowRegressionsView": "Regresyonları Görüntüle",
-    "shadowRegressionsViewDescription": "Kaydedilmiş regresyonların salt okunur bir listesini açar. Girdiler yalnızca FILEBROWSER_DEVMODE etkinleştirildiğinde kaydedilir.",
+    "shadowRegressionsViewDescription": "ffmpeg artık çoğu medya işlemi için birincil medya işleyicisi değildir, ancak gerilemeleri tespit etmek amacıyla ffmpeg hâlâ arka planda çalıştırılmaktadır. Bu gerilemeler buradan görüntülenebilir ve bildirilebilir.",
     "shadowRegressionsLoadFailed": "Regresyonlar yüklenemedi",
     "shadowRegressionsClearFailed": "Regresyonların temizlenmesi başarısız oldu",
     "shadowRegressionsCleared": "Regresyonlar silindi",
@@ -751,8 +751,8 @@
     "transcodeProfileMaxResolutionHelp": "Piksel cinsinden maksimum çıktı yüksekliği. 0 değeri, kaynak çözünürlüğünü korur.",
     "transcodeProfileAvgBitrate": "Ortalama bit hızı (kbps)",
     "transcodeProfileAvgBitrateHelp": "Hedeflenen ortalama video bit hızı (kbps cinsinden). 0 değeri, kaynak bit hızını korur.",
-    "transcodeReadRate": "Producer rate limit (× realtime)",
-    "transcodeReadRateHelp": "Caps the transcode producer at N× realtime input pacing (ffmpeg -readrate) to limit CPU. Minimum 1; defaults to 2. Applies to transcode jobs only; stream-copy runs unthrottled."
+    "transcodeReadRate": "Üretici hız sınırı (× gerçek zamanlı)",
+    "transcodeReadRateHelp": "CPU yükünü sınırlamak için kod dönüştürme işlemcisinin giriş hızını N× gerçek zamanlı hızda (ffmpeg -readrate) sınırlar. En az 1; varsayılan değer 2’dir. Yalnızca kod dönüştürme işleri için geçerlidir; akış kopyalama işlemleri sınırlama olmaksızın çalışır."
   },
   "time": {
     "time": "{prefix}Zaman{suffix}",
@@ -865,7 +865,7 @@
     "membersCount": "Üyeler: {count}",
     "userGroupsCount": "Gruplar: {count}",
     "groupNameRequired": "Grup adı zorunludur.",
-    "groupNameTooShort": "Group name must be at least {min} characters.",
+    "groupNameTooShort": "Grup adı en az {min} karakterden oluşmalıdır.",
     "groupNameTooLong": "Grup adı en fazla {max} karakterden oluşmalıdır.",
     "groupNameInvalid": "Grup adı, kontrol karakterleri içermemelidir.",
     "groupExists": "Bu isimde bir grup zaten mevcut.",
