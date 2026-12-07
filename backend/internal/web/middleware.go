@@ -49,6 +49,17 @@ var FileInfoFasterFunc = func(opts utils.FileOptions, user *users.User) (*itemin
 
 type handleFunc = HandleFunc
 
+// shareLookupError is the error withHashFileHelper answers when the requested path cannot be read.
+func shareLookupError() error {
+	return fmt.Errorf("error fetching share from server")
+}
+
+// uploadShareReadNotFound is the answer for read routes on an upload share. It uses the status and
+// message withHashFileHelper gives a path that does not exist, so a client cannot tell the two apart.
+func uploadShareReadNotFound() (int, error) {
+	return http.StatusNotFound, shareLookupError()
+}
+
 // Middleware to handle file requests by hash and pass it to the handler
 func withHashFileHelper(fn handleFunc) handleFunc {
 	return withOrWithoutUserHelper(func(w http.ResponseWriter, r *http.Request, data *requestContext) (int, error) {
@@ -122,6 +133,13 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			pathWithoutUserScope = pathWithoutUserScope + "/"
 		}
 		data.IndexPath = pathWithoutUserScope
+		// Upload shares never show what is inside them. Answer these read routes here, after the
+		// share password check and before the path lookup, so no lookup error (access rules,
+		// symlinks, permissions, index errors) can tell an existing path from a missing one, and
+		// content is never read.
+		if link.ShareType == "upload" && isUploadShareReadRoute(r) {
+			return uploadShareReadNotFound()
+		}
 		// Skip FileInfoFaster prefetch for performance; handlers must apply equivalent
 		// checks (access rules + GetRealPathScoped with d.Share.Path where bytes are read).
 		// TODO: align all skipped public-share routes on one bound (Share.Path) or stop
@@ -151,7 +169,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		}, data.ShareUser)
 		if err != nil {
 			logger.Errorf("error fetching file info for share. hash=%v path=%v error=%v", hash, path, err)
-			return ErrToStatus(err), fmt.Errorf("error fetching share from server")
+			return ErrToStatus(err), shareLookupError()
 		}
 		file.Source = link.Hash
 		file.Hash = link.Hash
@@ -169,6 +187,21 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		// Call the next handler with the data
 		return fn(w, r, data)
 	})
+}
+
+// isUploadShareReadRoute reports whether the request is a public share read route that must
+// answer 404 for upload shares: listing, preview, text preview, raw download and lyrics.
+func isUploadShareReadRoute(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	p := strings.TrimSuffix(r.URL.Path, "/")
+	for _, route := range []string{"/resources", "/resources/preview", "/resources/preview/text", "/raw", "/media/lyrics"} {
+		if strings.HasSuffix(p, route) {
+			return true
+		}
+	}
+	return false
 }
 
 // Middleware to ensure the user is an admin

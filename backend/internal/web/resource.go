@@ -213,13 +213,12 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 // @Success 200 {object} iteminfo.FileInfo "File or directory metadata"
 // @Failure 401 {object} map[string]string "Login required for checksum generation"
 // @Failure 403 {object} map[string]string "Share unavailable or access denied"
-// @Failure 404 {object} map[string]string "Share not found or file not found"
+// @Failure 404 {object} map[string]string "Share not found, file not found, or share is an upload share"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Failure 501 {object} map[string]string "Browsing disabled for upload shares"
 // @Router /public/api/resources [get]
 func publicGetResourceHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.ShareType == "upload" {
-		return http.StatusNotImplemented, fmt.Errorf("browsing is disabled for upload shares")
+		return uploadShareReadNotFound()
 	}
 	if algo := r.URL.Query().Get("checksum"); algo != "" {
 		if d.User == nil || d.User.Username == "" || d.User.Username == "anonymous" {

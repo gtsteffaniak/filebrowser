@@ -4343,7 +4343,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not found",
+                        "description": "Not found, or share is an upload share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4586,7 +4586,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Share not found or file not found",
+                        "description": "Share not found, file not found, or share is an upload share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -4596,15 +4596,6 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal server error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "501": {
-                        "description": "Browsing disabled for upload shares",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5039,7 +5030,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Share not found or file not found",
+                        "description": "Share not found, file not found, or share is an upload share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5049,15 +5040,6 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal server error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "501": {
-                        "description": "Downloads disabled for upload shares",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5245,7 +5227,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "File not found or preview not available",
+                        "description": "File not found, preview not available, or share is an upload share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5263,7 +5245,7 @@ const docTemplate = `{
                         }
                     },
                     "501": {
-                        "description": "Previews disabled globally, for this share, or for upload shares",
+                        "description": "Previews disabled globally or for this share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5320,7 +5302,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "File not found",
+                        "description": "File not found, or share is an upload share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5347,7 +5329,7 @@ const docTemplate = `{
                         }
                     },
                     "501": {
-                        "description": "Previews disabled globally, for this share, or for upload shares",
+                        "description": "Previews disabled globally or for this share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {

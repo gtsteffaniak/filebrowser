@@ -146,9 +146,8 @@ func downloadHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, e
 // @Success 200 {file} file "Raw file or directory content, or archive for multiple files"
 // @Failure 400 {object} map[string]string "Invalid request path or encoding"
 // @Failure 403 {object} map[string]string "Download limit reached, anonymous access blocked, or share unavailable"
-// @Failure 404 {object} map[string]string "Share not found or file not found"
+// @Failure 404 {object} map[string]string "Share not found, file not found, or share is an upload share"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Failure 501 {object} map[string]string "Downloads disabled for upload shares"
 // @Router /public/api/resources/download [get]
 func publicDownloadHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if status, err := publicShareDownloadGate(d); err != nil {
@@ -199,7 +198,7 @@ func publicDownloadHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 // publicShareDownloadGate enforces upload-share, disable-download, and download-counter rules for public share byte egress.
 func publicShareDownloadGate(d *Context) (int, error) {
 	if d.Share.ShareType == "upload" {
-		return http.StatusNotImplemented, fmt.Errorf("downloads are disabled for upload shares")
+		return uploadShareReadNotFound()
 	}
 	if d.Share.DisableDownload {
 		return http.StatusForbidden, fmt.Errorf("downloads are not allowed for this share")

@@ -198,18 +198,19 @@ func previewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 // @Param size query string false "Preview size: 'small' or 'large'. Default is based on server settings.Config."
 // @Success 200 {file} file "Preview image content (JPEG)"
 // @Failure 403 {object} map[string]string "Share unavailable or access denied"
-// @Failure 404 {object} map[string]string "File not found or preview not available"
+// @Failure 404 {object} map[string]string "File not found, preview not available, or share is an upload share"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Failure 501 {object} map[string]string "Previews disabled globally, for this share, or for upload shares"
+// @Failure 501 {object} map[string]string "Previews disabled globally or for this share"
 // @Router /public/api/resources/preview [get]
 func publicPreviewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	// Checked first so an upload share answers the same whether previews are enabled or not.
+	if d.Share.ShareType == "upload" {
+		return uploadShareReadNotFound()
+	}
 	previewSize := r.URL.Query().Get("size")
 	if (settings.Config.Server.DisablePreviews || d.Share.DisableThumbnails) &&
 		!isViewerOriginalPreview(previewSize, d.FileInfo.Name, d.FileInfo.Type) {
 		return http.StatusNotImplemented, fmt.Errorf("preview is disabled")
-	}
-	if d.Share.ShareType == "upload" {
-		return http.StatusNotImplemented, fmt.Errorf("preview is disabled for upload shares")
 	}
 	status, err := PreviewHelperFunc(w, r, d)
 	if err != nil {
