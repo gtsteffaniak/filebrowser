@@ -163,6 +163,8 @@ github.com/gtsteffaniak/go-media v1.3.2 h1:V+NBnRwsTTvGxBLQfhx9/LlDmnjbBgX4AKsQ3
 github.com/gtsteffaniak/go-media v1.3.2/go.mod h1:OqnFJYum+7At6bdiv7vSO1iJDYp7u6zke+DjF4TQXBs=
 github.com/gtsteffaniak/go-media v1.3.3-0.20261206203602-f3f009406b86 h1:PaFaXmkBBrIVjXJ/FF+L9du2pp1Sq0naPniWYvcxEx0=
 github.com/gtsteffaniak/go-media v1.3.3-0.20261206203602-f3f009406b86/go.mod h1:QMA8yhvls1dQJAJxhUvFFddfMvPUBsMcdzb9F8Yv4Do=
+github.com/gtsteffaniak/go-media v1.3.3 h1:2KdN+GqrKxjLmNIe4/JFJjAg8QdjrWkb+h2NiBg0rWg=
+github.com/gtsteffaniak/go-media v1.3.3/go.mod h1:QMA8yhvls1dQJAJxhUvFFddfMvPUBsMcdzb9F8Yv4Do=
 github.com/gtsteffaniak/go-vpx v1.0.1 h1:9lSI8yoz6omDChaeV0AJrhdfe2YTrWvJrDENI/bnkAM=
 github.com/gtsteffaniak/go-vpx v1.0.1/go.mod h1:tRCdDZ15oZZTsiwmQAwyH56PTt1jn1C1O0P03oOkoJ8=
 github.com/hashicorp/go-uuid v1.0.3 h1:2gKiV6YVmrJ1i2CKKa9obLvRieoRGviZFL26PcT/Co8=
