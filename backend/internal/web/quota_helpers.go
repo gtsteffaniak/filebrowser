@@ -111,10 +111,88 @@ func sanitizePutFinalizeError(err error) (int, error) {
 	return sanitizePutWriteError(err)
 }
 
-// overwriteFileInPlace overwrites realPath with the staged file.
+// overwriteFileInPlace overwrites realPath with the staged file, keeping its inode.
 func overwriteFileInPlace(tempPath, realPath string) error {
 	defer os.Remove(tempPath)
-	return fileutils.CopyFile(tempPath, realPath)
+	src, err := os.Open(tempPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	return overwriteWithRollback(realPath, src)
+}
+
+// overwriteWithRollback writes src over realPath, restoring the original contents if the write fails.
+// The backup lives in the cache dir, so it is never exposed through the served tree.
+func overwriteWithRollback(realPath string, src io.Reader) error {
+	backup := backupForRollback(realPath)
+	if backup != "" {
+		defer os.Remove(backup)
+	}
+	err := writeInPlace(realPath, src)
+	if err != nil && backup != "" {
+		restoreErr := errors.New("restore skipped")
+		if f, openErr := os.Open(backup); openErr == nil {
+			restoreErr = writeInPlace(realPath, f)
+			f.Close()
+		}
+		if restoreErr != nil {
+			logger.Errorf("could not restore %s after failed overwrite: %v", realPath, restoreErr)
+		}
+	}
+	return err
+}
+
+// backupForRollback copies realPath into the cache dir; it returns "" when no backup could be made.
+func backupForRollback(realPath string) string {
+	src, err := os.Open(realPath)
+	if err != nil {
+		return ""
+	}
+	defer src.Close()
+	tmp, err := os.CreateTemp(settings.Config.Server.CacheDir, "put-backup-*")
+	if err != nil {
+		logger.Warningf("overwrite without rollback, could not create backup: %v", err)
+		return ""
+	}
+	_, err = io.Copy(struct{ io.Writer }{tmp}, src)
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		logger.Warningf("overwrite without rollback, could not write backup: %v", err)
+		os.Remove(tmp.Name())
+		return ""
+	}
+	return tmp.Name()
+}
+
+func writeInPlace(realPath string, src io.Reader) error {
+	dst, err := os.OpenFile(realPath, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	// Drop setuid/setgid before the contents change
+	if st, statErr := dst.Stat(); statErr == nil && st.Mode()&(os.ModeSetuid|os.ModeSetgid) != 0 {
+		err = dst.Chmod(st.Mode().Perm())
+	}
+	if err == nil {
+		// Hide ReadFrom: some FUSE filesystems reject copy_file_range.
+		var n int64
+		if n, err = io.Copy(struct{ io.Writer }{dst}, src); err == nil {
+			err = dst.Truncate(n)
+		}
+	}
+	if closeErr := dst.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+func refreshIndexAfterPut(sourceName, realPath string) {
+	if shouldRefreshIndexAfterPut(sourceName) {
+		go files.RefreshIndex(sourceName, filepath.Dir(realPath), true, false) //nolint:errcheck
+	}
 }
 
 // finalizeQuotaPut validates staged bytes, moves the temp file into place, refreshes the index, and commits quota.
@@ -140,15 +218,14 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 	}
 	if overwriteInPlace {
 		if err := overwriteFileInPlace(tempPath, realPath); err != nil {
+			refreshIndexAfterPut(sourceName, realPath)
 			return true, err
 		}
 	} else if err := fileutils.MoveFile(tempPath, realPath); err != nil {
 		_ = os.Remove(tempPath)
 		return true, err
 	}
-	if shouldRefreshIndexAfterPut(sourceName) {
-		go files.RefreshIndex(sourceName, filepath.Dir(realPath), true, false) //nolint:errcheck
-	}
+	refreshIndexAfterPut(sourceName, realPath)
 	if err := commitUploadQuotaAfterMove(quotaCtx); err != nil {
 		return false, err
 	}

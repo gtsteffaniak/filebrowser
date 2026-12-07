@@ -1,11 +1,17 @@
 package web
 
 import (
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"testing/iotest"
 	"time"
+
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 func TestLockDestSerializesSamePathOnly(t *testing.T) {
@@ -69,5 +75,31 @@ func TestOverwriteFileInPlaceKeepsInodeAndCleansUp(t *testing.T) {
 	}
 	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
 		t.Fatal("staged file should be removed")
+	}
+}
+
+func TestOverwriteWithRollbackRestoresOriginalOnFailure(t *testing.T) {
+	lockWebGlobals(t)
+	oldCache := settings.Config.Server.CacheDir
+	t.Cleanup(func() { settings.Config.Server.CacheDir = oldCache })
+	settings.Config.Server.CacheDir = t.TempDir()
+	dst := filepath.Join(t.TempDir(), "f.txt")
+	if err := os.WriteFile(dst, []byte("original content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.Stat(dst)
+	failing := io.MultiReader(strings.NewReader("part"), iotest.ErrReader(errors.New("disk full")))
+	if err := overwriteWithRollback(dst, failing); err == nil {
+		t.Fatal("expected the write error")
+	}
+	if got, _ := os.ReadFile(dst); string(got) != "original content" {
+		t.Fatalf("content=%q, original was not restored", got)
+	}
+	after, _ := os.Stat(dst)
+	if !os.SameFile(before, after) {
+		t.Fatal("restore replaced the file")
+	}
+	if left, _ := os.ReadDir(settings.Config.Server.CacheDir); len(left) != 0 {
+		t.Fatalf("backup left behind: %v", left)
 	}
 }

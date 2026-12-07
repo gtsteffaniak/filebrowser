@@ -271,6 +271,65 @@ func TestResourcePutHandler_OverwritesInPlace(t *testing.T) {
 	}
 }
 
+func TestResourcePutHandler_OverwriteShrinksFile(t *testing.T) {
+	root := setupPutHTTPTest(t)
+	path := filepath.Join(root, "projects", "edit.txt")
+	if err := os.WriteFile(path, []byte("a much longer original content"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	admin, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/api/resources?source=Downloads&path=/projects/edit.txt", strings.NewReader("short"))
+	status, err := resourcePutHandler(httptest.NewRecorder(), req, &requestContext{User: &admin})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("put failed: status=%d err=%v", status, err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil || string(content) != "short" {
+		t.Fatalf("content=%q err=%v", content, err)
+	}
+}
+
+func TestResourcePutHandler_SymlinkDestinationWritesThroughToTarget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need elevated privileges on Windows")
+	}
+	root := setupPutHTTPTest(t)
+	target := filepath.Join(root, "projects", "real.txt")
+	link := filepath.Join(root, "projects", "link.txt")
+	if err := os.WriteFile(target, []byte("before"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real.txt", link); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/api/resources?source=Downloads&path=/projects/link.txt", strings.NewReader("after"))
+	status, err := resourcePutHandler(httptest.NewRecorder(), req, &requestContext{User: &admin})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("put failed: status=%d err=%v", status, err)
+	}
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("link was replaced: info=%v err=%v", info, err)
+	}
+	after, err := os.Stat(target)
+	if err != nil || !os.SameFile(before, after) {
+		t.Fatalf("target was replaced instead of overwritten: err=%v", err)
+	}
+	if content, err := os.ReadFile(target); err != nil || string(content) != "after" {
+		t.Fatalf("content=%q err=%v", content, err)
+	}
+}
+
 func setupPutHTTPTest(t *testing.T) string {
 	t.Helper()
 	lockWebGlobals(t)
