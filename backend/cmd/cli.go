@@ -3,10 +3,13 @@ package cmd
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -155,6 +158,105 @@ func promoteUser(username string) error {
 	}
 	fmt.Printf("successfully promoted user to admin: %s\n", username)
 	return nil
+}
+
+// setUserScope grants a user access to a source or changes an existing grant. An empty
+// scope or nil permissions keep the existing grant's value; for a new grant they fall back
+// to the source's defaultUserScope and default permissions, as the users API does.
+func setUserScope(username, sourceKey, scope string, perms *users.SourceFilePermissions) error {
+	user, source, err := loadUserAndSource(username, sourceKey)
+	if err != nil {
+		return err
+	}
+	if scope != "" {
+		parsed, parseErr := utils.ParseSanitizedIndexPath(scope, true)
+		if parseErr != nil {
+			return fmt.Errorf("invalid --scope: %w", parseErr)
+		}
+		scope = parsed.String()
+	}
+	scopes := user.GetFrontendScopes()
+	i := slices.IndexFunc(scopes, func(s users.FrontendScope) bool { return s.Name == source.Name })
+	if i < 0 {
+		scopes = append(scopes, users.FrontendScope{Name: source.Name})
+		i = len(scopes) - 1
+	}
+	if scope != "" {
+		scopes[i].Scope = scope
+	}
+	if perms != nil {
+		scopes[i].Permissions = perms
+	}
+	user.FrontendScopes = scopes
+	if err = state.UpdateUser(&user, "", "scopes"); err != nil {
+		return fmt.Errorf("could not update scopes for user %s: %w", username, err)
+	}
+	updated, err := state.GetUserByUsername(username)
+	if err != nil {
+		return err
+	}
+	for _, s := range updated.GetFrontendScopes() {
+		if s.Name == source.Name {
+			fmt.Printf("user %s can access source '%s' at %s with permissions: %s\n", username, s.Name, s.Scope, formatSourcePermissions(*s.Permissions))
+		}
+	}
+	return nil
+}
+
+// removeUserScope revokes a user's access to a source. A removed defaultEnabled source
+// stays removed across restarts.
+func removeUserScope(username, sourceKey string) error {
+	user, source, err := loadUserAndSource(username, sourceKey)
+	if err != nil {
+		return err
+	}
+	scopes := user.GetFrontendScopes()
+	remaining := slices.DeleteFunc(slices.Clone(scopes), func(s users.FrontendScope) bool { return s.Name == source.Name })
+	if len(remaining) == len(scopes) {
+		return fmt.Errorf("user %s has no access to source '%s'", username, source.Name)
+	}
+	if len(remaining) == 0 {
+		return fmt.Errorf("cannot remove source '%s': it is the only source user %s can access", source.Name, username)
+	}
+	user.FrontendScopes = remaining
+	if err = state.UpdateUser(&user, "", "scopes"); err != nil {
+		return fmt.Errorf("could not update scopes for user %s: %w", username, err)
+	}
+	fmt.Printf("removed access to source '%s' for user %s\n", source.Name, username)
+	return nil
+}
+
+func listUserScopes(out io.Writer, username string) error {
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		return fmt.Errorf("user %s not found", username)
+	}
+	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "SOURCE\tSCOPE\tPERMISSIONS")
+	for _, s := range user.GetFrontendScopes() {
+		fmt.Fprintf(w, "%s\t%s\t%s\n", s.Name, s.Scope, formatSourcePermissions(*s.Permissions))
+	}
+	return w.Flush()
+}
+
+func loadUserAndSource(username, sourceKey string) (users.User, users.SourceInfo, error) {
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		return users.User{}, users.SourceInfo{}, fmt.Errorf("user %s not found", username)
+	}
+	source, ok := users.ResolveSourceKey(sourceKey)
+	if !ok {
+		return users.User{}, users.SourceInfo{}, fmt.Errorf("invalid source name: %s", sourceKey)
+	}
+	return user, source, nil
+}
+
+func formatSourcePermissions(perms users.SourceFilePermissions) string {
+	names := settings.GrantedSourcePermissionFlags(perms)
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ",")
 }
 
 func askQuestion(reader *bufio.Reader, prompt string, defaultValue string) string {

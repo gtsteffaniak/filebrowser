@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/alecthomas/kong"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/version"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
@@ -44,6 +45,29 @@ type SetRuleCmd struct {
 type UserCmd struct {
 	Set     UserSetCmd     `cmd:"" name:"set" help:"Create or update a password-authenticated user"`
 	Promote UserPromoteCmd `cmd:"" name:"promote" help:"Grant admin permissions without changing password"`
+	Scope   UserScopeCmd   `cmd:"" name:"scope" help:"Manage which sources a user can access"`
+}
+
+type UserScopeCmd struct {
+	Set    UserScopeSetCmd    `cmd:"" name:"set" help:"Grant access to a source, or change an existing grant"`
+	Remove UserScopeRemoveCmd `cmd:"" name:"remove" help:"Revoke access to a source"`
+	List   UserScopeListCmd   `cmd:"" name:"list" help:"List the sources a user can access"`
+}
+
+type UserScopeSetCmd struct {
+	Username    string   `arg:"" help:"Username"`
+	Source      string   `short:"s" name:"source" required:"" help:"Source name or path from config"`
+	Scope       string   `name:"scope" help:"Folder within the source the user is limited to. Default: the existing grant's folder, or the source's defaultUserScope for a new grant"`
+	Permissions []string `short:"p" name:"permissions" sep:"," help:"Comma-separated permissions to grant (view,download,modify,create,delete or none). Default: the existing grant's permissions, or the source defaults for a new grant"`
+}
+
+type UserScopeRemoveCmd struct {
+	Username string `arg:"" help:"Username"`
+	Source   string `short:"s" name:"source" required:"" help:"Source name or path from config"`
+}
+
+type UserScopeListCmd struct {
+	Username string `arg:"" help:"Username"`
 }
 
 type UserPromoteCmd struct {
@@ -175,6 +199,26 @@ func (p *UserPromoteCmd) Run() error {
 	return promoteUser(p.Username)
 }
 
+func (s *UserScopeSetCmd) Run() error {
+	var perms *users.SourceFilePermissions
+	if s.Permissions != nil {
+		parsed, err := settings.SourceFilePermissionsFromFlags(s.Permissions)
+		if err != nil {
+			return err
+		}
+		perms = &parsed
+	}
+	return setUserScope(s.Username, s.Source, s.Scope, perms)
+}
+
+func (s *UserScopeRemoveCmd) Run() error {
+	return removeUserScope(s.Username, s.Source)
+}
+
+func (s *UserScopeListCmd) Run() error {
+	return listUserScopes(os.Stdout, s.Username)
+}
+
 func resolveConfigPath(config *string) {
 	envConfig := os.Getenv("FILEBROWSER_CONFIG")
 	if *config == "" {
@@ -222,7 +266,7 @@ func runCLI() (keepGoing bool, dbExists bool) {
 	case cmd == "version" || cmd == "setup":
 		parser.FatalIfErrorf(ctx.Run(&rootCLI))
 		return false, false
-	case cmd == "init" || cmd == "set rule" || cmd == "set" || strings.HasPrefix(cmd, "user set") || strings.HasPrefix(cmd, "user promote"):
+	case cmd == "init" || cmd == "set rule" || cmd == "set" || strings.HasPrefix(cmd, "user set") || strings.HasPrefix(cmd, "user promote") || strings.HasPrefix(cmd, "user scope"):
 		requireExistingConfig(configPath)
 		dbExists = initializeDatabase(configPath, true)
 		parser.FatalIfErrorf(ctx.Run(&rootCLI))

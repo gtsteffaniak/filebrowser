@@ -5,25 +5,27 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
-func setupCLIUserTest(t *testing.T) {
+// setupCLIUserTest opens a fresh database and returns its path.
+func setupCLIUserTest(t *testing.T) string {
 	t.Helper()
 	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
-	settings.InitializeCLI("../../../_docker/src/noauth/backend/config.yaml")
+	settings.InitializeCLI(settingsMigrationConfigPath(t))
 	settings.Env.IsPlaywright = true
+	alignSettingsSourcesForMigrationFixture(t)
 
 	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
 	store, _, err := state.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.MustWireServices(store)
+	wireServicesForTest(t, store)
 	t.Cleanup(func() { _ = state.Close() })
+	return dbPath
 }
 
 func TestSetUserConvertsOIDCToPassword(t *testing.T) {
