@@ -433,6 +433,13 @@ defineSlots<{
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="audio"])
+    .audio-time-slider[data-playing] {
+    transition-property: --media-slider-buffer;
+    transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  :where(.media-skin[data-theme="neutral"][data-preset="audio"])
     .audio-time-slider-thumb {
     opacity: 0;
   }
@@ -514,7 +521,6 @@ defineSlots<{
       --media-icon-size: calc(var(--media-spacing) * 5.4);
       padding: calc(var(--media-spacing) * 1.4);
       border-radius: 0;
-      backdrop-filter: var(--panel-blur);
     }
   }
 
