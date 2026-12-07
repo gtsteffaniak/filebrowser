@@ -318,14 +318,16 @@ func TestResourcePutHandler_SymlinkDestinationWritesThroughToTarget(t *testing.T
 	if err != nil || status != http.StatusOK {
 		t.Fatalf("put failed: status=%d err=%v", status, err)
 	}
-	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
-		t.Fatalf("link was replaced: info=%v err=%v", info, err)
+	linkInfo, err := os.Lstat(link)
+	if err != nil || linkInfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("link was replaced: info=%v err=%v", linkInfo, err)
 	}
 	after, err := os.Stat(target)
 	if err != nil || !os.SameFile(before, after) {
 		t.Fatalf("target was replaced instead of overwritten: err=%v", err)
 	}
-	if content, err := os.ReadFile(target); err != nil || string(content) != "after" {
+	content, err := os.ReadFile(target)
+	if err != nil || string(content) != "after" {
 		t.Fatalf("content=%q err=%v", content, err)
 	}
 }
