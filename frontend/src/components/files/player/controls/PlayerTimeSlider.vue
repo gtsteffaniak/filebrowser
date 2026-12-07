@@ -60,9 +60,17 @@ const seekLabel = { key: "slider.seek", text: "Seek" };
 const slider = useTemplateRef<HTMLElementTagNameMap["media-slider"]>("slider");
 const timeText = useTemplateRef<HTMLSpanElement>("timeText");
 
+// The player store updates the time on every animation frame while playing
+const PLAYING_SYNC_INTERVAL_MS = 100;
+
 /** True from the first change of a press or key step until its commit */
 let interacting = false;
 let unsubscribe: (() => void) | null = null;
+let lastSyncAt = 0;
+let lastPaused = true;
+let lastSeeking = false;
+let lastDuration = 0;
+let lastBufferedEnd = 0;
 
 function showTime(seconds: number): void {
   if (timeText.value) {
@@ -75,17 +83,35 @@ function syncFromStore(): void {
   const store = props.store;
   if (!el || !store) return;
   const { duration, currentTime, buffered, paused, seeking } = store;
+  const bufferedEnd = buffered.at(-1)?.[1] ?? 0;
+  lastSyncAt = performance.now();
+  lastPaused = paused;
+  lastSeeking = seeking;
+  lastDuration = duration;
+  lastBufferedEnd = bufferedEnd;
   const hasDuration = duration > 0;
   el.disabled = !hasDuration;
   el.max = hasDuration ? duration : 1;
   if (!interacting) {
     el.value = currentTime;
   }
-  const bufferedEnd = buffered.at(-1)?.[1] ?? 0;
   const bufferPercent = hasDuration ? Math.max(0, Math.min(100, (bufferedEnd / duration) * 100)) : 0;
   el.style.setProperty("--media-slider-buffer", `${bufferPercent.toFixed(3)}%`);
   // The skin turns the fill transition off while playing; the stock time slider sets this attribute.
   el.toggleAttribute("data-playing", !paused && !seeking && !interacting);
+}
+
+function onStoreUpdate(): void {
+  const store = props.store;
+  if (!store) return;
+  const { duration, buffered, paused, seeking } = store;
+  const stateChanged =
+    paused !== lastPaused ||
+    seeking !== lastSeeking ||
+    duration !== lastDuration ||
+    (buffered.at(-1)?.[1] ?? 0) !== lastBufferedEnd;
+  if (!stateChanged && !paused && !seeking && performance.now() - lastSyncAt < PLAYING_SYNC_INTERVAL_MS) return;
+  syncFromStore();
 }
 
 function onValueChange(event: CustomEvent<{ value: number }>): void {
@@ -120,7 +146,7 @@ watch(
     interacting = false;
     if (!store) return;
     syncFromStore();
-    unsubscribe = store.subscribe(syncFromStore);
+    unsubscribe = store.subscribe(onStoreUpdate);
   },
   { immediate: true, flush: "post" },
 );
