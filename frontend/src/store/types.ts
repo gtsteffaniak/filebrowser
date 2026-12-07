@@ -348,6 +348,7 @@ export interface UserObject {
     uploadChunkSizeMb?: number;
     uploadStallTimeoutSeconds?: number;
     clearAll?: boolean;
+    preserveModTime?: boolean;
     downloadChunkSizeMb?: number;
     maxConcurrent?: number;
     chunkSizeMb?: number;

@@ -29,6 +29,13 @@ jobs:
       - name: Install dependencies and build frontend
         run: npm ci && npm run build
         working-directory: frontend
+      - name: Embed frontend into backend
+        run: make embed-frontend
+      - name: Verify embedded frontend
+        run: |
+          echo "Checking embedded frontend..."
+          test -f backend/internal/web/dist/public/index.html
+          find backend/internal/web/dist -type f | wc -l
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:

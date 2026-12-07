@@ -8184,6 +8184,10 @@ const docTemplate = `{
                 "maxConcurrentUpload": {
                     "type": "integer"
                 },
+                "preserveModTime": {
+                    "description": "keep the original modification time of uploaded files instead of the upload time",
+                    "type": "boolean"
+                },
                 "uploadChunkSizeMb": {
                     "type": "integer"
                 },

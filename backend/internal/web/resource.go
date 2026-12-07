@@ -1025,6 +1025,7 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 			}
 			// close file before moving
 			outFile.Close()
+			applyUploadMtime(r, tempFilePath)
 			// Move the completed file from the temp location to the final destination
 			unlockDest := lockDest(realPath)
 			defer unlockDest()
@@ -1161,6 +1162,8 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		logger.Debugf("%v", err)
 		return http.StatusBadRequest, err
 	}
+
+	applyUploadMtime(r, tempFilePath)
 	unlockDest := lockDest(realPath)
 	defer unlockDest()
 	err = files.MoveResource(false, source, source, tempFilePath, realPath)
