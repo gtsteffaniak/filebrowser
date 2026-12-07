@@ -216,6 +216,10 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		return true, err
 	}
 	if overwriteInPlace {
+		if err := os.Chmod(tempPath, 0o600); err != nil {
+			_ = os.Remove(tempPath)
+			return true, err
+		}
 		if err := overwriteFileInPlace(tempPath, realPath); err != nil {
 			refreshIndexAfterPut(sourceName, realPath)
 			return true, err
