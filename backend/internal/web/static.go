@@ -317,7 +317,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"passwordMinLength":      settings.PasswordMinLength(),
 		"ldapAvailable":          settings.Config.Auth.Methods.LdapAuth.Enabled,
 		"ffmpegAvailable":        settings.FFmpegEnabled(),
-		"docPreviewExtensions":   iteminfo.DocPreviewExtensionsForSPA(),
+		"docPreviewExtensions":   viewerConvertedDocExtensionsForSPA(),
 		"updateAvailable":        utils.GetUpdateAvailableUrl(),
 		"disableNavButtons":      disableNavButtons,
 		"userSelectableThemes":   settings.Config.Frontend.Styling.CustomThemeOptions,
@@ -350,8 +350,6 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		return http.StatusInternalServerError, errors.New("unable to load global variables")
 	}
 	globalVars["cspNonce"] = cspNonce
-	// Documents the viewer opens as a rendered image (see viewerConvertedDocExtensions in preview.go).
-	globalVars["viewerConvertedDocExtensions"] = viewerConvertedDocExtensionsForSPA()
 	data["cspNonce"] = cspNonce
 
 	// Marshal each variable to JSON strings for direct template usage

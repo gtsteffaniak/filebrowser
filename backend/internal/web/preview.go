@@ -41,7 +41,7 @@ func isClientCancellation(ctx context.Context, err error) bool {
 }
 
 // viewerConvertedDocExtensions are the documents the viewer opens as a rendered image through the
-// "original" preview. The frontend gets the same list as globalVars.viewerConvertedDocExtensions
+// "original" preview. The frontend gets the same list as globalVars.docPreviewExtensions
 // (see viewerConvertedDocExtensionsForSPA), so pdfConvertable in Preview.vue stays in sync with it.
 var viewerConvertedDocExtensions = map[string]bool{
 	".xps": true, ".mobi": true, ".fb2": true, ".cbz": true, ".svg": true,
