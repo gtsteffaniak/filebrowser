@@ -49,7 +49,7 @@ type PitchMedia = HTMLMediaElement & { webkitPreservesPitch?: boolean };
 function setPreservesPitch(media: HTMLMediaElement, value: boolean): void {
   const legacy = media as PitchMedia;
   if (legacy.webkitPreservesPitch !== undefined && !("preservesPitch" in media)) legacy.webkitPreservesPitch = value;
-  else media.preservesPitch = value;
+  else if (media.preservesPitch !== value) media.preservesPitch = value;
 }
 
 /** Manual pitch is in effect only when asked for and the browser can run the shifter */
