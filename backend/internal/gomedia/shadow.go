@@ -350,7 +350,13 @@ func runShadow[T any](op, path string, goLatency time.Duration, fast T, legacy L
 		logger.Infof("go-media shadow %s for %s: legacy failed while go-media returned a result", op, path)
 		return
 	}
-	goWarm := shadowWarmLatency(op, path)
+	// The warm re-measure is only needed when the cold timing can be a
+	// regression. Skipping it otherwise avoids a redundant file parse in the
+	// background, which could skew the next request's timing.
+	var goWarm time.Duration
+	if timeRegressionCandidate(goLatency, ffLatency) {
+		goWarm = shadowWarmLatency(op, path)
+	}
 	if ok, label, detail := timeRegressionOutcome(goLatency, goWarm, ffLatency, shadowLoad, concurrentAtStart); ok {
 		countsAsRegression := label == LabelTimeRegression
 		recordRegressionFull(Regression{

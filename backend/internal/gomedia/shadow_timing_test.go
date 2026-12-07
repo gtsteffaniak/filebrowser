@@ -28,6 +28,13 @@ func TestTimeRegressionOutcomeSuppressMildUnderLoad(t *testing.T) {
 	require.False(t, record, "mild burst regressions with warm ok are dropped")
 }
 
+func TestTimeRegressionCandidate(t *testing.T) {
+	require.False(t, timeRegressionCandidate(400*time.Millisecond, 4*time.Millisecond), "ffmpeg below minimum latency")
+	require.False(t, timeRegressionCandidate(100*time.Millisecond, 80*time.Millisecond), "cold within ratio")
+	require.False(t, timeRegressionCandidate(160*time.Millisecond, 80*time.Millisecond), "exactly at ratio is not a regression")
+	require.True(t, timeRegressionCandidate(400*time.Millisecond, 80*time.Millisecond))
+}
+
 func TestTimeRegressionOutcomeColdIOWhenNotUnderBurst(t *testing.T) {
 	record, label, _ := timeRegressionOutcome(
 		180*time.Millisecond, 70*time.Millisecond, 70*time.Millisecond, 2, 2)

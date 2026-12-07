@@ -15,13 +15,17 @@ const (
 	shadowSuppressMaxRatio      = 5.0
 )
 
+// timeRegressionCandidate reports whether a cold timing comparison can become a
+// time regression at all. It needs no warm re-measure, so callers check it
+// before paying for one. timeRegressionOutcome returns no record when it is false.
+func timeRegressionCandidate(goCold, ff time.Duration) bool {
+	return ff >= regressionMinFfmpegLatency && float64(goCold) > timeRegressionRatio*float64(ff)
+}
+
 // timeRegressionOutcome decides whether to record a timing comparison and with
 // which label. goWarm may be zero when no warm re-measure ran.
 func timeRegressionOutcome(goCold, goWarm, ff time.Duration, shadowLoad, concurrent int64) (record bool, label string, detail string) {
-	if ff < regressionMinFfmpegLatency {
-		return false, "", ""
-	}
-	if float64(goCold) <= timeRegressionRatio*float64(ff) {
+	if !timeRegressionCandidate(goCold, ff) {
 		return false, "", ""
 	}
 	coldPct := (ms(goCold)/ms(ff) - 1) * 100
