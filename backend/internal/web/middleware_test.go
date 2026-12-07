@@ -832,9 +832,9 @@ func TestPublicUploadShareReadHandlersAnswerNotFound(t *testing.T) {
 				d.Share.DisableThumbnails = thumbnailsDisabled
 				req := httptest.NewRequest(http.MethodGet, "/public/api/x?hash=h&path=/private.txt", nil)
 				status, err := handler(httptest.NewRecorder(), req, d)
-				if status != http.StatusNotFound || err == nil || err.Error() != "error fetching share from server" {
-					t.Errorf("%s (previews disabled=%v, thumbnails disabled=%v): expected 404 %q, got %d %v",
-						name, previewsDisabled, thumbnailsDisabled, "error fetching share from server", status, err)
+				if status != http.StatusNotFound || err == nil || !errors.Is(err, libErrors.ErrShareNotFound) {
+					t.Errorf("%s (previews disabled=%v, thumbnails disabled=%v): expected 404 %v, got %d %v",
+						name, previewsDisabled, thumbnailsDisabled, libErrors.ErrShareNotFound, status, err)
 				}
 			}
 		}

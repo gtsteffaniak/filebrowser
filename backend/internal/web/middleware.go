@@ -49,15 +49,10 @@ var FileInfoFasterFunc = func(opts utils.FileOptions, user *users.User) (*itemin
 
 type handleFunc = HandleFunc
 
-// shareLookupError is the error withHashFileHelper answers when the requested path cannot be read.
-func shareLookupError() error {
-	return fmt.Errorf("error fetching share from server")
-}
-
 // uploadShareReadNotFound is the answer for read routes on an upload share. It uses the status and
 // message withHashFileHelper gives a path that does not exist, so a client cannot tell the two apart.
 func uploadShareReadNotFound() (int, error) {
-	return http.StatusNotFound, shareLookupError()
+	return http.StatusNotFound, errors.ErrShareNotFound
 }
 
 // Middleware to handle file requests by hash and pass it to the handler
@@ -73,7 +68,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		link, err := state.GetShare(hash)
 		if err != nil {
 			data.Share = share.Share{}
-			return http.StatusNotFound, fmt.Errorf("share hash not found")
+			return http.StatusNotFound, errors.ErrShareNotFound
 		}
 		// Defensive check: data.User should be set by withOrWithoutUserHelper
 		if data.User == nil {
@@ -120,7 +115,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			data.ShareUser = &userValue
 		}
 		if err != nil {
-			return http.StatusNotFound, fmt.Errorf("user for share no longer exists")
+			return http.StatusNotFound, errors.ErrShareNotFound
 		}
 		// get user scope path from share
 		userScope, err := data.ShareUser.GetScopeForSourceName(source.Name)
@@ -169,7 +164,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		}, data.ShareUser)
 		if err != nil {
 			logger.Errorf("error fetching file info for share. hash=%v path=%v error=%v", hash, path, err)
-			return ErrToStatus(err), shareLookupError()
+			return ErrToStatus(err), errors.ErrShareNotFound
 		}
 		file.Source = link.Hash
 		file.Hash = link.Hash
