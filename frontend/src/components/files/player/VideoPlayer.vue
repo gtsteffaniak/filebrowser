@@ -43,7 +43,6 @@
         ref="playerElement"
         class="video-player-element"
         :content-title="contentTitle"
-        default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2"
       >
         <VideoSkin :artist="artist" :artwork="artworkUrl">
           <template #indicators>
@@ -51,6 +50,20 @@
           </template>
           <template #time-slider>
             <PlayerTimeSlider ref="timeSlider" :store="player" variant="video" :time-label="!scrubPreviewEnabled" />
+          </template>
+          <template #speed>
+            <button
+              type="button"
+              id="video-speed-trigger"
+              class="media-button video-queue-button"
+              :aria-label="t('player.playbackSpeed.title')"
+              @click="showPlaybackSpeedPrompt"
+            >
+              <media-icon family="neutral" name="speed" class="media-button-icon"></media-icon>
+            </button>
+            <media-tooltip trigger="video-speed-trigger" side="bottom" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+              <media-tooltip-label>{{ t('player.playbackSpeed.title') }}</media-tooltip-label>
+            </media-tooltip>
           </template>
           <template #queue>
             <button
@@ -79,7 +92,7 @@
               :transcode="transcodeMenu"
               @captions="onCaptions"
               @caption-size="onCaptionSize"
-              @speed="onSpeed"
+              @open-speed="showPlaybackSpeedPrompt"
               @playback-mode="setPlaybackMode"
               @loop="setLoop"
               @transcode-mode="onTranscodeModeSelect"
@@ -145,6 +158,8 @@ import { removeExtension } from "@/utils/files/files.js";
 import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
 import { getCaptionSizeLabel, useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
+import { closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
+import { bindPlaybackSpeed, showPlaybackSpeedPrompt } from "@/composables/player/usePlaybackSpeed.ts";
 import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
 import { useFullscreenState } from "@/composables/player/useFullscreenState.ts";
@@ -407,10 +422,6 @@ function onCaptions(value: string): void {
       ? { icon: "closed_caption", message: track.label || track.language }
       : { icon: "closed_caption_disabled", message: t("general.off", { suffix: "" }) },
   );
-}
-
-function onSpeed(rate: number): void {
-  showPlayerToast({ icon: "speed", message: `${rate}x` });
 }
 
 // --- Transcode offer (shown instead of the player when native playback is not possible) ---
@@ -813,6 +824,8 @@ function setupVideoLoadingIndicator(): void {
   });
 }
 
+let unbindPlaybackSpeed: (() => void) | undefined;
+
 function setupPlayerEvents(): void {
   if (!player.value) return;
   const syncTranscode = (paused: boolean) =>
@@ -846,6 +859,16 @@ function setupPlayerEvents(): void {
   );
   syncPlaybackPreferences();
   subscribeStore(syncPlaybackPreferences);
+  unbindPlaybackSpeed?.();
+  const speedBinding = bindPlaybackSpeed(
+    player.value,
+    getActiveMediaElement,
+    () => gestures.longPressTriggered.value,
+    (rate) => showPlayerToast({ icon: "speed", message: `${rate}x` }),
+  );
+  unbindPlaybackSpeed = speedBinding.unbind;
+  speedBinding.sync();
+  subscribeStore(speedBinding.sync);
   captionPreference = createCaptionPreferenceSync(player.value);
   captionPreference.sync();
   subscribeStore(captionPreference.sync);
@@ -883,9 +906,12 @@ onBeforeUnmount(() => {
   lifecycle.unmounted = true;
   clearDismissAnimTimers();
   disarmResumeOnNextGesture();
+  const mountedMedia = getActiveMediaElement();
   try {
     destroy();
   } finally {
+    unbindPlaybackSpeed?.();
+    closeMediaAudioGraph(mountedMedia);
     clearMediaSession();
     detachKeyboard();
     window.removeEventListener("pagehide", onPageHide);

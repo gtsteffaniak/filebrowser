@@ -1036,6 +1036,19 @@
     "transcodeUnsupportedFormat": "This video format is not supported by your browser.",
     "transcodeUserLimitReached": "Transcode limit reached. You already have an active transcode session:",
     "transcodeSystemLimitReached": "Server transcode limit reached ({limit} concurrent). Try again when a session finishes.",
+    "playbackSpeed": {
+      "title": "Playback speed",
+      "speed": "Speed",
+      "speedValue": "{value}x",
+      "pitch": "Pitch",
+      "changePitch": "Change pitch",
+      "changePitchDescription": "Off plays with the browser default behavior, on makes the pitch follow the speed",
+      "manualPitch": "Manual pitch",
+      "manualPitchDescription": "Shift the pitch independently of the speed",
+      "manualPitchUnavailable": "Needs a secure page (HTTPS or localhost)",
+      "decrease": "Decrease",
+      "increase": "Increase"
+    },
     "visualizer": {
       "title": "Visualizer",
       "settings": "Visualizer settings",

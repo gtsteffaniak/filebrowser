@@ -42,6 +42,7 @@
 <media-controls-backdrop class="video-controls-backdrop video-controls-compact-backdrop">
 </media-controls-backdrop>
 <media-controls-group class="video-controls-queue">
+<slot name="speed" />
 <slot name="queue" />
 </media-controls-group>
 <media-controls-content class="video-controls video-controls-content video-controls-wrap">
@@ -312,6 +313,7 @@ registerIcons("neutral", {
 defineSlots<{
   default?(): VNode[];
   settings?(): VNode[];
+  speed?(): VNode[];
   queue?(): VNode[];
   indicators?(): VNode[];
   "time-slider"?(): VNode[];
@@ -1905,6 +1907,9 @@ defineSlots<{
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-controls-queue {
     z-index: 3;
+    display: flex;
+    flex-direction: row;
+    gap: var(--media-spacing);
     inset-block-start: calc(var(--media-spacing) * 2);
     inset-inline-end: calc(var(--media-spacing) * 2);
     transition-property: filter, opacity, translate;
@@ -1946,7 +1951,7 @@ defineSlots<{
 
   .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-title,
   .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-artist {
-    padding-inline-end: calc(var(--media-spacing) * 14);
+    padding-inline-end: calc(var(--media-spacing) * 25);
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="video"])

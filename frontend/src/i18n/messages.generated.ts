@@ -969,6 +969,17 @@ export interface MessageParams {
   "player.transcodeUnsupportedFormat": never;
   "player.transcodeUserLimitReached": never;
   "player.transcodeSystemLimitReached": "limit";
+  "player.playbackSpeed.title": never;
+  "player.playbackSpeed.speed": never;
+  "player.playbackSpeed.speedValue": "value";
+  "player.playbackSpeed.pitch": never;
+  "player.playbackSpeed.changePitch": never;
+  "player.playbackSpeed.changePitchDescription": never;
+  "player.playbackSpeed.manualPitch": never;
+  "player.playbackSpeed.manualPitchDescription": never;
+  "player.playbackSpeed.manualPitchUnavailable": never;
+  "player.playbackSpeed.decrease": never;
+  "player.playbackSpeed.increase": never;
   "player.visualizer.title": never;
   "player.visualizer.settings": never;
   "player.visualizer.barCount": never;
