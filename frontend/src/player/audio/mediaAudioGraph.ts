@@ -16,6 +16,7 @@ export interface MediaAudioGraph {
 type AudioContextConstructor = typeof AudioContext;
 
 let current: MediaAudioGraph | null = null;
+const unwrappableElements = new WeakSet<HTMLMediaElement>();
 
 function closeGraph(graph: MediaAudioGraph): void {
   try {
@@ -37,6 +38,7 @@ function getExistingGraph(element: HTMLMediaElement): MediaAudioGraph | null {
 export function acquireMediaAudioGraph(element: HTMLMediaElement): MediaAudioGraph | null {
   const existing = getExistingGraph(element);
   if (existing) return existing;
+  if (unwrappableElements.has(element)) return null;
   if (current) {
     closeGraph(current);
     current = null;
@@ -53,6 +55,7 @@ export function acquireMediaAudioGraph(element: HTMLMediaElement): MediaAudioGra
     return current;
   } catch (err) {
     console.warn("Media audio graph creation failed:", err);
+    unwrappableElements.add(element);
     try {
       context?.close();
     } catch (_) {

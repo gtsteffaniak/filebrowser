@@ -14,7 +14,6 @@ export interface PitchShifter {
 
 /** Must match the name registered in `pitchShifterProcessor.ts` */
 const PROCESSOR_NAME = "wsola-pitch-shifter";
-const RATIO_SMOOTHING = 0.02;
 
 const loadedModules = new WeakMap<BaseAudioContext, Promise<void>>();
 
@@ -52,19 +51,16 @@ export async function createPitchShifter(context: AudioContext, profile: WsolaPr
     channelInterpretation: "speakers",
     processorOptions: profile,
   });
-  const ratio = node.parameters.get("ratio");
   let initial = true;
+  let lastRatio = Number.NaN;
   return {
     input: node,
     output: node,
     setRatio(value: number): void {
-      if (!ratio) return;
-      if (initial) {
-        ratio.value = value;
-        initial = false;
-      } else {
-        ratio.setTargetAtTime(value, context.currentTime, RATIO_SMOOTHING);
-      }
+      if (value === lastRatio) return;
+      lastRatio = value;
+      node.port.postMessage({ ratio: value, immediate: initial });
+      initial = false;
     },
     reset(): void {
       node.port.postMessage("reset");
