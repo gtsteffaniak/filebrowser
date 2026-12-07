@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Aika, jonka lähetys voi olla etenemättä ennen sen keskeyttämistä. Suurenna arvoa hitailla tai epävakailla yhteyksillä tai kun tiedostot luetaan hitaalta levyltä. Alle 1:n arvoilla käytetään oletusta 10 sekuntia.",
     "clearAll": "Poista lähetysjonosta myös epäonnistuneet, keskeytetyt ja ristiriitatilassa olevat lähetykset",
     "clearAllDescription": "Tyhjennä valmistuneet -painike poistaa luettelosta myös lähetykset, jotka ovat epäonnistuneet, keskeytettyjä tai ristiriitatilassa.",
+    "preserveModTime": "Säilytä alkuperäinen muokkausaika",
+    "preserveModTimeDescription": "Lähetetyt tiedostot säilyttävät muokkausajan, joka niillä oli laitteellasi, lähetysajan sijaan.",
     "uploadSettings": "Lähetysasetukset"
   },
   "colors": {

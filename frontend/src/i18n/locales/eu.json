@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Igoera bat aurrerapenik gabe egon daitekeen segundo kopurua, pausatu aurretik. Handitu ezazu konexio motel edo ezegonkorretan, edo fitxategiak disko motelretatik irakurtzen direnean. 1 baino txikiagoko balioek 10 segundoko balio lehenetsia erabiltzen dute.",
     "clearAll": "\"Garbitu osatuak\" aukerak akatsak, pausak eta gatazkak ere kendu behar ditu",
     "clearAllDescription": "\"Garbitu osatuak\" botoiak amaitutako egoeran dauden igoera guztiak garbituko ditu, akats, pausa eta gatazka egoerak barne.",
+    "preserveModTime": "Mantendu jatorrizko aldatze-data",
+    "preserveModTimeDescription": "Igotako fitxategiek zure gailuan zuten aldatze-data mantentzen dute, igoera-dataren ordez.",
     "uploadSettings": "Igoeraren ezarpenak"
   },
   "colors": {

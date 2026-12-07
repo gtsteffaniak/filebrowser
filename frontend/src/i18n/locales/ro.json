@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Numărul de secunde în care o încărcare poate rămâne fără progres înainte de a fi pusă pe pauză. Măriți-l pentru conexiuni lente sau instabile sau când fișierele sunt citite de pe discuri lente. Valorile sub 1 folosesc valoarea implicită de 10 secunde.",
     "clearAll": "Clear completed ar trebui să elimine erorile, pauzele și conflictele",
     "clearAllDescription": "Butonul șterge finalizat va șterge toate încărcările în stare finalizată, inclusiv stările de eroare, pauză și conflict.",
+    "preserveModTime": "Păstrează data modificării originale",
+    "preserveModTimeDescription": "Fișierele încărcate păstrează data modificării pe care o aveau pe dispozitivul dvs. în locul datei încărcării.",
     "uploadSettings": "Setări de încărcare"
   },
   "colors": {

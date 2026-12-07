@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Počet sekund, po které může nahrávání probíhat bez jakéhokoli postupu, než bude pozastaveno. Zvyšte jej u pomalých nebo nestabilních připojení nebo pokud se soubory čtou z pomalých disků. Hodnoty menší než 1 použijí výchozí hodnotu 10 sekund.",
     "clearAll": "„Skrýt dokončené“ odebere i chybná, pozastavená a konfliktní nahrávání",
     "clearAllDescription": "Tlačítko „Skrýt dokončené“ odebere ze seznamu všechna ukončená nahrávání včetně chybných, pozastavených a konfliktních. Soubory se nemažou.",
+    "preserveModTime": "Zachovat původní čas změny",
+    "preserveModTimeDescription": "Nahrané soubory si ponechají čas změny, který měly ve vašem zařízení, místo času nahrání.",
     "uploadSettings": "Nastavení nahrávání"
   },
   "colors": {

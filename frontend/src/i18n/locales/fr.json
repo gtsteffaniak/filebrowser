@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Nombre de secondes pendant lesquelles un téléversement peut rester sans progression avant d'être mis en pause. Augmentez-le sur les connexions lentes ou instables, ou lorsque les fichiers sont lus depuis des disques lents. Les valeurs inférieures à 1 utilisent la valeur par défaut de 10 secondes.",
     "clearAll": "Effacer les importations terminées (erreurs, pauses et conflits inclus)",
     "clearAllDescription": "Le bouton \"Effacer les importations terminées\" efface toutes les importations terminées, y compris les erreurs, les pauses et les conflits.",
+    "preserveModTime": "Conserver la date de modification d'origine",
+    "preserveModTimeDescription": "Les fichiers importés conservent la date de modification qu'ils avaient sur votre appareil au lieu de la date d'importation.",
     "uploadSettings": "Paramètres d'importation"
   },
   "colors": {

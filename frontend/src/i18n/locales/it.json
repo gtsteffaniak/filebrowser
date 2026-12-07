@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Secondi per cui un caricamento può restare senza alcun progresso prima di essere messo in pausa. Aumentalo con connessioni lente o instabili, o quando i file vengono letti da dischi lenti. I valori inferiori a 1 usano il valore predefinito di 10 secondi.",
     "clearAll": "Rimuovi tutto (errori, pause, conflitti)",
     "clearAllDescription": "Il pulsante pulisci completati rimuoverà anche gli upload in stato di errore, pausa o conflitto.",
+    "preserveModTime": "Mantieni la data di modifica originale",
+    "preserveModTimeDescription": "I file caricati mantengono la data di modifica che avevano sul tuo dispositivo invece della data di caricamento.",
     "uploadSettings": "Impostazioni Caricamento"
   },
   "colors": {

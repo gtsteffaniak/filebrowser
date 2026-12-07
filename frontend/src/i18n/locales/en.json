@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Seconds an upload can go without any progress before it is paused. Increase it on slow or unstable connections, or when the files are read from slow disks. Values below 1 use the default of 10 seconds.",
     "clearAll": "Clear completed should remove error, pause, and conflict",
     "clearAllDescription": "The clear completed button will clear all uploads in a finished state, including error, paused, and conflict states.",
+    "preserveModTime": "Preserve original modification time",
+    "preserveModTimeDescription": "Uploaded files keep the modification time they had on your device instead of the upload time.",
     "uploadSettings": "Upload Settings"
   },
   "colors": {

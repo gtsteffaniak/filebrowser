@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "上傳在沒有任何進度的情況下可持續多少秒，逾時後將被暫停。連線緩慢或不穩定，或從較慢的磁碟讀取檔案時，請調高此值。小於 1 的值將使用預設的 10 秒。",
     "clearAll": "清除完成應移除錯誤、暫停和衝突",
     "clearAllDescription": "清除完成按鈕將會清除所有處於完成狀態的上傳，包括錯誤、暫停和衝突狀態。",
+    "preserveModTime": "保留原始修改時間",
+    "preserveModTimeDescription": "上傳的檔案會保留其在您裝置上的修改時間，而不是上傳時間。",
     "uploadSettings": "上傳設定"
   },
   "colors": {

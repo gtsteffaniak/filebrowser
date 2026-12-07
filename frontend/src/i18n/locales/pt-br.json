@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Segundos que um envio pode ficar sem nenhum progresso antes de ser pausado. Aumente em conexões lentas ou instáveis, ou quando os arquivos são lidos de discos lentos. Valores menores que 1 usam o padrão de 10 segundos.",
     "clearAll": "O Clear completed deve remover erros, pausas e conflitos",
     "clearAllDescription": "O botão limpar concluído limpará todos os uploads em um estado concluído, inclusive os estados de erro, pausa e conflito.",
+    "preserveModTime": "Preservar a data de modificação original",
+    "preserveModTimeDescription": "Os arquivos enviados mantêm a data de modificação que tinham no seu dispositivo em vez da data de envio.",
     "uploadSettings": "Configurações de upload"
   },
   "colors": {

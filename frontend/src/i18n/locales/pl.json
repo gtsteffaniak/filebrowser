@@ -901,6 +901,8 @@
     "uploadStallTimeoutSecondsHelp": "Liczba sekund, przez które przesyłanie może trwać bez postępu, zanim zostanie wstrzymane. Zwiększ ją przy wolnych lub niestabilnych połączeniach albo gdy pliki są odczytywane z wolnych dysków. Wartości mniejsze niż 1 powodują użycie domyślnej wartości 10 sekund.",
     "clearAll": "Wyczyść zakończone powinno usunąć błąd, pauzę i konflikt",
     "clearAllDescription": "Przycisk wyczyść ukończone spowoduje wyczyszczenie wszystkich przesłanych plików w stanie ukończenia, w tym w stanie błędu, wstrzymania i konfliktu.",
+    "preserveModTime": "Zachowaj oryginalny czas modyfikacji",
+    "preserveModTimeDescription": "Przesłane pliki zachowują czas modyfikacji, jaki miały na Twoim urządzeniu, zamiast czasu przesłania.",
     "uploadSettings": "Ustawienia przesyłania"
   },
   "colors": {
