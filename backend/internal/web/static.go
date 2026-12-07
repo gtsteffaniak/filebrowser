@@ -350,6 +350,8 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		return http.StatusInternalServerError, errors.New("unable to load global variables")
 	}
 	globalVars["cspNonce"] = cspNonce
+	// Documents the viewer opens as a rendered image (see viewerConvertedDocExtensions in preview.go).
+	globalVars["viewerConvertedDocExtensions"] = viewerConvertedDocExtensionsForSPA()
 	data["cspNonce"] = cspNonce
 
 	// Marshal each variable to JSON strings for direct template usage

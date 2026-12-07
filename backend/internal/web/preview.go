@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -40,10 +41,22 @@ func isClientCancellation(ctx context.Context, err error) bool {
 }
 
 // viewerConvertedDocExtensions are the documents the viewer opens as a rendered image through the
-// "original" preview (keep in sync with pdfConvertable in frontend Preview.vue).
+// "original" preview. The frontend gets the same list as globalVars.viewerConvertedDocExtensions
+// (see viewerConvertedDocExtensionsForSPA), so pdfConvertable in Preview.vue stays in sync with it.
 var viewerConvertedDocExtensions = map[string]bool{
 	".xps": true, ".mobi": true, ".fb2": true, ".cbz": true, ".svg": true,
 	".docx": true, ".pptx": true, ".xlsx": true, ".hwp": true, ".hwpx": true,
+}
+
+// viewerConvertedDocExtensionsForSPA returns viewerConvertedDocExtensions without the leading dot,
+// sorted so the served value is stable across restarts.
+func viewerConvertedDocExtensionsForSPA() []string {
+	exts := make([]string, 0, len(viewerConvertedDocExtensions))
+	for ext := range viewerConvertedDocExtensions {
+		exts = append(exts, strings.TrimPrefix(ext, "."))
+	}
+	sort.Strings(exts)
+	return exts
 }
 
 // isViewerOriginalPreview reports whether a preview request is the viewer opening a file the browser can't

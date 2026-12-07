@@ -3,6 +3,8 @@ package web
 import (
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/preview"
@@ -54,5 +56,28 @@ func TestIsViewerOriginalPreview(t *testing.T) {
 				t.Fatalf("isViewerOriginalPreview(%q, %q, %q, %v) = %v, want %v", tt.size, tt.file, tt.fileType, tt.docs, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestViewerConvertedDocExtensionsForSPA(t *testing.T) {
+	got := viewerConvertedDocExtensionsForSPA()
+	if len(got) != len(viewerConvertedDocExtensions) {
+		t.Fatalf("viewerConvertedDocExtensionsForSPA() = %v, want %d entries", got, len(viewerConvertedDocExtensions))
+	}
+	for i, ext := range got {
+		if strings.HasPrefix(ext, ".") {
+			t.Errorf("extension %q keeps the leading dot", ext)
+		}
+		if i > 0 && got[i-1] >= ext {
+			t.Errorf("extensions are not sorted: %v", got)
+		}
+		if !viewerConvertedDocExtensions["."+ext] {
+			t.Errorf("extension %q is not in viewerConvertedDocExtensions", ext)
+		}
+	}
+	for _, ext := range []string{"pdf", "epub", "txt", "md", "azw3", "chm"} {
+		if slices.Contains(got, ext) {
+			t.Errorf("%q is not opened as a rendered image by the viewer, but it is served to the frontend: %v", ext, got)
+		}
 	}
 }

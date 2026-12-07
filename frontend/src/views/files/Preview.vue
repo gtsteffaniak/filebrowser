@@ -234,7 +234,7 @@ export default {
       if (state.user.disableViewingExt.includes(ext)) {
         return false;
       }
-      const list = globalVars.docPreviewExtensions || [];
+      const list = globalVars.viewerConvertedDocExtensions || [];
       return list.includes(ext.slice(1));
     },
     sidebarShowing() {
