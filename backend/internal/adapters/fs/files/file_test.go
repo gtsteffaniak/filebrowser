@@ -885,6 +885,11 @@ func TestWriteFileIntoNewSubfolderUpdatesParentListing(t *testing.T) {
 		Name: sourceName,
 		Path: root,
 	}, false, false)
+	t.Cleanup(func() {
+		indexing.StopAllScanners()
+		time.Sleep(50 * time.Millisecond)
+		indexing.ClearTestIndices()
+	})
 
 	idx := indexing.GetIndex(sourceName)
 	if idx == nil {
@@ -915,8 +920,4 @@ func TestWriteFileIntoNewSubfolderUpdatesParentListing(t *testing.T) {
 	if got < blobSize {
 		t.Fatalf("parent listing size for sizetest = %d, want at least %d", got, blobSize)
 	}
-
-	indexing.StopAllScanners()
-	time.Sleep(50 * time.Millisecond)
-	indexing.ClearTestIndices()
 }
