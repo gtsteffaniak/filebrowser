@@ -1589,10 +1589,16 @@ func extractZipWithEncoding(archivePath, destDir, charset string, policy *extrac
 	return nil
 }
 
-// isTarRootDir reports the "./" entry that `tar -C dir .` writes first; it is the
+// isTarRootDir reports whether h is the archive's root directory entry
+// (e.g. "", "./", "/", or "./"-style variants), i.e. the extraction
 // destination itself.
 func isTarRootDir(h *tar.Header) bool {
-	return h.Typeflag == tar.TypeDir && path.Clean(strings.TrimLeft(strings.ReplaceAll(h.Name, "\\", "/"), "/")) == "."
+	if h.Typeflag != tar.TypeDir {
+		return false
+	}
+	name := strings.ReplaceAll(h.Name, "\\", "/") // Windows-style separators
+	name = strings.TrimLeft(name, "/")            // drop absolute-path prefix
+	return path.Clean(name) == "."                // "", "./", "a/.." etc. all clean to "."
 }
 
 func extractTarGz(archivePath, destDir string, policy *extractAccessPolicy) error {
