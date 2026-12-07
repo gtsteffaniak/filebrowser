@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
@@ -40,31 +41,79 @@ func isClientCancellation(ctx context.Context, err error) bool {
 	return errors.Is(err, context.Canceled)
 }
 
-// viewerConvertedDocExtensions are the documents the viewer opens as a rendered image through the
-// "original" preview. The frontend gets the same list as globalVars.docPreviewExtensions
-// (see viewerConvertedDocExtensionsSPA), so pdfConvertable in Preview.vue stays in sync with it.
-var viewerConvertedDocExtensions = map[string]bool{
-	".xps": true, ".mobi": true, ".fb2": true, ".cbz": true, ".svg": true,
-	".docx": true, ".pptx": true, ".xlsx": true, ".hwp": true, ".hwpx": true,
+// nativeViewerDocExtensions are the folio document types the frontend opens in a viewer of its own
+// instead of as an image rendered by the server, so they are left out of the viewer document list:
+// pdf uses the browser PDF viewer in Preview.vue, epub uses epubViewer, and txt, md, htm and html
+// are loaded as text and opened in the editor or markdown viewer.
+var nativeViewerDocExtensions = map[string]bool{
+	".pdf": true, ".epub": true,
+	".txt": true, ".md": true, ".htm": true, ".html": true,
 }
 
-// viewerConvertedDocExtensionsSPA is viewerConvertedDocExtensions without the leading dot, built once
-// at package init and served read-only as globalVars.docPreviewExtensions. It is sorted so the
-// served value is stable across restarts.
-var viewerConvertedDocExtensionsSPA = func() []string {
-	exts := make([]string, 0, len(viewerConvertedDocExtensions))
-	for ext := range viewerConvertedDocExtensions {
-		exts = append(exts, strings.TrimPrefix(ext, "."))
+// viewerDocExtensions is the set of documents the viewer opens as an image rendered by the server
+// through the "original" preview, with its dot-less sorted form for the frontend.
+type viewerDocExtensions struct {
+	officeConfigured bool
+	alwaysOnlyOffice bool
+	set              map[string]bool
+	spa              []string
+}
+
+// viewerDocExtensionsCache holds the last built viewerDocExtensions. It is rebuilt only when the
+// office settings it depends on change, so requests don't loop and sort on every call.
+var viewerDocExtensionsCache atomic.Pointer[viewerDocExtensions]
+
+// viewerDocExtensionsFor returns the cached viewer document extensions, rebuilding them when the
+// office settings changed since the cached copy was built.
+func viewerDocExtensionsFor() *viewerDocExtensions {
+	officeConfigured := settings.OfficeIntegrationConfigured()
+	alwaysOnlyOffice := settings.AlwaysUseOnlyOfficeEnabled()
+	if c := viewerDocExtensionsCache.Load(); c != nil &&
+		c.officeConfigured == officeConfigured && c.alwaysOnlyOffice == alwaysOnlyOffice {
+		return c
 	}
-	sort.Strings(exts)
-	return exts
-}()
+	c := buildViewerDocExtensions(officeConfigured, alwaysOnlyOffice)
+	viewerDocExtensionsCache.Store(c)
+	return c
+}
+
+// buildViewerDocExtensions derives the documents the viewer opens as a rendered image from what the
+// server can actually render: the folio formats except those with their own frontend viewer, plus
+// hwp and hwpx when an office converter is configured. It is empty when AlwaysUseOnlyOffice skips
+// folio rendering (see iteminfo.HasDocConvertableExtension).
+func buildViewerDocExtensions(officeConfigured, alwaysOnlyOffice bool) *viewerDocExtensions {
+	c := &viewerDocExtensions{
+		officeConfigured: officeConfigured,
+		alwaysOnlyOffice: alwaysOnlyOffice,
+		set:              map[string]bool{},
+		spa:              []string{},
+	}
+	if alwaysOnlyOffice {
+		return c
+	}
+	for ext := range iteminfo.FolioConvertable {
+		if !nativeViewerDocExtensions[ext] {
+			c.set[ext] = true
+		}
+	}
+	if officeConfigured {
+		c.set[".hwp"] = true
+		c.set[".hwpx"] = true
+	}
+	c.spa = make([]string, 0, len(c.set))
+	for ext := range c.set {
+		c.spa = append(c.spa, strings.TrimPrefix(ext, "."))
+	}
+	sort.Strings(c.spa)
+	return c
+}
 
 // isViewerOriginalPreview reports whether a preview request is the viewer opening a file the browser can't
 // display by itself (camera RAW, HEIC/HEIF, rendered documents). Unlike a thumbnail, without it the file can't
-// be opened at all, so it is served even when thumbnails are disabled. documentRenderable tells whether the
-// server can render documents of this kind to an image (see iteminfo.HasDocConvertableExtension).
-func isViewerOriginalPreview(previewSize, fileName, fileType string, documentRenderable bool) bool {
+// be opened at all, so it is served even when thumbnails are disabled. Documents pass when their extension is
+// in the viewer document list served to the frontend as globalVars.docPreviewExtensions, so the list and this
+// gate agree.
+func isViewerOriginalPreview(previewSize, fileName, fileType string) bool {
 	if previewSize != "original" {
 		return false
 	}
@@ -75,7 +124,7 @@ func isViewerOriginalPreview(previewSize, fileName, fileType string, documentRen
 	if fileType == "image/heic" || fileType == "image/heif" {
 		return true
 	}
-	return documentRenderable && viewerConvertedDocExtensions[ext]
+	return viewerDocExtensionsFor().set[ext]
 }
 
 // previewHandler handles the preview request for images.
@@ -127,7 +176,7 @@ func previewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 		return ErrToStatus(err), err
 	}
 	d.FileInfo = *fileInfo
-	if previewsDisabled && !isViewerOriginalPreview(r.URL.Query().Get("size"), fileInfo.Name, fileInfo.Type, iteminfo.HasDocConvertableExtension(fileInfo.Name, fileInfo.Type)) {
+	if previewsDisabled && !isViewerOriginalPreview(r.URL.Query().Get("size"), fileInfo.Name, fileInfo.Type) {
 		return http.StatusNotImplemented, fmt.Errorf("preview is disabled")
 	}
 	status, err := PreviewHelperFunc(w, r, d)
@@ -156,7 +205,7 @@ func previewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, er
 func publicPreviewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	previewSize := r.URL.Query().Get("size")
 	if (settings.Config.Server.DisablePreviews || d.Share.DisableThumbnails) &&
-		!isViewerOriginalPreview(previewSize, d.FileInfo.Name, d.FileInfo.Type, iteminfo.HasDocConvertableExtension(d.FileInfo.Name, d.FileInfo.Type)) {
+		!isViewerOriginalPreview(previewSize, d.FileInfo.Name, d.FileInfo.Type) {
 		return http.StatusNotImplemented, fmt.Errorf("preview is disabled")
 	}
 	if d.Share.ShareType == "upload" {
