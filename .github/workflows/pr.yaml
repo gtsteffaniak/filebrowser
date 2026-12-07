@@ -120,8 +120,6 @@ jobs:
           cache-from: |
             type=gha,scope=${{ github.ref_name }}-playwright-base
             type=gha,scope=main-playwright-base
-          cache-to: |
-            type=gha,mode=max,scope=${{ github.ref_name }}-playwright-base
       - name: Extract listing performance results
         if: matrix.name == 'performance' && success()
         run: |
@@ -136,7 +134,7 @@ jobs:
           name: listing-performance-results
           path: perf-artifact/results.json
           retention-days: 7
-  push_pr_to_registry:
+  build_slim_docker_image:
     name: Build docker image
     runs-on: ubuntu-24.04-arm
     steps:
@@ -149,19 +147,19 @@ jobs:
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@v6
-      - name: Build and push
+      - name: Build docker image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ./_docker/Dockerfile.slim
-          push: false # Do not push the image for now
+          push: false
+          load: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ steps.meta.outputs.version }}
             REVISION=${{ steps.meta.outputs.revision }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=release-slim
 
   build_gpu_docker_image:
     name: Build gpu docker image
@@ -174,18 +172,16 @@ jobs:
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@v6
-      - name: Build and push
+      - name: Build docker image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ./_docker/Dockerfile.gpu
-          push: false # Do not push the image for now
-          load: true
+          push: false
+          load: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.version'] }}
             REVISION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.revision'] }}
-          cache-from: type=gha,scope=pr-gpu
-          # Cache export is best-effort; flaky GHA cache (503) must not fail a green build.
-          cache-to: type=gha,mode=max,scope=pr-gpu,ignore-error=true
+          cache-from: type=gha,scope=release-gpu
