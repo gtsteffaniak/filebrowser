@@ -3,6 +3,8 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +18,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	_ "github.com/gtsteffaniak/filebrowser/backend/internal/database/sqldb" // Import to register SQL driver
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
@@ -673,16 +676,27 @@ func TestWithTimeoutHandlerErrorBeforeDeadline(t *testing.T) {
 	}
 }
 
-// TestPublicUploadShareReadRoutesDoNotRevealMissingPaths checks that an upload share answers 501
-// for a path that exists and for one that does not, so the status never shows what is there.
+// TestPublicUploadShareReadRoutesDoNotRevealMissingPaths checks that an upload share answers the
+// same 404 for a path that exists and for one that does not, so neither the status nor the body
+// shows what is in the share.
 func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 	setupTestEnv(t)
 
 	originalFileInfoFaster := FileInfoFasterFunc
 	t.Cleanup(func() { FileInfoFasterFunc = originalFileInfoFaster })
+	// existingPathErr is what the lookup returns for the path that exists; a missing path is
+	// always os.ErrNotExist. uploadLookups counts lookups made for the upload share.
+	var existingPathErr error
+	uploadLookups := 0
 	FileInfoFasterFunc = func(opts utils.FileOptions, user *users.User) (*iteminfo.ExtendedFileInfo, error) {
+		if opts.ShareHash == "upload_lookup_hash" {
+			uploadLookups++
+		}
 		if strings.HasSuffix(strings.TrimSuffix(opts.Path, "/"), "missing.txt") {
 			return nil, os.ErrNotExist
+		}
+		if existingPathErr != nil {
+			return nil, existingPathErr
 		}
 		return &iteminfo.ExtendedFileInfo{
 			FileInfo: iteminfo.FileInfo{
@@ -738,21 +752,91 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 		{"/public/api/raw", publicDownloadHandler},
 		{"/public/api/media/lyrics", publicLyricsHandler},
 	}
-	status := func(hash, route, path string, handler handleFunc) int {
-		req := httptest.NewRequest(http.MethodGet, route+"?hash="+hash+"&path="+path, nil)
+	answer := func(hash, route, path, extraQuery string, handler handleFunc) (int, string, string) {
+		req := httptest.NewRequest(http.MethodGet, route+"?hash="+hash+"&path="+path+extraQuery, nil)
 		recorder := httptest.NewRecorder()
 		withHashFile(handler)(recorder, req)
-		return recorder.Code
+		return recorder.Code, recorder.Header().Get("Content-Type"), recorder.Body.String()
 	}
-	for _, rt := range routes {
-		for _, path := range []string{"/private.txt", "/missing.txt"} {
-			if got := status("upload_lookup_hash", rt.route, path, rt.handler); got != http.StatusNotImplemented {
-				t.Errorf("upload share %s path %s: expected 501, got %d", rt.route, path, got)
+	originalDisablePreviews := settings.Config.Server.DisablePreviews
+	t.Cleanup(func() { settings.Config.Server.DisablePreviews = originalDisablePreviews })
+	lookupResults := []struct {
+		name string
+		err  error
+	}{
+		{"lookup ok", nil},
+		{"access denied", libErrors.ErrAccessDenied},
+		{"path escapes scope", libErrors.ErrPathEscapesScope},
+		{"permission denied", os.ErrPermission},
+		{"index error", errors.New("index error")},
+	}
+	for _, previewsDisabled := range []bool{false, true} {
+		settings.Config.Server.DisablePreviews = previewsDisabled
+		for _, lookup := range lookupResults {
+			existingPathErr = lookup.err
+			for _, rt := range routes {
+				for _, extraQuery := range []string{"", "&content=true"} {
+					name := fmt.Sprintf("%s previews disabled=%v lookup=%s query=%q", rt.route, previewsDisabled, lookup.name, extraQuery)
+					existingStatus, existingType, existingBody := answer("upload_lookup_hash", rt.route, "/private.txt", extraQuery, rt.handler)
+					missingStatus, missingType, missingBody := answer("upload_lookup_hash", rt.route, "/missing.txt", extraQuery, rt.handler)
+					if missingStatus != http.StatusNotFound {
+						t.Errorf("upload share %s missing path: expected 404, got %d", name, missingStatus)
+					}
+					if existingStatus != missingStatus || existingType != missingType || existingBody != missingBody {
+						t.Errorf("upload share %s: existing and missing paths differ: existing=%d %q %q, missing=%d %q %q",
+							name, existingStatus, existingType, existingBody, missingStatus, missingType, missingBody)
+					}
+					if strings.Contains(strings.ToLower(existingBody), "upload") {
+						t.Errorf("upload share %s: body mentions upload shares: %q", name, existingBody)
+					}
+				}
 			}
 		}
 	}
-	// Normal shares still look the path up, so a missing path stays a 404.
-	if got := status("normal_lookup_hash", "/public/api/resources", "/missing.txt", publicGetResourceHandler); got != http.StatusNotFound {
+	if uploadLookups != 0 {
+		t.Errorf("upload share read routes looked the path up %d times; expected none", uploadLookups)
+	}
+	// Normal shares still serve an existing path and answer 404 for a missing one.
+	existingPathErr = nil
+	settings.Config.Server.DisablePreviews = originalDisablePreviews
+	if got, _, body := answer("normal_lookup_hash", "/public/api/resources", "/private.txt", "", publicGetResourceHandler); got != http.StatusOK {
+		t.Errorf("normal share existing path: expected 200, got %d %q", got, body)
+	}
+	if got, _, _ := answer("normal_lookup_hash", "/public/api/resources", "/missing.txt", "", publicGetResourceHandler); got != http.StatusNotFound {
 		t.Errorf("normal share missing path: expected 404, got %d", got)
+	}
+}
+
+// TestPublicUploadShareReadHandlersAnswerNotFound calls the five handlers directly, as the second
+// line behind the middleware, with previews enabled and disabled. Each must answer the same 404
+// as a missing path whatever the preview settings are.
+func TestPublicUploadShareReadHandlersAnswerNotFound(t *testing.T) {
+	lockWebGlobals(t)
+	originalDisablePreviews := settings.Config.Server.DisablePreviews
+	t.Cleanup(func() { settings.Config.Server.DisablePreviews = originalDisablePreviews })
+
+	handlers := map[string]handleFunc{
+		"resources":    publicGetResourceHandler,
+		"preview":      publicPreviewHandler,
+		"preview text": publicTextPreviewHandler,
+		"raw":          publicDownloadHandler,
+		"lyrics":       publicLyricsHandler,
+	}
+	for _, previewsDisabled := range []bool{false, true} {
+		for _, thumbnailsDisabled := range []bool{false, true} {
+			settings.Config.Server.DisablePreviews = previewsDisabled
+			for name, handler := range handlers {
+				d := &Context{Share: share.Share{ShareSettings: share.ShareSettings{
+					FrontendShareInfo: share.FrontendShareInfo{ShareType: "upload"},
+				}}}
+				d.Share.DisableThumbnails = thumbnailsDisabled
+				req := httptest.NewRequest(http.MethodGet, "/public/api/x?hash=h&path=/private.txt", nil)
+				status, err := handler(httptest.NewRecorder(), req, d)
+				if status != http.StatusNotFound || err == nil || err.Error() != "error fetching share from server" {
+					t.Errorf("%s (previews disabled=%v, thumbnails disabled=%v): expected 404 %q, got %d %v",
+						name, previewsDisabled, thumbnailsDisabled, "error fetching share from server", status, err)
+				}
+			}
+		}
 	}
 }

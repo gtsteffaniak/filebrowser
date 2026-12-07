@@ -371,9 +371,12 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 // @Param path query string false "Path within the share"
 // @Success 200 {object} map[string]interface{} "Raw lyrics text and format"
 // @Failure 403 {object} map[string]string "Forbidden"
-// @Failure 404 {object} map[string]string "Not found"
+// @Failure 404 {object} map[string]string "Not found, or share is an upload share"
 // @Router /public/api/media/lyrics [get]
 func publicLyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if d.Share.ShareType == "upload" {
+		return uploadShareReadNotFound()
+	}
 	if status, err := publicShareMediaContentPolicy(d); err != nil {
 		return status, err
 	}
