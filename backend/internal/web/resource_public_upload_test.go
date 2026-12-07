@@ -68,10 +68,11 @@ func TestPublicItemsGetHandlerDeniesListingForUploadShares(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/public/api/resources/items?path=/", nil)
 	status, err := publicItemsGetHandler(httptest.NewRecorder(), req, d)
-	if status != http.StatusNotImplemented {
-		t.Fatalf("expected 501, got %d", status)
+	if status != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d", status)
 	}
-	if err == nil || err.Error() != "browsing is disabled for upload shares" {
+	// Same message withHashFileHelper gives when it cannot fetch the file info for the share path.
+	if err == nil || err.Error() != "error fetching share from server" {
 		t.Fatalf("unexpected err: %v", err)
 	}
 }

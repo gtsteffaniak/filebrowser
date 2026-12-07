@@ -1947,13 +1947,15 @@ func itemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, e
 // @Param only query string false "Filter: 'files', 'folders', or omit for both"
 // @Success 200 {object} files.Items "lists files and folders"
 // @Failure 403 {object} map[string]string "Forbidden (access denied)"
-// @Failure 404 {object} map[string]string "Share not found or source not found"
+// @Failure 404 {object} map[string]string "Share not found, source not found, or share is an upload share"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Failure 501 {object} map[string]string "Browsing disabled for upload shares"
 // @Router /public/api/resources/items [get]
 func publicItemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	// Upload shares never list their contents. Answer 404 with the message withHashFileHelper
+	// gives when it cannot fetch the file info for the share path, so the answer does not show
+	// what is in the share.
 	if d.Share.ShareType == "upload" {
-		return http.StatusNotImplemented, fmt.Errorf("browsing is disabled for upload shares")
+		return http.StatusNotFound, fmt.Errorf("error fetching share from server")
 	}
 	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {

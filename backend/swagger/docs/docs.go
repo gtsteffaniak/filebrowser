@@ -5119,7 +5119,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Share not found or source not found",
+                        "description": "Share not found, source not found, or share is an upload share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -5129,15 +5129,6 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal server error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "501": {
-                        "description": "Browsing disabled for upload shares",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {

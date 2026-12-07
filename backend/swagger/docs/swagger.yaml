@@ -6137,19 +6137,13 @@ paths:
               type: string
             type: object
         "404":
-          description: Share not found or source not found
+          description: Share not found, source not found, or share is an upload share
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
           description: Internal server error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "501":
-          description: Browsing disabled for upload shares
           schema:
             additionalProperties:
               type: string
