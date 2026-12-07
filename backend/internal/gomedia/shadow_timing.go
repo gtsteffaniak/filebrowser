@@ -81,6 +81,10 @@ func probeShadowWarmLatency(path string) time.Duration {
 		return 0
 	}
 	defer f.Close()
-	parseProbe(path, f, info.Size())
+	// Only a successful parse proves the warm read happened. A failed parse can
+	// return quickly, and its latency must not stand in for a warm measurement.
+	if out := parseProbe(path, f, info.Size()); !out.ok {
+		return 0
+	}
 	return time.Since(start)
 }

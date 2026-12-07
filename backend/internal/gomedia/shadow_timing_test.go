@@ -1,6 +1,8 @@
 package gomedia
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -40,4 +42,9 @@ func TestTimeRegressionOutcomeColdIOWhenNotUnderBurst(t *testing.T) {
 		180*time.Millisecond, 70*time.Millisecond, 70*time.Millisecond, 2, 2)
 	require.True(t, record)
 	require.Equal(t, LabelColdIO, label)
+}
+func TestProbeShadowWarmLatencyRejectsUnparseableFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "corrupt.mp4")
+	require.NoError(t, os.WriteFile(path, []byte("not a real container"), 0o600))
+	require.Zero(t, probeShadowWarmLatency(path), "a failed warm parse is not a timing measurement")
 }
