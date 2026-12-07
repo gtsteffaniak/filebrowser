@@ -205,12 +205,11 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 	unlock := lockDest(realPath)
 	defer unlock()
 	overwriteInPlace := false
+	var destMode os.FileMode
+	destExists := false
 	if info, err := os.Stat(realPath); err == nil {
-		// Do not transfer setuid/setgid bits to new contents without preserving ownership.
-		if err = os.Chmod(tempPath, info.Mode().Perm()); err != nil {
-			_ = os.Remove(tempPath)
-			return true, err
-		}
+		destExists = true
+		destMode = info.Mode().Perm()
 		overwriteInPlace = info.Mode().IsRegular()
 	} else if !os.IsNotExist(err) {
 		_ = os.Remove(tempPath)
@@ -221,9 +220,17 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 			refreshIndexAfterPut(sourceName, realPath)
 			return true, err
 		}
-	} else if err := fileutils.MoveFile(tempPath, realPath); err != nil {
-		_ = os.Remove(tempPath)
-		return true, err
+	} else {
+		if destExists {
+			if err := os.Chmod(tempPath, destMode); err != nil {
+				_ = os.Remove(tempPath)
+				return true, err
+			}
+		}
+		if err := fileutils.MoveFile(tempPath, realPath); err != nil {
+			_ = os.Remove(tempPath)
+			return true, err
+		}
 	}
 	refreshIndexAfterPut(sourceName, realPath)
 	if err := commitUploadQuotaAfterMove(quotaCtx); err != nil {
