@@ -52,6 +52,11 @@ type Regression struct {
 	Format    string
 	SizeBytes int64
 	Codecs    string
+	GoMs               float64 `json:"goMs,omitempty"`
+	FfmpegMs           float64 `json:"ffmpegMs,omitempty"`
+	GoWarmMs           float64 `json:"goWarmMs,omitempty"`
+	ShadowLoadAtStart  int64   `json:"shadowLoadAtStart,omitempty"`
+	ConcurrentAtStart  int64   `json:"concurrentAtStart,omitempty"`
 }
 
 // regressionFileKey identifies a file without storing its path. The same path
@@ -95,24 +100,31 @@ func SetRegressionSink(fn func(Regression)) {
 
 // recordRegression builds a Regression for path and hands it to the sink.
 func recordRegression(op, path, label, detail, codecs string) {
-	logger.Warningf("go-media shadow %s regression (%s) for %s: %s", op, label, path, detail)
+	recordRegressionFull(Regression{
+		Operation: op,
+		Label:     label,
+		Detail:    detail,
+		Codecs:    codecs,
+	}, path)
+}
+
+func recordRegressionFull(meta Regression, path string) {
+	if meta.Label == LabelColdIO {
+		logger.Infof("go-media shadow %s (%s) for %s: %s", meta.Operation, meta.Label, path, meta.Detail)
+	} else {
+		logger.Warningf("go-media shadow %s regression (%s) for %s: %s", meta.Operation, meta.Label, path, meta.Detail)
+	}
 	sink := regressionSink.Load()
 	if sink == nil {
 		return
 	}
-	r := Regression{
-		CreatedAt: time.Now(),
-		FileKey:   regressionFileKey(path),
-		Operation: op,
-		Label:     label,
-		Detail:    detail,
-		Format:    strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), "."),
-		Codecs:    codecs,
-	}
+	meta.CreatedAt = time.Now()
+	meta.FileKey = regressionFileKey(path)
+	meta.Format = strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")
 	if fi, err := os.Stat(path); err == nil {
-		r.SizeBytes = fi.Size()
+		meta.SizeBytes = fi.Size()
 	}
-	(*sink)(r)
+	(*sink)(meta)
 }
 
 // Incompatible is a file that go-media does not support and ffmpeg handled. Unlike
@@ -194,6 +206,9 @@ var shadowAdmit = make(chan struct{}, maxShadowQueue)
 // including ones waiting for shadowFfmpegSem.
 var shadowInFlight atomic.Int64
 
+// fastInFlight counts go-media fast paths running on request goroutines.
+var fastInFlight atomic.Int64
+
 // spawnShadow runs run in the background when a queue slot is free. When the
 // queue is full the comparison is skipped: the caller already has its result,
 // and shadow diagnostics are best effort.
@@ -247,9 +262,10 @@ func timed[T any](op, path string, legacy Legacy[T], diff Differ[T], fast func()
 // example through a singleflight group) sees the same outcome.
 func timedOutcome[T any](op, path string, legacy Legacy[T], diff Differ[T], fast func() (v T, ok, unsupported bool)) (T, bool) {
 	start := time.Now()
-	// Shadow runs in flight when this go-media call starts. A regression recorded
-	// with a non-zero load ran under contention and is marked as such.
-	load := shadowInFlight.Load()
+	shadowLoad := shadowInFlight.Load()
+	concurrentAtStart := shadowLoad + fastInFlight.Load()
+	fastInFlight.Add(1)
+	defer fastInFlight.Add(-1)
 	v, ok, unsupported := fast()
 	if !ok {
 		if ShadowEnabled() && Enabled() && legacy != nil {
@@ -266,7 +282,7 @@ func timedOutcome[T any](op, path string, legacy Legacy[T], diff Differ[T], fast
 		return v, true
 	}
 	spawnShadow(func() {
-		runShadow(op, path, goLatency, v, legacy, diff, load)
+		runShadow(op, path, goLatency, v, legacy, diff, shadowLoad, concurrentAtStart)
 	})
 	return v, true
 }
@@ -308,7 +324,7 @@ func runFallbackShadowOutcome[T any](op, path string, legacy Legacy[T], unsuppor
 
 // runShadow times legacy, compares it with the go-media value, and logs the
 // result. It runs off the request path, so a panic is recovered and logged.
-func runShadow[T any](op, path string, goLatency time.Duration, fast T, legacy Legacy[T], diff Differ[T], load int64) {
+func runShadow[T any](op, path string, goLatency time.Duration, fast T, legacy Legacy[T], diff Differ[T], shadowLoad, concurrentAtStart int64) {
 	regressed := false
 	ffOK := false
 	var ffLatency time.Duration
@@ -334,14 +350,29 @@ func runShadow[T any](op, path string, goLatency time.Duration, fast T, legacy L
 		logger.Infof("go-media shadow %s for %s: legacy failed while go-media returned a result", op, path)
 		return
 	}
-	if ffLatency >= regressionMinFfmpegLatency && float64(goLatency) > timeRegressionRatio*float64(ffLatency) {
-		detail := fmt.Sprintf("go-media %.1fms vs ffmpeg %.1fms (+%.0f%%)",
-			ms(goLatency), ms(ffLatency), (ms(goLatency)/ms(ffLatency)-1)*100)
-		if load > 0 {
-			detail += fmt.Sprintf(" [under load: %d shadow runs in flight at start]", load)
+	// The warm re-measure is only needed when the cold timing can be a
+	// regression. Skipping it otherwise avoids a redundant file parse in the
+	// background, which could skew the next request's timing.
+	var goWarm time.Duration
+	if timeRegressionCandidate(goLatency, ffLatency) {
+		goWarm = shadowWarmLatency(op, path)
+	}
+	if ok, label, detail := timeRegressionOutcome(goLatency, goWarm, ffLatency, shadowLoad, concurrentAtStart); ok {
+		countsAsRegression := label == LabelTimeRegression
+		recordRegressionFull(Regression{
+			Operation:         op,
+			Label:             label,
+			Detail:            detail,
+			Codecs:            describeCodecs(any(fast)),
+			GoMs:              ms(goLatency),
+			FfmpegMs:          ms(ffLatency),
+			GoWarmMs:          ms(goWarm),
+			ShadowLoadAtStart: shadowLoad,
+			ConcurrentAtStart: concurrentAtStart,
+		}, path)
+		if countsAsRegression {
+			regressed = true
 		}
-		recordRegression(op, path, LabelTimeRegression, detail, describeCodecs(any(fast)))
-		regressed = true
 	}
 	var diffs []string
 	if diff != nil {

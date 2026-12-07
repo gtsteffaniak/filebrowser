@@ -18,14 +18,19 @@ var shadowRegressionStore = &shadowregress.Store{}
 func registerShadowRegressionSink() {
 	gomedia.SetRegressionSink(func(r gomedia.Regression) {
 		err := shadowRegressionStore.Record(shadowregress.Entry{
-			FileKey:   r.FileKey,
-			CreatedAt: r.CreatedAt,
-			Operation: r.Operation,
-			Label:     r.Label,
-			Detail:    r.Detail,
-			Format:    r.Format,
-			SizeBytes: r.SizeBytes,
-			Codecs:    r.Codecs,
+			FileKey:           r.FileKey,
+			CreatedAt:         r.CreatedAt,
+			Operation:         r.Operation,
+			Label:             r.Label,
+			Detail:            r.Detail,
+			Format:            r.Format,
+			SizeBytes:         r.SizeBytes,
+			Codecs:            r.Codecs,
+			GoMs:              r.GoMs,
+			FfmpegMs:          r.FfmpegMs,
+			GoWarmMs:          r.GoWarmMs,
+			ShadowLoadAtStart: r.ShadowLoadAtStart,
+			ConcurrentAtStart: r.ConcurrentAtStart,
 		})
 		if err != nil {
 			logger.Errorf("failed to record shadow regression for %s: %v", r.Operation, err)
