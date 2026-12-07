@@ -1,11 +1,15 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"sync/atomic"
 	"testing"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -279,5 +283,46 @@ func TestOidcRedirectURLWithoutTrustProxyHeaders(t *testing.T) {
 	want := "http://filebrowser.example.com/files/api/auth/oidc/callback"
 	if got != want {
 		t.Fatalf("OidcRedirectURL = %q, want %q", got, want)
+	}
+}
+
+func TestOidcCallbackHandlerProviderError(t *testing.T) {
+	var tokenCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tokenCalls.Add(1)
+		http.Error(w, `{"error":"invalid_client"}`, http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	provider := (&oidc.ProviderConfig{IssuerURL: srv.URL, TokenURL: srv.URL}).NewProvider(context.Background())
+	cfg := &settings.Config.Auth.Methods.OidcAuth
+	oldCfg, oldBase := *cfg, settings.Config.Http.BaseURL
+	t.Cleanup(func() { *cfg, settings.Config.Http.BaseURL = oldCfg, oldBase })
+	cfg.Provider = provider
+	cfg.Verifier = provider.Verifier(&oidc.Config{ClientID: "x"})
+	settings.Config.Http.BaseURL = "/"
+
+	tests := []struct {
+		name       string
+		query      string
+		cookie     string
+		wantStatus int
+	}{
+		{"provider error", "state=s&error=access_denied&error_description=nope", "s", http.StatusForbidden},
+		{"missing code", "state=s", "s", http.StatusBadRequest},
+		{"bad state wins over provider error", "state=s&error=access_denied", "other", http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tokenCalls.Store(0)
+			req := httptest.NewRequest("GET", "/api/auth/oidc/callback?"+tt.query, nil)
+			req.AddCookie(&http.Cookie{Name: oidcStateCookieName, Value: tt.cookie})
+			status, err := oidcCallbackHandler(httptest.NewRecorder(), req, nil)
+			if status != tt.wantStatus || err == nil {
+				t.Fatalf("got (%d, %v), want status %d", status, err, tt.wantStatus)
+			}
+			if n := tokenCalls.Load(); n != 0 {
+				t.Fatalf("token endpoint called %d times", n)
+			}
+		})
 	}
 }

@@ -84,3 +84,83 @@ func TestArchiveCreate_AllowsNonSymlinkDestination(t *testing.T) {
 		t.Fatalf("expected archive at %s: %v", dest, err)
 	}
 }
+
+func TestArchiveCreate_RejectsDeleteAfterWithDestinationInsideSource(t *testing.T) {
+	_, sourceRoot, sourceName, username := setupExtractAccessPolicyTest(t)
+	kept := filepath.Join(sourceRoot, "P", "sub", "b.txt")
+	if err := os.MkdirAll(filepath.Dir(kept), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kept, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"fromSource":"` + sourceName + `","paths":["/P"],"destination":"/P/inner.zip","deleteAfter":true}`
+	req := httptest.NewRequest(http.MethodPost, "/api/resources/archive", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := archiveCreateHandler(rec, req, &Context{User: &user})
+	if status != http.StatusBadRequest || handlerErr == nil {
+		t.Fatalf("status=%d err=%v", status, handlerErr)
+	}
+	if got, err := os.ReadFile(kept); err != nil || string(got) != "keep" {
+		t.Fatalf("source content=%q err=%v", got, err)
+	}
+}
+
+func TestArchiveCreate_RejectsDeleteAfterWithDestinationThroughSymlink(t *testing.T) {
+	_, sourceRoot, sourceName, username := setupExtractAccessPolicyTest(t)
+	kept := filepath.Join(sourceRoot, "P", "b.txt")
+	if err := os.MkdirAll(filepath.Dir(kept), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kept, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("P", filepath.Join(sourceRoot, "alias")); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"fromSource":"` + sourceName + `","paths":["/P"],"destination":"/alias/out.zip","deleteAfter":true}`
+	req := httptest.NewRequest(http.MethodPost, "/api/resources/archive", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := archiveCreateHandler(rec, req, &Context{User: &user})
+	if status != http.StatusBadRequest || handlerErr == nil {
+		t.Fatalf("status=%d err=%v", status, handlerErr)
+	}
+	if got, err := os.ReadFile(kept); err != nil || string(got) != "keep" {
+		t.Fatalf("source content=%q err=%v", got, err)
+	}
+}
+
+func TestArchiveCreate_RejectedDeleteAfterCreatesNoFolder(t *testing.T) {
+	_, sourceRoot, sourceName, username := setupExtractAccessPolicyTest(t)
+	if err := os.MkdirAll(filepath.Join(sourceRoot, "P"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"fromSource":"` + sourceName + `","paths":["/P"],"destination":"/P/new/out.zip","deleteAfter":true}`
+	req := httptest.NewRequest(http.MethodPost, "/api/resources/archive", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := archiveCreateHandler(rec, req, &Context{User: &user})
+	if status != http.StatusBadRequest || handlerErr == nil {
+		t.Fatalf("status=%d err=%v", status, handlerErr)
+	}
+	if _, err := os.Stat(filepath.Join(sourceRoot, "P", "new")); !os.IsNotExist(err) {
+		t.Fatalf("expected no destination folder for a rejected request, stat err=%v", err)
+	}
+}
