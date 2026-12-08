@@ -3,7 +3,6 @@ package indexing
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -610,17 +609,14 @@ func TestGetFileInfo_SymlinkDirectoryListedAsFolder(t *testing.T) {
 func TestIsFollowableLink(t *testing.T) {
 	somePath := filepath.Join(t.TempDir(), "entry")
 
-	if !isFollowableLink(somePath, os.ModeSymlink) {
+	if !iteminfo.IsFollowableLink(somePath, os.ModeSymlink) {
 		t.Error("expected ModeSymlink to be a followable link")
 	}
-	if isFollowableLink(somePath, 0o644) {
+	if iteminfo.IsFollowableLink(somePath, 0o644) {
 		t.Error("expected plain file mode 0o644 not to be a followable link")
 	}
 	t.Run("ModeIrregular", func(t *testing.T) {
-		if runtime.GOOS == "windows" {
-			t.Skip("ModeIrregular depends on Windows reparse tags")
-		}
-		if isFollowableLink(somePath, os.ModeIrregular) {
+		if iteminfo.IsFollowableLink(somePath, os.ModeIrregular) {
 			t.Error("expected ModeIrregular not to be a followable link off Windows")
 		}
 	})
@@ -641,3 +637,32 @@ func (m *mockFileInfo) Mode() os.FileMode  { return m.mode }
 func (m *mockFileInfo) ModTime() time.Time { return m.modTime }
 func (m *mockFileInfo) IsDir() bool        { return m.isDir }
 func (m *mockFileInfo) Sys() interface{}   { return nil }
+
+func TestLinkListingFiles(t *testing.T) {
+	root := t.TempDir()
+	scope := filepath.Join(root, "scope")
+	if err := os.Mkdir(scope, 0755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(scope, "target")
+	if err := os.WriteFile(file, nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	targets := map[string]string{"outside": root, "dangling": filepath.Join(scope, "missing"), "loop": filepath.Join(scope, "loop"), "file_link": file}
+	for name, target := range targets {
+		if err := os.Symlink(target, filepath.Join(scope, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idx := symlinkTestIndex(root)
+	listing, err := idx.GetFileInfo(FileInfoRequest{IndexPath: "/scope/", BoundIndexPath: "/scope/", FollowSymlinks: true, Expand: true, SkipExtendedAttrs: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range listing.Files {
+		delete(targets, file.Name)
+	}
+	if len(targets) > 0 {
+		t.Fatalf("missing links in Files: %v", targets)
+	}
+}

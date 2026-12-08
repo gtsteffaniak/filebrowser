@@ -90,39 +90,25 @@ func (info *FileInfo) SortItems() {
 	})
 }
 
-// PathWithinRoot reports whether path is equal to or under root after resolving symlinks.
-func PathWithinRoot(root, path string) error {
-	rootAbs, err := filepath.Abs(root)
-	if err != nil {
-		return fmt.Errorf("invalid root path: %w", err)
-	}
-	rootReal, err := filepath.EvalSymlinks(rootAbs)
-	if err != nil {
-		return fmt.Errorf("could not resolve root path: %w", err)
-	}
-	pathAbs, err := filepath.Abs(path)
-	if err != nil {
-		return fmt.Errorf("invalid path: %w", err)
-	}
-	pathReal, err := filepath.EvalSymlinks(pathAbs)
-	if err != nil {
-		return fmt.Errorf("could not resolve path: %w", err)
-	}
+// PathWithinRoot checks containment of resolved absolute paths.
+func PathWithinRoot(rootReal, pathReal string) error {
+	rootReal = canonicalContainmentPath(rootReal)
+	pathReal = canonicalContainmentPath(pathReal)
 	rel, err := filepath.Rel(rootReal, pathReal)
 	if err != nil {
 		return fmt.Errorf("path outside root: %w", err)
 	}
 	sep := string(filepath.Separator)
-	if rel == ".." || strings.HasPrefix(rel, ".."+sep) {
+	if rel == ".." || strings.HasPrefix(rel, ".."+sep) || filepath.Join(rootReal, rel) != pathReal {
 		return fmt.Errorf("path escapes root")
 	}
 	return nil
 }
 
 // ResolveSymlinks resolves symlinks in the given path and returns
-// Uses Go's filepath.EvalSymlinks which properly detects circular symlinks.
+// whether the resolved target is a directory.
 func ResolveSymlinks(path string) (string, bool, error) {
-	resolvedPath, err := filepath.EvalSymlinks(path)
+	resolvedPath, err := resolveLinkTarget(path)
 	if err != nil {
 		return path, false, fmt.Errorf("could not resolve symlinks for %s: %w", path, err)
 	}
@@ -163,4 +149,12 @@ func scanSidecarSubtitles(videoName string, names []string, want func(lowerExt s
 		out = append(out, track)
 	}
 	return out
+}
+
+// IsFollowableLink reports whether mode represents a symbolic link or, on
+// Windows, a symlink or directory junction reparse point. Go reports junctions
+// and other non-symlink reparse points such as cloud placeholders as
+// os.ModeIrregular, so the reparse tag is checked.
+func IsFollowableLink(path string, mode os.FileMode) bool {
+	return mode&os.ModeSymlink != 0 || (mode&os.ModeIrregular != 0 && isLinkReparsePoint(path))
 }

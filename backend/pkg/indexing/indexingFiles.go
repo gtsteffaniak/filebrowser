@@ -466,7 +466,8 @@ func (idx *Index) filesystemBound(boundIndexPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return resolveLinkTarget(abs)
+	resolved, _, err := iteminfo.ResolveSymlinks(abs)
+	return resolved, err
 }
 
 // ensureResolvedContained rejects resolved filesystem paths outside the source or scope prefix.
@@ -475,7 +476,7 @@ func (idx *Index) ensureResolvedContained(realPath, boundIndexPath string) error
 	if err != nil {
 		return err
 	}
-	if !targetWithinRoot(sourceRoot, realPath) {
+	if err := iteminfo.PathWithinRoot(sourceRoot, realPath); err != nil {
 		return errors.ErrPathEscapesScope
 	}
 	bound := boundIndexPath
@@ -487,28 +488,16 @@ func (idx *Index) ensureResolvedContained(realPath, boundIndexPath string) error
 		if err != nil {
 			return err
 		}
-		if !targetWithinRoot(scopeRoot, realPath) {
+		if err := iteminfo.PathWithinRoot(scopeRoot, realPath); err != nil {
 			return errors.ErrPathEscapesScope
 		}
 	}
 	return nil
 }
 
-func resolveLinkTargetInfo(path string) (string, bool, error) {
-	resolvedPath, err := resolveLinkTarget(path)
-	if err != nil {
-		return path, false, fmt.Errorf("could not resolve symlinks for %s: %w", path, err)
-	}
-	info, err := os.Lstat(resolvedPath)
-	if err != nil {
-		return resolvedPath, false, fmt.Errorf("could not stat resolved path %s: %w", resolvedPath, err)
-	}
-	return resolvedPath, iteminfo.IsDirectory(info), nil
-}
-
 // resolveSymlinksContained resolves symlinks and ensures the target stays within bounds.
 func (idx *Index) resolveSymlinksContained(fsPath, boundIndexPath string) (string, error) {
-	resolved, err := resolveLinkTarget(fsPath)
+	resolved, _, err := iteminfo.ResolveSymlinks(fsPath)
 	if err != nil {
 		return "", err
 	}
@@ -516,14 +505,6 @@ func (idx *Index) resolveSymlinksContained(fsPath, boundIndexPath string) (strin
 		return "", err
 	}
 	return resolved, nil
-}
-
-// isFollowableLink reports whether mode represents a symbolic link or, on
-// Windows, a symlink or directory junction reparse point. Go reports junctions
-// and other non-symlink reparse points such as cloud placeholders as
-// os.ModeIrregular, so the reparse tag is checked.
-func isFollowableLink(path string, mode os.FileMode) bool {
-	return mode&os.ModeSymlink != 0 || (mode&os.ModeIrregular != 0 && isLinkReparsePoint(path))
 }
 
 // resolvePathContext resolves all path characteristics in a SINGLE stat call
@@ -537,7 +518,7 @@ func (idx *Index) resolvePathContext(indexPath string, followSymlinks bool, boun
 		return nil, err
 	}
 
-	isSymlink := isFollowableLink(realPath, fileInfo.Mode())
+	isSymlink := iteminfo.IsFollowableLink(realPath, fileInfo.Mode())
 
 	// Resolve symlink if requested
 	if isSymlink && followSymlinks {
@@ -1067,16 +1048,27 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 	hasPreview := false
 	indexableHasPreview := false
 
+	listingBound := sync.OnceValues(func() (string, error) {
+		root, err := idx.filesystemBound("/")
+		if err != nil || opts.BoundIndexPath == "" || opts.BoundIndexPath == "/" {
+			return root, err
+		}
+		scope, err := idx.filesystemBound(opts.BoundIndexPath)
+		if err != nil {
+			return "", err
+		}
+		return scope, iteminfo.PathWithinRoot(root, scope)
+	})
 	for _, file := range files {
 		subfileBaseName := file.Name()
 		isDir := iteminfo.IsDirectory(file)
 		entryRealPath := filepath.Join(dirInfo.Name(), subfileBaseName)
-		isSymlink := isFollowableLink(entryRealPath, file.Mode())
-		if !isDir && isSymlink && opts.FollowSymlinks && !opts.Recursive && !idx.Config.ResolvedRules.IgnoreAllSymlinks {
-			if resolved, err := idx.resolveSymlinksContained(entryRealPath, opts.BoundIndexPath); err == nil {
-				if targetStat, err := os.Stat(resolved); err == nil {
-					isDir = iteminfo.IsDirectory(targetStat)
-				}
+		isSymlink := iteminfo.IsFollowableLink(entryRealPath, file.Mode())
+		if isSymlink && opts.FollowSymlinks && !opts.Recursive && !idx.Config.ResolvedRules.IgnoreAllSymlinks {
+			isDir = false
+			if bound, err := listingBound(); err == nil {
+				target, dir, err := iteminfo.ResolveSymlinks(entryRealPath)
+				isDir = err == nil && dir && iteminfo.PathWithinRoot(bound, target) == nil
 			}
 		}
 		fullCombined := indexPath + subfileBaseName
@@ -1259,7 +1251,7 @@ func (idx *Index) getRealPathInternal(boundIndexPath string, enforceScope bool, 
 	if err != nil {
 		return absolutePath, false, fmt.Errorf("could not get real path: %v, %s", joinedPath, err)
 	}
-	realPath, isDir, err := resolveLinkTargetInfo(absolutePath)
+	realPath, isDir, err := iteminfo.ResolveSymlinks(absolutePath)
 	if err != nil {
 		return realPath, isDir, err
 	}
@@ -1370,7 +1362,7 @@ func (idx *Index) resolveForMutation(boundIndexPath, indexPath string, resolveLe
 	// The source root has no leaf to preserve for entry-removal semantics;
 	// resolve it so callers can apply their own root handling.
 	if !resolveLeaf && abs == filepath.Clean(idx.Path) {
-		resolved, _, rerr := resolveLinkTargetInfo(abs)
+		resolved, _, rerr := iteminfo.ResolveSymlinks(abs)
 		if rerr != nil {
 			return "", rerr
 		}
@@ -1380,7 +1372,7 @@ func (idx *Index) resolveForMutation(boundIndexPath, indexPath string, resolveLe
 		return resolved, nil
 	}
 	if resolveLeaf {
-		resolved, _, rerr := resolveLinkTargetInfo(abs)
+		resolved, _, rerr := iteminfo.ResolveSymlinks(abs)
 		if rerr == nil {
 			if cerr := idx.ensureResolvedContained(resolved, boundIndexPath); cerr != nil {
 				return "", cerr
@@ -1401,7 +1393,7 @@ func (idx *Index) resolveForMutation(boundIndexPath, indexPath string, resolveLe
 	tail := []string{filepath.Base(abs)}
 	ancestor := filepath.Dir(abs)
 	for {
-		resolved, isDir, aerr := resolveLinkTargetInfo(ancestor)
+		resolved, isDir, aerr := iteminfo.ResolveSymlinks(ancestor)
 		if aerr == nil {
 			if !isDir {
 				return "", fmt.Errorf("parent path is not a directory")
