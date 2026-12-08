@@ -11,14 +11,27 @@ export interface MediaAudioGraph {
   /** The latest ratio asked for, null while the shifter should be bypassed */
   wantedRatio: number | null;
   shifted: boolean;
+  removeDiscontinuityHandlers: () => void;
 }
 
 type AudioContextConstructor = typeof AudioContext;
 
 let current: MediaAudioGraph | null = null;
 const unwrappableElements = new WeakSet<HTMLMediaElement>();
+const DISCONTINUITY_EVENTS = ["seeking", "emptied", "loadstart"] as const;
+
+function addDiscontinuityHandlers(graph: MediaAudioGraph): () => void {
+  const onDiscontinuity = () => {
+    if (graph.shifted) graph.shifter?.reset();
+  };
+  for (const name of DISCONTINUITY_EVENTS) graph.element.addEventListener(name, onDiscontinuity);
+  return () => {
+    for (const name of DISCONTINUITY_EVENTS) graph.element.removeEventListener(name, onDiscontinuity);
+  };
+}
 
 function closeGraph(graph: MediaAudioGraph): void {
+  graph.removeDiscontinuityHandlers();
   try {
     graph.shifter?.dispose();
     graph.context.close().catch(() => {});
@@ -51,8 +64,19 @@ export function acquireMediaAudioGraph(element: HTMLMediaElement): MediaAudioGra
     context = new AudioContextCtor({ latencyHint: "playback" });
     const source = context.createMediaElementSource(element);
     source.connect(context.destination);
-    current = { element, context, source, shifter: null, shifterLoading: false, wantedRatio: null, shifted: false };
-    return current;
+    const graph: MediaAudioGraph = {
+      element,
+      context,
+      source,
+      shifter: null,
+      shifterLoading: false,
+      wantedRatio: null,
+      shifted: false,
+      removeDiscontinuityHandlers: () => {},
+    };
+    graph.removeDiscontinuityHandlers = addDiscontinuityHandlers(graph);
+    current = graph;
+    return graph;
   } catch (err) {
     console.warn("Media audio graph creation failed:", err);
     unwrappableElements.add(element);
@@ -92,6 +116,7 @@ function setShifted(graph: MediaAudioGraph, shifted: boolean): void {
     source.connect(shifter.input);
     shifter.output.connect(context.destination);
   } else {
+    shifter.deactivate();
     shifter.output.disconnect(context.destination);
     source.disconnect(shifter.input);
     source.connect(context.destination);

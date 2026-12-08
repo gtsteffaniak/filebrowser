@@ -580,7 +580,7 @@ export class WsolaPitchShifter {
   private render(output: ArrayLike<Float32Array>, length: number): void {
     const mask = this.stretchRingSize - 1;
     const prime = this.hop + Math.ceil(QUANTUM_MARGIN * Math.max(1, this.ratio)) + SINC_TAPS;
-    const channels = Array.from(output);
+    const channelCount = output.length;
     for (let n = 0; n < length; n++) {
       if (!this.primed && this.finalEnd - this.readPosition >= prime) {
         this.primed = true;
@@ -590,14 +590,18 @@ export class WsolaPitchShifter {
       const index = Math.floor(this.readPosition);
       if (!this.primed || index + SINC_HALF >= this.finalEnd) {
         this.primed = false;
-        for (const out of channels) out[n] = 0;
+        for (let ch = 0; ch < channelCount; ch++) {
+          const out = output[ch];
+          if (out) out[n] = 0;
+        }
         continue;
       }
       const row = Math.round((this.readPosition - index) * SINC_PHASES) * SINC_TAPS;
       const first = index - (SINC_HALF - 1);
-      for (const [ch, out] of channels.entries()) {
+      for (let ch = 0; ch < channelCount; ch++) {
+        const out = output[ch];
         const stretched = this.stretchRing[Math.min(ch, this.channels - 1)];
-        if (!stretched) continue;
+        if (!out || !stretched) continue;
         let sum = 0;
         for (let k = 0; k < SINC_TAPS; k++) sum += (this.sinc[row + k] ?? 0) * (stretched[(first + k) & mask] ?? 0);
         out[n] = sum;

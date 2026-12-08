@@ -67,11 +67,11 @@ function applyMediaSettings(media: HTMLMediaElement): void {
 }
 
 /** Applies the speed state to the active player */
-export function applyPlaybackSpeed(): void {
+export function applyPlaybackSpeed(applyRate = true): void {
   if (!target?.store.target) return;
   const media = target.getMedia();
   if (media) applyMediaSettings(media);
-  if (target.store.playbackRate !== playbackSpeed.speed) {
+  if (applyRate && target.store.playbackRate !== playbackSpeed.speed) {
     target.store.setPlaybackRate(playbackSpeed.speed);
   }
 }
@@ -96,7 +96,7 @@ export function setPlaybackSpeedState(patch: Partial<PlaybackSpeedState>): void 
   const previous = { ...playbackSpeed };
   Object.assign(playbackSpeed, patch);
   savePitchSettings(previous);
-  applyPlaybackSpeed();
+  applyPlaybackSpeed("speed" in patch);
   if (playbackSpeed.speed !== previous.speed) target?.onSpeedChange?.(playbackSpeed.speed);
 }
 

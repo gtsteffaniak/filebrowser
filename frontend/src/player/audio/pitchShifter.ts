@@ -7,8 +7,10 @@ export interface PitchShifter {
   output: AudioNode;
   /** Frequency ratio: 1 keeps the pitch, 2 is an octave up, 0.5 an octave down */
   setRatio(ratio: number): void;
-  /** Drops buffered audio, call before the shifter is put back into the signal path */
+  /** Drops buffered audio and resumes processing, call before the shifter is put back into the signal path */
   reset(): void;
+  /** Stops DSP work while the shifter is bypassed */
+  deactivate(): void;
   dispose(): void;
 }
 
@@ -66,6 +68,9 @@ export async function createPitchShifter(
     },
     reset(): void {
       node.port.postMessage("reset");
+    },
+    deactivate(): void {
+      node.port.postMessage("inactive");
     },
     dispose(): void {
       node.port.postMessage("dispose");
