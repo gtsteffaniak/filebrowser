@@ -1952,6 +1952,9 @@ func itemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, e
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /public/api/resources/items [get]
 func publicItemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if d.Share.ShareType == "upload" {
+		return uploadShareReadNotFound()
+	}
 	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {
 		return http.StatusNotFound, fmt.Errorf("source not found")

@@ -187,13 +187,13 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 }
 
 // isUploadShareReadRoute reports whether the request is a public share read route that must
-// answer 404 for upload shares: listing, preview, text preview, raw download and lyrics.
+// answer 404 for upload shares: listing, items listing, preview, text preview, raw download and lyrics.
 func isUploadShareReadRoute(r *http.Request) bool {
 	if r.Method != http.MethodGet {
 		return false
 	}
 	p := strings.TrimSuffix(r.URL.Path, "/")
-	for _, route := range []string{"/resources", "/resources/preview", "/resources/preview/text", "/raw", "/media/lyrics"} {
+	for _, route := range []string{"/resources", "/resources/items", "/resources/preview", "/resources/preview/text", "/raw", "/media/lyrics"} {
 		if strings.HasSuffix(p, route) {
 			return true
 		}

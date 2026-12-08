@@ -22,6 +22,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -747,6 +748,7 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 		handler handleFunc
 	}{
 		{"/public/api/resources", publicGetResourceHandler},
+		{"/public/api/resources/items", publicItemsGetHandler},
 		{"/public/api/resources/preview", publicPreviewHandler},
 		{"/public/api/resources/preview/text", publicTextPreviewHandler},
 		{"/public/api/raw", publicDownloadHandler},
@@ -805,6 +807,46 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 	if got, _, _ := answer("normal_lookup_hash", "/public/api/resources", "/missing.txt", "", publicGetResourceHandler); got != http.StatusNotFound {
 		t.Errorf("normal share missing path: expected 404, got %d", got)
 	}
+	for _, itemPath := range []string{"/", "/subdir"} {
+		if got, _, body := answer("upload_lookup_hash", "/public/api/resources/items", itemPath, "", publicItemsGetHandler); got != http.StatusNotFound {
+			t.Errorf("upload share items %q: expected 404, got %d %q", itemPath, got, body)
+		}
+	}
+	srvRoot := t.TempDir()
+	if err := os.WriteFile(filepath.Join(srvRoot, "visible.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	itemsOwner := owner
+	itemsOwner.BackendScopes = []users.BackendScope{{Path: srvRoot, Scope: "/"}}
+	indexing.SetTestIndex("srv", srvRoot)
+	t.Cleanup(indexing.ClearTestIndices)
+	idx := indexing.GetIndex("srv")
+	if idx == nil {
+		t.Fatal("expected test index for srv")
+	}
+	idx.Config.ResolvedRules.IndexingDisabled = true
+	shareRootIndex := idx.MakeIndexPath(srvRoot, true)
+	if err := state.AllowUser(srvRoot, shareRootIndex, itemsOwner.Username); err != nil {
+		t.Fatal(err)
+	}
+	itemsCtx := &Context{
+		ShareUser: &itemsOwner,
+		IndexPath: shareRootIndex.String(),
+		Share: share.Share{
+			SourcePath: "/srv",
+			ShareSettings: share.ShareSettings{
+				ShareLimits:       share.ShareLimits{SourceName: "srv"},
+				FrontendShareInfo: share.FrontendShareInfo{},
+			},
+		},
+	}
+	itemsRec := httptest.NewRecorder()
+	itemsReq := httptest.NewRequest(http.MethodGet, "/public/api/resources/items?hash=normal_lookup_hash&path=/", nil)
+	if status, err := publicItemsGetHandler(itemsRec, itemsReq, itemsCtx); status != http.StatusOK || err != nil {
+		t.Errorf("normal share items root: expected 200, got %d %v %q", status, err, itemsRec.Body.String())
+	} else if ct := itemsRec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") || !strings.Contains(itemsRec.Body.String(), "visible.txt") {
+		t.Errorf("normal share items root: expected JSON listing with visible.txt, got %q %q", ct, itemsRec.Body.String())
+	}
 }
 
 // TestPublicUploadShareReadHandlersAnswerNotFound calls the five handlers directly, as the second
@@ -817,6 +859,7 @@ func TestPublicUploadShareReadHandlersAnswerNotFound(t *testing.T) {
 
 	handlers := map[string]handleFunc{
 		"resources":    publicGetResourceHandler,
+		"items":        publicItemsGetHandler,
 		"preview":      publicPreviewHandler,
 		"preview text": publicTextPreviewHandler,
 		"raw":          publicDownloadHandler,

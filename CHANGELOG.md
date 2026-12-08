@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file. For commit 
 ## v2.2.1
 
  **Security**:
+ - [Moderate] Upload-only shares no longer list their contents through the public items route (GHSA-fxmc-p684-h63x) reporter @joostgrunwald
  - [Moderate] Search results now respect per-file and per-folder deny rules for users with a non-root scope or a scoped search (GHSA-gmpm-w684-9jp8) reporters @zohuyhieuzo03 @dr-bonez
  - [Moderate] Share creation and updates now require create permission for upload shares and modify permission for the replace-existing-files option on the source (GHSA-m3h3-pj4j-8c6f) reporter @joostgrunwald
  - [Moderate] Share links now follow the owner's current permissions: download, create, modify or delete rights the owner no longer has are refused, and shares outside the owner's current scope stop working (GHSA-whwr-fggp-56fw) reporter @dylanzonix
