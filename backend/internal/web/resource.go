@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	stderrors "errors"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -163,17 +164,17 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	getMetadata := r.URL.Query().Get("metadata") == "true"
 	skipExtendedAttrs := r.URL.Query().Get("skipExtendedAttrs") == "true"
 	fileInfo, err := files.FileInfoFaster(utils.FileOptions{
-		FollowSymlinks:           true,
-		Path:                     path,
-		Source:                   source,
-		Expand:                   true,
-		Content:                  getContent,
-		Metadata:   getMetadata,
-		ShowHidden: d.User.ShowHidden,
-		HideFileExt:              d.User.HideFileExt,
-		SkipExtendedAttrs:        skipExtendedAttrs,
-		ShowSharedAttr:           true,
-		ShowPinnedItems:          true,
+		FollowSymlinks:    true,
+		Path:              path,
+		Source:            source,
+		Expand:            true,
+		Content:           getContent,
+		Metadata:          getMetadata,
+		ShowHidden:        d.User.ShowHidden,
+		HideFileExt:       d.User.HideFileExt,
+		SkipExtendedAttrs: skipExtendedAttrs,
+		ShowSharedAttr:    true,
+		ShowPinnedItems:   true,
 	}, d.User)
 	if err != nil {
 		return ErrToStatus(err), err
@@ -294,6 +295,13 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		return http.StatusForbidden, err
 	}
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, path)
+	isDir := fileInfo.Type == "directory"
+	if descErr := checkDescendantAccessForRemoval(d, idx, userScope, fullIndexPath, isDir); descErr != nil {
+		if stderrors.Is(descErr, errDescendantAccessDenied) {
+			return http.StatusForbidden, descErr
+		}
+		return ErrToStatus(descErr), descErr
+	}
 
 	// delete thumbnails
 	preview.DelThumbs(r.Context(), *fileInfo)
@@ -335,6 +343,17 @@ func publicDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, d.IndexPath)
 	boundIndexPath := utils.JoinScopedIndexPath(userScope, shareRelPath)
 	sourceName := d.Share.GetSourceName()
+	idx := indexing.GetIndex(sourceName)
+	if idx == nil {
+		return http.StatusNotFound, fmt.Errorf("source %s not found", sourceName)
+	}
+	isDir := fileInfo.Type == "directory"
+	if descErr := checkDescendantAccessForRemoval(d, idx, boundIndexPath, fullIndexPath, isDir); descErr != nil {
+		if stderrors.Is(descErr, errDescendantAccessDenied) {
+			return http.StatusForbidden, descErr
+		}
+		return ErrToStatus(descErr), descErr
+	}
 	adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
 	err = files.DeleteFiles(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
 	if err != nil {
@@ -507,9 +526,18 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			// indexPath is scope-relative; rebuild full index paths for the bound and target.
 			boundIndexPath := utils.JoinScopedIndexPath(userScope, withoutUserScope)
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, indexPath)
+			isDir := fileInfo.Type == "directory"
+			if descErr := checkDescendantAccessForRemoval(d, idx, boundIndexPath, fullIndexPath, isDir); descErr != nil {
+				response.Failed = append(response.Failed, BulkDeleteItem{
+					Source:  item.Source,
+					Path:    rawPath,
+					Message: descErr.Error(),
+				})
+				continue
+			}
 
 			adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(sourceName, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
+			err = files.DeleteFiles(sourceName, boundIndexPath, fullIndexPath, isDir)
 			if err != nil {
 				logger.Errorf("resource bulk delete handler: error deleting file/directory: %v", err)
 				response.Failed = append(response.Failed, BulkDeleteItem{
@@ -589,8 +617,17 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 				continue
 			}
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, sanitizedPath)
+			isDir := fileInfo.Type == "directory"
+			if descErr := checkDescendantAccessForRemoval(d, idx, userScope, fullIndexPath, isDir); descErr != nil {
+				response.Failed = append(response.Failed, BulkDeleteItem{
+					Source:  item.Source,
+					Path:    rawPath,
+					Message: descErr.Error(),
+				})
+				continue
+			}
 			adjustments := prepareDeleteQuotaAdjustments(d, item.Source, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(item.Source, userScope, fullIndexPath, fileInfo.Type == "directory")
+			err = files.DeleteFiles(item.Source, userScope, fullIndexPath, isDir)
 			if err != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
@@ -1620,6 +1657,29 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 				}
 				response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
 				continue
+			}
+		}
+
+		permUser := accessCheckUsername(d)
+		switch req.Action {
+		case "copy":
+			if descendantDeniedForUser(srcIdx.Path, srcIdx, fullSrcIndexPath, realSrc, isSrcDir, permUser) {
+				item.Message = errDescendantAccessDenied.Error()
+				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
+				continue
+			}
+			if state.DescendantDenied(dstIdx.Path, dstIdx.MakeIndexPath(realDest, isSrcDir).AsDirectory(), permUser) {
+				item.Message = errDescendantAccessDenied.Error()
+				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
+				continue
+			}
+		case "move", "rename":
+			if item.FromSource != item.ToSource {
+				if descendantRulesUnderFolder(srcIdx.Path, srcIdx, fullSrcIndexPath, realSrc, isSrcDir) {
+					item.Message = errDescendantAccessDenied.Error()
+					appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
+					continue
+				}
 			}
 		}
 
