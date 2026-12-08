@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## v2.2.1
+
+ **Security**:
+ - [Moderate] Search results now respect per-file and per-folder deny rules for users with a non-root scope or a scoped search (GHSA-gmpm-w684-9jp8) reporters @zohuyhieuzo03 @dr-bonez
+
 ## v2.2.0
 
  **New Features**:

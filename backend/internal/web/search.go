@@ -116,7 +116,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	for _, result := range response {
 		index := indexing.GetIndex(result.Source)
 		combinedPath := searchOptions.combinedPath[result.Source]
-		indexPath := utils.JoinPathAsUnix(combinedPath, result.Path)
+		indexPath := result.Path
 		if !state.AccessPermitted(index.Path, utils.IndexPathFromNormalized(indexPath, true), d.User.Username) {
 			continue // Silently skip this file/folder
 		}
