@@ -106,6 +106,34 @@ func TestRenameInDir_RefusesDescendantAcrossMounts(t *testing.T) {
 	}
 }
 
+// A symlink is moved as an entry, so moving it into the directory it points to
+// is allowed.
+func TestRenameInDir_MovesSymlinkIntoItsTarget(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := renameInDir(webdav.Dir(root), "/link", "/target/moved-link"); err != nil {
+		t.Fatalf("moving a symlink into its target: %v", err)
+	}
+	moved := filepath.Join(target, "moved-link")
+	info, err := os.Lstat(moved)
+	if err != nil {
+		t.Fatalf("moved symlink missing: %v", err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("%s is not a symlink", moved)
+	}
+	if _, err = os.Lstat(filepath.Join(root, "link")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("source symlink still exists: %v", err)
+	}
+}
+
 func TestRenameInDir_RefusesRoot(t *testing.T) {
 	dir := webdav.Dir(t.TempDir())
 	if err := renameInDir(dir, "/", "/moved"); !errors.Is(err, os.ErrInvalid) {

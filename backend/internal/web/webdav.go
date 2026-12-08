@@ -730,8 +730,11 @@ func renameInDir(dir webdav.Dir, oldPath, newPath string) error {
 	dst := filepath.Join(string(dir), filepath.FromSlash(newName))
 	// A collection can't be moved into itself. os.Rename refuses it on one
 	// device, but across mounts the copy fallback would copy it into itself.
-	if isWithin(dst, src) || isWithin(resolvePath(dst), resolvePath(src)) {
-		return os.ErrInvalid
+	// A symlink is moved as an entry, so this only applies to real directories.
+	if info, err := os.Lstat(src); err == nil && info.IsDir() {
+		if isWithin(dst, src) || isWithin(resolvePath(dst), resolvePath(src)) {
+			return os.ErrInvalid
+		}
 	}
 	return fileutils.MoveFile(src, dst)
 }
