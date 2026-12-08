@@ -186,7 +186,7 @@ func TestPublicShare_RejectsRevokedJWT(t *testing.T) {
 	if err := state.CreateUser(victim, ""); err != nil {
 		t.Fatal("failed to create victim user:", err)
 	}
-	victim.Permissions = users.Permissions{Api: true}
+	victim.Permissions = users.Permissions{Api: true, Share: true}
 	if err := state.UpdateUser(victim, "", "permissions"); err != nil {
 		t.Fatal("failed to set victim permissions:", err)
 	}
@@ -368,6 +368,10 @@ func TestPublicShareHandlerAuthentication(t *testing.T) {
 	}
 	if err := state.CreateUser(dummyUser, ""); err != nil {
 		t.Fatal("failed to create dummy user:", err)
+	}
+	dummyUser.Permissions = users.Permissions{Share: true}
+	if err := state.UpdateUser(dummyUser, "", "permissions"); err != nil {
+		t.Fatal("failed to set dummy user permissions:", err)
 	}
 
 	originalAuthKey := settings.Config.Auth.Key
@@ -579,6 +583,10 @@ func TestPublicGetResourceChecksum(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := &ownerValue
+	owner.Permissions = users.Permissions{Share: true}
+	if err := state.UpdateUser(owner, "", "permissions"); err != nil {
+		t.Fatal("failed to set checksum owner permissions:", err)
+	}
 
 	if err := state.CreateShare(&share.Share{
 		ShareSettings: share.ShareSettings{ShareLimits: share.ShareLimits{SourceName: "srv"}},
@@ -723,6 +731,10 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 	owner, err := state.GetUserByUsername("upload_lookup_owner")
 	if err != nil {
 		t.Fatal(err)
+	}
+	owner.Permissions = users.Permissions{Share: true}
+	if err := state.UpdateUser(&owner, "", "permissions"); err != nil {
+		t.Fatal("failed to set upload lookup owner permissions:", err)
 	}
 
 	for hash, shareType := range map[string]string{"upload_lookup_hash": "upload", "normal_lookup_hash": ""} {

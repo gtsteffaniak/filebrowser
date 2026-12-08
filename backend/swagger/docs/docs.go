@@ -7868,6 +7868,9 @@ const docTemplate = `{
                 "disableThumbnails": {
                     "type": "boolean"
                 },
+                "disabled": {
+                    "type": "boolean"
+                },
                 "downloadURL": {
                     "type": "string"
                 },

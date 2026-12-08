@@ -82,6 +82,9 @@ func (l *Share) IsDisabled() bool {
 	if l.IsExpired() {
 		return true
 	}
+	if !l.ownerHasSharePermission() {
+		return true
+	}
 	return false
 }
 
