@@ -20,7 +20,7 @@ const RENDER_QUANTUM = 128;
 class PitchShifterProcessor extends AudioWorkletProcessor {
   private readonly shifter: PitchShifterDsp;
   private alive = true;
-  private inactive = false;
+  private inactive = true;
   private target = 1;
   private current = 1;
   private readonly smoothing = 1 - Math.exp(-RENDER_QUANTUM / (sampleRate * RATIO_SMOOTHING_SECONDS));
