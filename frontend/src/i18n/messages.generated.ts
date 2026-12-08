@@ -283,6 +283,7 @@ export interface MessageParams {
   "help.media.mute": never;
   "help.media.loop": never;
   "help.media.playbackQueue": never;
+  "help.media.playbackSpeed": never;
   "help.media.switchTabs": never;
   "help.media.playbackModes": never;
   "help.media.fullscreen": never;

@@ -8,10 +8,12 @@ import type { PlaybackStore } from "./useMediaPlayer.ts";
 
 export const SPEED_MIN = 0.25;
 export const SPEED_MAX = 3;
-export const SPEED_STEP = 0.05;
+export const SPEED_STEP = 0.01;
+export const SPEED_BUTTON_STEP = 0.05;
 export const PITCH_MIN = 30;
 export const PITCH_MAX = 300;
 export const PITCH_STEP = 1;
+export const PITCH_BUTTON_STEP = 5;
 
 export interface PlaybackSpeedState {
   speed: number;
@@ -102,6 +104,11 @@ export function setPlaybackSpeedState(patch: Partial<PlaybackSpeedState>): void 
   savePitchSettings(previous);
   applyPlaybackSpeed();
   if (playbackSpeed.speed !== previous.speed) target?.onSpeedChange?.(playbackSpeed.speed);
+}
+
+export function stepPlaybackSpeed(direction: number): void {
+  const next = Math.round((playbackSpeed.speed + direction * SPEED_BUTTON_STEP) / SPEED_BUTTON_STEP) * SPEED_BUTTON_STEP;
+  setPlaybackSpeedState({ speed: roundRate(Math.min(SPEED_MAX, Math.max(SPEED_MIN, next))) });
 }
 
 export function showPlaybackSpeedPrompt(): void {

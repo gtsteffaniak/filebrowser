@@ -1,4 +1,5 @@
 import { getters, state } from "@/store/index.ts";
+import { showPlaybackSpeedPrompt, stepPlaybackSpeed } from "./usePlaybackSpeed.ts";
 
 interface MediaKeyboardOptions {
   getPreviewType: () => "audio" | "video";
@@ -11,7 +12,7 @@ interface MediaKeyboardOptions {
   getContainer?: () => HTMLElement | null | undefined;
 }
 
-/** Player shortcuts: P (playback mode), L (loop), Q (queue/panel) and the arrow-key seek guard */
+/** Player shortcuts */
 export function useMediaKeyboard(options: MediaKeyboardOptions) {
   function handleKeydown(event: KeyboardEvent): void {
     if (event.repeat || !event.key) return;
@@ -36,6 +37,14 @@ export function useMediaKeyboard(options: MediaKeyboardOptions) {
       event.preventDefault();
       if (key === "p") options.cyclePlaybackModes();
       else options.toggleSingleLoop();
+      return;
+    }
+    // 'S' key for the speed prompt, '<' and '>' keys to change speed
+    if ((key === "s" || key === "<" || key === ">") && state.prompts.length === 0) {
+      event.stopPropagation();
+      event.preventDefault();
+      if (key === "s") showPlaybackSpeedPrompt();
+      else stepPlaybackSpeed(key === ">" ? 1 : -1);
       return;
     }
     // "Q" open/close panel on desktop audio, queue prompt on video
