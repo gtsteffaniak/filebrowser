@@ -1239,6 +1239,7 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		return http.StatusInternalServerError, acquireErr
 	}
 
+	defer activeUploadSessions.finish(realPath, sessionID)
 	quotaCtx := uploadQuotaContext(d, source, fullIndexPath, realPath, r, sessionID, totalSize, hasTotalSize)
 	quotaReserved := false
 	abandonSession := true

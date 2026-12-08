@@ -266,6 +266,9 @@ func TestCancelWhileChunkIsRunning(t *testing.T) {
 				if cs != http.StatusOK || cerr != nil || reservedBytes("a") != 8 {
 					t.Errorf("cancel of %s mid chunk: status=%d err=%v reserved=%d, want 200 nil 8", c.cancel, cs, cerr, reservedBytes("a"))
 				}
+				if bs, berr := postChunk(t, user, "/run.bin", "b", 0, "bbbbbbbb", 8); bs != http.StatusConflict {
+					t.Errorf("other session on /run.bin mid chunk: status=%d err=%v, want 409", bs, berr)
+				}
 			}}
 			if c.final {
 				body.body = strings.NewReader("efgh")
@@ -285,6 +288,52 @@ func TestCancelWhileChunkIsRunning(t *testing.T) {
 				wantStatus(t, "new session", status, err, http.StatusOK)
 			}
 		})
+	}
+}
+
+func TestCancelledSessionKeepsThePathUntilItsChunkEnds(t *testing.T) {
+	var reg uploadSessionRegistry
+	if err := reg.acquire("/p", "a"); err != nil {
+		t.Fatal(err)
+	}
+	if removed, running := reg.cancel("/p", "a"); !removed || !running {
+		t.Fatalf("cancel mid chunk: removed=%v running=%v, want true true", removed, running)
+	}
+	reg.expireForTest("/p")
+	if err := reg.acquire("/p", "b"); !isUploadSessionConflict(err) {
+		t.Fatalf("other session while the chunk runs: %v, want a conflict", err)
+	}
+	if err := reg.acquire("/p", "a"); !errors.Is(err, errUploadSessionCancelled) {
+		t.Fatalf("same session while the chunk runs: %v, want cancelled", err)
+	}
+	if !reg.finish("/p", "a") {
+		t.Fatal("the chunk that ends does not own the cleanup")
+	}
+	if err := reg.acquire("/p", "b"); err != nil {
+		t.Fatalf("other session after the chunk ended: %v", err)
+	}
+	if reg.finish("/p", "a") {
+		t.Fatal("cleanup reported twice")
+	}
+}
+
+func TestOnlyTheLastChunkOfACancelledSessionCleansUp(t *testing.T) {
+	var reg uploadSessionRegistry
+	for range 2 {
+		if err := reg.acquire("/p", "a"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reg.cancel("/p", "a")
+	reg.release("/p", "a")
+	if reg.finish("/p", "a") {
+		t.Fatal("the first of two chunks owns the cleanup")
+	}
+	if err := reg.acquire("/p", "b"); !isUploadSessionConflict(err) {
+		t.Fatalf("other session while a chunk still runs: %v, want a conflict", err)
+	}
+	if !reg.finish("/p", "a") {
+		t.Fatal("the last chunk does not own the cleanup")
 	}
 }
 

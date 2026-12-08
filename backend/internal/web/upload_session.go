@@ -20,9 +20,10 @@ var errUploadSessionConflict = errors.New("conflicting upload session")
 var errUploadSessionCancelled = fmt.Errorf("%w: upload session was cancelled", errUploadSessionConflict)
 
 type uploadSessionEntry struct {
-	id       string
-	lastSeen time.Time
-	running  int
+	id        string
+	lastSeen  time.Time
+	running   int
+	cancelled bool
 }
 
 type uploadSessionRegistry struct {
@@ -50,10 +51,13 @@ func (r *uploadSessionRegistry) acquire(realPath, sessionID string) error {
 	}
 	running := 0
 	if active, ok := r.sessions[realPath]; ok {
-		if now.Sub(active.lastSeen) > uploadSessionTTL {
+		cancelledAndRunning := active.cancelled && active.running > 0
+		if !cancelledAndRunning && now.Sub(active.lastSeen) > uploadSessionTTL {
 			delete(r.sessions, realPath)
 		} else if active.id != sessionID {
 			return fmt.Errorf("%w for %q", errUploadSessionConflict, realPath)
+		} else if active.cancelled {
+			return fmt.Errorf("%w for %q", errUploadSessionCancelled, realPath)
 		} else {
 			running = active.running
 		}
@@ -65,7 +69,7 @@ func (r *uploadSessionRegistry) acquire(realPath, sessionID string) error {
 func (r *uploadSessionRegistry) release(realPath, sessionID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if active, ok := r.sessions[realPath]; ok && active.id == sessionID {
+	if active, ok := r.sessions[realPath]; ok && active.id == sessionID && !active.cancelled {
 		delete(r.sessions, realPath)
 	}
 }
@@ -77,7 +81,13 @@ func (r *uploadSessionRegistry) cancel(realPath, sessionID string) (removed, run
 	if !ok || active.id != sessionID {
 		return false, false
 	}
-	delete(r.sessions, realPath)
+	running = active.running > 0
+	if running {
+		active.cancelled = true
+		r.sessions[realPath] = active
+	} else {
+		delete(r.sessions, realPath)
+	}
 	now := time.Now()
 	if r.cancelled == nil {
 		r.cancelled = make(map[string]time.Time)
@@ -91,18 +101,27 @@ func (r *uploadSessionRegistry) cancel(realPath, sessionID string) (removed, run
 		r.pruned = now
 	}
 	r.cancelled[cancelledKey(realPath, sessionID)] = now.Add(uploadSessionTTL)
-	return true, active.running > 0
+	return true, running
 }
 
+// finish ends one running chunk. A cancelled session keeps the path until its last chunk ends,
+// and that chunk gets true: it owns the cleanup.
 func (r *uploadSessionRegistry) finish(realPath, sessionID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if active, ok := r.sessions[realPath]; ok && active.id == sessionID && active.running > 0 {
-		active.running--
-		r.sessions[realPath] = active
+	active, ok := r.sessions[realPath]
+	if !ok || active.id != sessionID {
+		return false
 	}
-	until, ok := r.cancelled[cancelledKey(realPath, sessionID)]
-	return ok && time.Now().Before(until)
+	if active.running > 0 {
+		active.running--
+	}
+	if active.cancelled && active.running == 0 {
+		delete(r.sessions, realPath)
+		return true
+	}
+	r.sessions[realPath] = active
+	return false
 }
 
 func (r *uploadSessionRegistry) holds(sessionID string) bool {
