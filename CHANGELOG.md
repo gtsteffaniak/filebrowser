@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## v2.2.1
+
+ **Security**:
+ - [Moderate] Upload-only shares no longer list their contents through the public items route (GHSA-fxmc-p684-h63x) reporter @joostgrunwald
+
 ## v2.2.0
 
  **New Features**:
