@@ -6,6 +6,7 @@ vi.mock("@/api", () => ({
     post: vi.fn(),
     postPublic: vi.fn(),
     signalUploadPause: vi.fn(),
+    signalUploadCancel: vi.fn(),
     listDirectoryEntries: vi.fn(),
   },
 }));
@@ -588,5 +589,59 @@ describe("mtimeHeader", () => {
     expect(mtimeHeader(undefined, true)).toEqual({});
     expect(mtimeHeader(new Blob(["a"]), true)).toEqual({});
     expect(mtimeHeader({ lastModified: 0 }, true)).toEqual({});
+  });
+});
+
+describe("cancelling chunked uploads", () => {
+  const chunked = (status, sessionId, path = "/file") =>
+    Object.assign(addUpload(status, new Blob([new Uint8Array(6 * 1024 * 1024)])), { sessionId, path });
+
+  afterEach(() => {
+    state.user.fileLoading.clearAll = false;
+  });
+
+  it.each(["uploading", "paused", "error", "conflict", "pending"])("tells the server when a started %s chunked upload is cancelled", (status) => {
+    uploadManager.cancel(chunked(status, "session-1").id);
+    expect(resourcesApi.signalUploadCancel).toHaveBeenCalledWith("test", "/file", null, "session-1");
+  });
+
+  it("uses the public endpoint on a share", () => {
+    getters.isShare.mockReturnValue(true);
+    uploadManager.cancel(chunked("paused", "session-2").id);
+    expect(resourcesApi.signalUploadCancel).toHaveBeenCalledWith(null, "/file", "share", "session-2");
+  });
+
+  it("tells the server when clear all drops a paused chunked upload", () => {
+    state.user.fileLoading.clearAll = true;
+    chunked("paused", "session-3");
+    uploadManager.clearCompleted();
+    expect(resourcesApi.signalUploadCancel).toHaveBeenCalledWith("test", "/file", null, "session-3");
+  });
+
+  it("tells the server for the chunked uploads inside a cancelled folder", () => {
+    uploadManager.queue.push({ id: 100, type: "directory", source: "test", path: "/dir", status: "completed", batchId: 1 });
+    chunked("paused", "session-4", "/dir/file").batchId = 1;
+    uploadManager.cancel(100);
+    expect(resourcesApi.signalUploadCancel).toHaveBeenCalledWith("test", "/dir/file", null, "session-4");
+  });
+
+  it.each([
+    ["never started", "pending", 6, null],
+    ["smaller than one chunk", "paused", 1, Date.now()],
+    ["completed", "completed", 6, Date.now()],
+  ])("sends nothing for an upload that is %s", (_name, status, mb, startedAt) => {
+    const item = addUpload(status, new Blob([new Uint8Array(mb * 1024 * 1024)]));
+    item.lastProgressTime = startedAt;
+    uploadManager.cancel(item.id);
+    expect(resourcesApi.signalUploadCancel).not.toHaveBeenCalled();
+  });
+
+  it("still cancels when the server call fails", async () => {
+    resourcesApi.signalUploadCancel.mockRejectedValueOnce(new Error("offline"));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const item = chunked("paused", "session-5");
+    uploadManager.cancel(item.id);
+    await Promise.resolve();
+    expect(uploadManager.findById(item.id)).toBeUndefined();
   });
 });

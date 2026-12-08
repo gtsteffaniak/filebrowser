@@ -210,6 +210,21 @@ export async function signalUploadPause(source, path, shareHash) {
   await fetchURL(apiPath, { method: 'POST' })
 }
 
+/** Tells the server a chunked upload to this path was cancelled, so it frees the path. */
+export async function signalUploadCancel(source, path, shareHash, sessionId) {
+  const headers = { 'X-File-Upload-Session': sessionId }
+  if (shareHash) {
+    const apiPath = getPublicApiPath('resources/cancel', { hash: shareHash, path: path })
+    await fetchURL(apiPath, { method: 'POST', headers: { ...sharePublicAuthHeaders(shareHash), ...headers } })
+    return
+  }
+  if (!source || source === undefined || source === null) {
+    throw new Error('no source provided')
+  }
+  const apiPath = getApiPath('resources/cancel', { path, source })
+  await fetchURL(apiPath, { method: 'POST', headers })
+}
+
 async function resourceAction(source, path, method, content) {
   if (!source || source === undefined || source === null) {
     throw new Error('no source provided')
