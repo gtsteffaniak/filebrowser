@@ -37,6 +37,7 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
       else if (data === "inactive") this.inactive = true;
       else if (data === "reset") {
         this.inactive = false;
+        this.current = this.target;
         this.shifter.reset();
       }
       else if (typeof data === "object" && data !== null) {
