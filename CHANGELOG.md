@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file. For commit 
 ## v2.2.1
 
  **Security**:
+ - [Moderate] Share links now follow the owner's current permissions: download, create, modify or delete rights the owner no longer has are refused, and shares outside the owner's current scope stop working (GHSA-whwr-fggp-56fw) reporter @dylanzonix
  - [Moderate] SSO, LDAP, JWT and proxy logins now check the account's login method before syncing admin rights, so a rejected login can no longer change a password account's admin flag (GHSA-fq48-f3rg-3wh7) reporter @joostgrunwald
 
 ## v2.2.0
