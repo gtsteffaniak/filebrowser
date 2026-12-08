@@ -1,13 +1,7 @@
 /**
  * Pitch shifter that runs the bass and the rest of the sound through separate WSOLA shifters.
- *
- * A single WSOLA has to pick one grain length. The bass needs long grains, a splice has to span the
- * period of the lowest notes to find a matching phase, while everything above it is better with short
- * ones that keep drum hits and consonants tight. A crossover splits the sound, each band gets its own
- * grain length, and the two are added again at the output.
- *
- * The bands do not take the same time to come out, so the faster one is delayed to line up with the
- * slower one. Plain DSP with no Web Audio types, like `wsolaPitchShifter.ts`.
+ * A single WSOLA has to pick one grain length.
+ * Plain DSP with no Web Audio types, like `wsolaPitchShifter.ts`.
  */
 
 import { Biquad, WsolaPitchShifter, type WsolaProfile } from "./wsolaPitchShifter.ts";

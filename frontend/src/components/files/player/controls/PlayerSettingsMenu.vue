@@ -28,6 +28,7 @@
         <span>{{ t("player.playbackSpeed.speed") }}</span>
         <span class="media-menu-hint">
           <span class="media-menu-hint-label">{{ speedLabel }}</span>
+          <media-icon family="neutral" name="chevron" class="media-menu-forward-chevron"></media-icon>
         </span>
       </media-menu-item>
       <media-menu-item commandfor="player-menu-playback" class="media-menu-trigger-item" data-testid="player-menu-playback">

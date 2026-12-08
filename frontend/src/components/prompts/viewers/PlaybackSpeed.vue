@@ -3,9 +3,9 @@
     <div class="speed-block">
       <span class="speed-value">{{ t("player.playbackSpeed.speedValue", { value: speed.toFixed(2) }) }}</span>
       <div class="slider-row">
-        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.decrease')" :title="t('player.playbackSpeed.decrease')" @click="stepPlaybackSpeed(-1)">−</button>
+        <button type="button" class="button button--flat" :aria-label="t('general.decrease')" :title="t('general.decrease')" @click="stepPlaybackSpeed(-1)">−</button>
         <input type="range" :min="SPEED_MIN" :max="SPEED_MAX" :step="SPEED_STEP" :value="speed" :aria-label="t('player.playbackSpeed.speed')" @input="onSpeedInput" @wheel.prevent="onSpeedWheel" />
-        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.increase')" :title="t('player.playbackSpeed.increase')" @click="stepPlaybackSpeed(1)">+</button>
+        <button type="button" class="button button--flat" :aria-label="t('general.increase')" :title="t('general.increase')" @click="stepPlaybackSpeed(1)">+</button>
       </div>
     </div>
     <ToggleSwitch
@@ -19,7 +19,7 @@
       v-if="changePitch"
       class="item"
       :name="t('player.playbackSpeed.manualPitch')"
-      :description="t(pitchShiftSupported ? 'player.playbackSpeed.manualPitchDescription' : 'player.playbackSpeed.manualPitchUnavailable')"
+      :description="t('player.playbackSpeed.manualPitchDescription')"
       :disabled="!pitchShiftSupported"
       :model-value="manualPitchActive"
       @update:model-value="setPlaybackSpeedState({ manualPitch: $event })"
@@ -27,9 +27,9 @@
     <div v-if="manualPitchActive" class="speed-block">
       <span class="speed-value">{{ pitchPercent }}%</span>
       <div class="slider-row">
-        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.decrease')" :title="t('player.playbackSpeed.decrease')" @click="stepPitch(-1)">−</button>
+        <button type="button" class="button button--flat" :aria-label="t('general.decrease')" :title="t('general.decrease')" @click="stepPitch(-1)">−</button>
         <input type="range" :min="PITCH_MIN" :max="PITCH_MAX" :step="PITCH_STEP" :value="pitchPercent" :aria-label="t('player.playbackSpeed.pitch')" @input="onPitchInput" @wheel.prevent="onPitchWheel" />
-        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.increase')" :title="t('player.playbackSpeed.increase')" @click="stepPitch(1)">+</button>
+        <button type="button" class="button button--flat" :aria-label="t('general.increase')" :title="t('general.increase')" @click="stepPitch(1)">+</button>
       </div>
     </div>
   </div>
@@ -37,8 +37,8 @@
     <button type="button" class="button button--flat button--grey" :aria-label="t('general.reset')" :title="t('general.reset')" @click="resetPlaybackSpeedState">
       {{ t("general.reset") }}
     </button>
-    <button type="button" class="button button--flat" :aria-label="t('general.cancel')" :title="t('general.cancel')" @click="cancel">
-      {{ t("general.cancel") }}
+    <button type="button" class="button button--flat" :aria-label="t('general.ok')" :title="t('general.ok')" @click="close">
+      {{ t("general.ok") }}
     </button>
   </div>
 </template>
@@ -96,7 +96,7 @@ function stepPitch(direction: number): void {
   setPlaybackSpeedState({ pitchPercent: clamp(pitchPercent.value + direction * PITCH_BUTTON_STEP, PITCH_MIN, PITCH_MAX) });
 }
 
-function cancel(): void {
+function close(): void {
   mutations.closeTopPrompt();
 }
 </script>
