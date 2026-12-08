@@ -711,7 +711,9 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		} else if idx := indexing.GetIndex(ffs.source); idx != nil {
 			sourcePath = idx.Path
 		}
-		overwriteBytes := quota.OverwriteBytesAtPath(ffs.source, toIndexPath, isSrcDir)
+		// x/net webdav moveFiles may RemoveAll the destination before Rename; that path already
+		// released replaced destination bytes from the counters (see RemoveAll above).
+		overwriteBytes := int64(0)
 		patchSessionID = newQuotaSessionID()
 		quotaCtx := copyMoveQuotaContext(
 			&Context{User: ffs.user},
