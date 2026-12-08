@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. For commit 
 
  **Security**:
  - [Moderate] Search results now respect per-file and per-folder deny rules for users with a non-root scope or a scoped search (GHSA-gmpm-w684-9jp8) reporters @zohuyhieuzo03 @dr-bonez
+ - [Moderate] SSO, LDAP, JWT and proxy logins now check the account's login method before syncing admin rights, so a rejected login can no longer change a password account's admin flag (GHSA-fq48-f3rg-3wh7) reporter @joostgrunwald
 
 ## v2.2.0
 
