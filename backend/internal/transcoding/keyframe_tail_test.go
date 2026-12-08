@@ -30,7 +30,7 @@ func TestVerifiedKeyframeTail(t *testing.T) {
 		{EndSec: 5202.208, Keyframes: []float64{5197.359}},
 		{EndSec: 5202.208, Keyframes: []float64{5200.362, 5203}},
 	} {
-		if _, ok := mergeVerifiedKeyframeTail(times, span, 4, tail); ok {
+		if _, accepted := mergeVerifiedKeyframeTail(times, span, 4, tail); accepted {
 			t.Fatalf("accepted unsafe tail: %+v", tail)
 		}
 	}
@@ -75,8 +75,8 @@ func TestHLSSubtitleInflatedDuration(t *testing.T) {
 	}
 	dir := t.TempDir()
 	sub := filepath.Join(dir, "long.srt")
-	if err := os.WriteFile(sub, []byte("1\n00:00:19,000 --> 00:00:45,000\nSubtitle after video\n"), 0o600); err != nil {
-		t.Fatal(err)
+	if writeErr := os.WriteFile(sub, []byte("1\n00:00:19,000 --> 00:00:45,000\nSubtitle after video\n"), 0o600); writeErr != nil {
+		t.Fatal(writeErr)
 	}
 	path := filepath.Join(dir, "tail.mkv")
 	out, err := exec.Command("ffmpeg", "-v", "error", "-y",
@@ -90,8 +90,8 @@ func TestHLSSubtitleInflatedDuration(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := ffmpeg.Initialize(ctx, ffmpeg.InitOptions{FFmpegPath: ffmpegPath, CacheDir: dir, SkipHWTests: true}); err != nil {
-		t.Fatal(err)
+	if initErr := ffmpeg.Initialize(ctx, ffmpeg.InitOptions{FFmpegPath: ffmpegPath, CacheDir: dir, SkipHWTests: true}); initErr != nil {
+		t.Fatal(initErr)
 	}
 	svc := ffmpeg.Get()
 	tail, err := svc.ProbeHLSTail(ctx, path, 6)
