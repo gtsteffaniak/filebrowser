@@ -181,10 +181,10 @@ func (s *SQLStore) GetPermanentShare(source, path string, userID uint64) (*share
 	return &link, nil
 }
 
-// ListAllShares retrieves all non-expired shares
+// ListAllShares retrieves active shares and kept-expired shares for cache warm-up.
 func (s *SQLStore) ListAllShares() ([]*share.Share, error) {
 	now := time.Now().Unix()
-	query := `SELECT ` + shareSelectColumns + ` FROM shares WHERE expire = 0 OR expire > ? ORDER BY path`
+	query := `SELECT ` + shareSelectColumns + ` FROM shares WHERE expire = 0 OR expire > ? OR COALESCE(json_extract(share_settings, '$.keepAfterExpiration'), 0) != 0 ORDER BY path`
 
 	rows, err := s.db.Query(query, now)
 	if err != nil {

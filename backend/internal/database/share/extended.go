@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
@@ -65,14 +66,23 @@ func (l *Share) isDirectoryOnFilesystem() bool {
 	return info.IsDir()
 }
 
-// IsExpired checks if the share has expired based on the Expire timestamp
+// IsExpired reports whether the share has passed its Expire timestamp.
 func (l *Share) IsExpired() bool {
-	if l.Expire == 0 {
-		return false // No expiration set
+	if l == nil || l.Expire == 0 {
+		return false
 	}
-	// This would need time.Now().Unix() but we avoid importing time here
-	// The actual expiration check is handled in the storage layer
-	return false // Placeholder - actual implementation would check current time
+	return l.Expire < time.Now().Unix()
+}
+
+// IsDisabled reports whether public share access should be refused. Computed at read time only.
+func (l *Share) IsDisabled() bool {
+	if l == nil {
+		return true
+	}
+	if l.IsExpired() {
+		return true
+	}
+	return false
 }
 
 // HasPassword checks if the share is password protected

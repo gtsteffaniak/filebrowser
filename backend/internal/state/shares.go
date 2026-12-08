@@ -38,12 +38,24 @@ func GetShare(identifier string) (share.Share, error) {
 		return share.Share{}, fmt.Errorf("share not found")
 	}
 
-	// Check if expired
-	if !link.KeepAfterExpiration && link.Expire > 0 && link.Expire < time.Now().Unix() {
+	if link.IsDisabled() {
 		return share.Share{}, fmt.Errorf("share expired")
 	}
 
 	// Return a value copy - automatically immutable
+	return copyShareLink(link), nil
+}
+
+// GetShareForManagement retrieves a share for owner/admin management, including kept-expired shares.
+func GetShareForManagement(identifier string) (share.Share, error) {
+	sharesMux.RLock()
+	defer sharesMux.RUnlock()
+
+	link, exists := resolveShareLocked(identifier)
+	if !exists {
+		return share.Share{}, fmt.Errorf("share not found")
+	}
+
 	return copyShareLink(link), nil
 }
 
