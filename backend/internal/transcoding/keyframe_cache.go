@@ -6,11 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"math"
 	"sync"
 	"time"
 
@@ -42,13 +42,13 @@ type keyframeKey struct {
 }
 
 type keyframeIndex struct {
-	times []float64
+	times       []float64
 	durationSec float64 // verified packet end; zero retains the format duration
 }
 
 type keyframeEntry struct {
-	mu sync.Mutex
-	ok bool
+	mu    sync.Mutex
+	ok    bool
 	index keyframeIndex
 }
 
@@ -104,11 +104,11 @@ func (c *keyframeCache) get(ctx context.Context, key keyframeKey, probe func(con
 // from. The identity is re-checked on read so a path reused for a different
 // file cannot serve a stale timeline.
 type keyframeDiskStamp struct {
-	Version int `json:"version"`
-	Size int64 `json:"size"`
-	ModTime int64 `json:"modTime"`
-	Times []float64 `json:"times"`
-	DurationSec float64 `json:"durationSec,omitempty"`
+	Version     int       `json:"version"`
+	Size        int64     `json:"size"`
+	ModTime     int64     `json:"modTime"`
+	Times       []float64 `json:"times"`
+	DurationSec float64   `json:"durationSec,omitempty"`
 }
 
 // keyframeDiskCacheEnabled reports whether a cache dir is configured. Without
@@ -160,10 +160,10 @@ func writeKeyframeDiskCache(key keyframeKey, index keyframeIndex) {
 		return
 	}
 	data, err := json.Marshal(keyframeDiskStamp{
-		Version: keyframeDiskCacheVersion,
-		Size:    key.size,
-		ModTime: key.modTime,
-		Times:   index.times,
+		Version:     keyframeDiskCacheVersion,
+		Size:        key.size,
+		ModTime:     key.modTime,
+		Times:       index.times,
 		DurationSec: index.durationSec,
 	})
 	if err != nil {
@@ -295,7 +295,8 @@ func probeKeyframesCached(ctx context.Context, svc *ffmpeg.Service, realPath str
 // gomediaKeyframes reads the keyframe timeline from the container index with
 // go-media. It reports ok=false when go-media cannot answer, and also when
 // preflight is set and the timeline has a gap past the copy cap, including
-// the gap from the last keyframe to the end of span: go-media can miss
+// the gap from the last keyframe to the end of span (unless a tail probe
+// can verify the actual media end): go-media can miss
 // keyframes that ffprobe's parsers flag (IDR frames not in the index,
 // partial Matroska Cues) but never adds one, so only ffprobe may decide that
 // stream copy is impossible. A bounded go-media read runs first, so a file

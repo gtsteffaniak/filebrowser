@@ -15,7 +15,7 @@ import (
 // HLSTail describes the selected video and audio packets at the end of a
 // local input. EndSec excludes subtitles, attachments and other audio tracks.
 type HLSTail struct {
-	EndSec float64
+	EndSec    float64
 	Keyframes []float64
 }
 
@@ -49,14 +49,14 @@ func (s *Service) ProbeHLSTail(ctx context.Context, path string, startSec float6
 func parseHLSTail(raw string) (HLSTail, error) {
 	var data struct {
 		Streams []struct {
-			Index int `json:"index"`
-			Type string `json:"codec_type"`
+			Index int    `json:"index"`
+			Type  string `json:"codec_type"`
 		} `json:"streams"`
 		Packets []struct {
-			Index int `json:"stream_index"`
-			PTS string `json:"pts_time"`
+			Index    int    `json:"stream_index"`
+			PTS      string `json:"pts_time"`
 			Duration string `json:"duration_time"`
-			Flags string `json:"flags"`
+			Flags    string `json:"flags"`
 		} `json:"packets"`
 	}
 	if err := json.Unmarshal([]byte(raw), &data); err != nil {

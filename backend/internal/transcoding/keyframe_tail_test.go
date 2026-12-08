@@ -7,8 +7,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/ffmpeg"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 func TestVerifiedKeyframeTail(t *testing.T) {
@@ -37,7 +39,8 @@ func TestHLSSubtitleInflatedDuration(t *testing.T) {
 	if testing.Short() {
 		t.Skip("encodes a fixture")
 	}
-	if _, err := exec.LookPath("ffmpeg"); err != nil {
+	ffmpegPath, err := exec.LookPath("ffmpeg")
+	if err != nil {
 		t.Skip("ffmpeg unavailable")
 	}
 	dir := t.TempDir()
@@ -51,12 +54,13 @@ func TestHLSSubtitleInflatedDuration(t *testing.T) {
 		"-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=20",
 		"-i", sub, "-map", "0:v", "-map", "1:a", "-map", "2:s",
 		"-c:v", "libx264", "-g", "50", "-keyint_min", "50", "-sc_threshold", "0",
-		"-c:a", "aac", "-c:s", "srt", path).CombinedOutput()
+		"-c:a", "ac3", "-c:s", "srt", path).CombinedOutput()
 	if err != nil {
 		t.Fatalf("fixture: %v: %s", err, out)
 	}
-	ctx := context.Background()
-	if err := ffmpeg.Initialize(ctx, ffmpeg.InitOptions{FFmpegPath: "ffmpeg", SkipHWTests: true}); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	if err := ffmpeg.Initialize(ctx, ffmpeg.InitOptions{FFmpegPath: ffmpegPath, CacheDir: dir, SkipHWTests: true}); err != nil {
 		t.Fatal(err)
 	}
 	svc := ffmpeg.Get()
@@ -74,5 +78,19 @@ func TestHLSSubtitleInflatedDuration(t *testing.T) {
 	index, ok := mergeVerifiedKeyframeTail(times, mediaSpan{durationSec: 45}, 4, tail)
 	if !ok || math.Abs(index.durationSec-20) > 0.1 {
 		t.Fatalf("tail recovery: %+v ok=%v", index, ok)
+	}
+	withTranscodeProfiles(t)
+	previousCacheDir := settings.Config.Server.CacheDir
+	settings.Config.Server.CacheDir = dir
+	t.Cleanup(func() { settings.Config.Server.CacheDir = previousCacheDir })
+	plan, err := NewMediaEngine().BuildPlan(ctx, path, ProfileQuality)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !plan.videoCopy || plan.needsTranscode || !plan.durationCorrected || math.Abs(plan.mediaDurationSec-20) > 0.1 {
+		t.Fatalf("expected a corrected stream-copy plan, got videoCopy=%v transcode=%v corrected=%v duration=%.3f", plan.videoCopy, plan.needsTranscode, plan.durationCorrected, plan.mediaDurationSec)
+	}
+	if vodMaxSegmentDuration(plan.vodList) > maxCopySegmentDurationSec(plan.segmentSec) {
+		t.Fatal("corrected playlist contains an oversized segment")
 	}
 }
