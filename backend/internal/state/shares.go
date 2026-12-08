@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -40,10 +41,22 @@ func GetShare(identifier string) (share.Share, error) {
 	snap := copyShareLink(link)
 	sharesMux.RUnlock()
 
-	if snap.IsExpired() {
-		return share.Share{}, liberrors.ErrShareNotFound
+	if snap.IsDisabled() {
+		return share.Share{}, liberrors.ErrShareDisabled
 	}
 	return snap, nil
+}
+
+// PublicShareLookupErr maps GetShare failures for anonymous/public share routes so disabled
+// shares are indistinguishable from missing ones (404 share not found).
+func PublicShareLookupErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, liberrors.ErrShareDisabled) {
+		return liberrors.ErrShareNotFound
+	}
+	return err
 }
 
 // GetShareForManagement retrieves a share for owner/admin management, including kept-expired shares.
@@ -55,6 +68,7 @@ func GetShareForManagement(identifier string) (share.Share, error) {
 	if !exists {
 		return share.Share{}, fmt.Errorf("share not found")
 	}
+
 	return copyShareLink(link), nil
 }
 

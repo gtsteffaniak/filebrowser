@@ -64,6 +64,7 @@ func prepForFrontendOne(link *Share, viewer *users.User, r *http.Request, public
 		}
 	}
 	out.SingleFileShare = snap.IsSingleFileShare()
+	out.Disabled = snap.IsDisabled()
 	if r != nil && publicHost != "" {
 		out.DownloadURL = PublicShareURL(publicHost, publicScheme, out.Hash, true, out.HasPassword)
 		out.ShareURL = PublicShareURL(publicHost, publicScheme, out.Hash, false, out.HasPassword)

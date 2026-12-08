@@ -181,31 +181,18 @@ func (s *SQLStore) GetPermanentShare(source, path string, userID uint64) (*share
 	return &link, nil
 }
 
-// ListAllShares loads shares into the in-memory cache: active shares and kept-expired rows.
+// ListAllShares retrieves active shares and kept-expired shares for cache warm-up.
 func (s *SQLStore) ListAllShares() ([]*share.Share, error) {
-	query := `SELECT ` + shareSelectColumns + ` FROM shares ORDER BY path`
+	now := time.Now().Unix()
+	query := `SELECT ` + shareSelectColumns + ` FROM shares WHERE expire = 0 OR expire > ? OR COALESCE(json_extract(share_settings, '$.keepAfterExpiration'), 0) != 0 ORDER BY path`
 
-	rows, err := s.db.Query(query)
+	rows, err := s.db.Query(query, now)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list shares: %w", err)
 	}
 	defer rows.Close()
 
-	all, err := s.scanShares(rows)
-	if err != nil {
-		return nil, err
-	}
-	now := time.Now().Unix()
-	out := make([]*share.Share, 0, len(all))
-	for _, link := range all {
-		if link == nil {
-			continue
-		}
-		if link.Expire == 0 || link.Expire > now || link.KeepAfterExpiration {
-			out = append(out, link)
-		}
-	}
-	return out, nil
+	return s.scanShares(rows)
 }
 
 // SaveShare inserts or updates a share
