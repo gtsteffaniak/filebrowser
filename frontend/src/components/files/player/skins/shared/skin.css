@@ -1563,6 +1563,13 @@ media-container [slot="poster"] {
     position: relative;
   }
 
+  :where(.media-skin[data-theme="neutral"])
+    :is(.media-time-slider, .audio-time-slider)[data-playing] {
+    transition-property: --media-slider-buffer;
+    transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
   @media (forced-colors: active) {
     :where(.media-skin[data-theme="neutral"]) .media-slider {
       outline-offset: 2px;
