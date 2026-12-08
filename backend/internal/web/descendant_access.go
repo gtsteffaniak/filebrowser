@@ -5,6 +5,7 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 )
 
 // errDescendantAccessDenied is returned when a recursive filesystem operation
@@ -17,6 +18,22 @@ func checkDescendantAccess(d *Context, sourcePath string, indexPath utils.IndexP
 		return errDescendantAccessDenied
 	}
 	return nil
+}
+
+func checkDescendantAccessForRemoval(d *Context, idx *indexing.Index, boundScope, fullIndexPath string, isDir bool) error {
+	requested := utils.IndexPathFromNormalized(fullIndexPath, isDir)
+	if err := checkDescendantAccess(d, idx.Path, requested, isDir); err != nil {
+		return err
+	}
+	realPath, err := idx.GetRealPathForRemoval(boundScope, fullIndexPath)
+	if err != nil {
+		return err
+	}
+	resolved := idx.MakeIndexPath(realPath, isDir)
+	if resolved.String() == requested.String() {
+		return nil
+	}
+	return checkDescendantAccess(d, idx.Path, resolved, isDir)
 }
 
 func appendMoveCopyFailure(d *Context, response *MoveCopyResponse, item MoveCopyItem, clientFromPath, clientToPath string) {

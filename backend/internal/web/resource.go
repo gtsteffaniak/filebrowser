@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	stderrors "errors"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -295,8 +296,11 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	}
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, path)
 	isDir := fileInfo.Type == "directory"
-	if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
-		return http.StatusForbidden, descErr
+	if descErr := checkDescendantAccessForRemoval(d, idx, userScope, fullIndexPath, isDir); descErr != nil {
+		if stderrors.Is(descErr, errDescendantAccessDenied) {
+			return http.StatusForbidden, descErr
+		}
+		return ErrToStatus(descErr), descErr
 	}
 
 	// delete thumbnails
@@ -339,9 +343,16 @@ func publicDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, d.IndexPath)
 	boundIndexPath := utils.JoinScopedIndexPath(userScope, shareRelPath)
 	sourceName := d.Share.GetSourceName()
+	idx := indexing.GetIndex(sourceName)
+	if idx == nil {
+		return http.StatusNotFound, fmt.Errorf("source %s not found", sourceName)
+	}
 	isDir := fileInfo.Type == "directory"
-	if descErr := checkDescendantAccess(d, d.Share.SourcePath, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
-		return http.StatusForbidden, descErr
+	if descErr := checkDescendantAccessForRemoval(d, idx, boundIndexPath, fullIndexPath, isDir); descErr != nil {
+		if stderrors.Is(descErr, errDescendantAccessDenied) {
+			return http.StatusForbidden, descErr
+		}
+		return ErrToStatus(descErr), descErr
 	}
 	adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
 	err = files.DeleteFiles(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
@@ -516,7 +527,7 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			boundIndexPath := utils.JoinScopedIndexPath(userScope, withoutUserScope)
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, indexPath)
 			isDir := fileInfo.Type == "directory"
-			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
+			if descErr := checkDescendantAccessForRemoval(d, idx, boundIndexPath, fullIndexPath, isDir); descErr != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
 					Path:    rawPath,
@@ -607,7 +618,7 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			}
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, sanitizedPath)
 			isDir := fileInfo.Type == "directory"
-			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
+			if descErr := checkDescendantAccessForRemoval(d, idx, userScope, fullIndexPath, isDir); descErr != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
 					Path:    rawPath,
@@ -1652,23 +1663,19 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		permUser := accessCheckUsername(d)
 		switch req.Action {
 		case "copy":
-			if state.DescendantDenied(srcIdx.Path, utils.IndexPathFromNormalized(fullSrcIndexPath, isSrcDir).AsDirectory(), permUser) {
+			if state.DescendantDenied(srcIdx.Path, srcIdx.MakeIndexPath(realSrc, isSrcDir).AsDirectory(), permUser) {
 				item.Message = errDescendantAccessDenied.Error()
 				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
 				continue
 			}
-			destIndexPath := fullDstIndexPath
-			if req.Rename {
-				destIndexPath = dstIdx.MakeIndexPath(realDest, isSrcDir).String()
-			}
-			if state.DescendantDenied(dstIdx.Path, utils.IndexPathFromNormalized(destIndexPath, isSrcDir).AsDirectory(), permUser) {
+			if state.DescendantDenied(dstIdx.Path, dstIdx.MakeIndexPath(realDest, isSrcDir).AsDirectory(), permUser) {
 				item.Message = errDescendantAccessDenied.Error()
 				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
 				continue
 			}
 		case "move", "rename":
 			if item.FromSource != item.ToSource {
-				if state.DescendantDenied(srcIdx.Path, utils.IndexPathFromNormalized(fullSrcIndexPath, isSrcDir).AsDirectory(), permUser) {
+				if state.DescendantDenied(srcIdx.Path, srcIdx.MakeIndexPath(realSrc, isSrcDir).AsDirectory(), permUser) {
 					item.Message = errDescendantAccessDenied.Error()
 					appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
 					continue

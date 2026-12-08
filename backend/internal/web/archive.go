@@ -346,17 +346,17 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			if infoErr != nil {
 				return ErrToStatus(infoErr), infoErr
 			}
-			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(full, isDir), isDir); descErr != nil {
-				return http.StatusForbidden, descErr
-			}
-			if _, resolvedIsDir, pathErr := idx.GetRealPath(full); pathErr == nil && resolvedIsDir != isDir {
-				if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(full, resolvedIsDir), resolvedIsDir); descErr != nil {
-					return http.StatusForbidden, descErr
-				}
-			}
 			itemReal, removalErr := idx.GetRealPathForRemoval(userScope, full)
 			if removalErr != nil {
 				return ErrToStatus(removalErr), removalErr
+			}
+			if descErr := checkDescendantAccess(d, idx.Path, idx.MakeIndexPath(itemReal, isDir), isDir); descErr != nil {
+				return http.StatusForbidden, descErr
+			}
+			if resolvedReal, resolvedIsDir, pathErr := idx.GetRealPath(full); pathErr == nil && resolvedIsDir != isDir {
+				if descErr := checkDescendantAccess(d, idx.Path, idx.MakeIndexPath(resolvedReal, resolvedIsDir), resolvedIsDir); descErr != nil {
+					return http.StatusForbidden, descErr
+				}
 			}
 			if destFileReal == itemReal || strings.HasPrefix(destFileReal, strings.TrimSuffix(itemReal, string(filepath.Separator))+string(filepath.Separator)) {
 				return http.StatusBadRequest, fmt.Errorf("destination %s is inside %s, which would be deleted after archiving", req.Destination, full)
@@ -419,7 +419,7 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 		for _, item := range toDelete {
-			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(item.indexPath, item.isDir), item.isDir); descErr != nil {
+			if descErr := checkDescendantAccessForRemoval(d, idx, userScope, item.indexPath, item.isDir); descErr != nil {
 				logger.Errorf("Refusing delete after archive (descendant access): %v", descErr)
 				continue
 			}

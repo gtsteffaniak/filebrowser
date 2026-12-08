@@ -221,19 +221,30 @@ func (ffs *filteredFileSystem) checkDescendantAccessForRemove(requestPath string
 	if err != nil {
 		return err
 	}
-	indexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(requestPath, "/"))
+	fullIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(requestPath, "/"))
 	isDir := false
 	if info, statErr := ffs.fs.Stat(context.Background(), requestPath); statErr == nil {
 		isDir = info.IsDir()
 	}
-	ip := utils.IndexPathFromNormalized(indexPath, isDir).AsDirectory()
-	if state.DescendantDenied(idx.Path, ip, ffs.user.Username) {
+	requested := utils.IndexPathFromNormalized(fullIndexPath, isDir).AsDirectory()
+	if state.DescendantDenied(idx.Path, requested, ffs.user.Username) {
+		return errDescendantAccessDenied
+	}
+	realPath, err := idx.GetRealPathForRemoval(userScope, fullIndexPath)
+	if err != nil {
+		if errors.Is(err, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return err
+	}
+	resolved := idx.MakeIndexPath(realPath, isDir).AsDirectory()
+	if resolved.String() != requested.String() && state.DescendantDenied(idx.Path, resolved, ffs.user.Username) {
 		return errDescendantAccessDenied
 	}
 	return nil
 }
 
-func (ffs *filteredFileSystem) updateAccessRulesAfterRename(oldPath, newPath string) {
+func (ffs *filteredFileSystem) updateAccessRulesAfterRename(fromIndexPath utils.IndexPath, newPath string, isDir bool) {
 	idx := indexing.GetIndex(ffs.source)
 	if idx == nil {
 		return
@@ -243,16 +254,17 @@ func (ffs *filteredFileSystem) updateAccessRulesAfterRename(oldPath, newPath str
 		logger.Warningf("webdav rename: scope lookup failed: %v", err)
 		return
 	}
-	oldIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
-	newIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
-	isDir := false
-	if info, statErr := ffs.fs.Stat(context.Background(), newPath); statErr == nil {
-		isDir = info.IsDir()
+	newScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+	newReal, realErr := idx.GetRealPathForRemoval(userScope, newScoped)
+	if realErr != nil {
+		logger.Warningf("webdav rename: destination real path lookup failed: %v", realErr)
+		return
 	}
+	toIndexPath := idx.MakeIndexPath(newReal, isDir)
 	if _, updateErr := state.UpdateAccessRulesOnMove(
 		idx.Path,
-		utils.IndexPathFromNormalized(oldIndexPath, isDir),
-		utils.IndexPathFromNormalized(newIndexPath, isDir),
+		fromIndexPath,
+		toIndexPath,
 	); updateErr != nil {
 		logger.Warningf("webdav rename: access rule update failed: %v", updateErr)
 	}
@@ -739,29 +751,32 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 
 	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
 	var patchSessionID string
+
+	srcIdx := indexing.GetIndex(ffs.source)
+	if srcIdx == nil {
+		return fmt.Errorf("source not found")
+	}
+	userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
+	if scopeErr != nil {
+		return scopeErr
+	}
+	fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+	toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+	realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
+	if srcErr != nil {
+		if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return srcErr
+	}
+	isSrcDir := false
+	if st, statErr := os.Lstat(realSrc); statErr == nil {
+		isSrcDir = st.IsDir()
+	}
+	fromRulePath := srcIdx.MakeIndexPath(realSrc, isSrcDir)
+
 	if !skipCopyMoveQuota {
-		srcIdx := indexing.GetIndex(ffs.source)
-		if srcIdx == nil {
-			return fmt.Errorf("source not found")
-		}
 		dstIdx := srcIdx
-		userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
-		if scopeErr != nil {
-			return scopeErr
-		}
-		fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
-		toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
-		realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
-		if srcErr != nil {
-			if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
-				return os.ErrPermission
-			}
-			return srcErr
-		}
-		isSrcDir := false
-		if st, statErr := os.Lstat(realSrc); statErr == nil {
-			isSrcDir = st.IsDir()
-		}
 		realDst, dstErr := dstIdx.GetRealPathForRemoval(userScope, toScoped)
 		if dstErr != nil {
 			if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
@@ -770,7 +785,7 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 			return dstErr
 		}
 		// MakeIndexPath expects absolute filesystem paths under the source root, not index-relative strings.
-		fromIndexPath := srcIdx.MakeIndexPath(realSrc, isSrcDir).String()
+		fromIndexPath := fromRulePath.String()
 		dstIsDir := isSrcDir
 		if st, statErr := os.Stat(realDst); statErr == nil {
 			dstIsDir = st.IsDir()
@@ -822,7 +837,7 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 			}
 		}
 	}
-	ffs.updateAccessRulesAfterRename(oldPath, newPath)
+	ffs.updateAccessRulesAfterRename(fromRulePath, newPath, isSrcDir)
 	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
 		return nil
 	}
