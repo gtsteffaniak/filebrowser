@@ -111,12 +111,14 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			getContent = false
 		}
 		userValue, err := state.UserForShareOwner(link)
-		if err == nil {
-			data.ShareUser = &userValue
-		}
 		if err != nil {
 			return http.StatusNotFound, errors.ErrShareNotFound
 		}
+		data.ShareUser = &userValue
+		if !share.OwnerAllowsPublicShareAccess(&userValue, &data.Share, source.Name) {
+			return http.StatusNotFound, errors.ErrShareNotFound
+		}
+		share.ClampShareInPlace(&userValue, &data.Share, source.Name)
 		// get user scope path from share
 		userScope, err := data.ShareUser.GetScopeForSourceName(source.Name)
 		if err != nil {

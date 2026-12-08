@@ -48,11 +48,14 @@ func effectiveFilePerms(d *Context, sourceName string) (users.SourceFilePermissi
 	if d == nil {
 		return users.DenyAllSourceFilePermissions(), fmt.Errorf("user context not set")
 	}
-	var link *share.Share
 	if d.Share.Hash != "" {
-		link = &d.Share
+		link := &d.Share
+		if d.ShareUser != nil {
+			return share.EffectiveFilePermissions(d.ShareUser, link, sourceName)
+		}
+		return link.FilePermissions(), nil
 	}
-	return share.EffectiveFilePermissions(d.User, link, sourceName)
+	return share.EffectiveFilePermissions(d.User, nil, sourceName)
 }
 
 // accessCheckUsername is the username used for filesystem access-rule checks.
