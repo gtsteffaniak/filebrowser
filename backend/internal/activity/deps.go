@@ -26,13 +26,6 @@ func accessPermitted(sourcePath string, indexPath utils.IndexPath, username stri
 	return queryDeps.Access.AccessPermitted(sourcePath, indexPath, username)
 }
 
-func getShare(hash string) (share.Share, error) {
-	if queryDeps.Shares == nil {
-		return share.Share{}, nil
-	}
-	return queryDeps.Shares.GetShare(hash)
-}
-
 func getShareForManagement(hash string) (share.Share, error) {
 	if queryDeps.Shares == nil {
 		return share.Share{}, nil
