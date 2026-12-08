@@ -33,19 +33,18 @@ func resolveShareLocked(identifier string) (*share.Share, bool) {
 // Returns a value (not pointer) to prevent modifications to the cache
 func GetShare(identifier string) (share.Share, error) {
 	sharesMux.RLock()
-	defer sharesMux.RUnlock()
-
 	link, exists := resolveShareLocked(identifier)
 	if !exists {
+		sharesMux.RUnlock()
 		return share.Share{}, liberrors.ErrShareNotFound
 	}
+	snap := copyShareLink(link)
+	sharesMux.RUnlock()
 
-	if link.IsDisabled() {
+	if snap.IsDisabled() {
 		return share.Share{}, liberrors.ErrShareDisabled
 	}
-
-	// Return a value copy - automatically immutable
-	return copyShareLink(link), nil
+	return snap, nil
 }
 
 // PublicShareLookupErr maps GetShare failures for anonymous/public share routes so disabled

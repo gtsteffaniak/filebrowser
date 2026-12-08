@@ -494,7 +494,7 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		return http.StatusInternalServerError, err
 	}
 
-	created, err := state.GetShare(secureHash)
+	created, err := state.GetShareForManagement(secureHash)
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
@@ -588,6 +588,9 @@ func shareDirectDownloadHandler(w http.ResponseWriter, r *http.Request, d *Conte
 		return http.StatusNotFound, liberrors.ErrShareNotFound
 	}
 	if link.IsDisabled() {
+		if !link.UserCanEdit(d.User) {
+			return http.StatusNotFound, liberrors.ErrShareNotFound
+		}
 		return http.StatusForbidden, liberrors.ErrShareDisabled
 	}
 	if !link.HasPassword() {
