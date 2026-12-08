@@ -196,6 +196,20 @@ func serveArchiveWithServeContent(w http.ResponseWriter, r *http.Request, d *Con
 // @Failure 413 {object} map[string]string "Request Entity Too Large (archive size exceeds maxArchiveSizeGB limit)"
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /api/resources/archive [post]
+// archiveEntryIsDir reports whether an index path is a directory using lstat on the
+// source entry (symlink leaf preserved), matching removal semantics for deleteAfter.
+func archiveEntryIsDir(idx *indexing.Index, indexPath string) (bool, error) {
+	abs, err := filepath.Abs(utils.JoinUnderSourceRoot(idx.Path, indexPath))
+	if err != nil {
+		return false, err
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return false, err
+	}
+	return info.Mode().IsDir(), nil
+}
+
 func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.Hash != "" {
 		return http.StatusForbidden, fmt.Errorf("archive create not allowed for shares")
@@ -328,16 +342,21 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	// compare real paths so symlinks and sources with overlapping roots are caught too
 	if req.DeleteAfter {
 		for _, full := range itemPaths {
-			_, isDir, pathErr := idx.GetRealPath(full)
-			if pathErr != nil {
-				continue
+			isDir, infoErr := archiveEntryIsDir(idx, full)
+			if infoErr != nil {
+				return ErrToStatus(infoErr), infoErr
 			}
 			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(full, isDir), isDir); descErr != nil {
 				return http.StatusForbidden, descErr
 			}
+			if _, resolvedIsDir, pathErr := idx.GetRealPath(full); pathErr == nil && resolvedIsDir != isDir {
+				if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(full, resolvedIsDir), resolvedIsDir); descErr != nil {
+					return http.StatusForbidden, descErr
+				}
+			}
 			itemReal, removalErr := idx.GetRealPathForRemoval(userScope, full)
 			if removalErr != nil {
-				continue
+				return ErrToStatus(removalErr), removalErr
 			}
 			if destFileReal == itemReal || strings.HasPrefix(destFileReal, strings.TrimSuffix(itemReal, string(filepath.Separator))+string(filepath.Separator)) {
 				return http.StatusBadRequest, fmt.Errorf("destination %s is inside %s, which would be deleted after archiving", req.Destination, full)
@@ -386,8 +405,8 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		}
 		var toDelete []itemToDelete
 		for _, full := range itemPaths {
-			_, isDir, err := idx.GetRealPath(full)
-			if err != nil {
+			isDir, infoErr := archiveEntryIsDir(idx, full)
+			if infoErr != nil {
 				continue
 			}
 			toDelete = append(toDelete, itemToDelete{indexPath: full, isDir: isDir})
@@ -400,6 +419,10 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 		for _, item := range toDelete {
+			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(item.indexPath, item.isDir), item.isDir); descErr != nil {
+				logger.Errorf("Refusing delete after archive (descendant access): %v", descErr)
+				continue
+			}
 			if err := files.DeleteFiles(req.FromSource, userScope, item.indexPath, item.isDir); err != nil {
 				logger.Errorf("Failed to delete source after archive: %v", err)
 			}
