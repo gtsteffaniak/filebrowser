@@ -34,7 +34,7 @@ const NOMINAL_BIAS = 0.04;
 /** The search compares every Nth sample then refines around the best match */
 const DEFAULT_SEARCH_STRIDES = [4, 1];
 const INPUT_RING_SIZE = 1 << 16;
-const STRETCH_RING_SIZE = 1 << 15;
+const MIN_STRETCH_RING_SIZE = 1 << 15;
 const GRAIN_RING_SIZE = 1 << 12;
 /** Output samples per render quantum the stretched buffer must be able to cover */
 const QUANTUM_MARGIN = 128;
@@ -206,6 +206,7 @@ export class WsolaPitchShifter {
   private readonly lastSample: Float32Array;
   private readonly stretchRing: Float32Array[];
   private readonly weightRing: Float32Array;
+  private readonly stretchRingSize: number;
   private readonly grainIdeals = new Float64Array(GRAIN_RING_SIZE);
   private readonly filters: Biquad[];
   private readonly preRoll: number;
@@ -258,8 +259,9 @@ export class WsolaPitchShifter {
     this.inputRing = Array.from({ length: this.channels }, () => new Float32Array(INPUT_RING_SIZE));
     this.matchRing = Array.from({ length: this.channels }, () => new Float32Array(INPUT_RING_SIZE));
     this.lastSample = new Float32Array(this.channels);
-    this.stretchRing = Array.from({ length: this.channels }, () => new Float32Array(STRETCH_RING_SIZE));
-    this.weightRing = new Float32Array(STRETCH_RING_SIZE);
+    this.stretchRingSize = 1 << Math.ceil(Math.log2(Math.max(MIN_STRETCH_RING_SIZE, this.frame * 4)));
+    this.stretchRing = Array.from({ length: this.channels }, () => new Float32Array(this.stretchRingSize));
+    this.weightRing = new Float32Array(this.stretchRingSize);
     this.filters = BUTTERWORTH_Q.map(() => new Biquad(this.channels));
     this.preRoll = Math.round(sampleRate * TRANSIENT_PRE_SECONDS);
     this.attack = Math.round(sampleRate * TRANSIENT_ATTACK_SECONDS);
@@ -541,7 +543,7 @@ export class WsolaPitchShifter {
 
   private overlapAdd(source: number, carried: Onset | null): void {
     const inMask = INPUT_RING_SIZE - 1;
-    const outMask = STRETCH_RING_SIZE - 1;
+    const outMask = this.stretchRingSize - 1;
     const outPosition = this.grains * this.hop;
     const gw = this.buildWindow(source, carried);
     if (carried) carried.owned = true;
@@ -565,7 +567,7 @@ export class WsolaPitchShifter {
 
   /** Divides finished samples by the weight summed into them where a carrier made it more than 1, which leaves the carrier's share of it */
   private normalise(from: number, to: number): void {
-    const mask = STRETCH_RING_SIZE - 1;
+    const mask = this.stretchRingSize - 1;
     for (let j = from; j < to; j++) {
       const index = j & mask;
       const weight = this.weightRing[index] ?? 0;
@@ -576,7 +578,7 @@ export class WsolaPitchShifter {
   }
 
   private render(output: ArrayLike<Float32Array>, length: number): void {
-    const mask = STRETCH_RING_SIZE - 1;
+    const mask = this.stretchRingSize - 1;
     const prime = this.hop + Math.ceil(QUANTUM_MARGIN * Math.max(1, this.ratio)) + SINC_TAPS;
     const channels = Array.from(output);
     for (let n = 0; n < length; n++) {

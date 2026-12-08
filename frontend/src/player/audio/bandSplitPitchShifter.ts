@@ -44,6 +44,9 @@ export class BandSplitPitchShifter {
   private highTarget = 0;
   /** Input position difference between the bands that goes with the startup delays */
   private alignOffset = Number.NaN;
+  private lowPrimes = 0;
+  private highPrimes = 0;
+  private realign = false;
 
   constructor(sampleRate: number, channels: number, profile: BandSplitProfile) {
     this.channels = Math.max(1, channels);
@@ -79,6 +82,9 @@ export class BandSplitPitchShifter {
     this.lowTarget = 0;
     this.highTarget = 0;
     this.alignOffset = Number.NaN;
+    this.lowPrimes = 0;
+    this.highPrimes = 0;
+    this.realign = false;
   }
 
   /** Samples between an input sample and the same sample at the output once playing */
@@ -106,12 +112,12 @@ export class BandSplitPitchShifter {
     this.low.process(this.lowIn, this.lowOut, length);
     this.high.process(this.highIn, this.highOut, length);
 
-    // A band that had to start over has shifted against the other one, so start both again
-    if (this.low.primeCount > 1 || this.high.primeCount > 1) {
-      this.reset();
-      for (const out of Array.from(output)) out.fill(0, 0, length);
-      return;
+    // A band that started over has shifted against the other one, so its delay is moved to the new alignment at once
+    if ((this.lowPrimes > 0 && this.low.primeCount > this.lowPrimes) || (this.highPrimes > 0 && this.high.primeCount > this.highPrimes)) {
+      this.realign = true;
     }
+    this.lowPrimes = this.low.primeCount;
+    this.highPrimes = this.high.primeCount;
     if (this.lowDelay < 0 && this.low.startLatency >= 0 && this.high.startLatency >= 0) {
       const difference = this.low.startLatency - this.high.startLatency;
       this.lowDelay = Math.min(DELAY_RING_SIZE - 1, Math.max(0, -difference));
@@ -119,20 +125,25 @@ export class BandSplitPitchShifter {
       this.lowTarget = this.lowDelay;
       this.highTarget = this.highDelay;
     } else if (this.lowDelay >= 0) {
-      this.retarget();
+      if (this.retarget() && this.realign) {
+        this.lowDelay = this.lowTarget;
+        this.highDelay = this.highTarget;
+        this.realign = false;
+      }
     }
     this.mix(output, length);
     this.count += length;
   }
 
-  private retarget(): void {
+  private retarget(): boolean {
     const low = this.low.outputInputPosition;
     const high = this.high.outputInputPosition;
-    if (low < 0 || high < 0) return;
+    if (low < 0 || high < 0) return false;
     if (Number.isNaN(this.alignOffset)) this.alignOffset = low - high - (this.lowDelay - this.highDelay);
     const difference = low - high - this.alignOffset;
     this.lowTarget = Math.min(DELAY_RING_SIZE - 2, Math.max(0, difference));
     this.highTarget = Math.min(DELAY_RING_SIZE - 2, Math.max(0, -difference));
+    return true;
   }
 
   private ensureScratch(length: number): void {
