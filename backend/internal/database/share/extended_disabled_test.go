@@ -68,8 +68,18 @@ func TestShareIsDisabledWhenOwnerMissing(t *testing.T) {
 	})
 	t.Cleanup(func() { SetOwnerUserResolver(nil) })
 
-	s := &Share{ShareColumns: ShareColumns{Expire: 0}, UserID: 42}
+	s := &Share{ShareColumns: ShareColumns{Expire: 0, Hash: "h"}, UserID: 42}
 	if !s.IsDisabled() {
 		t.Fatal("share must be disabled when owner cannot be resolved")
+	}
+}
+
+func TestShareIsDisabledWhenOwnerResolverUnset(t *testing.T) {
+	SetOwnerUserResolver(nil)
+	t.Cleanup(func() { SetOwnerUserResolver(nil) })
+
+	s := &Share{ShareColumns: ShareColumns{Expire: 0, Hash: "h"}, UserID: 1}
+	if !s.IsDisabled() {
+		t.Fatal("share must be disabled when owner resolver is not configured")
 	}
 }

@@ -3,6 +3,7 @@ package share
 import (
 	"fmt"
 
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 )
 
@@ -21,7 +22,7 @@ func (l *Share) resolveShareOwner() (*users.User, error) {
 		return nil, fmt.Errorf("missing share owner")
 	}
 	if ownerUserResolver == nil {
-		return nil, nil
+		return nil, liberrors.ErrShareOwnerResolverUnconfigured
 	}
 	owner, err := ownerUserResolver(l.UserID)
 	if err != nil || owner == nil {
