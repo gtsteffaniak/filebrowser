@@ -58,6 +58,22 @@ func setupSearchAccessTest(t *testing.T) (sourceName string, sourcePath string) 
 	return sourceName, sourcePath
 }
 
+func searchAccessTestUser(username, sourcePath, scope string) *users.User {
+	perms := users.SourceFilePermissions{View: true, Download: true}
+	return &users.User{
+		FrontendUser: users.FrontendUser{Username: username},
+		BackendScopes: []users.BackendScope{{
+			Path:  sourcePath,
+			Scope: scope,
+			Permissions: perms,
+		}},
+		BackendSourcePermissions: map[string]users.SourceFilePermissions{
+			sourcePath: perms,
+		},
+		Version: users.SourcePermissionsMigrationVersion,
+	}
+}
+
 func searchResultNames(t *testing.T, recorder *httptest.ResponseRecorder) []string {
 	t.Helper()
 	var results []indexing.SearchResult
@@ -73,13 +89,7 @@ func searchResultNames(t *testing.T, recorder *httptest.ResponseRecorder) []stri
 
 func TestSearchHandlerHonorsDenyRuleForScopedUser(t *testing.T) {
 	sourceName, sourcePath := setupSearchAccessTest(t)
-	user := &users.User{
-		FrontendUser: users.FrontendUser{Username: "userA"},
-		BackendScopes: []users.BackendScope{{
-			Path:  sourcePath,
-			Scope: "/userA",
-		}},
-	}
+	user := searchAccessTestUser("userA", sourcePath, "/userA")
 	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/userA/secretA.txt", false), user.Username); err != nil {
 		t.Fatal(err)
 	}
@@ -101,13 +111,7 @@ func TestSearchHandlerHonorsDenyRuleForScopedUser(t *testing.T) {
 
 func TestSearchHandlerHonorsDenyRuleForSubfolderSearch(t *testing.T) {
 	sourceName, sourcePath := setupSearchAccessTest(t)
-	user := &users.User{
-		FrontendUser: users.FrontendUser{Username: "rootuser"},
-		BackendScopes: []users.BackendScope{{
-			Path:  sourcePath,
-			Scope: "/",
-		}},
-	}
+	user := searchAccessTestUser("rootuser", sourcePath, "/")
 	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/userA/secretA.txt", false), user.Username); err != nil {
 		t.Fatal(err)
 	}
@@ -132,13 +136,7 @@ func TestSearchHandlerHonorsDenyRuleForSubfolderSearch(t *testing.T) {
 // (not MakeIndexPath, which strips the source root prefix).
 func TestSearchHandlerHonorsDenyWhenIndexPathSharesSourcePrefix(t *testing.T) {
 	sourceName, sourcePath := setupSearchAccessTestSourceRoot(t, "/data")
-	user := &users.User{
-		FrontendUser: users.FrontendUser{Username: "datauser"},
-		BackendScopes: []users.BackendScope{{
-			Path:  sourcePath,
-			Scope: "/",
-		}},
-	}
+	user := searchAccessTestUser("datauser", sourcePath, "/")
 	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/data/secret.txt", false), user.Username); err != nil {
 		t.Fatal(err)
 	}
@@ -197,13 +195,7 @@ func setupSearchAccessTestSourceRoot(t *testing.T, sourcePath string) (sourceNam
 
 func TestSearchHandlerNoDenyRulesListsAll(t *testing.T) {
 	sourceName, sourcePath := setupSearchAccessTest(t)
-	user := &users.User{
-		FrontendUser: users.FrontendUser{Username: "userA"},
-		BackendScopes: []users.BackendScope{{
-			Path:  sourcePath,
-			Scope: "/userA",
-		}},
-	}
+	user := searchAccessTestUser("userA", sourcePath, "/userA")
 
 	req := httptest.NewRequest("GET", fmt.Sprintf("/api/tools/search?query=txt&sources=%s", sourceName), nil)
 	recorder := httptest.NewRecorder()

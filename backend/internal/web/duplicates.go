@@ -11,6 +11,7 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
+	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -147,6 +148,14 @@ func duplicatesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	opts, err := prepDuplicatesOptions(r, d)
 	if err != nil {
 		return http.StatusBadRequest, err
+	}
+
+	filePerms, err := effectiveFilePerms(d, opts.source)
+	if err != nil {
+		return http.StatusForbidden, err
+	}
+	if !filePerms.View {
+		return http.StatusForbidden, libErrors.ErrViewNotAllowedInSource
 	}
 
 	index := indexing.GetIndex(opts.source)
