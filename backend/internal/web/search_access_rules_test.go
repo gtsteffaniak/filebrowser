@@ -12,6 +12,7 @@ import (
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
@@ -79,8 +80,7 @@ func TestSearchHandlerHonorsDenyRuleForScopedUser(t *testing.T) {
 			Scope: "/userA",
 		}},
 	}
-	idx := indexing.GetIndex(sourceName)
-	if err := state.DenyUser(sourcePath, idx.MakeIndexPath("/userA/secretA.txt", false), user.Username); err != nil {
+	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/userA/secretA.txt", false), user.Username); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,8 +108,7 @@ func TestSearchHandlerHonorsDenyRuleForSubfolderSearch(t *testing.T) {
 			Scope: "/",
 		}},
 	}
-	idx := indexing.GetIndex(sourceName)
-	if err := state.DenyUser(sourcePath, idx.MakeIndexPath("/userA/secretA.txt", false), user.Username); err != nil {
+	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/userA/secretA.txt", false), user.Username); err != nil {
 		t.Fatal(err)
 	}
 
@@ -126,6 +125,74 @@ func TestSearchHandlerHonorsDenyRuleForSubfolderSearch(t *testing.T) {
 	if !contains(names, "ok.txt") {
 		t.Fatalf("ok.txt must appear in subfolder search results, got %v", names)
 	}
+}
+
+// When the source filesystem path ends with a segment that also appears at the
+// start of an index-relative path, access checks must use the index path as stored
+// (not MakeIndexPath, which strips the source root prefix).
+func TestSearchHandlerHonorsDenyWhenIndexPathSharesSourcePrefix(t *testing.T) {
+	sourceName, sourcePath := setupSearchAccessTestSourceRoot(t, "/data")
+	user := &users.User{
+		FrontendUser: users.FrontendUser{Username: "datauser"},
+		BackendScopes: []users.BackendScope{{
+			Path:  sourcePath,
+			Scope: "/",
+		}},
+	}
+	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/data/secret.txt", false), user.Username); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest("GET", fmt.Sprintf("/api/tools/search?query=txt&sources=%s", sourceName), nil)
+	recorder := httptest.NewRecorder()
+	status, err := searchHandler(recorder, req, &Context{User: user})
+	if err != nil {
+		t.Fatalf("status %d: %v", status, err)
+	}
+	names := searchResultNames(t, recorder)
+	if contains(names, "secret.txt") {
+		t.Fatalf("denied file secret.txt must not appear when index path shares source prefix, got %v", names)
+	}
+	if !contains(names, "ok.txt") {
+		t.Fatalf("ok.txt must appear in search results, got %v", names)
+	}
+}
+
+func setupSearchAccessTestSourceRoot(t *testing.T, sourcePath string) (sourceName string, root string) {
+	t.Helper()
+	sourceName = "files"
+	original := settings.Config
+	originalDB := indexing.GetIndexDB()
+	t.Cleanup(func() {
+		settings.SwapConfigForTest(original)
+		indexing.SetIndexDBForTesting(originalDB)
+		indexing.ClearTestIndices()
+	})
+	settings.SwapConfigForTest(settings.SetDefaults(true))
+	setupTestEnv(t)
+	settings.Config.Server.CacheDir = t.TempDir()
+	fileutils.SetFsPermissions(0644, 0755)
+	db, _, err := dbsql.NewIndexDB("search_access_prefix", "OFF", 1000, 32, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	indexing.SetIndexDBForTesting(db)
+	source := &settings.Source{Name: sourceName, Path: sourcePath}
+	source.Config.ResolvedRules.IndexingDisabled = true
+	settings.Config.Server.NameToSource[sourceName] = source
+	settings.Config.Server.SourceMap[sourcePath] = source
+	indexing.Initialize(source, true, false)
+	files := []iteminfo.ExtendedItemInfo{
+		{ItemInfo: iteminfo.ItemInfo{Name: "ok.txt", Type: "text", Size: 4}},
+		{ItemInfo: iteminfo.ItemInfo{Name: "secret.txt", Type: "text", Size: 8}},
+	}
+	indexing.GetIndex(sourceName).UpdateMetadata(&iteminfo.FileInfo{Path: "/data/", Files: files}, nil, true)
+	return sourceName, sourcePath
 }
 
 func TestSearchHandlerNoDenyRulesListsAll(t *testing.T) {
