@@ -63,9 +63,9 @@
 
 <script>
 import { notify } from "@/notify/index.ts";
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import { state, mutations } from "@/store/index.ts";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 
 export default {
   name: "fileLoading",

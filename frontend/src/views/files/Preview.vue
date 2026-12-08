@@ -46,10 +46,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
 import { resourcesApi } from "@/api/index.js";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import PreviewNotice from "@/components/files/PreviewNotice.vue";
-import PreviewShell from "@/components/files/PreviewShell.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
+import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
+import PreviewShell from "@/components/files/preview/PreviewShell.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
@@ -60,7 +60,7 @@ import { isChromiumBasedBrowser } from "@/utils/browser/userAgent.ts";
 import { countMediaInListing } from "@/utils/preview/slideshow.ts";
 import { removeTrailingSlash } from "@/utils/files/url.js";
 
-const ExtendedImage = createAsyncComponent(() => import("@/components/files/ExtendedImage.vue"));
+const ExtendedImage = createAsyncComponent(() => import("@/components/files/preview/ExtendedImage.vue"));
 
 const { t } = useI18n();
 

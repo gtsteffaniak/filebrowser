@@ -78,11 +78,11 @@ vi.mock("@/player/ui/scrubPreview.ts", () => ({
   },
 }));
 vi.mock("@/player/ui/videoLoading.ts", () => ({ enableVideoLoadingIndicator: () => hoisted.loadingCleanup }));
-vi.mock("@/components/files/PreviewNotice.vue", () => ({
+vi.mock("@/components/files/preview/PreviewNotice.vue", () => ({
   default: { setup: (_props: object, { slots }: SetupContext) => () => h("div", { class: "offer-notice" }, slots.actions?.()) },
 }));
-vi.mock("@/components/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/settings/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useDoubleTapSeek.ts", async () => {
   const { ref } = await import("vue");

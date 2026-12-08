@@ -50,7 +50,7 @@
       <template v-if="mode === 'links'">
         <!-- Share Info section - shown when viewing a share -->
         <div v-if="isShare && !disableShareCard" class="share-info-section">
-          <ShareInfo :hash="hash" :token="token" :sub-path="subPath" />
+          <ShareInfoBanner :hash="hash" :token="token" :sub-path="subPath" />
         </div>
         <transition-group :css="false" tag="div" class="inner-card" @enter="slideEnter" @leave="slideLeave">
           <template v-for="(link, index) in sidebarLinksToDisplay" :key="`link-${index}-${link.category}`">
@@ -156,7 +156,7 @@
 </template>
 
 <script>
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,
@@ -165,27 +165,32 @@ import {
   showHoverComponentTooltip,
   showHoverTooltip,
   useTapForTooltip,
-} from "@/utils/ui/tooltipHelp.js";
-import ProgressBar from "@/components/ProgressBar.vue";
+} from "@/utils/ui/tooltipHelp.ts";
+import ProgressBar from "@/components/ui/feedback/ProgressBar.vue";
 import { goToItem } from "@/utils/files/url.js";
 import { getIconClass } from "@/utils/ui/material-symbols.js";
 import { baseSidebarCategory, isRootOnlySidebarCategory, isSourceSidebarCategory } from "@/utils/users/sidebarCategory.ts";
 import { getObjectProperty } from '@/utils/browser/object.js';
-import IndexInfo from "@/components/files/IndexInfo.vue";
+import IndexInfo from "@/components/sidebar/IndexInfo.vue";
 import { globalVars } from "@/utils/config/constants.ts";
 import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
 import { showShareDownloadPrompt } from "@/utils/transfer/download.js";
-import ShareInfo from "@/components/files/ShareInfo.vue";
-import FileTree from '@/components/files/FileTree.vue';
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import ShareInfoBanner from "@/components/share/ShareInfoBanner.vue";
+import FileTree from '@/components/sidebar/FileTree.vue';
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import { slideEnter, slideLeave } from "@/utils/ui/transitions.ts";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").TooltipEventSource} TooltipEventSource */
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").TooltipInteractionEvent} TooltipInteractionEvent */
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").ComponentTooltipInteractionOptions} ComponentTooltipInteractionOptions */
+/** @typedef {import("@/types/sources.ts").SourceInfo} SourceInfo */
+
 export default {
   name: "SidebarLinks",
   components: {
     HelpTooltipIcon,
     ProgressBar,
-    ShareInfo,
+    ShareInfoBanner,
     FileTree,
     ExpandDropdown,
     ToggleSwitch,
@@ -534,6 +539,11 @@ export default {
         name: "SidebarLinks",
       });
     },
+    /**
+     * @param {TooltipEventSource} event
+     * @param {string} [text]
+     * @returns {void}
+     */
     showTooltip(event, text) {
       if (text) {
         showHoverTooltip(text, event);
@@ -542,6 +552,11 @@ export default {
     hideTooltip() {
       hideInteractiveTooltip();
     },
+    /**
+     * @param {TooltipInteractionEvent} event
+     * @param {Partial<SourceInfo>} info
+     * @returns {void}
+     */
     onSourceInfoClick(event, info) {
       onComponentTooltipClick(this.sourceInfoTooltipOptions(event, info));
     },
@@ -550,6 +565,11 @@ export default {
         this.pressedSourceInfo = sourceName;
       }
     },
+    /**
+     * @param {TooltipInteractionEvent} event
+     * @param {Partial<SourceInfo>} info
+     * @returns {void}
+     */
     onSourceInfoTouchEnd(event, info) {
       this.pressedSourceInfo = null;
       onComponentTooltipTouchEnd(this.sourceInfoTooltipOptions(event, info));
@@ -557,15 +577,23 @@ export default {
     onSourceInfoTouchCancel() {
       this.pressedSourceInfo = null;
     },
+    /**
+     * @param {TooltipInteractionEvent} event
+     * @param {Partial<SourceInfo>} info
+     * @returns {ComponentTooltipInteractionOptions}
+     */
     sourceInfoTooltipOptions(event, info) {
       return {
         event,
         component: IndexInfo,
         componentProps: { info },
-        pointerEvents: this.useTapForSourceTooltip,
-        propsMatcher: (props) => props.info?.name === info?.name,
       };
     },
+    /**
+     * @param {TooltipEventSource} event
+     * @param {Partial<SourceInfo>} info
+     * @returns {void}
+     */
     onSourceInfoMouseEnter(event, info) {
       this.showSourceHoverTooltip(event, info);
     },
@@ -576,6 +604,11 @@ export default {
       }
       this.hideTooltip();
     },
+    /**
+     * @param {TooltipEventSource} event
+     * @param {Partial<SourceInfo>} info
+     * @returns {void}
+     */
     showSourceHoverTooltip(event, info) {
       if (!info?.name) {
         return;

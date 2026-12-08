@@ -17,7 +17,7 @@
 </template>
 
 <script>
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 
 export default {
   name: "ProfilePreferenceToggle",
