@@ -74,6 +74,28 @@ func (l *Share) IsExpired() bool {
 	return l.Expire < time.Now().Unix()
 }
 
+// IsDisabled reports whether public share access should be refused. Computed at read time only.
+func (l *Share) IsDisabled() bool {
+	if l == nil || l.Hash == "" || l.IsExpired() {
+		return true
+	}
+	owner, err := l.resolveShareOwner()
+	if err != nil || owner == nil {
+		return true
+	}
+	if !owner.Permissions.Share {
+		return true
+	}
+	src := l.GetSourceName()
+	if src == "" {
+		return true
+	}
+	if !OwnerAllowsPublicShareAccess(owner, l, src) {
+		return true
+	}
+	return false
+}
+
 // HasPassword checks if the share is password protected
 func (l *Share) HasPassword() bool {
 	return l.PasswordHash != ""

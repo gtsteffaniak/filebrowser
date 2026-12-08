@@ -19,6 +19,7 @@ import (
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/sharedefaults"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -582,10 +583,15 @@ func shareDirectDownloadHandler(w http.ResponseWriter, r *http.Request, d *Conte
 		return http.StatusBadRequest, fmt.Errorf("hash is required")
 	}
 
-	// Public download URLs are served through GetShare; do not mint tokens for expired shares.
-	link, err := state.GetShare(hash)
+	link, err := state.GetShareForManagement(hash)
 	if err != nil {
-		return http.StatusNotFound, fmt.Errorf("share not found")
+		return http.StatusNotFound, liberrors.ErrShareNotFound
+	}
+	if link.IsDisabled() {
+		if !link.UserCanEdit(d.User) {
+			return http.StatusNotFound, liberrors.ErrShareNotFound
+		}
+		return http.StatusForbidden, liberrors.ErrShareDisabled
 	}
 	if !link.HasPassword() {
 		return http.StatusBadRequest, fmt.Errorf("share is not password protected")
@@ -694,7 +700,7 @@ func shareInfoHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	hash := r.URL.Query().Get("hash")
 	shareInfo, err := state.GetShare(hash)
 	if err != nil {
-		return http.StatusNotFound, fmt.Errorf("share hash not found")
+		return http.StatusNotFound, state.PublicShareLookupErr(err)
 	}
 	frontendShareInfo := shareInfo.FrontendShareInfo
 	frontendShareInfo.ShareURL = ShareURLFromRequest(r, share.PresentedHash(&shareInfo), false, shareInfo.HasPassword())
@@ -800,7 +806,13 @@ func sharePatchPinnedItemsHandler(w http.ResponseWriter, r *http.Request, d *Con
 
 	link, err := state.GetShareForManagement(hash)
 	if err != nil {
-		return http.StatusNotFound, fmt.Errorf("share hash not found")
+		return http.StatusNotFound, liberrors.ErrShareNotFound
+	}
+	if link.IsDisabled() {
+		if d.User.Username == "anonymous" || !link.UserCanEdit(d.User) {
+			return http.StatusNotFound, liberrors.ErrShareNotFound
+		}
+		return http.StatusForbidden, liberrors.ErrShareDisabled
 	}
 
 	if d.User.Username == "anonymous" || !link.UserCanEdit(d.User) {

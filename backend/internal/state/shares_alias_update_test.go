@@ -4,10 +4,49 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 // resetShareCacheForAliasTest gives the test a fresh, empty share cache (the test store does not
 // load persisted shares) and restores empty maps afterward.
+func initAliasShareOwnerResolver(t *testing.T) {
+	t.Helper()
+	oldMap := settings.Config.Server.SourceMap
+	oldName := settings.Config.Server.NameToSource
+	settings.Config.Server.SourceMap = map[string]*settings.Source{
+		"/src": {Name: "src", Path: "/src"},
+	}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{
+		"src": {Name: "src", Path: "/src"},
+	}
+	t.Cleanup(func() {
+		settings.Config.Server.SourceMap = oldMap
+		settings.Config.Server.NameToSource = oldName
+	})
+	users.SetSourceNameResolver(func(name string) (string, error) {
+		if name == "src" {
+			return "/src", nil
+		}
+		return "", nil
+	})
+	share.SetOwnerUserResolver(func(userID uint64) (*users.User, error) {
+		perms := users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true, Delete: true}
+		return &users.User{
+			ID: userID,
+			FrontendUser: users.FrontendUser{
+				Permissions: users.Permissions{Share: true},
+			},
+			BackendScopes: []users.BackendScope{
+				{Path: "/src", Scope: "/", Permissions: perms},
+			},
+			BackendSourcePermissions: map[string]users.SourceFilePermissions{"/src": perms},
+			Version:                  users.SourcePermissionsMigrationVersion,
+		}, nil
+	})
+	t.Cleanup(func() { share.SetOwnerUserResolver(nil) })
+}
+
 func resetShareCacheForAliasTest(t *testing.T) {
 	t.Helper()
 	sharesMux.Lock()
@@ -40,6 +79,7 @@ func newAliasTestShare(hash, alias string) *share.Share {
 func TestUpdateShareAliasWriteThrough(t *testing.T) {
 	store := newAuthSigningKeyTestStore(t)
 	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
 	const hash = "alias-test-random-hash-0001"
 	if err := CreateShare(newAliasTestShare(hash, "first-custom-alias-0001")); err != nil {
 		t.Fatal(err)
@@ -99,6 +139,7 @@ func TestUpdateShareAliasWriteThrough(t *testing.T) {
 func TestUpdateShareAliasRejectsConflicts(t *testing.T) {
 	newAuthSigningKeyTestStore(t)
 	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
 	const ownHash = "alias-conflict-owner-hash-01"
 	const otherHash = "alias-conflict-other-hash-02"
 	if err := CreateShare(newAliasTestShare(ownHash, "own-custom-alias-000001")); err != nil {
@@ -131,6 +172,7 @@ func TestUpdateShareAliasRejectsConflicts(t *testing.T) {
 func TestPrepSharesForFrontendExposesCustomHash(t *testing.T) {
 	newAuthSigningKeyTestStore(t)
 	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
 	const hash = "prep-alias-random-hash-0001"
 	const alias = "prep-alias-custom-value-01"
 	if err := CreateShare(newAliasTestShare(hash, alias)); err != nil {

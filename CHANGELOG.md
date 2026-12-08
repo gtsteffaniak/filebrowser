@@ -13,7 +13,7 @@ All notable changes to this project will be documented in this file. For commit 
  - [Moderate] SSO, LDAP, JWT and proxy logins now check the account's login method before syncing admin rights, so a rejected login can no longer change a password account's admin flag (GHSA-fq48-f3rg-3wh7) reporter @joostgrunwald
  - [Moderate] WebDAV MOVE now enforces destination folder and user quotas like the REST move (GHSA-3cfj-2w5p-4crc) reporter @haolin-chen-actava
  - [Moderate] Search, the size viewer and the duplicate finder now require view permission on the source (GHSA-jrch-7jmm-qhr3) reporter @joostgrunwald
- - [Moderate] Expired shares kept with "Do not delete share after it expires" are no longer publicly accessible; owners can still edit or extend them (GHSA-4xvx-22j8-h768) reporter @joostgrunwald
+ - [Moderate] Public shares are disabled when expired (including kept-after-expiration), when the owner cannot be resolved, lacks share permission, or no longer has access to the shared path; owners and admins can still manage them (GHSA-4xvx-22j8-h768) reporter @joostgrunwald
 
 ## v2.2.0
 

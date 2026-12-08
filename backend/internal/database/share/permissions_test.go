@@ -6,6 +6,7 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	fberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 func initPermissionsTestSources(t *testing.T) {
@@ -175,6 +176,46 @@ func TestEffectiveFilePermissionsOwnerDowngradeRefusesActions(t *testing.T) {
 				t.Fatalf("expected %s denied, got %+v", tc.name, got)
 			}
 		})
+	}
+}
+
+func TestShareIsDisabled_scopeMovedOffPath(t *testing.T) {
+	initPermissionsTestSources(t)
+
+	link := &Share{
+		ShareColumns: ShareColumns{Hash: "h", Path: "/team/a/share"},
+		SourcePath:   "/default",
+		UserID:       1,
+	}
+	owner := &users.User{
+		ID: 1,
+		FrontendUser: users.FrontendUser{
+			Username:    "owner",
+			Permissions: users.Permissions{Share: true},
+		},
+		BackendScopes: []users.BackendScope{
+			{Path: "/default", Scope: "/team/b", Permissions: fullPerms()},
+		},
+		BackendSourcePermissions: map[string]users.SourceFilePermissions{"/default": fullPerms()},
+		Version:                  users.SourcePermissionsMigrationVersion,
+	}
+	SetOwnerUserResolver(func(uint64) (*users.User, error) { return owner, nil })
+	t.Cleanup(func() { SetOwnerUserResolver(nil) })
+
+	// GetSourceName resolves via settings; patch NameToSource for this test.
+	old := settings.Config.Server.NameToSource
+	settings.Config.Server.NameToSource = map[string]*settings.Source{
+		"default": {Name: "default", Path: "/default"},
+	}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{
+		"/default": {Name: "default", Path: "/default"},
+	}
+	t.Cleanup(func() {
+		settings.Config.Server.NameToSource = old
+	})
+
+	if !link.IsDisabled() {
+		t.Fatal("share must be disabled when link path is outside owner scope")
 	}
 }
 

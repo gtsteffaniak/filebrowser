@@ -36,8 +36,8 @@ func TestGetShareRejectsExpiredEvenWhenKept(t *testing.T) {
 	if err := CreateShare(keptExpiredShare(hash)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := GetShare(hash); !errors.Is(err, liberrors.ErrShareNotFound) {
-		t.Fatalf("GetShare must return ErrShareNotFound for kept-expired shares, got %v", err)
+	if _, err := GetShare(hash); !errors.Is(err, liberrors.ErrShareDisabled) {
+		t.Fatalf("GetShare must return ErrShareDisabled for kept-expired shares, got %v", err)
 	}
 }
 
@@ -75,4 +75,21 @@ func TestListAllSharesIncludesKeptExpired(t *testing.T) {
 		}
 	}
 	t.Fatal("ListAllShares must include kept-expired shares for reload after restart")
+}
+
+func TestPrepShareForFrontend_DisabledWhenKeptExpired(t *testing.T) {
+	newAuthSigningKeyTestStore(t)
+	resetShareCacheForAliasTest(t)
+	const hash = "kept-expired-frontend-flag"
+	if err := CreateShare(keptExpiredShare(hash)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := GetShareForManagement(hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepped := PrepShareForFrontend(nil, nil, "", "", got)
+	if prepped == nil || !prepped.Disabled {
+		t.Fatal("owner share list must surface computed disabled for kept-expired shares")
+	}
 }
