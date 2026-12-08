@@ -37,7 +37,11 @@ export function isPitchShiftSupported(): boolean {
 }
 
 /** The pitch shifter of the media audio graph WSOLA in an AudioWorklet. Rejects where that is not available */
-export async function createPitchShifter(context: AudioContext, profile: PitchShifterProfile = MUSIC_SHIFTER): Promise<PitchShifter> {
+export async function createPitchShifter(
+  context: AudioContext,
+  profile: PitchShifterProfile = MUSIC_SHIFTER,
+  onProcessorError?: () => void,
+): Promise<PitchShifter> {
   await loadProcessorModule(context);
   const node = new AudioWorkletNode(context, PROCESSOR_NAME, {
     numberOfInputs: 1,
@@ -48,6 +52,7 @@ export async function createPitchShifter(context: AudioContext, profile: PitchSh
     channelInterpretation: "speakers",
     processorOptions: profile,
   });
+  if (onProcessorError) node.onprocessorerror = onProcessorError;
   let initial = true;
   let lastRatio = Number.NaN;
   return {

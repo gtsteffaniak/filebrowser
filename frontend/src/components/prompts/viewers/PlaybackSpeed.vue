@@ -63,7 +63,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { isPitchShiftSupported } from "@/player/audio/pitchShifter.ts";
 import { mutations } from "@/store/index.ts";
 
-withDefaults(defineProps<{ promptId?: string | number | null }>(), { promptId: null });
+const props = withDefaults(defineProps<{ promptId?: string | number | null }>(), { promptId: null });
 
 defineOptions({ name: "PlaybackSpeed" });
 
@@ -97,7 +97,7 @@ function stepPitch(direction: number): void {
 }
 
 function close(): void {
-  mutations.closeTopPrompt();
+  mutations.closeTopPrompt(props.promptId === null ? undefined : Number(props.promptId));
 }
 </script>
 

@@ -108,11 +108,22 @@ function applyWantedRatio(graph: MediaAudioGraph): void {
   resumeMediaAudioGraph();
 }
 
+function dropFailedShifter(graph: MediaAudioGraph, failed: PitchShifter): void {
+  if (current !== graph || graph.shifter !== failed) return;
+  graph.wantedRatio = null;
+  try {
+    setShifted(graph, false);
+  } finally {
+    graph.shifter = null;
+    failed.dispose();
+  }
+}
+
 async function loadShifter(graph: MediaAudioGraph): Promise<void> {
   try {
     // Video gets shorter grains: the longer ones that suit music delay the audio enough to show as lip-sync offset
     const profile = graph.element instanceof HTMLVideoElement ? VIDEO_SHIFTER : MUSIC_SHIFTER;
-    const shifter = await createPitchShifter(graph.context, profile);
+    const shifter = await createPitchShifter(graph.context, profile, () => dropFailedShifter(graph, shifter));
     if (current !== graph || graph.context.state === "closed") {
       shifter.dispose();
       return;

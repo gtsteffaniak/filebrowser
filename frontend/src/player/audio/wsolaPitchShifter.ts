@@ -35,6 +35,7 @@ const NOMINAL_BIAS = 0.04;
 const DEFAULT_SEARCH_STRIDES = [4, 1];
 const INPUT_RING_SIZE = 1 << 16;
 const STRETCH_RING_SIZE = 1 << 15;
+const GRAIN_RING_SIZE = 1 << 12;
 /** Output samples per render quantum the stretched buffer must be able to cover */
 const QUANTUM_MARGIN = 128;
 /** Cutoff of the anti-aliasing filter used when the pitch goes up */
@@ -205,6 +206,7 @@ export class WsolaPitchShifter {
   private readonly lastSample: Float32Array;
   private readonly stretchRing: Float32Array[];
   private readonly weightRing: Float32Array;
+  private readonly grainIdeals = new Float64Array(GRAIN_RING_SIZE);
   private readonly filters: Biquad[];
   private readonly preRoll: number;
   private readonly attack: number;
@@ -290,6 +292,7 @@ export class WsolaPitchShifter {
     for (const ring of this.matchRing) ring.fill(0);
     for (const ring of this.stretchRing) ring.fill(0);
     this.weightRing.fill(0);
+    this.grainIdeals.fill(0);
     this.lastSample.fill(0);
     for (const filter of this.filters) filter.reset();
     this.onsets = [];
@@ -317,6 +320,16 @@ export class WsolaPitchShifter {
   /** Output samples before the first audio came out -1 while there is none. Fixed from then on */
   get startLatency(): number {
     return this.firstPrimeAt;
+  }
+
+  /** Input position of the sample being read, -1 while not playing */
+  get outputInputPosition(): number {
+    if (!this.primed || this.grains === 0) return -1;
+    const grain = Math.floor(this.readPosition / this.hop);
+    const mask = GRAIN_RING_SIZE - 1;
+    const from = this.grainIdeals[grain & mask] ?? 0;
+    const to = grain + 1 < this.grains ? (this.grainIdeals[(grain + 1) & mask] ?? 0) : this.ideal;
+    return from + (to - from) * ((this.readPosition - grain * this.hop) / this.hop);
   }
 
   /** How many times the output started (again) after running out of audio. 1 in normal use */
@@ -403,6 +416,7 @@ export class WsolaPitchShifter {
       const source = carrier
         ? this.findSource(carrier.source, this.searchRange, carrier.lo, carrier.hi)
         : this.findSource(ideal, this.seek);
+      this.grainIdeals[this.grains & (GRAIN_RING_SIZE - 1)] = this.ideal;
       this.overlapAdd(source, carrier?.onset ?? null);
       this.previousSource = source;
       this.ideal += this.hop / this.ratio;

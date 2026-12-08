@@ -36,7 +36,7 @@ export const MUSIC_SHIFTER: PitchShifterProfile = {
   single: MUSIC_PROFILE,
 };
 
-/** The same two bands with shorter grains, for about 130 ms of delay instead of 175 ms */
+/** The same two bands with shorter grains. about 130 ms of delay near ratio 1 instead of 175 ms. It grows as the ratio drops */
 export const VIDEO_SHIFTER: PitchShifterProfile = {
   bands: {
     crossoverHz: 150,
