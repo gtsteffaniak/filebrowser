@@ -42,6 +42,144 @@ func TestGetOrCreateAuthenticatedUserRejectsLoginMethodMismatch(t *testing.T) {
 	}
 }
 
+func TestGetOrCreateAuthenticatedUserMismatchDoesNotChangeAdmin(t *testing.T) {
+	setupTestEnv(t)
+
+	t.Run("password admin rejected for oidc demotes nothing", func(t *testing.T) {
+		passwordUser := &users.User{
+			FrontendUser: users.FrontendUser{
+				Username:    "admin-user",
+				LoginMethod: users.LoginMethodPassword,
+			},
+		}
+		passwordUser.Permissions.Admin = true
+		if err := state.CreateUser(passwordUser, "secret"); err != nil {
+			t.Fatalf("CreateUser: %v", err)
+		}
+
+		_, err := getOrCreateAuthenticatedUser("admin-user", users.LoginMethodOidc, false, []string{"users"}, true)
+		if !errors.Is(err, fberrors.ErrWrongLoginMethod) {
+			t.Fatalf("getOrCreateAuthenticatedUser() err = %v, want ErrWrongLoginMethod", err)
+		}
+
+		loaded, err := state.GetUserByUsername("admin-user")
+		if err != nil {
+			t.Fatalf("GetUserByUsername: %v", err)
+		}
+		if !loaded.Permissions.Admin {
+			t.Fatal("admin flag changed on rejected login, want still admin")
+		}
+	})
+
+	t.Run("password non-admin rejected for oidc promotes nothing", func(t *testing.T) {
+		passwordUser := &users.User{
+			FrontendUser: users.FrontendUser{
+				Username:    "regular-user",
+				LoginMethod: users.LoginMethodPassword,
+			},
+		}
+		if err := state.CreateUser(passwordUser, "secret"); err != nil {
+			t.Fatalf("CreateUser: %v", err)
+		}
+
+		_, err := getOrCreateAuthenticatedUser("regular-user", users.LoginMethodOidc, true, []string{"admins"}, true)
+		if !errors.Is(err, fberrors.ErrWrongLoginMethod) {
+			t.Fatalf("getOrCreateAuthenticatedUser() err = %v, want ErrWrongLoginMethod", err)
+		}
+
+		loaded, err := state.GetUserByUsername("regular-user")
+		if err != nil {
+			t.Fatalf("GetUserByUsername: %v", err)
+		}
+		if loaded.Permissions.Admin {
+			t.Fatal("admin flag changed on rejected login, want still non-admin")
+		}
+	})
+}
+
+func TestGetOrCreateAuthenticatedUserLDAPMismatchDoesNotChangeAdmin(t *testing.T) {
+	setupTestEnv(t)
+
+	passwordUser := &users.User{
+		FrontendUser: users.FrontendUser{
+			Username:    "ldap-mismatch",
+			LoginMethod: users.LoginMethodPassword,
+		},
+	}
+	passwordUser.Permissions.Admin = true
+	if err := state.CreateUser(passwordUser, "secret"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+
+	_, err := getOrCreateAuthenticatedUser("ldap-mismatch", users.LoginMethodLdap, false, []string{"employees"}, true)
+	if !errors.Is(err, fberrors.ErrWrongLoginMethod) {
+		t.Fatalf("getOrCreateAuthenticatedUser() err = %v, want ErrWrongLoginMethod", err)
+	}
+
+	loaded, err := state.GetUserByUsername("ldap-mismatch")
+	if err != nil {
+		t.Fatalf("GetUserByUsername: %v", err)
+	}
+	if !loaded.Permissions.Admin {
+		t.Fatal("admin flag changed on rejected LDAP login, want still admin")
+	}
+}
+
+func TestGetOrCreateAuthenticatedUserMatchingMethodSyncsAdmin(t *testing.T) {
+	setupTestEnv(t)
+
+	t.Run("oidc grants admin when groups present", func(t *testing.T) {
+		oidcUser := &users.User{
+			FrontendUser: users.FrontendUser{
+				Username:    "oidc-sync",
+				LoginMethod: users.LoginMethodOidc,
+			},
+		}
+		if err := state.CreateUser(oidcUser, ""); err != nil {
+			t.Fatalf("CreateUser: %v", err)
+		}
+
+		_, err := getOrCreateAuthenticatedUser("oidc-sync", users.LoginMethodOidc, true, []string{"admins"}, true)
+		if err != nil {
+			t.Fatalf("getOrCreateAuthenticatedUser() err = %v", err)
+		}
+
+		loaded, err := state.GetUserByUsername("oidc-sync")
+		if err != nil {
+			t.Fatalf("GetUserByUsername: %v", err)
+		}
+		if !loaded.Permissions.Admin {
+			t.Fatal("expected admin synced for matching oidc login")
+		}
+	})
+
+	t.Run("oidc revokes admin when groups present", func(t *testing.T) {
+		oidcUser := &users.User{
+			FrontendUser: users.FrontendUser{
+				Username:    "oidc-downgrade",
+				LoginMethod: users.LoginMethodOidc,
+			},
+		}
+		oidcUser.Permissions.Admin = true
+		if err := state.CreateUser(oidcUser, ""); err != nil {
+			t.Fatalf("CreateUser: %v", err)
+		}
+
+		_, err := getOrCreateAuthenticatedUser("oidc-downgrade", users.LoginMethodOidc, false, []string{"users"}, true)
+		if err != nil {
+			t.Fatalf("getOrCreateAuthenticatedUser() err = %v", err)
+		}
+
+		loaded, err := state.GetUserByUsername("oidc-downgrade")
+		if err != nil {
+			t.Fatalf("GetUserByUsername: %v", err)
+		}
+		if loaded.Permissions.Admin {
+			t.Fatal("expected admin revoked for matching oidc login")
+		}
+	})
+}
+
 func TestGetOrCreateAuthenticatedUserRejectsPasswordUserForOIDCAccount(t *testing.T) {
 	setupTestEnv(t)
 
