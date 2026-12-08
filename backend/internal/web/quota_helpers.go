@@ -260,7 +260,7 @@ func releaseUploadQuota(sessionID string) {
 	quota.ReleaseUpload(sessionID)
 }
 
-func copyMoveQuotaContext(d *Context, action, fromSourceName, toSourceName, fromSourcePath, toSourcePath, fromIndexPath, toIndexPath, realFrom, realTo string, destExists bool, isSrcDir bool, overwriteBytes int64, sessionID string) quota.CopyMoveContext {
+func copyMoveQuotaContext(d *Context, action, fromSourceName, toSourceName, fromSourcePath, toSourcePath, fromIndexPath, toIndexPath string, isSrcDir bool, overwriteBytes int64, sessionID string) quota.CopyMoveContext {
 	principal := quota.PrincipalForUpload(d.User, d.Share.UserID, d.Share.Hash)
 	shareLimit := int64(0)
 	if d.Share.Hash != "" {
@@ -275,10 +275,7 @@ func copyMoveQuotaContext(d *Context, action, fromSourceName, toSourceName, from
 		ToSourcePath:    toSourcePath,
 		FromIndexPath:   fromIndexPath,
 		ToIndexPath:     toIndexPath,
-		RealFromPath:    realFrom,
-		RealToPath:      realTo,
 		IsSrcDir:        isSrcDir,
-		DestExists:      destExists,
 		OverwriteBytes:  overwriteBytes,
 		ShareHash:       d.Share.Hash,
 		ShareLimitBytes: shareLimit,
@@ -286,12 +283,12 @@ func copyMoveQuotaContext(d *Context, action, fromSourceName, toSourceName, from
 	}
 }
 
-func checkCopyMoveQuota(ctx *quota.CopyMoveContext) error {
+func checkCopyMoveQuota(ctx quota.CopyMoveContext) error {
 	return quota.ReserveCopyMove(ctx)
 }
 
-func commitCopyMoveQuota(ctx *quota.CopyMoveContext) error {
-	return quota.CommitCopyMove(ctx)
+func commitCopyMoveQuota(sessionID string) error {
+	return quota.CommitCopyMove(sessionID)
 }
 
 func releaseCopyMoveQuota(sessionID string) {

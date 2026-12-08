@@ -15,9 +15,6 @@ All notable changes to this project will be documented in this file. For commit 
  - [Moderate] Search, the size viewer and the duplicate finder now require view permission on the source (GHSA-jrch-7jmm-qhr3) reporter @joostgrunwald
  - [Moderate] Public shares are disabled when expired (including kept-after-expiration), when the owner cannot be resolved, lacks share permission, or no longer has access to the shared path; owners and admins can still manage them (GHSA-4xvx-22j8-h768) reporter @joostgrunwald
 
- **Bug Fixes**:
- - WebDAV MOVE quota admission now runs before overwrite deletes the destination, returns HTTP 507 Insufficient Storage on quota refusal (replacing generic 4xx errors), uses index-first move sizes with a filesystem walk only when directory rollups are missing or zero, and debits source folder quotas on move-out consistently with REST.
-
 ## v2.2.0
 
  **New Features**:

@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,13 +17,19 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
+// webdavMoveAdmission holds a destination quota reservation taken before the WebDAV
+// library runs. The library deletes an existing destination (RemoveAll) before it calls
+// Rename, so the check has to happen first: otherwise a refused overwrite has already
+// destroyed the destination. Rename commits the reservation on success; any path that
+// returns without calling Rename releases it via releaseWebDAVMoveAdmission.
 type webdavMoveAdmission struct {
-	ctx                 quota.CopyMoveContext
-	skipRemoveQuotaPath string
-	oldPath             string
-	newPath             string
+	ctx     quota.CopyMoveContext
+	oldPath string
+	newPath string
 }
 
+// webdavDestinationRequestPath extracts the WebDAV-relative destination path from the
+// Destination header. It returns false when the header is missing or outside the prefix.
 func webdavDestinationRequestPath(r *http.Request, prefix string) (string, bool) {
 	raw := r.Header.Get("Destination")
 	if raw == "" {
@@ -45,41 +50,26 @@ func webdavDestinationRequestPath(r *http.Request, prefix string) (string, bool)
 	return rel, true
 }
 
-func canonicalWebDAVPath(ctx context.Context, ffs *filteredFileSystem, p string) string {
-	p = path.Clean("/" + strings.TrimPrefix(p, "/"))
-	if p == "/" {
-		return p
-	}
-	trimmed := strings.TrimSuffix(p, "/")
-	if st, err := ffs.fs.Stat(ctx, trimmed); err == nil && !st.IsDir() {
-		return trimmed
-	}
-	return p
-}
-
-func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) (quota.CopyMoveContext, bool, error) {
-	oldPath = canonicalWebDAVPath(context.Background(), ffs, oldPath)
-	newPath = canonicalWebDAVPath(context.Background(), ffs, newPath)
-	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
-	if skipCopyMoveQuota {
-		return quota.CopyMoveContext{}, true, nil
-	}
+// prepareMoveQuotaContext builds the copy/move quota context for a WebDAV move between two
+// WebDAV-relative paths. It is the same computation Rename always used, factored out so the
+// preflight and Rename agree on the accounting inputs.
+func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) (quota.CopyMoveContext, error) {
 	srcIdx := indexing.GetIndex(ffs.source)
 	if srcIdx == nil {
-		return quota.CopyMoveContext{}, false, errSourceNotFound
+		return quota.CopyMoveContext{}, fmt.Errorf("source not found")
 	}
 	userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
 	if scopeErr != nil {
-		return quota.CopyMoveContext{}, false, scopeErr
+		return quota.CopyMoveContext{}, scopeErr
 	}
 	fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
 	toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
 	realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
 	if srcErr != nil {
 		if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
-			return quota.CopyMoveContext{}, false, os.ErrPermission
+			return quota.CopyMoveContext{}, os.ErrPermission
 		}
-		return quota.CopyMoveContext{}, false, srcErr
+		return quota.CopyMoveContext{}, srcErr
 	}
 	isSrcDir := false
 	if st, statErr := os.Lstat(realSrc); statErr == nil {
@@ -88,27 +78,26 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 	realDst, dstErr := srcIdx.GetRealPathForRemoval(userScope, toScoped)
 	if dstErr != nil {
 		if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
-			return quota.CopyMoveContext{}, false, os.ErrPermission
+			return quota.CopyMoveContext{}, os.ErrPermission
 		}
-		return quota.CopyMoveContext{}, false, dstErr
+		return quota.CopyMoveContext{}, dstErr
 	}
 	dstIsDir := isSrcDir
-	destExists := false
 	if st, statErr := os.Stat(realDst); statErr == nil {
-		destExists = true
 		dstIsDir = st.IsDir()
 	}
-	fromIndexPath, _ := webDAVIndexPath(userScope, oldPath, isSrcDir)
-	toIndexPath, _ := webDAVIndexPath(userScope, newPath, dstIsDir)
+	// MakeIndexPath expects absolute filesystem paths under the source root, not index-relative strings.
+	fromIndexPath := srcIdx.MakeIndexPath(realSrc, isSrcDir).String()
+	toIndexPath := srcIdx.MakeIndexPath(realDst, dstIsDir).String()
 
-	sourcePath := ""
+	sourcePath := srcIdx.Path
 	if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
 		sourcePath = sourceInfo.Path
-	} else {
-		sourcePath = srcIdx.Path
 	}
-	sessionID := newQuotaSessionID()
-	ctx := copyMoveQuotaContext(
+	// Overwrite credit is deliberately zero: the destination is still counted while the
+	// reservation is held, and the library's RemoveAll later releases it through the normal
+	// delete accounting. This never over-admits and never leaves counters wrong if Rename fails.
+	return copyMoveQuotaContext(
 		&Context{User: ffs.user},
 		"move",
 		ffs.source,
@@ -117,52 +106,71 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 		sourcePath,
 		fromIndexPath,
 		toIndexPath,
-		realSrc,
-		realDst,
-		destExists,
 		isSrcDir,
 		0,
-		sessionID,
-	)
-	return ctx, false, nil
+		newQuotaSessionID(),
+	), nil
 }
 
+// preflightWebDAVMove reserves destination quota before the WebDAV library starts the MOVE.
+// It returns a non-zero status only when the response has been fully handled (quota refused
+// or a fail-closed error). A zero status means the library should continue.
 func preflightWebDAVMove(w http.ResponseWriter, r *http.Request, ffs *filteredFileSystem, requestPath, prefix string) (int, error) {
 	newPath, ok := webdavDestinationRequestPath(r, prefix)
 	if !ok {
 		return 0, nil
 	}
-	oldPath := canonicalWebDAVPath(r.Context(), ffs, requestPath)
-	newPath = canonicalWebDAVPath(r.Context(), ffs, newPath)
-	quotaCtx, skip, err := ffs.prepareMoveQuotaContext(oldPath, newPath)
+	oldPath := path.Clean("/" + strings.TrimPrefix(requestPath, "/"))
+	// A missing or inaccessible source is reported by the library itself (404/403) before it
+	// deletes anything, so there is nothing to admit.
+	if _, err := ffs.Stat(r.Context(), oldPath); err != nil {
+		return 0, nil
+	}
+	// With Overwrite: F the library returns 412 for an existing destination without deleting
+	// or renaming anything, so the precondition must win over the quota answer.
+	if r.Header.Get("Overwrite") == "F" {
+		if _, err := ffs.fs.Stat(r.Context(), newPath); err == nil {
+			return 0, nil
+		}
+	}
+	quotaCtx, err := ffs.prepareMoveQuotaContext(oldPath, newPath)
 	if err != nil {
 		return ErrToStatus(err), err
-	}
-	if skip {
-		return 0, nil
 	}
 	if !state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
 		return 0, nil
 	}
-	if quotaErr := checkCopyMoveQuota(&quotaCtx); quotaErr != nil {
+	if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
 		if _, ok := quota.AsError(quotaErr); ok {
 			return renderQuotaError(w, r, quotaErr)
 		}
-		return http.StatusForbidden, quotaErr
-	}
-	skipRemove := ""
-	if quotaCtx.DestExists {
-		skipRemove = newPath
+		return http.StatusForbidden, os.ErrPermission
 	}
 	ffs.moveAdmission = &webdavMoveAdmission{
-		ctx:                 quotaCtx,
-		skipRemoveQuotaPath: skipRemove,
-		oldPath:             oldPath,
-		newPath:             newPath,
+		ctx:     quotaCtx,
+		oldPath: oldPath,
+		newPath: newPath,
 	}
 	return 0, nil
 }
 
+// takeWebDAVMoveAdmission hands the preflight reservation to Rename. It always clears the
+// field, and releases the reservation if it was taken for different paths than Rename sees.
+func (ffs *filteredFileSystem) takeWebDAVMoveAdmission(oldPath, newPath string) *webdavMoveAdmission {
+	adm := ffs.moveAdmission
+	ffs.moveAdmission = nil
+	if adm == nil {
+		return nil
+	}
+	if adm.oldPath != path.Clean(oldPath) || adm.newPath != path.Clean(newPath) {
+		releaseCopyMoveQuota(adm.ctx.SessionID)
+		return nil
+	}
+	return adm
+}
+
+// releaseWebDAVMoveAdmission releases a preflight reservation that Rename never consumed.
+// It is deferred by the MOVE handler, so it runs on every exit path.
 func releaseWebDAVMoveAdmission(ffs *filteredFileSystem) {
 	if ffs.moveAdmission == nil {
 		return
@@ -170,15 +178,3 @@ func releaseWebDAVMoveAdmission(ffs *filteredFileSystem) {
 	releaseCopyMoveQuota(ffs.moveAdmission.ctx.SessionID)
 	ffs.moveAdmission = nil
 }
-
-// webDAVIndexPath maps a WebDAV-relative path to the scoped index path string used for
-// quota (same as REST JoinScopedIndexPath) and a typed IndexPath for access rules.
-// See checkDescendantAccessForRemove for the same JoinScopedIndexPath + IndexPathFromNormalized pattern.
-func webDAVIndexPath(userScope, webdavPath string, isDir bool) (full string, indexPath utils.IndexPath) {
-	webdavPath = path.Clean("/" + strings.TrimPrefix(webdavPath, "/"))
-	rel := strings.TrimPrefix(webdavPath, "/")
-	full = utils.JoinScopedIndexPath(userScope, rel)
-	return full, utils.IndexPathFromNormalized(full, isDir)
-}
-
-var errSourceNotFound = fmt.Errorf("source not found")
