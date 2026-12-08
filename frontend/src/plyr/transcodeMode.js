@@ -45,3 +45,8 @@ export function normalizeTranscodeSessionStatus(status, { source, path } = {}) {
   }
   return { ...status, canStart: true, blockReason: '' };
 }
+
+/** Automatically select HLS once per preview when the server has capacity. */
+export function shouldAutoStartTranscode(status, { attempted = false, alreadyActive = false } = {}) {
+  return !attempted && !alreadyActive && status?.enabled !== false && status?.canStart === true;
+}

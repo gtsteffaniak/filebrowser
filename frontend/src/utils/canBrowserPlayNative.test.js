@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { canBrowserPlayNative, needsTranscodeFirst } from './canBrowserPlayNative.js';
 
 describe('canBrowserPlayNative', () => {
@@ -25,4 +25,16 @@ describe('canBrowserPlayNative', () => {
     expect(canBrowserPlayNative({ fileName: 'clip.wmv' })).toBe(false);
     expect(needsTranscodeFirst({ fileName: 'clip.wmv' })).toBe(true);
   });
+});
+
+it('recommends HLS when AV1 video is playable but DTS audio is rejected', () => {
+  const probe = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((mime) => (
+    mime.includes('dts') ? '' : 'probably'
+  ));
+  try {
+    expect(needsTranscodeFirst({ fileName: 'clip.mkv', videoCodec: 'av1', audioCodec: 'dts' })).toBe(true);
+    expect(needsTranscodeFirst({ fileName: 'clip.mkv', videoCodec: 'av1', audioCodec: 'aac' })).toBe(false);
+  } finally {
+    probe.mockRestore();
+  }
 });

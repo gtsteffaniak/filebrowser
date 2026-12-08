@@ -161,7 +161,7 @@ import {
 import { isPdfFile } from "@/utils/mediaFile.js";
 import { shouldUsePdfPreviewFallback } from "@/utils/pdfPreview.js";
 import { TranscodePlaybackController } from "@/plyr/transcodePlaybackController.js";
-import { isTranscodeAvailable } from "@/plyr/transcodeMode.js";
+import { isTranscodeAvailable, shouldAutoStartTranscode } from "@/plyr/transcodeMode.js";
 export default {
   name: "preview",
   components: {
@@ -191,6 +191,7 @@ export default {
       transcodePlaybackActive: false,
       transcodePlaybackController: null,
       lastVideoPreviewPath: null,
+      automaticTranscodeAttempted: false,
     };
   },
   computed: {
@@ -412,11 +413,13 @@ export default {
       }
       this.isDeleted = false;
       const path = state.req.path;
-      if (this.previewType === 'video' && this.lastVideoPreviewPath !== path) {
+      const videoIdentity = requestViewIdentity(state.req);
+      if (this.previewType === 'video' && this.lastVideoPreviewPath !== videoIdentity) {
         this.disposeTranscodePlaybackController();
         this.videoTranscodeOffer = null;
         this.transcodePlaybackActive = false;
-        this.lastVideoPreviewPath = path;
+        this.lastVideoPreviewPath = videoIdentity;
+        this.automaticTranscodeAttempted = false;
       }
       const currentDirectoryPath = removeLastDir(state.req.path) || '/';
       const currentListingKey = this.listingContextKey(currentDirectoryPath);
@@ -807,7 +810,7 @@ export default {
         hash: this.$route.hash,
       });
     },
-    /** Offer transcode UI before mounting plyr when metadata indicates native playback will fail. */
+    /** Select HLS before mounting Plyr when metadata indicates native playback will fail. */
     async checkProactiveVideoTranscodeOffer(expectedPath) {
       if (state.req.path !== expectedPath) {
         return;
@@ -856,8 +859,15 @@ export default {
       if (this.previewType !== 'video' || getters.isShare()) {
         return;
       }
-      this.disposeTranscodePlaybackController({ stopSession: true });
       status = this.normalizeTranscodeSessionStatus(status);
+      if (shouldAutoStartTranscode(status, {
+        attempted: this.automaticTranscodeAttempted,
+        alreadyActive: this.transcodePlaybackActive || Boolean(parseTranscodeModeFromQuery(this.$route?.query)),
+      })) {
+        this.activateVideoTranscode();
+        return;
+      }
+      this.disposeTranscodePlaybackController({ stopSession: true });
       let mode = 'offer';
       if (status.enabled === false) {
         mode = 'unsupported';
@@ -891,26 +901,35 @@ export default {
       }
       return { ...status, canStart: true, blockReason: '' };
     },
+    activateVideoTranscode({ userInitiated = false } = {}) {
+      this.automaticTranscodeAttempted = true;
+      if (!this.transcodePlaybackController || this.transcodePlaybackController.disposed) {
+        this.transcodePlaybackController = new TranscodePlaybackController();
+      }
+      // Automatic fallback respects the user's existing autoplay preference.
+      if (userInitiated) {
+        this.playbackStarted = true;
+      }
+      this.videoTranscodeOffer = null;
+      this.transcodePlaybackActive = true;
+    },
     async startVideoTranscode() {
       if (this.transcodePlaybackActive) {
         this.videoTranscodeOffer = null;
         return;
       }
+      const identity = requestViewIdentity(state.req);
       try {
         let status = await getTranscodeSessions();
+        if (requestViewIdentity(state.req) !== identity) {
+          return;
+        }
         status = this.normalizeTranscodeSessionStatus(status);
         if (!status.canStart) {
           this.handleVideoTranscodeOffer(status);
           return;
         }
-        if (!this.transcodePlaybackController || this.transcodePlaybackController.disposed) {
-          this.transcodePlaybackController = new TranscodePlaybackController();
-        }
-        // Pressing the offer button is a user gesture, so start playback right away
-        // instead of mounting the viewer paused.
-        this.playbackStarted = true;
-        this.videoTranscodeOffer = null;
-        this.transcodePlaybackActive = true;
+        this.activateVideoTranscode({ userInitiated: true });
       } catch (err) {
         console.error('Failed to verify transcode availability:', err);
       }

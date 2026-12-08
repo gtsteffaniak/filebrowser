@@ -5,6 +5,7 @@ import {
   isTranscodeHlsMode,
   normalizeTranscodeMode,
   normalizeTranscodeSessionStatus,
+  shouldAutoStartTranscode,
 } from '@/plyr/transcodeMode.js';
 
 describe('transcodeMode', () => {
@@ -34,5 +35,22 @@ describe('transcodeMode', () => {
     });
     expect(normalized.canStart).toBe(true);
     expect(normalized.blockReason).toBe('');
+  });
+});
+
+describe('automatic transcode fallback', () => {
+  it('starts HLS when available', () => {
+    expect(shouldAutoStartTranscode({ enabled: true, canStart: true })).toBe(true);
+  });
+  it('does not retry after an automatic attempt or an active HLS session', () => {
+    const status = { enabled: true, canStart: true };
+    expect(shouldAutoStartTranscode(status, { attempted: true })).toBe(false);
+    expect(shouldAutoStartTranscode(status, { alreadyActive: true })).toBe(false);
+  });
+  it('respects disabled transcoding and capacity limits', () => {
+    expect(shouldAutoStartTranscode({ enabled: false, canStart: true })).toBe(false);
+    expect(shouldAutoStartTranscode({ enabled: true, canStart: false, blockReason: 'global_limit' })).toBe(false);
+    expect(shouldAutoStartTranscode({ enabled: true, canStart: false, blockReason: 'user_limit' })).toBe(false);
+    expect(shouldAutoStartTranscode(null)).toBe(false);
   });
 });
