@@ -88,7 +88,10 @@ func TestDuplicatesHandlerViewUserAllowed(t *testing.T) {
 	_, viewUser, sourceName := setupDuplicatesViewPermFixture(t)
 	req := httptest.NewRequest("GET", fmt.Sprintf("/api/tools/duplicate-finder?source=%s&scope=/", sourceName), nil)
 	status, err := duplicatesHandler(httptest.NewRecorder(), req, &Context{User: viewUser})
-	if status == http.StatusForbidden && err != nil && err.Error() == "user is not allowed to view files in this source" {
-		t.Fatalf("view user should not be denied: status=%d err=%v", status, err)
+	if err != nil {
+		t.Fatalf("view user request failed: status=%d err=%v", status, err)
+	}
+	if status != http.StatusOK {
+		t.Fatalf("view user want status %d, got %d", http.StatusOK, status)
 	}
 }
