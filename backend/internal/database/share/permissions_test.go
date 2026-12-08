@@ -1,9 +1,11 @@
 package share
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	fberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 )
 
 func initPermissionsTestSources(t *testing.T) {
@@ -76,7 +78,9 @@ func TestClampShareEditable(t *testing.T) {
 	editable.DisableFileViewer = false
 	editable.EnableOnlyOffice = true
 
-	ClampShareEditable(ownerPerms, &editable)
+	if err := ClampShareEditable(ownerPerms, &editable); err != nil {
+		t.Fatalf("ClampShareEditable: %v", err)
+	}
 
 	if editable.AllowModify {
 		t.Fatal("expected AllowModify clamped to false")
@@ -93,7 +97,9 @@ func TestClampShareEditable(t *testing.T) {
 
 	noView := users.SourceFilePermissions{View: false, Download: true, Modify: true, Create: true, Delete: true}
 	editable2 := ShareEditable{FrontendShareInfo: FrontendShareInfo{EnableOnlyOffice: true}}
-	ClampShareEditable(noView, &editable2)
+	if err := ClampShareEditable(noView, &editable2); err != nil {
+		t.Fatalf("ClampShareEditable: %v", err)
+	}
 	if !editable2.DisableFileViewer {
 		t.Fatal("expected DisableFileViewer when owner lacks view")
 	}
@@ -325,5 +331,38 @@ func TestClampShareToOwner_adminUnchanged(t *testing.T) {
 	want := link.FilePermissions()
 	if got != want {
 		t.Fatalf("admin clamp changed share perms: got %+v want %+v", got, want)
+	}
+}
+
+func TestClampShareEditable_clearsAllowReplacementsWithoutModify(t *testing.T) {
+	t.Parallel()
+	ownerPerms := users.SourceFilePermissions{
+		View: true, Download: true, Modify: false, Create: true, Delete: true,
+	}
+	editable := ShareEditable{
+		FrontendShareInfo: FrontendShareInfo{
+			ShareType:         "normal",
+			AllowReplacements: true,
+		},
+	}
+	if err := ClampShareEditable(ownerPerms, &editable); err != nil {
+		t.Fatalf("ClampShareEditable: %v", err)
+	}
+	if editable.AllowReplacements {
+		t.Fatal("expected AllowReplacements clamped to false without owner Modify")
+	}
+}
+
+func TestClampShareEditable_uploadShareWithoutCreate(t *testing.T) {
+	t.Parallel()
+	ownerPerms := users.SourceFilePermissions{
+		View: true, Download: true, Modify: true, Create: false, Delete: true,
+	}
+	editable := ShareEditable{
+		FrontendShareInfo: FrontendShareInfo{ShareType: "upload"},
+	}
+	err := ClampShareEditable(ownerPerms, &editable)
+	if !errors.Is(err, fberrors.ErrShareOwnerLacksCreate) {
+		t.Fatalf("expected ErrShareOwnerLacksCreate, got %v", err)
 	}
 }
