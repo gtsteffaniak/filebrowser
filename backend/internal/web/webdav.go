@@ -688,10 +688,67 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		return err
 	}
 
+	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
+	var patchSessionID string
+	if !skipCopyMoveQuota {
+		userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
+		if scopeErr != nil {
+			return scopeErr
+		}
+		fromRel := strings.TrimPrefix(oldPath, "/")
+		toRel := strings.TrimPrefix(newPath, "/")
+		fromIndexPath := utils.JoinScopedIndexPath(userScope, fromRel)
+		toIndexPath := utils.JoinScopedIndexPath(userScope, toRel)
+
+		isSrcDir := false
+		if info, statErr := ffs.fs.Stat(ctx, oldPath); statErr == nil {
+			isSrcDir = info.IsDir()
+		}
+
+		sourcePath := ""
+		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
+			sourcePath = sourceInfo.Path
+		} else if idx := indexing.GetIndex(ffs.source); idx != nil {
+			sourcePath = idx.Path
+		}
+		overwriteBytes := quota.OverwriteBytesAtPath(ffs.source, toIndexPath, isSrcDir)
+		patchSessionID = newQuotaSessionID()
+		quotaCtx := copyMoveQuotaContext(
+			&Context{User: ffs.user},
+			"move",
+			ffs.source,
+			ffs.source,
+			sourcePath,
+			sourcePath,
+			fromIndexPath,
+			toIndexPath,
+			isSrcDir,
+			overwriteBytes,
+			patchSessionID,
+		)
+		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
+			if _, ok := quota.AsError(quotaErr); ok {
+				return quotaErr
+			}
+			return os.ErrPermission
+		}
+	}
+
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
+		if !skipCopyMoveQuota && patchSessionID != "" {
+			releaseCopyMoveQuota(patchSessionID)
+		}
 		return err
 	}
-	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
+	if !skipCopyMoveQuota && patchSessionID != "" {
+		if commitErr := commitCopyMoveQuota(patchSessionID); commitErr != nil {
+			logger.Warningf("quota commit after webdav move failed, retrying: %v", commitErr)
+			if retryErr := state.ForceCommitSessionQuota(patchSessionID, 0); retryErr != nil {
+				logger.Warningf("quota commit after webdav move failed: %v", retryErr)
+			}
+		}
+	}
+	if skipCopyMoveQuota {
 		return nil
 	}
 	activity.RecordWebDAVUser(ffs.httpReq, ffs.user, activitydb.Entry{

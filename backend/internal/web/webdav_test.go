@@ -1287,3 +1287,139 @@ func TestWebDAV_DeleteFreesQuota(t *testing.T) {
 		})
 	}
 }
+
+func doDownloadsWebDAV(t *testing.T, user *users.User, method, path string, body io.Reader, headers map[string]string) int {
+	t.Helper()
+	settings.Config.Http.BaseURL = "/"
+	req := httptest.NewRequest(method, "/dav/Downloads"+path, body)
+	req.SetPathValue("source", "Downloads")
+	req.SetPathValue("path", path)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	status, err := webDAVHandler(w, req, &requestContext{User: user})
+	if status != 0 && status != http.StatusOK && (w.Code == 0 || w.Code == http.StatusOK) {
+		w.Code = status
+	}
+	if status >= 400 && err == nil {
+		t.Fatalf("%s %s: status %d without an error", method, path, status)
+	}
+	return w.Code
+}
+
+func TestWebDAV_MoveRespectsDestinationQuota(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dir := range []string{"limited", "outside"} {
+		if err := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	payload := strings.Repeat("x", 18*1024)
+	if err := os.WriteFile(filepath.Join(sourcePath, "outside", "large.bin"), []byte(payload), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := indexing.GetIndex("Downloads").RefreshDirectory("/", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.CreateFolderQuota(sourcePath, "/limited", user.ID, 12*1024, databasequota.MeterAccounted); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/outside/large.bin", "", int64(len(payload))); err != nil {
+		t.Fatal(err)
+	}
+
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/large.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/large.bin", nil, map[string]string{
+		"Destination": destHeader,
+	})
+	if code < 400 {
+		t.Fatalf("MOVE over destination quota: code=%d, want failure", code)
+	}
+	if _, err := os.Stat(filepath.Join(sourcePath, "outside", "large.bin")); err != nil {
+		t.Fatalf("source file missing after rejected move: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sourcePath, "limited", "large.bin")); !os.IsNotExist(err) {
+		t.Fatalf("destination file should not exist: %v", err)
+	}
+}
+
+func TestWebDAV_MoveWithinQuotaSucceedsAndCommits(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dir := range []string{"src", "dest"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	const fileSize = 10 * 1024
+	payload := strings.Repeat("y", fileSize)
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "src", "file.bin"), []byte(payload), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	destQuota, err := state.CreateFolderQuota(sourcePath, "/dest", user.ID, 50*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/dest/file.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/src/file.bin", nil, map[string]string{
+		"Destination": destHeader,
+	})
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("MOVE within quota: code=%d, want success", code)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(destQuota.ID); used != fileSize {
+		t.Fatalf("destination quota usage=%d, want %d (not doubled)", used, fileSize)
+	}
+	if _, err := os.Stat(filepath.Join(sourcePath, "src", "file.bin")); !os.IsNotExist(err) {
+		t.Fatalf("source should be gone after move: %v", err)
+	}
+}
+
+func TestWebDAV_ChunkedUploadStagingRenameNotDoubleCounted(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mkErr := os.MkdirAll(filepath.Join(sourcePath, "public"), 0755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+
+	const part = "abcd"
+	publicQuota, err := state.CreateFolderQuota(sourcePath, "/public", user.ID, 1<<20, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if code := doDownloadsWebDAV(t, &user, http.MethodPut, "/public/upload.bin-chunk-0", strings.NewReader(part), nil); code != http.StatusCreated {
+		t.Fatalf("PUT chunk-0: code=%d", code)
+	}
+	if code := doDownloadsWebDAV(t, &user, http.MethodPut, "/public/upload.bin-chunk-1", strings.NewReader(part), nil); code != http.StatusCreated {
+		t.Fatalf("PUT chunk-1: code=%d", code)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/public/upload.bin"
+	if code := doDownloadsWebDAV(t, &user, "MOVE", "/public/upload.bin-chunk-1", nil, map[string]string{
+		"Destination": destHeader,
+	}); code != http.StatusCreated {
+		t.Fatalf("chunked MOVE: code=%d", code)
+	}
+
+	wantSize := int64(len(part) * 2)
+	if used, _ := state.GetQuotaCounterSnapshot(publicQuota.ID); used != wantSize {
+		t.Fatalf("public quota usage=%d, want %d (staging rename must not double-count)", used, wantSize)
+	}
+}
