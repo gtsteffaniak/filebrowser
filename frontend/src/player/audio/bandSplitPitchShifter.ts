@@ -1,0 +1,150 @@
+/**
+ * Pitch shifter that runs the bass and the rest of the sound through separate WSOLA shifters.
+ *
+ * A single WSOLA has to pick one grain length. The bass needs long grains, a splice has to span the
+ * period of the lowest notes to find a matching phase, while everything above it is better with short
+ * ones that keep drum hits and consonants tight. A crossover splits the sound, each band gets its own
+ * grain length, and the two are added again at the output.
+ *
+ * The bands do not take the same time to come out, so the faster one is delayed to line up with the
+ * slower one. Plain DSP with no Web Audio types, like `wsolaPitchShifter.ts`.
+ */
+
+import { Biquad, WsolaPitchShifter, type WsolaProfile } from "./wsolaPitchShifter.ts";
+
+export interface BandSplitProfile {
+  /** Where the sound is split, in Hz */
+  crossoverHz: number;
+  /** Grains for everything below the crossover */
+  low: WsolaProfile;
+  /** Grains for everything above it */
+  high: WsolaProfile;
+}
+
+/** The delay between the bands can be a good part of a second at the lowest ratios */
+const DELAY_RING_SIZE = 1 << 17;
+/** Two cascaded 2nd order Butterworth filters make a Linkwitz-Riley 4th order crossover: the bands add up flat */
+const BUTTERWORTH_Q = Math.SQRT1_2;
+
+export class BandSplitPitchShifter {
+  private readonly channels: number;
+  private readonly low: WsolaPitchShifter;
+  private readonly high: WsolaPitchShifter;
+  private readonly lowFilters: Biquad[];
+  private readonly highFilters: Biquad[];
+  private readonly lowIn: Float32Array[];
+  private readonly highIn: Float32Array[];
+  private readonly lowOut: Float32Array[];
+  private readonly highOut: Float32Array[];
+  private readonly lowRing: Float32Array[];
+  private readonly highRing: Float32Array[];
+  private scratchLength = 0;
+  /** Output samples produced, the clock the delays are counted on */
+  private count = 0;
+  /** How far each band is delayed, -1 until both have started */
+  private lowDelay = -1;
+  private highDelay = -1;
+
+  constructor(sampleRate: number, channels: number, profile: BandSplitProfile) {
+    this.channels = Math.max(1, channels);
+    this.low = new WsolaPitchShifter(sampleRate, this.channels, profile.low);
+    this.high = new WsolaPitchShifter(sampleRate, this.channels, profile.high);
+    this.lowFilters = [new Biquad(this.channels), new Biquad(this.channels)];
+    this.highFilters = [new Biquad(this.channels), new Biquad(this.channels)];
+    for (const filter of this.lowFilters) filter.setLowpass(profile.crossoverHz, BUTTERWORTH_Q, sampleRate);
+    for (const filter of this.highFilters) filter.setHighpass(profile.crossoverHz, BUTTERWORTH_Q, sampleRate);
+    const make = () => Array.from({ length: this.channels }, () => new Float32Array(0));
+    this.lowIn = make();
+    this.highIn = make();
+    this.lowOut = make();
+    this.highOut = make();
+    const ring = () => Array.from({ length: this.channels }, () => new Float32Array(DELAY_RING_SIZE));
+    this.lowRing = ring();
+    this.highRing = ring();
+  }
+
+  setRatio(ratio: number): void {
+    this.low.setRatio(ratio);
+    this.high.setRatio(ratio);
+  }
+
+  reset(): void {
+    this.low.reset();
+    this.high.reset();
+    for (const filter of [...this.lowFilters, ...this.highFilters]) filter.reset();
+    for (const ring of [...this.lowRing, ...this.highRing]) ring.fill(0);
+    this.count = 0;
+    this.lowDelay = -1;
+    this.highDelay = -1;
+  }
+
+  /** Samples between an input sample and the same sample at the output once playing */
+  get latencySamples(): number {
+    return Math.max(this.low.latencySamples, this.high.latencySamples);
+  }
+
+  process(input: ArrayLike<Float32Array>, output: ArrayLike<Float32Array>, length: number): void {
+    this.ensureScratch(length);
+    for (let ch = 0; ch < this.channels; ch++) {
+      const source = input[ch] ?? input[0];
+      const lowIn = this.lowIn[ch];
+      const highIn = this.highIn[ch];
+      if (!lowIn || !highIn) continue;
+      for (let i = 0; i < length; i++) {
+        const sample = source?.[i] ?? 0;
+        let low = sample;
+        let high = sample;
+        for (const filter of this.lowFilters) low = filter.process(ch, low);
+        for (const filter of this.highFilters) high = filter.process(ch, high);
+        lowIn[i] = low;
+        highIn[i] = high;
+      }
+    }
+    this.low.process(this.lowIn, this.lowOut, length);
+    this.high.process(this.highIn, this.highOut, length);
+
+    // A band that had to start over has shifted against the other one, so start both again
+    if (this.low.primeCount > 1 || this.high.primeCount > 1) {
+      this.reset();
+      for (const out of Array.from(output)) out.fill(0, 0, length);
+      return;
+    }
+    if (this.lowDelay < 0 && this.low.startLatency >= 0 && this.high.startLatency >= 0) {
+      const difference = this.low.startLatency - this.high.startLatency;
+      this.lowDelay = Math.min(DELAY_RING_SIZE - 1, Math.max(0, -difference));
+      this.highDelay = Math.min(DELAY_RING_SIZE - 1, Math.max(0, difference));
+    }
+    this.mix(output, length);
+    this.count += length;
+  }
+
+  private ensureScratch(length: number): void {
+    if (length <= this.scratchLength) return;
+    this.scratchLength = length;
+    for (const set of [this.lowIn, this.highIn, this.lowOut, this.highOut]) {
+      for (let ch = 0; ch < this.channels; ch++) set[ch] = new Float32Array(length);
+    }
+  }
+
+  /** Adds the bands, each read back from its ring by its own delay */
+  private mix(output: ArrayLike<Float32Array>, length: number): void {
+    const mask = DELAY_RING_SIZE - 1;
+    const ready = this.lowDelay >= 0;
+    for (let ch = 0; ch < this.channels; ch++) {
+      const out = output[ch];
+      const lowRing = this.lowRing[ch];
+      const highRing = this.highRing[ch];
+      const lowOut = this.lowOut[ch];
+      const highOut = this.highOut[ch];
+      if (!out || !lowRing || !highRing || !lowOut || !highOut) continue;
+      for (let i = 0; i < length; i++) {
+        const position = (this.count + i) & mask;
+        lowRing[position] = lowOut[i] ?? 0;
+        highRing[position] = highOut[i] ?? 0;
+        out[i] = ready
+          ? (lowRing[(this.count + i - this.lowDelay) & mask] ?? 0) + (highRing[(this.count + i - this.highDelay) & mask] ?? 0)
+          : 0;
+      }
+    }
+  }
+}

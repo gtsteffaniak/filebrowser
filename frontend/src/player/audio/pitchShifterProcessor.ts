@@ -1,14 +1,16 @@
-/**
- * AudioWorklet entry of the pitch shifter. It is bundled on its own (`?worker&url` in
- * `pitchShifter.ts`) and runs in the AudioWorkletGlobalScope, where none of the page's code exists.
- */
-import { MAX_PITCH_RATIO, MIN_PITCH_RATIO, MUSIC_PROFILE, WsolaPitchShifter, type WsolaProfile } from "./wsolaPitchShifter.ts";
+// AudioWorklet entry of the pitch shifter. It is bundled on its own (`?worker&url` in `pitchShifter.ts`)
+
+import { createPitchShifterDsp, MUSIC_SHIFTER, type PitchShifterDsp, type PitchShifterProfile } from "./pitchShifterProfile.ts";
+import { MAX_PITCH_RATIO, MIN_PITCH_RATIO } from "./wsolaPitchShifter.ts";
 
 interface WorkletProcessorBase {
   readonly port: MessagePort;
 }
-declare const AudioWorkletProcessor: new (options?: { processorOptions?: Partial<WsolaProfile> }) => WorkletProcessorBase;
-declare function registerProcessor(name: string, processor: new (options?: { processorOptions?: Partial<WsolaProfile> }) => WorkletProcessorBase): void;
+interface WorkletOptions {
+  processorOptions?: PitchShifterProfile;
+}
+declare const AudioWorkletProcessor: new (options?: WorkletOptions) => WorkletProcessorBase;
+declare function registerProcessor(name: string, processor: new (options?: WorkletOptions) => WorkletProcessorBase): void;
 declare const sampleRate: number;
 
 const RATIO_SMOOTHING_SECONDS = 0.02;
@@ -16,15 +18,15 @@ const RATIO_SETTLED = 1e-4;
 const RENDER_QUANTUM = 128;
 
 class PitchShifterProcessor extends AudioWorkletProcessor {
-  private readonly shifter: WsolaPitchShifter;
+  private readonly shifter: PitchShifterDsp;
   private alive = true;
   private target = 1;
   private current = 1;
   private readonly smoothing = 1 - Math.exp(-RENDER_QUANTUM / (sampleRate * RATIO_SMOOTHING_SECONDS));
 
-  constructor(options?: { processorOptions?: Partial<WsolaProfile> }) {
+  constructor(options?: WorkletOptions) {
     super(options);
-    this.shifter = new WsolaPitchShifter(sampleRate, 2, { ...MUSIC_PROFILE, ...options?.processorOptions });
+    this.shifter = createPitchShifterDsp(sampleRate, 2, options?.processorOptions ?? MUSIC_SHIFTER);
     this.port.onmessage = (event: MessageEvent) => {
       const data = event.data;
       if (data === "dispose") this.alive = false;
