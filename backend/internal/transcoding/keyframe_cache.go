@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
+	"math"
 	"sync"
 	"time"
 
@@ -29,7 +32,7 @@ const keyframeBoundedPreflightWindowSec = 24.0
 
 // keyframeDiskCacheVersion invalidates persisted indexes when the probe format
 // or the sanity rules around it change.
-const keyframeDiskCacheVersion = 1
+const keyframeDiskCacheVersion = 2
 
 // keyframeKey identifies a file version; a changed size or mtime misses.
 type keyframeKey struct {
@@ -38,10 +41,15 @@ type keyframeKey struct {
 	modTime int64
 }
 
-type keyframeEntry struct {
-	mu    sync.Mutex
-	ok    bool
+type keyframeIndex struct {
 	times []float64
+	durationSec float64 // verified packet end; zero retains the format duration
+}
+
+type keyframeEntry struct {
+	mu sync.Mutex
+	ok bool
+	index keyframeIndex
 }
 
 // keyframeCache memoizes keyframe probes. The probe demuxes every video packet,
@@ -59,7 +67,7 @@ var defaultKeyframeCache = &keyframeCache{entries: map[keyframeKey]*keyframeEntr
 // get returns the keyframe timeline for key from memory, then disk, then
 // probe. Concurrent callers for one key wait on a single probe; failures are
 // not cached.
-func (c *keyframeCache) get(ctx context.Context, key keyframeKey, probe func(context.Context) ([]float64, error)) ([]float64, error) {
+func (c *keyframeCache) get(ctx context.Context, key keyframeKey, probe func(context.Context) (keyframeIndex, error)) (keyframeIndex, error) {
 	c.mu.Lock()
 	e := c.entries[key]
 	if e == nil {
@@ -77,29 +85,30 @@ func (c *keyframeCache) get(ctx context.Context, key keyframeKey, probe func(con
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.ok {
-		return e.times, nil
+		return e.index, nil
 	}
-	if times, ok := readKeyframeDiskCache(key); ok {
-		e.times, e.ok = times, true
-		return times, nil
+	if index, ok := readKeyframeDiskCache(key); ok {
+		e.index, e.ok = index, true
+		return index, nil
 	}
-	times, err := probe(ctx)
+	index, err := probe(ctx)
 	if err != nil {
-		return nil, err
+		return keyframeIndex{}, err
 	}
-	e.times, e.ok = times, true
-	writeKeyframeDiskCache(key, times)
-	return times, nil
+	e.index, e.ok = index, true
+	writeKeyframeDiskCache(key, index)
+	return index, nil
 }
 
 // keyframeDiskStamp is the persisted index plus the file identity it was built
 // from. The identity is re-checked on read so a path reused for a different
 // file cannot serve a stale timeline.
 type keyframeDiskStamp struct {
-	Version int       `json:"version"`
-	Size    int64     `json:"size"`
-	ModTime int64     `json:"modTime"`
-	Times   []float64 `json:"times"`
+	Version int `json:"version"`
+	Size int64 `json:"size"`
+	ModTime int64 `json:"modTime"`
+	Times []float64 `json:"times"`
+	DurationSec float64 `json:"durationSec,omitempty"`
 }
 
 // keyframeDiskCacheEnabled reports whether a cache dir is configured. Without
@@ -118,31 +127,31 @@ func keyframeDiskPath(key keyframeKey) string {
 
 // readKeyframeDiskCache returns the persisted timeline for key when it exists
 // and matches the file's size, mtime, and the cache version.
-func readKeyframeDiskCache(key keyframeKey) ([]float64, bool) {
+func readKeyframeDiskCache(key keyframeKey) (keyframeIndex, bool) {
 	if !keyframeDiskCacheEnabled() {
-		return nil, false
+		return keyframeIndex{}, false
 	}
 	data, err := os.ReadFile(keyframeDiskPath(key))
 	if err != nil {
-		return nil, false
+		return keyframeIndex{}, false
 	}
 	var stamp keyframeDiskStamp
 	if err := json.Unmarshal(data, &stamp); err != nil {
-		return nil, false
+		return keyframeIndex{}, false
 	}
 	if stamp.Version != keyframeDiskCacheVersion || stamp.Size != key.size || stamp.ModTime != key.modTime {
-		return nil, false
+		return keyframeIndex{}, false
 	}
 	if len(stamp.Times) == 0 {
-		return nil, false
+		return keyframeIndex{}, false
 	}
-	return stamp.Times, true
+	return keyframeIndex{times: stamp.Times, durationSec: stamp.DurationSec}, true
 }
 
 // writeKeyframeDiskCache persists a timeline for key atomically. Errors are
 // ignored; the cache is an optimization.
-func writeKeyframeDiskCache(key keyframeKey, times []float64) {
-	if len(times) == 0 || !keyframeDiskCacheEnabled() {
+func writeKeyframeDiskCache(key keyframeKey, index keyframeIndex) {
+	if len(index.times) == 0 || !keyframeDiskCacheEnabled() {
 		return
 	}
 	dir := settings.TranscodeKeyframeCacheDir()
@@ -154,7 +163,8 @@ func writeKeyframeDiskCache(key keyframeKey, times []float64) {
 		Version: keyframeDiskCacheVersion,
 		Size:    key.size,
 		ModTime: key.modTime,
-		Times:   times,
+		Times:   index.times,
+		DurationSec: index.durationSec,
 	})
 	if err != nil {
 		return
@@ -263,18 +273,22 @@ const keyframeProbeTimeout = 2 * time.Minute
 // that would rule out stream copy. span is the file's duration and start
 // time, used to check the gap after the last keyframe; the zero value skips
 // that check.
-func probeKeyframesCached(ctx context.Context, svc *ffmpeg.Service, realPath string, size, modTime int64, segmentSec float64, span mediaSpan, preflight bool) ([]float64, error) {
+func probeKeyframesCached(ctx context.Context, svc *ffmpeg.Service, realPath string, size, modTime int64, segmentSec float64, span mediaSpan, preflight bool) (keyframeIndex, error) {
 	key := keyframeKey{path: realPath, size: size, modTime: modTime}
-	return defaultKeyframeCache.get(ctx, key, func(ctx context.Context) ([]float64, error) {
+	return defaultKeyframeCache.get(ctx, key, func(ctx context.Context) (keyframeIndex, error) {
 		probeCtx, cancel := context.WithTimeout(ctx, keyframeProbeTimeout)
 		defer cancel()
-		if times, ok := gomediaKeyframes(probeCtx, svc, realPath, segmentSec, span, preflight); ok {
-			return times, nil
+		if index, ok := gomediaKeyframes(probeCtx, svc, realPath, segmentSec, span, preflight); ok {
+			return index, nil
 		}
+		var times []float64
+		var err error
 		if preflight {
-			return probeKeyframesWithPreflight(probeCtx, svc, realPath, segmentSec)
+			times, err = probeKeyframesWithPreflight(probeCtx, svc, realPath, segmentSec)
+		} else {
+			times, err = svc.ProbeVideoKeyframeTimes(probeCtx, realPath)
 		}
-		return svc.ProbeVideoKeyframeTimes(probeCtx, realPath)
+		return keyframeIndex{times: times}, err
 	})
 }
 
@@ -286,11 +300,11 @@ func probeKeyframesCached(ctx context.Context, svc *ffmpeg.Service, realPath str
 // partial Matroska Cues) but never adds one, so only ffprobe may decide that
 // stream copy is impossible. A bounded go-media read runs first, so a file
 // whose head already shows such a gap does not pay for a full index walk.
-func gomediaKeyframes(ctx context.Context, svc *ffmpeg.Service, realPath string, segmentSec float64, span mediaSpan, preflight bool) ([]float64, bool) {
+func gomediaKeyframes(ctx context.Context, svc *ffmpeg.Service, realPath string, segmentSec float64, span mediaSpan, preflight bool) (keyframeIndex, bool) {
 	if preflight {
 		if head, ok := gomedia.KeyframeTimesWithin(ctx, realPath, keyframeBoundedPreflightWindowSec); ok && keyframesExceedCopyCap(head, segmentSec) {
 			logger.Debugf("transcode: go-media keyframe pre-flight shows a gap past the copy cap on %s; confirming with ffprobe", realPath)
-			return nil, false
+			return keyframeIndex{}, false
 		}
 	}
 	legacy := func() ([]float64, bool) {
@@ -301,15 +315,68 @@ func gomediaKeyframes(ctx context.Context, svc *ffmpeg.Service, realPath string,
 	}
 	times, ok := gomedia.KeyframeTimes(ctx, realPath, legacy)
 	if !ok {
-		return nil, false
+		return keyframeIndex{}, false
 	}
 	if preflight && keyframesExceedCopyCap(times, segmentSec) {
 		logger.Debugf("transcode: go-media keyframe index shows a gap past the copy cap on %s; confirming with ffprobe", realPath)
-		return nil, false
+		return keyframeIndex{}, false
 	}
 	if preflight && trailingGapExceedsCopyCap(times, span, segmentSec) {
+		// A subtitle can extend the format duration well beyond the last
+		// video packet. Verify the tail before discarding a usable index.
+		if index, ok := recoverKeyframeTail(ctx, svc, realPath, times, span, segmentSec); ok {
+			logger.Infof("transcode: verified media end %.3fs (container %.3fs) on %s", index.durationSec, span.durationSec, realPath)
+			return index, true
+		}
 		logger.Debugf("transcode: go-media keyframe index ends more than the copy cap before the end of %s; confirming with ffprobe", realPath)
-		return nil, false
+		return keyframeIndex{}, false
 	}
-	return times, true
+	return keyframeIndex{times: times}, true
+}
+
+// Limit the recovery to a modest tail and zero-based Matroska timelines.
+// Other inputs retain the original full-probe fallback.
+const maxKeyframeTailSec = 300.0
+
+func recoverKeyframeTail(ctx context.Context, svc *ffmpeg.Service, path string, times []float64, span mediaSpan, segmentSec float64) (keyframeIndex, bool) {
+	ext := strings.ToLower(filepath.Ext(path))
+	if svc == nil || (ext != ".mkv" && ext != ".webm") || math.Abs(span.startTimeSec) > 0.001 || len(times) == 0 {
+		return keyframeIndex{}, false
+	}
+	last := times[len(times)-1]
+	if span.durationSec-last > maxKeyframeTailSec || last <= 0 {
+		return keyframeIndex{}, false
+	}
+	tailCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	tail, err := svc.ProbeHLSTail(tailCtx, path, math.Max(0, last-maxCopySegmentDurationSec(segmentSec)))
+	if err != nil {
+		return keyframeIndex{}, false
+	}
+	return mergeVerifiedKeyframeTail(times, span, segmentSec, tail)
+}
+
+func mergeVerifiedKeyframeTail(times []float64, span mediaSpan, segmentSec float64, tail ffmpeg.HLSTail) (keyframeIndex, bool) {
+	if len(times) == 0 || tail.EndSec <= 0 || tail.EndSec > span.durationSec+0.1 {
+		return keyframeIndex{}, false
+	}
+	last := times[len(times)-1]
+	// Confirm that the seek reached the indexed portion, not merely an
+	// unrelated later packet. Without overlap we cannot verify the gap.
+	overlap := false
+	merged := append([]float64(nil), times...)
+	for _, k := range tail.Keyframes {
+		if math.Abs(k-last) <= 0.002 {
+			overlap = true
+		}
+		if k > last+0.001 {
+			merged = append(merged, k)
+		}
+	}
+	sort.Float64s(merged)
+	if !overlap || tail.EndSec <= merged[len(merged)-1] || keyframesExceedCopyCap(merged, segmentSec) ||
+		trailingGapExceedsCopyCap(merged, mediaSpan{durationSec: tail.EndSec}, segmentSec) {
+		return keyframeIndex{}, false
+	}
+	return keyframeIndex{times: merged, durationSec: tail.EndSec}, true
 }

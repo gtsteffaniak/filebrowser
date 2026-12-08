@@ -34,10 +34,11 @@ func TestProbeKeyframesCachedUsesGoMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	times, err := probeKeyframesCached(context.Background(), nil, path, st.Size(), st.ModTime().UnixNano(), 4, mediaSpan{}, true)
+	index, err := probeKeyframesCached(context.Background(), nil, path, st.Size(), st.ModTime().UnixNano(), 4, mediaSpan{}, true)
 	if err != nil {
 		t.Fatalf("probeKeyframesCached: %v", err)
 	}
+	times := index.times
 	if len(times) == 0 || times[0] < 0 {
 		t.Fatalf("unexpected keyframes %v", times)
 	}
@@ -74,7 +75,8 @@ func TestGomediaKeyframesDefersCopyDecision(t *testing.T) {
 	if times, ok := gomediaKeyframes(context.Background(), nil, path, 4, mediaSpan{}, true); ok {
 		t.Fatalf("pre-flight must defer a 30s GOP to ffprobe, got %v", times)
 	}
-	times, ok := gomediaKeyframes(context.Background(), nil, path, 4, mediaSpan{}, false)
+	index, ok := gomediaKeyframes(context.Background(), nil, path, 4, mediaSpan{}, false)
+	times := index.times
 	if !ok {
 		t.Fatal("a plain probe must return the go-media timeline")
 	}
@@ -110,7 +112,8 @@ func TestGomediaKeyframesDefersTrailingGap(t *testing.T) {
 	if times, ok := gomediaKeyframes(context.Background(), nil, path, 4, mediaSpan{durationSec: 60}, true); ok {
 		t.Fatalf("pre-flight must defer a 58s trailing gap to ffprobe, got %v", times)
 	}
-	times, ok := gomediaKeyframes(context.Background(), nil, path, 4, mediaSpan{durationSec: 4}, true)
+	index, ok := gomediaKeyframes(context.Background(), nil, path, 4, mediaSpan{durationSec: 4}, true)
+	times := index.times
 	if !ok || len(times) != 2 {
 		t.Fatalf("index reaching the end must be used, got %v, %v", times, ok)
 	}
