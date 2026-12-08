@@ -56,13 +56,17 @@
               type="button"
               id="video-speed-trigger"
               class="media-button video-queue-button"
+              aria-keyshortcuts="S"
               :aria-label="t('player.playbackSpeed.title')"
               @click="showPlaybackSpeedPrompt"
             >
               <media-icon family="neutral" name="speed" class="media-button-icon"></media-icon>
+              <span class="video-speed-label">{{ speedLabel }}</span>
             </button>
             <media-tooltip trigger="video-speed-trigger" side="bottom" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
               <media-tooltip-label>{{ t('player.playbackSpeed.title') }}</media-tooltip-label>
+              <!-- i18n-ignore -->
+              <media-tooltip-shortcut class="media-tooltip-shortcut">S</media-tooltip-shortcut>
             </media-tooltip>
           </template>
           <template #queue>
@@ -159,7 +163,7 @@ import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
 import { getCaptionSizeLabel, useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
-import { bindPlaybackSpeed, showPlaybackSpeedPrompt } from "@/composables/player/usePlaybackSpeed.ts";
+import { bindPlaybackSpeed, playbackSpeed, showPlaybackSpeedPrompt } from "@/composables/player/usePlaybackSpeed.ts";
 import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
 import { useFullscreenState } from "@/composables/player/useFullscreenState.ts";
@@ -254,6 +258,7 @@ let videoLoadingCleanup: VideoLoadingIndicator | null = null;
 
 // --- Derived state ---
 const hasSubtitles = computed(() => props.subtitlesList.length > 0);
+const speedLabel = computed(() => t("player.playbackSpeed.speedValue", { value: String(Number(playbackSpeed.speed.toFixed(2))) }));
 const fileName = computed(() => (props.req.name ? props.req.name.replace(/\.[^/.]+$/, "") : ""));
 const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbeddedArtwork({
   getMetadata: () => props.req.metadata,
@@ -936,6 +941,20 @@ defineExpose({ destroy });
 .video-queue-button .material-symbols {
   font-size: calc(var(--media-spacing) * 6);
   filter: drop-shadow(0 1px 0 var(--media-shadow-current-color));
+}
+
+.video-speed-label {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+  font-size: 0.55rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 0 3px rgb(0 0 0 / 90%), 0 0 6px rgb(0 0 0 / 60%);
+  pointer-events: none;
 }
 
 .video-queue-badge {

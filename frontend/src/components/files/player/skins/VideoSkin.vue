@@ -200,10 +200,6 @@
 </media-hotkey>
 <media-hotkey keys="End" action="seekToPercent" :value="100">
 </media-hotkey>
-<media-hotkey keys="&gt;" action="speedUp">
-</media-hotkey>
-<media-hotkey keys="&lt;" action="speedDown">
-</media-hotkey>
 <media-hotkey keys="f" action="toggleFullscreen">
 </media-hotkey>
 <media-hotkey keys="c" action="toggleSubtitles">

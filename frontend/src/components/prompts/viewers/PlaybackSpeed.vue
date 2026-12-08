@@ -3,9 +3,9 @@
     <div class="speed-block">
       <span class="speed-value">{{ t("player.playbackSpeed.speedValue", { value: speed.toFixed(2) }) }}</span>
       <div class="slider-row">
-        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.decrease')" :title="t('player.playbackSpeed.decrease')" @click="stepSpeed(-1)">−</button>
-        <input type="range" :min="SPEED_MIN" :max="SPEED_MAX" :step="SPEED_STEP" :value="speed" :aria-label="t('player.playbackSpeed.speed')" @input="onSpeedInput" />
-        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.increase')" :title="t('player.playbackSpeed.increase')" @click="stepSpeed(1)">+</button>
+        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.decrease')" :title="t('player.playbackSpeed.decrease')" @click="stepPlaybackSpeed(-1)">−</button>
+        <input type="range" :min="SPEED_MIN" :max="SPEED_MAX" :step="SPEED_STEP" :value="speed" :aria-label="t('player.playbackSpeed.speed')" @input="onSpeedInput" @wheel.prevent="onSpeedWheel" />
+        <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.increase')" :title="t('player.playbackSpeed.increase')" @click="stepPlaybackSpeed(1)">+</button>
       </div>
     </div>
     <ToggleSwitch
@@ -28,7 +28,7 @@
       <span class="speed-value">{{ pitchPercent }}%</span>
       <div class="slider-row">
         <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.decrease')" :title="t('player.playbackSpeed.decrease')" @click="stepPitch(-1)">−</button>
-        <input type="range" :min="PITCH_MIN" :max="PITCH_MAX" :step="PITCH_STEP" :value="pitchPercent" :aria-label="t('player.playbackSpeed.pitch')" @input="onPitchInput" />
+        <input type="range" :min="PITCH_MIN" :max="PITCH_MAX" :step="PITCH_STEP" :value="pitchPercent" :aria-label="t('player.playbackSpeed.pitch')" @input="onPitchInput" @wheel.prevent="onPitchWheel" />
         <button type="button" class="button button--flat" :aria-label="t('player.playbackSpeed.increase')" :title="t('player.playbackSpeed.increase')" @click="stepPitch(1)">+</button>
       </div>
     </div>
@@ -47,6 +47,7 @@
 import { computed, toRefs } from "vue";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import {
+  PITCH_BUTTON_STEP,
   PITCH_MAX,
   PITCH_MIN,
   PITCH_STEP,
@@ -56,6 +57,7 @@ import {
   playbackSpeed,
   resetPlaybackSpeedState,
   setPlaybackSpeedState,
+  stepPlaybackSpeed,
 } from "@/composables/player/usePlaybackSpeed.ts";
 import { useI18n } from "@/i18n/index.ts";
 import { isPitchShiftSupported } from "@/player/audio/pitchShifter.ts";
@@ -77,8 +79,8 @@ function onSpeedInput(event: Event): void {
   setPlaybackSpeedState({ speed: Number((event.target as HTMLInputElement).value) });
 }
 
-function stepSpeed(direction: number): void {
-  const next = Math.round((speed.value + direction * SPEED_STEP) / SPEED_STEP) * SPEED_STEP;
+function onSpeedWheel(event: WheelEvent): void {
+  const next = speed.value - Math.sign(event.deltaY) * SPEED_STEP;
   setPlaybackSpeedState({ speed: Math.round(clamp(next, SPEED_MIN, SPEED_MAX) * 100) / 100 });
 }
 
@@ -86,8 +88,12 @@ function onPitchInput(event: Event): void {
   setPlaybackSpeedState({ pitchPercent: Number((event.target as HTMLInputElement).value) });
 }
 
+function onPitchWheel(event: WheelEvent): void {
+  setPlaybackSpeedState({ pitchPercent: clamp(pitchPercent.value - Math.sign(event.deltaY) * PITCH_STEP, PITCH_MIN, PITCH_MAX) });
+}
+
 function stepPitch(direction: number): void {
-  setPlaybackSpeedState({ pitchPercent: clamp(pitchPercent.value + direction * PITCH_STEP, PITCH_MIN, PITCH_MAX) });
+  setPlaybackSpeedState({ pitchPercent: clamp(pitchPercent.value + direction * PITCH_BUTTON_STEP, PITCH_MIN, PITCH_MAX) });
 }
 
 function cancel(): void {
