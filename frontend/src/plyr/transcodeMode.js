@@ -50,3 +50,22 @@ export function normalizeTranscodeSessionStatus(status, { source, path } = {}) {
 export function shouldAutoStartTranscode(status, { attempted = false, alreadyActive = false } = {}) {
   return !attempted && !alreadyActive && status?.enabled !== false && status?.canStart === true;
 }
+
+/** Deliver availability only while the native offer still belongs to the current playback. */
+export async function deliverNativeTranscodeStatus(fetchStatus, { isCurrent, onStatus, onError }) {
+  let status;
+  try {
+    status = await fetchStatus();
+  } catch (err) {
+    if (isCurrent()) onError(err);
+    return;
+  }
+  if (isCurrent()) onStatus(status);
+}
+
+/** Snapshot a native playhead before remounting. Null means no viewer to snapshot. */
+export function nativeTranscodeStartSec(viewer) {
+  if (!viewer) return null;
+  const time = viewer.player?.currentTime ?? viewer.mediaElement?.currentTime;
+  return Number.isFinite(time) && time > 0 ? time : 0;
+}

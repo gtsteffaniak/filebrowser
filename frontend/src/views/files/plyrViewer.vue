@@ -292,12 +292,13 @@ import {
   normalizeTranscodeSessionStatus,
   isTranscodeHlsMode,
   isTranscodeAvailable,
+  deliverNativeTranscodeStatus,
 } from '@/plyr/transcodeMode.js';
 import { transcodeLog, transcodeWarn } from '@/plyr/transcodeDebug.js';
 import { isPlayBlockedError, primePlay } from '@/plyr/playbackIntent.js';
 import { needsTranscodeFirst } from '@/utils/canBrowserPlayNative.js';
 import { getTranscodeSessions } from '@/api/transcode.js';
-import { getCachedViewToken } from '@/api/viewToken.js';
+import { getCachedViewToken, requestViewIdentity } from '@/api/viewToken.js';
 import { notify } from "@/notify/index.ts";
 import { isInLeftNavTapZone, isInRightNavTapZone } from '@/utils/navigationEdgeZones.js';
 import { zoneFromClientX } from '@/plyr/gestureZones.js';
@@ -365,6 +366,10 @@ export default {
     startTranscode: {
       type: Boolean,
       default: false,
+    },
+    transcodeStartSec: {
+      type: Number,
+      default: null,
     },
     sharedTranscodePlayback: {
       type: Object,
@@ -1759,6 +1764,7 @@ export default {
         this.setupVideoLoadingIndicator();
         if (this.previewType === 'video' && (this.startTranscode || (this.wantsTranscodePlayback && !this.shouldProactivelyOfferTranscode))) {
           await this.startTranscodePlayback({
+            startSec: this.startTranscode ? this.transcodeStartSec : undefined,
             autoplay: this.shouldAutoplay,
           });
         }
@@ -1979,27 +1985,39 @@ export default {
         return;
       }
       this.transcodeOfferEmitted = true;
+      const expectedIdentity = requestViewIdentity(this.req);
+      const offerContext = { expectedIdentity };
       if (!this.transcodeEnabled) {
         // Transcoding is off on this server: show the unsupported notice without
         // asking for sessions, which would answer 503.
-        this.$emit('needs-transcode', { enabled: false, canStart: false, sessions: [] });
+        this.$emit('needs-transcode', { enabled: false, canStart: false, sessions: [] }, offerContext);
         return;
       }
-      try {
-        const status = await getTranscodeSessions();
-        if (this.plyrTeardownDone || this.isTranscodePlaybackMode) {
-          return;
-        }
-        this.$emit('needs-transcode', normalizeTranscodeSessionStatus(status, {
-          source: this.req?.source,
-          path: this.req?.path,
-        }));
-      } catch (err) {
-        console.error('Failed to check transcode sessions:', err);
-        if (!this.plyrTeardownDone && !this.isTranscodePlaybackMode) {
-          this.$emit('needs-transcode', { enabled: false, canStart: false, sessions: [] });
-        }
-      }
+      await deliverNativeTranscodeStatus(getTranscodeSessions, {
+        isCurrent: () => {
+          if (this.plyrTeardownDone || this.isTranscodePlaybackMode
+            || requestViewIdentity(this.req) !== expectedIdentity
+            || requestViewIdentity(state.req) !== expectedIdentity) {
+            return false;
+          }
+          if (this.transcodeSwitchInProgress) {
+            // If the manual switch fails, allow a later native failure to retry.
+            this.transcodeOfferEmitted = false;
+            return false;
+          }
+          return true;
+        },
+        onStatus: (status) => {
+          this.$emit('needs-transcode', normalizeTranscodeSessionStatus(status, {
+            source: this.req?.source,
+            path: this.req?.path,
+          }), offerContext);
+        },
+        onError: (err) => {
+          console.error('Failed to check transcode sessions:', err);
+          this.$emit('needs-transcode', { enabled: false, canStart: false, sessions: [] }, offerContext);
+        },
+      });
     },
     onVideoLoadedMetadata() {
       if (this.transcodeOfferEmitted || getters.isShare()) {

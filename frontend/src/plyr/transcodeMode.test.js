@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   TRANSCODE_HLS_MODES,
   TRANSCODE_MODES,
@@ -6,6 +6,8 @@ import {
   normalizeTranscodeMode,
   normalizeTranscodeSessionStatus,
   shouldAutoStartTranscode,
+  deliverNativeTranscodeStatus,
+  nativeTranscodeStartSec,
 } from '@/plyr/transcodeMode.js';
 
 describe('transcodeMode', () => {
@@ -52,5 +54,59 @@ describe('automatic transcode fallback', () => {
     expect(shouldAutoStartTranscode({ enabled: true, canStart: false, blockReason: 'global_limit' })).toBe(false);
     expect(shouldAutoStartTranscode({ enabled: true, canStart: false, blockReason: 'user_limit' })).toBe(false);
     expect(shouldAutoStartTranscode(null)).toBe(false);
+  });
+});
+
+describe('native fallback status delivery', () => {
+  function deferred() {
+    let resolve, reject;
+    const promise = new Promise((ok, fail) => { resolve = ok; reject = fail; });
+    return { promise, resolve, reject };
+  }
+
+  for (const reason of ['HLS activated', 'preview changed', 'manual switch pending', 'viewer closed']) {
+    it.each([false, true])('suppresses late response (%s rejection) after ' + reason, async (reject) => {
+      const pending = deferred();
+      let current = true;
+      const onStatus = vi.fn();
+      const onError = vi.fn();
+      const task = deliverNativeTranscodeStatus(() => pending.promise, {
+        isCurrent: () => current, onStatus, onError,
+      });
+      current = false;
+      if (reject) pending.reject(new Error('late request failure'));
+      else pending.resolve({ enabled: true, canStart: true });
+      await task;
+      expect(onStatus).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+    });
+  }
+
+  it('delivers current capacity failures and current request errors', async () => {
+    const status = { enabled: true, canStart: false, blockReason: 'global_limit' };
+    const error = new Error('request failed');
+    const onStatus = vi.fn();
+    const onError = vi.fn();
+    const callbacks = { isCurrent: () => true, onStatus, onError };
+    await deliverNativeTranscodeStatus(async () => status, callbacks);
+    await deliverNativeTranscodeStatus(async () => { throw error; }, callbacks);
+    expect(onStatus).toHaveBeenCalledExactlyOnceWith(status);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+  });
+});
+
+describe('native fallback playhead', () => {
+  it('preserves the position before the viewer is replaced', () => {
+    const viewer = { player: { currentTime: 120.5 }, mediaElement: { currentTime: 120 } };
+    const startSec = nativeTranscodeStartSec(viewer);
+    viewer.player.currentTime = 0;
+    expect(startSec).toBe(120.5);
+  });
+  it('uses the media element before Plyr is available and handles unplayed previews', () => {
+    expect(nativeTranscodeStartSec({ mediaElement: { currentTime: 15 } })).toBe(15);
+    expect(nativeTranscodeStartSec({})).toBe(0);
+    expect(nativeTranscodeStartSec({ player: { currentTime: NaN } })).toBe(0);
+    expect(nativeTranscodeStartSec({ player: { currentTime: -1 } })).toBe(0);
+    expect(nativeTranscodeStartSec(null)).toBeNull();
   });
 });
