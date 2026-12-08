@@ -15,7 +15,12 @@ import (
 
 func TestVerifiedKeyframeTail(t *testing.T) {
 	span := mediaSpan{durationSec: 5320.640}
-	times := []float64{5188.266, 5191.311, 5194.356, 5197.359, 5200.362}
+	// Model the complete cue index, including its head.
+	var times []float64
+	for sec := 0.0; sec < 5188.266; sec += 8 {
+		times = append(times, sec)
+	}
+	times = append(times, 5188.266, 5191.311, 5194.356, 5197.359, 5200.362)
 	index, ok := mergeVerifiedKeyframeTail(times, span, 4, ffmpeg.HLSTail{EndSec: 5202.208, Keyframes: []float64{5197.359, 5200.362}})
 	if !ok || index.durationSec != 5202.208 || len(index.times) != len(times) {
 		t.Fatalf("tail recovery: %+v, %v", index, ok)
@@ -33,6 +38,31 @@ func TestVerifiedKeyframeTail(t *testing.T) {
 	if !ok || len(index.times) != len(times)+2 {
 		t.Fatalf("missing cues not recovered: %+v, %v", index, ok)
 	}
+
+	t.Run("leading gap", func(t *testing.T) {
+		span := mediaSpan{durationSec: 40}
+		tail := ffmpeg.HLSTail{EndSec: 40, Keyframes: []float64{18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38}}
+		for _, tc := range []struct {
+			name  string
+			times []float64
+			ok    bool
+		}{
+			{"complete head", []float64{0, 4, 8, 12, 14, 16, 18}, true},
+			{"at copy cap", []float64{12, 14, 16, 18}, true},
+			{"above copy cap", []float64{12.001, 14, 16, 18}, false},
+			{"missing head cues", []float64{14, 16, 18}, false},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				index, ok := mergeVerifiedKeyframeTail(tc.times, span, 4, tail)
+				if ok != tc.ok {
+					t.Fatalf("tail recovery: %+v, ok=%v want %v", index, ok, tc.ok)
+				}
+				if ok && index.durationSec != tail.EndSec {
+					t.Fatalf("unexpected recovered duration: %v", index.durationSec)
+				}
+			})
+		}
+	})
 }
 
 func TestHLSSubtitleInflatedDuration(t *testing.T) {

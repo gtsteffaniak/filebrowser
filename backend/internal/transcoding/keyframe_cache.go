@@ -32,7 +32,7 @@ const keyframeBoundedPreflightWindowSec = 24.0
 
 // keyframeDiskCacheVersion invalidates persisted indexes when the probe format
 // or the sanity rules around it change.
-const keyframeDiskCacheVersion = 2
+const keyframeDiskCacheVersion = 3
 
 // keyframeKey identifies a file version; a changed size or mtime misses.
 type keyframeKey struct {
@@ -375,8 +375,15 @@ func mergeVerifiedKeyframeTail(times []float64, span mediaSpan, segmentSec float
 		}
 	}
 	sort.Float64s(merged)
-	if !overlap || tail.EndSec <= merged[len(merged)-1] || keyframesExceedCopyCap(merged, segmentSec) ||
-		trailingGapExceedsCopyCap(merged, mediaSpan{durationSec: tail.EndSec}, segmentSec) {
+	if !overlap || tail.EndSec <= merged[len(merged)-1] || keyframesExceedCopyCap(merged, segmentSec) {
+		return keyframeIndex{}, false
+	}
+	// Validate the planner's normalized timeline as well: it inserts a
+	// zero boundary if the first indexed keyframe is missing, so an
+	// incomplete head can otherwise pass the raw adjacent-gap checks.
+	normalized, mediaDur := ffmpeg.PrepareHLSMediaTimeline(merged, tail.EndSec, span.startTimeSec)
+	if len(normalized) == 0 || keyframesExceedCopyCap(normalized, segmentSec) ||
+		mediaDur-normalized[len(normalized)-1] > maxCopySegmentDurationSec(segmentSec) {
 		return keyframeIndex{}, false
 	}
 	return keyframeIndex{times: merged, durationSec: tail.EndSec}, true
