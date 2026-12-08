@@ -393,8 +393,8 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 		for _, item := range toDelete {
-			if err := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(item.indexPath, item.isDir), item.isDir); err != nil {
-				return http.StatusForbidden, err
+			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(item.indexPath, item.isDir), item.isDir); descErr != nil {
+				return http.StatusForbidden, descErr
 			}
 			if err := files.DeleteFiles(req.FromSource, userScope, item.indexPath, item.isDir); err != nil {
 				logger.Errorf("Failed to delete source after archive: %v", err)

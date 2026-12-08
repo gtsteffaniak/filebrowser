@@ -295,8 +295,8 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	}
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, path)
 	isDir := fileInfo.Type == "directory"
-	if err := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); err != nil {
-		return http.StatusForbidden, err
+	if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
+		return http.StatusForbidden, descErr
 	}
 
 	// delete thumbnails
@@ -340,8 +340,8 @@ func publicDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	boundIndexPath := utils.JoinScopedIndexPath(userScope, shareRelPath)
 	sourceName := d.Share.GetSourceName()
 	isDir := fileInfo.Type == "directory"
-	if err := checkDescendantAccess(d, d.Share.SourcePath, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); err != nil {
-		return http.StatusForbidden, err
+	if descErr := checkDescendantAccess(d, d.Share.SourcePath, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
+		return http.StatusForbidden, descErr
 	}
 	adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
 	err = files.DeleteFiles(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
@@ -516,11 +516,11 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			boundIndexPath := utils.JoinScopedIndexPath(userScope, withoutUserScope)
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, indexPath)
 			isDir := fileInfo.Type == "directory"
-			if err := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); err != nil {
+			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
 					Path:    rawPath,
-					Message: err.Error(),
+					Message: descErr.Error(),
 				})
 				continue
 			}
@@ -607,11 +607,11 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			}
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, sanitizedPath)
 			isDir := fileInfo.Type == "directory"
-			if err := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); err != nil {
+			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(fullIndexPath, isDir), isDir); descErr != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
 					Path:    rawPath,
-					Message: err.Error(),
+					Message: descErr.Error(),
 				})
 				continue
 			}
