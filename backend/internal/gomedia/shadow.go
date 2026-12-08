@@ -199,6 +199,10 @@ var shadowFfmpegSem = make(chan struct{}, 1)
 // value and legacy closure alive.
 const maxShadowQueue = 32
 
+// shadowSkipFastInFlight skips spawning a shadow comparison while many go-media
+// fast paths are active, so background ffmpeg work does not compete with them.
+const shadowSkipFastInFlight = 32
+
 // shadowAdmit holds one token per admitted shadow comparison.
 var shadowAdmit = make(chan struct{}, maxShadowQueue)
 
@@ -279,6 +283,10 @@ func timedOutcome[T any](op, path string, legacy Legacy[T], diff Differ[T], fast
 	shadowLogf("go-media %s used for %s: %.2fms", op, path, ms(goLatency))
 
 	if !ShadowEnabled() || legacy == nil {
+		return v, true
+	}
+	if fastInFlight.Load() > shadowSkipFastInFlight {
+		shadowLogf("go-media shadow skipped for %s %s: %d fast paths in flight", op, path, fastInFlight.Load())
 		return v, true
 	}
 	spawnShadow(func() {

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,17 +31,18 @@ func captureRegressions(t *testing.T) func() []Regression {
 func TestRunShadowRecordsTimeRegressionAboveFiftyPercent(t *testing.T) {
 	get := captureRegressions(t)
 
-	legacy := func() (float64, bool) {
+	legacy := func() ([]utils.SubtitleTrack, bool) {
 		time.Sleep(10 * time.Millisecond)
-		return 0, true
+		return nil, true
 	}
-	// go-media took 30ms, ffmpeg about 10ms: +200%, well above the +50% threshold.
-	runShadow("duration", fixtureMP4, 30*time.Millisecond, 0.0, legacy, nil, 0, 0)
+	// go-media took 30ms, ffmpeg about 10ms: +200%, well above the 2x threshold.
+	// subtitle list has no warm re-measure, so the row stays timeRegression.
+	runShadow("subtitle list", fixtureMP4, 30*time.Millisecond, nil, legacy, nil, 0, 0)
 
 	regs := get()
 	require.Len(t, regs, 1)
 	require.Equal(t, LabelTimeRegression, regs[0].Label)
-	require.Equal(t, "duration", regs[0].Operation)
+	require.Equal(t, "subtitle list", regs[0].Operation)
 	require.Equal(t, "mp4", regs[0].Format)
 	require.Contains(t, regs[0].Detail, "go-media")
 	require.Contains(t, regs[0].Detail, "ffmpeg")

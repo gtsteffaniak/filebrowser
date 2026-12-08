@@ -269,20 +269,28 @@ func probeFast(path string) probeOutcome {
 		return probeOutcome{}
 	}
 
-	f, info, err := openFileInfo(path)
+	st, err := os.Stat(path)
 	if err != nil {
 		reportFallback("probe", path, err, "using ffmpeg", "falling back to ffmpeg")
 		return probeOutcome{}
 	}
-	defer f.Close()
-
-	cacheKey := mediacache.FromFileInfo(path, info).String()
+	cacheKey := mediacache.FromFileInfo(path, st).String()
 	if res, ok := mediacache.Probes.Get(cacheKey); ok {
 		return probeOutcome{res: res, ok: true}
 	}
 
 	// Coalesce concurrent probes of the same file into one container read.
 	v, _, _ := probeGroup.Do(cacheKey, func() (any, error) {
+		if res, ok := mediacache.Probes.Get(cacheKey); ok {
+			return probeOutcome{res: res, ok: true}, nil
+		}
+		release := acquireMediaReadSlot()
+		defer release()
+		f, info, err := openFileInfo(path)
+		if err != nil {
+			return probeOutcome{unsupported: reportFallback("probe", path, err, "using ffmpeg", "falling back to ffmpeg")}, nil
+		}
+		defer f.Close()
 		out := parseProbe(path, f, info.Size())
 		if out.ok {
 			mediacache.Probes.Set(cacheKey, out.res)
@@ -352,17 +360,23 @@ func durationFast(path string) (float64, bool) {
 	if !Enabled() {
 		return 0, false
 	}
+	st, err := os.Stat(path)
+	if err != nil {
+		logFallback("duration", path, err)
+		return 0, false
+	}
+	cacheKey := mediacache.FromFileInfo(path, st).String()
+	if d, ok := mediacache.Durations.Get(cacheKey); ok {
+		return d, true
+	}
+	release := acquireMediaReadSlot()
+	defer release()
 	f, info, err := openFileInfo(path)
 	if err != nil {
 		logFallback("duration", path, err)
 		return 0, false
 	}
 	defer f.Close()
-
-	cacheKey := mediacache.FromFileInfo(path, info).String()
-	if d, ok := mediacache.Durations.Get(cacheKey); ok {
-		return d, true
-	}
 	res, err := media.Duration(f, info.Size())
 	if err != nil {
 		logFallback("duration", path, err)
@@ -600,16 +614,20 @@ func VideoThumbnail(path string, width, height, quality int, seekPercent float64
 		return nil, false
 	}
 	return timed("video thumbnail", path, legacy, thumbnailDiff, func() ([]byte, bool) {
-		return videoThumbnailFast(path, width, height, quality, seekPercent)
+		return videoThumbnailFast(path, width, height, quality, seekPercent, true)
 	})
 }
 
-func videoThumbnailFast(path string, width, height, quality int, seekPercent float64) ([]byte, bool) {
+func videoThumbnailFast(path string, width, height, quality int, seekPercent float64, limitRead bool) ([]byte, bool) {
 	if !Enabled() {
 		return nil, false
 	}
 	if !supportsVideoThumbnail(path) {
 		return nil, false
+	}
+	if limitRead {
+		release := acquireMediaReadSlot()
+		defer release()
 	}
 	f, size, err := openFile(path)
 	if err != nil {

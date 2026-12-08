@@ -3,6 +3,8 @@ package gomedia
 import (
 	"fmt"
 	"time"
+
+	"github.com/gtsteffaniak/go-media/pkg/media"
 )
 
 const (
@@ -13,6 +15,9 @@ const (
 	shadowLoadSuppressThreshold = 10
 	shadowSuppressMaxGoLatency  = 500 * time.Millisecond
 	shadowSuppressMaxRatio      = 5.0
+	// coldIOMinGoLatency avoids storing mild cold-first comparisons that warm
+	// re-measure shows are not product regressions.
+	coldIOMinGoLatency = 500 * time.Millisecond
 )
 
 // timeRegressionCandidate reports whether a cold timing comparison can become a
@@ -37,6 +42,9 @@ func timeRegressionOutcome(goCold, goWarm, ff time.Duration, shadowLoad, concurr
 		return false, "", ""
 	}
 	if warmOK {
+		if goCold < coldIOMinGoLatency && !underBurst {
+			return false, "", ""
+		}
 		detail = fmt.Sprintf("go-media cold %.1fms warm %.1fms vs ffmpeg %.1fms (cold +%.0f%%, warm within threshold)",
 			ms(goCold), ms(goWarm), ms(ff), coldPct)
 		appendLoadDetail(&detail, shadowLoad, concurrent)
@@ -66,6 +74,10 @@ func shadowWarmLatency(op, path string) time.Duration {
 	switch op {
 	case "probe":
 		return probeShadowWarmLatency(path)
+	case "duration":
+		return durationShadowWarmLatency(path)
+	case "video thumbnail":
+		return videoThumbnailShadowWarmLatency(path)
 	default:
 		return 0
 	}
@@ -84,6 +96,36 @@ func probeShadowWarmLatency(path string) time.Duration {
 	// Only a successful parse proves the warm read happened. A failed parse can
 	// return quickly, and its latency must not stand in for a warm measurement.
 	if out := parseProbe(path, f, info.Size()); !out.ok {
+		return 0
+	}
+	return time.Since(start)
+}
+
+func durationShadowWarmLatency(path string) time.Duration {
+	if !Enabled() {
+		return 0
+	}
+	start := time.Now()
+	f, info, err := openFileInfo(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	res, err := media.Duration(f, info.Size())
+	if err != nil || res.Duration <= 0 {
+		return 0
+	}
+	return time.Since(start)
+}
+
+// videoThumbnailShadowWarmLatency uses a fixed small frame request so shadow
+// mode can tell decode cost from cold page-cache effects.
+func videoThumbnailShadowWarmLatency(path string) time.Duration {
+	if !Enabled() || !supportsVideoThumbnail(path) {
+		return 0
+	}
+	start := time.Now()
+	if _, ok := videoThumbnailFast(path, 256, 256, 72, 10, false); !ok {
 		return 0
 	}
 	return time.Since(start)

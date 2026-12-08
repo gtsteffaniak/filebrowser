@@ -31,6 +31,11 @@ var CheckPermissionsFunc = func(opts utils.FileOptions, user *users.User) (strin
 	return checkPermissionsImpl(opts, user, svc())
 }
 
+// metadataExtractConcurrency limits how many audio/video metadata extractions run
+// at once per directory listing. Without a cap, Expand+Metadata starts one
+// goroutine per child and can stack hundreds of concurrent disk readers.
+const metadataExtractConcurrency = 8
+
 // addMetadataToChildren runs concurrent ffmpeg/tag extraction for audio/video children.
 // Each goroutine is registered on wg. Caller must invoke wg.Wait() after scheduling.
 func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileOptions, wg *sync.WaitGroup) {
@@ -38,6 +43,7 @@ func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileO
 	if sharedFFmpegService == nil {
 		return
 	}
+	sem := make(chan struct{}, metadataExtractConcurrency)
 	for i := range response.Files {
 		fileItem := &response.Files[i]
 		isItemAudio := strings.HasPrefix(fileItem.Type, "audio")
@@ -47,6 +53,8 @@ func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileO
 		}
 		isAudio := isItemAudio
 		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
 			fullPath := response.RealPath + "/" + fileItem.Name
 			if isAudio {
 				if err := extractAudioMetadata(context.Background(), fileItem, fullPath, opts.AlbumArt, opts.Metadata, sharedFFmpegService); err != nil {
