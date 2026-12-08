@@ -55,3 +55,26 @@ func TestPublicUploadHandlerAllowsOverrideQueryWhenReplacementsAllowed(t *testin
 		t.Fatal("expected override guard not to forbid when AllowReplacements is true")
 	}
 }
+
+func TestPublicItemsGetHandlerDeniesListingForUploadShares(t *testing.T) {
+	t.Parallel()
+
+	d := &Context{
+		Share: share.Share{
+			ShareSettings: share.ShareSettings{
+				FrontendShareInfo: share.FrontendShareInfo{
+					ShareType: "upload",
+				},
+			},
+		},
+	}
+	req := httptest.NewRequest(http.MethodGet, "/public/api/resources/items?path=/", nil)
+	status, err := publicItemsGetHandler(httptest.NewRecorder(), req, d)
+	if status != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d", status)
+	}
+	// Same message withHashFileHelper gives when it cannot fetch the file info for the share path.
+	if err == nil || err.Error() != "error fetching share from server" {
+		t.Fatalf("unexpected err: %v", err)
+	}
+}
