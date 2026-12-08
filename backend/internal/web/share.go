@@ -582,7 +582,8 @@ func shareDirectDownloadHandler(w http.ResponseWriter, r *http.Request, d *Conte
 		return http.StatusBadRequest, fmt.Errorf("hash is required")
 	}
 
-	link, err := state.GetShareForManagement(hash)
+	// Public download URLs are served through GetShare; do not mint tokens for expired shares.
+	link, err := state.GetShare(hash)
 	if err != nil {
 		return http.StatusNotFound, fmt.Errorf("share not found")
 	}
