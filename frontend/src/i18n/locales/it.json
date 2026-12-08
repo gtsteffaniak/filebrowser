@@ -9,6 +9,8 @@
     "noCreateOptions": "Non sono disponibili opzioni di creazione"
   },
   "general": {
+    "decrease": "Diminuisci",
+    "increase": "Aumenta",
     "show": "Mostra",
     "hide": "Nascondi",
     "import": "Importa",
@@ -293,6 +295,8 @@
       "mute": "Attiva/disattiva audio",
       "loop": "Passa tra modalità loop e singola",
       "playbackQueue": "Apri coda di riproduzione o il pannello nei file audio",
+      "playbackSpeed": "Apri la finestra della velocità di riproduzione",
+      "playbackSpeedStep": "Diminuisci o aumenta la velocità di riproduzione",
       "switchTabs": "Cambia schede nel pannello sui file audio",
       "playbackModes": "Passa tra le modalità di riproduzione (escluso loop e singola)",
       "fullscreen": "Attiva/disattiva schermo intero nei video",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Questo formato video non è supportato dal tuo browser.",
     "transcodeUserLimitReached": "Limite di transcodifica raggiunto. Hai già una sessione di transcodifica attiva:",
     "transcodeSystemLimitReached": "Limite di transcodifica del server raggiunto ({limit} e in contemporanea). Riprovare al termine di una sessione.",
+    "playbackSpeed": {
+      "title": "Velocità di riproduzione",
+      "speed": "Velocità",
+      "speedValue": "{value}x",
+      "pitch": "Tonalità",
+      "changePitch": "Cambia tonalità",
+      "changePitchDescription": "Disattivato riproduce con il comportamento predefinito del browser; attivato fa seguire la tonalità alla velocità",
+      "manualPitch": "Tonalità manuale",
+      "manualPitchDescription": "Sposta la tonalità indipendentemente dalla velocità"
+    },
     "visualizer": {
       "title": "Visualizzatore",
       "settings": "Impostazioni visualizzatore",

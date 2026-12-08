@@ -9,6 +9,8 @@
     "noCreateOptions": "作成オプションはありません"
   },
   "general": {
+    "decrease": "減らす",
+    "increase": "増やす",
     "show": "表示",
     "hide": "非表示",
     "import": "インポート",
@@ -293,6 +295,8 @@
       "mute": "ミュート/ミュート解除",
       "loop": "ループモードとシングルモードを切り替え",
       "playbackQueue": "オーディオファイルで再生キューまたはパネルを開く",
+      "playbackSpeed": "再生速度の設定を開く",
+      "playbackSpeedStep": "再生速度を下げるまたは上げる",
       "switchTabs": "オーディオファイルのパネルでタブを切り替える",
       "playbackModes": "再生モードを切り替え（ループとシングルを除く）",
       "fullscreen": "動画の全画面モードを切り替え",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "お使いのブラウザでは、この動画形式はサポートされていません。",
     "transcodeUserLimitReached": "トランスコードの制限に達しました。すでにアクティブなトランスコードセッションがあります：",
     "transcodeSystemLimitReached": "サーバーのトランスコード制限に達しました（{limit} の同時処理）。セッションが終了したら、再度お試しください。",
+    "playbackSpeed": {
+      "title": "再生速度",
+      "speed": "速度",
+      "speedValue": "{value}x",
+      "pitch": "ピッチ",
+      "changePitch": "ピッチを変更",
+      "changePitchDescription": "オフではブラウザの既定の動作で再生し、オンではピッチが速度に追従します",
+      "manualPitch": "手動ピッチ",
+      "manualPitchDescription": "速度とは独立してピッチを変更する"
+    },
     "visualizer": {
       "title": "ビジュアライザー",
       "settings": "ビジュアライザー設定",

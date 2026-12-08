@@ -9,6 +9,8 @@
     "noCreateOptions": "Es sind keine Erstellungsoptionen verfügbar"
   },
   "general": {
+    "decrease": "Verringern",
+    "increase": "Erhöhen",
     "show": "Anzeigen",
     "hide": "Ausblenden",
     "import": "Importieren",
@@ -293,6 +295,8 @@
       "mute": "Ton stummschalten/aktivieren",
       "loop": "Zwischen Schleife und Einzelmodus wechseln",
       "playbackQueue": "Wiedergabeliste oder das Panel in Audiodateien öffnen",
+      "playbackSpeed": "Dialog für Wiedergabegeschwindigkeit öffnen",
+      "playbackSpeedStep": "Wiedergabegeschwindigkeit verringern oder erhöhen",
       "switchTabs": "Zwischen den Registerkarten im Panel bei Audiodateien wechseln",
       "playbackModes": "Zwischen Wiedergabemodi wechseln (außer Schleife und Einzelmodus)",
       "fullscreen": "Vollbildmodus bei Videos umschalten",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Dieses Videoformat wird von Ihrem Browser nicht unterstützt.",
     "transcodeUserLimitReached": "Transkodierungslimit erreicht. Sie haben bereits eine aktive Transkodierungssitzung:",
     "transcodeSystemLimitReached": "Das Transkodierungslimit des Servers wurde erreicht ({limit} gleichzeitig). Versuchen Sie es erneut, sobald eine Sitzung beendet ist.",
+    "playbackSpeed": {
+      "title": "Wiedergabegeschwindigkeit",
+      "speed": "Geschwindigkeit",
+      "speedValue": "{value}x",
+      "pitch": "Tonhöhe",
+      "changePitch": "Tonhöhe ändern",
+      "changePitchDescription": "Aus verwendet das Standardverhalten des Browsers, an lässt die Tonhöhe der Geschwindigkeit folgen",
+      "manualPitch": "Manuelle Tonhöhe",
+      "manualPitchDescription": "Tonhöhe unabhängig von der Geschwindigkeit verschieben"
+    },
     "visualizer": {
       "title": "Visualisierer",
       "settings": "Visualisierer-Einstellungen",

@@ -9,6 +9,8 @@
     "noCreateOptions": "사용 가능한 생성 옵션이 없습니다."
   },
   "general": {
+    "decrease": "줄이기",
+    "increase": "늘리기",
     "show": "표시",
     "hide": "숨기기",
     "import": "가져오기",
@@ -293,6 +295,8 @@
       "mute": "음소거 켜기/끄기",
       "loop": "반복 모드와 단일 모드 전환",
       "playbackQueue": "오디오 파일에서 재생 대기열 또는 패널 열기",
+      "playbackSpeed": "재생 속도 창 열기",
+      "playbackSpeedStep": "재생 속도 줄이기 또는 늘리기",
       "switchTabs": "오디오 파일의 패널에서 탭 전환",
       "playbackModes": "재생 모드 전환 (반복 및 단일 제외)",
       "fullscreen": "비디오 전체 화면 모드 전환",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "사용 중인 브라우저에서는 이 동영상 형식을 지원하지 않습니다.",
     "transcodeUserLimitReached": "트랜스코딩 한도에 도달했습니다. 이미 진행 중인 트랜스코딩 세션이 있습니다:",
     "transcodeSystemLimitReached": "서버 트랜스코딩 제한에 도달했습니다({limit} 개 동시 처리). 세션이 종료되면 다시 시도해 주세요.",
+    "playbackSpeed": {
+      "title": "재생 속도",
+      "speed": "속도",
+      "speedValue": "{value}x",
+      "pitch": "피치",
+      "changePitch": "피치 변경",
+      "changePitchDescription": "꺼짐: 브라우저 기본 동작으로 재생, 켜짐: 피치가 속도를 따름",
+      "manualPitch": "수동 피치",
+      "manualPitchDescription": "속도와 독립적으로 피치 이동"
+    },
     "visualizer": {
       "title": "시각화 도구",
       "settings": "시각화 도구 설정",

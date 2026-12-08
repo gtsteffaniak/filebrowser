@@ -9,6 +9,8 @@
     "noCreateOptions": "Ez dago sortzeko aukerarik erabilgarri"
   },
   "general": {
+    "decrease": "Txikitu",
+    "increase": "Handitu",
     "show": "Erakutsi",
     "hide": "Ezkutatu",
     "import": "Inportatu",
@@ -293,6 +295,8 @@
       "mute": "Isilarazi audioa edo itzuli soinua",
       "loop": "Txandakatu begizta modua eta modu bakarra",
       "playbackQueue": "Ireki erreprodukzio-ilara edo audio-fitxategien panela",
+      "playbackSpeed": "Ireki erreprodukzio-abiaduraren leihoa",
+      "playbackSpeedStep": "Txikitu edo handitu erreprodukzio-abiadura",
       "switchTabs": "Aldatu fitxak audio-fitxategien panelean",
       "playbackModes": "Txandakatu erreprodukzio-moduak (begizta eta bakarra izan ezik)",
       "fullscreen": "Aktibatu/desaktibatu pantaila osoa bideoetan",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Bideo-formatua ez dago zure nabigatzailean onartuta.",
     "transcodeUserLimitReached": "Transkodetze-muga gainditu da. Dagoeneko transkodetze-saio aktibo bat duzu:",
     "transcodeSystemLimitReached": "Zerbitzariaren transkodetze-muga gainditu da ({limit} aldi berean). Saiatu berriro saio bat amaitzean.",
+    "playbackSpeed": {
+      "title": "Erreprodukzio-abiadura",
+      "speed": "Abiadura",
+      "speedValue": "{value}x",
+      "pitch": "Tonua",
+      "changePitch": "Aldatu tonua",
+      "changePitchDescription": "Desgaituta, nabigatzailearen portaera lehenetsiarekin erreproduzitzen da; gaituta, tonuak abiadurari jarraitzen dio",
+      "manualPitch": "Tonu eskuzkoa",
+      "manualPitchDescription": "Tonua abiaduratik independenteki aldatzea"
+    },
     "visualizer": {
       "title": "Bistaratzailea",
       "settings": "Bistaratzailearen ezarpenak",

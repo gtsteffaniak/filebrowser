@@ -9,6 +9,8 @@
     "noCreateOptions": "Nu sunt disponibile opțiuni de creare"
   },
   "general": {
+    "decrease": "Micșorează",
+    "increase": "Mărește",
     "show": "Afișează",
     "hide": "Ascunde",
     "import": "Import",
@@ -293,6 +295,8 @@
       "mute": "Activează/Dezactivează sunetul",
       "loop": "Comută între modul repetare și modul unic",
       "playbackQueue": "Deschide coada de redare sau panoul în fișiere audio",
+      "playbackSpeed": "Deschide fereastra de viteză de redare",
+      "playbackSpeedStep": "Micșorează sau mărește viteza de redare",
       "switchTabs": "Comută filele în panoul pentru fișiere audio",
       "playbackModes": "Comută între modurile de redare (excluzând repetare și unic)",
       "fullscreen": "Comută modul ecran complet în videoclipuri",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Acest format video nu este acceptat de browserul tău.",
     "transcodeUserLimitReached": "S-a atins limita de transcodare. Ai deja o sesiune de transcodare activă:",
     "transcodeSystemLimitReached": "S-a atins limita de transcodare a serverului ({limit} simultan). Încercați din nou după ce se încheie o sesiune.",
+    "playbackSpeed": {
+      "title": "Viteză de redare",
+      "speed": "Viteză",
+      "speedValue": "{value}x",
+      "pitch": "Înălțimea sunetului",
+      "changePitch": "Schimbă înălțimea sunetului",
+      "changePitchDescription": "Dezactivat redă cu comportamentul implicit al browserului; activat face ca înălțimea sunetului să urmeze viteza",
+      "manualPitch": "Înălțime manuală a sunetului",
+      "manualPitchDescription": "Deplasează înălțimea sunetului independent de viteză"
+    },
     "visualizer": {
       "title": "Vizualizator",
       "settings": "Setări vizualizator",

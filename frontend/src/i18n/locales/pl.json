@@ -9,6 +9,8 @@
     "noCreateOptions": "Opcje tworzenia nie są dostępne"
   },
   "general": {
+    "decrease": "Zmniejsz",
+    "increase": "Zwiększ",
     "show": "Pokaż",
     "hide": "Ukryj",
     "import": "Importuj",
@@ -293,6 +295,8 @@
       "mute": "Wycisz/Włącz dźwięk",
       "loop": "Przełącz między pętlą a trybem pojedynczym",
       "playbackQueue": "Otwórz kolejkę odtwarzania lub panel w plikach audio",
+      "playbackSpeed": "Otwórz okno szybkości odtwarzania",
+      "playbackSpeedStep": "Zmniejsz lub zwiększ szybkość odtwarzania",
       "switchTabs": "Przełącz karty w panelu dla plików audio",
       "playbackModes": "Przełącz między trybami odtwarzania (z wyłączeniem pętli i pojedynczego)",
       "fullscreen": "Przełącz tryb pełnoekranowy w wideo",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Ten format wideo nie jest obsługiwany przez Twoją przeglądarkę.",
     "transcodeUserLimitReached": "Osiągnięto limit transkodowania. Masz już aktywną sesję transkodowania:",
     "transcodeSystemLimitReached": "Osiągnięto limit transkodowania serwera ({limit} jednocześnie). Spróbuj ponownie po zakończeniu sesji.",
+    "playbackSpeed": {
+      "title": "Szybkość odtwarzania",
+      "speed": "Szybkość",
+      "speedValue": "{value}x",
+      "pitch": "Wysokość tonu",
+      "changePitch": "Zmień wysokość tonu",
+      "changePitchDescription": "Wyłączone odtwarza zgodnie z domyślnym zachowaniem przeglądarki; włączone powoduje, że wysokość tonu podąża za szybkością",
+      "manualPitch": "Ręczna wysokość tonu",
+      "manualPitchDescription": "Przesuń wysokość tonu niezależnie od szybkości"
+    },
     "visualizer": {
       "title": "Wizualizator",
       "settings": "Ustawienia wizualizatora",

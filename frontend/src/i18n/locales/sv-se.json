@@ -9,6 +9,8 @@
     "noCreateOptions": "Inga alternativ för skapande är tillgängliga"
   },
   "general": {
+    "decrease": "Minska",
+    "increase": "Öka",
     "show": "Visa",
     "hide": "Dölj",
     "import": "Importera",
@@ -293,6 +295,8 @@
       "mute": "Stäng av/Slå på ljudet",
       "loop": "Växla mellan loop och enkelläge",
       "playbackQueue": "Öppna uppspelningskö eller panelen i ljudfiler",
+      "playbackSpeed": "Öppna fönstret för uppspelningshastighet",
+      "playbackSpeedStep": "Minska eller öka uppspelningshastigheten",
       "switchTabs": "Växla flikar i panelen på ljudfiler",
       "playbackModes": "Växla mellan uppspelningslägen (exklusive loop och enkel)",
       "fullscreen": "Växla till helskärmsläge i videor",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Detta videoformat stöds inte av din webbläsare.",
     "transcodeUserLimitReached": "Gränsen för omkodning har nåtts. Du har redan en aktiv omkodningssession:",
     "transcodeSystemLimitReached": "Gränsen för serveromkodning har nåtts ({limit} samtidigt). Försök igen när en session har avslutats.",
+    "playbackSpeed": {
+      "title": "Uppspelningshastighet",
+      "speed": "Hastighet",
+      "speedValue": "{value}x",
+      "pitch": "Tonhöjd",
+      "changePitch": "Ändra tonhöjd",
+      "changePitchDescription": "Av spelar upp med webbläsarens standardbeteende, på låter tonhöjden följa hastigheten",
+      "manualPitch": "Manuell tonhöjd",
+      "manualPitchDescription": "Flytta tonhöjden oberoende av hastigheten"
+    },
     "visualizer": {
       "title": "Visualiserare",
       "settings": "Visualiserarinställningar",

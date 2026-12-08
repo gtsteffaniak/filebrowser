@@ -9,6 +9,8 @@
     "noCreateOptions": "Luontitoimintoja ei ole käytettävissä."
   },
   "general": {
+    "decrease": "Pienennä",
+    "increase": "Suurenna",
     "show": "Näytä",
     "hide": "Piilota",
     "import": "Tuo",
@@ -293,6 +295,8 @@
       "mute": "Mykistä tai palauta ääni",
       "loop": "Ota yhden kohteen jatkuva toisto käyttöön tai pois käytöstä",
       "playbackQueue": "Avaa toistojono tai äänitiedoston paneeli",
+      "playbackSpeed": "Avaa toistonopeuden valintaikkuna",
+      "playbackSpeedStep": "Pienennä tai suurenna toistonopeutta",
       "switchTabs": "Vaihda äänitiedoston paneelin välilehteä",
       "playbackModes": "Vaihda toistotapaa",
       "fullscreen": "Ota videon koko näytön tila käyttöön tai pois käytöstä",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Selaimesi ei tue tätä videomuotoa.",
     "transcodeUserLimitReached": "Transkoodausistuntojen enimmäismäärä on saavutettu. Sinulla on jo aktiivinen transkoodausistunto:",
     "transcodeSystemLimitReached": "Palvelimen transkoodausistuntojen enimmäismäärä on saavutettu ({limit} samanaikaista istuntoa). Yritä uudelleen, kun jokin istunnoista päättyy.",
+    "playbackSpeed": {
+      "title": "Toistonopeus",
+      "speed": "Nopeus",
+      "speedValue": "{value}x",
+      "pitch": "Sävelkorkeus",
+      "changePitch": "Muuta sävelkorkeutta",
+      "changePitchDescription": "Pois käytöstä toistaa selaimen oletustoiminnalla; käytössä sävelkorkeus seuraa nopeutta",
+      "manualPitch": "Manuaalinen sävelkorkeus",
+      "manualPitchDescription": "Muuta sävelkorkeutta nopeudesta riippumatta"
+    },
     "visualizer": {
       "title": "Äänen visualisointi",
       "settings": "Äänen visualisoinnin asetukset",
