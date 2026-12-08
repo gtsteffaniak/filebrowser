@@ -709,7 +709,7 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 			}
 			return srcErr
 		}
-		realDst, dstErr := dstIdx.GetRealPathForMutation(userScope, toScoped)
+		realDst, dstErr := dstIdx.GetRealPathForRemoval(userScope, toScoped)
 		if dstErr != nil {
 			if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
 				return os.ErrPermission
