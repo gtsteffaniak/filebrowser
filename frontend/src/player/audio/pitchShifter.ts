@@ -1,6 +1,6 @@
 // biome-ignore lint/correctness/noUnresolvedImports: Vite turns ?worker&url into the URL of the separately bundled file
 import pitchShifterProcessorUrl from "./pitchShifterProcessor.ts?worker&url";
-import { MUSIC_PROFILE, type WsolaProfile } from "./wsolaPitchShifter.ts";
+import { MUSIC_SHIFTER, type PitchShifterProfile } from "./pitchShifterProfile.ts";
 
 export interface PitchShifter {
   input: AudioNode;
@@ -31,16 +31,13 @@ function loadProcessorModule(context: BaseAudioContext): Promise<void> {
   return loaded;
 }
 
-/**
- * AudioWorklet only exists on secure pages (https or localhost). Without it there is no pitch shifter at
- * all, so the manual pitch control is disabled there rather than replaced with a worse one.
- */
+/** AudioWorklet only exists on secure pages (https or localhost). Without it there is no pitch shifter at all, so the manual pitch control is disabled */
 export function isPitchShiftSupported(): boolean {
   return typeof window !== "undefined" && window.isSecureContext && typeof AudioWorkletNode !== "undefined";
 }
 
-/** The pitch shifter of the media audio graph: a WSOLA shifter in an AudioWorklet. Rejects where that is not available. */
-export async function createPitchShifter(context: AudioContext, profile: WsolaProfile = MUSIC_PROFILE): Promise<PitchShifter> {
+/** The pitch shifter of the media audio graph WSOLA in an AudioWorklet. Rejects where that is not available */
+export async function createPitchShifter(context: AudioContext, profile: PitchShifterProfile = MUSIC_SHIFTER): Promise<PitchShifter> {
   await loadProcessorModule(context);
   const node = new AudioWorkletNode(context, PROCESSOR_NAME, {
     numberOfInputs: 1,

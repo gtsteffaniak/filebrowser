@@ -1,5 +1,5 @@
 import { createPitchShifter, type PitchShifter } from "./pitchShifter.ts";
-import { MUSIC_PROFILE, VIDEO_PROFILE } from "./wsolaPitchShifter.ts";
+import { MUSIC_SHIFTER, VIDEO_SHIFTER } from "./pitchShifterProfile.ts";
 
 export interface MediaAudioGraph {
   element: HTMLMediaElement;
@@ -111,7 +111,7 @@ function applyWantedRatio(graph: MediaAudioGraph): void {
 async function loadShifter(graph: MediaAudioGraph): Promise<void> {
   try {
     // Video gets shorter grains: the longer ones that suit music delay the audio enough to show as lip-sync offset
-    const profile = graph.element instanceof HTMLVideoElement ? VIDEO_PROFILE : MUSIC_PROFILE;
+    const profile = graph.element instanceof HTMLVideoElement ? VIDEO_SHIFTER : MUSIC_SHIFTER;
     const shifter = await createPitchShifter(graph.context, profile);
     if (current !== graph || graph.context.state === "closed") {
       shifter.dispose();

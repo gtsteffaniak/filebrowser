@@ -68,8 +68,6 @@ describe(WsolaPitchShifter, () => {
   });
 
   it("keeps the high frequencies of a signal that is dominated by bass", () => {
-    // A bass-heavy mix with a bright tone on top: matching splices on the raw signal lines up only the bass
-    // and smears the highs, so the tone's energy leaks out of its own frequency
     const input = new Float32Array(SAMPLE_RATE * 3);
     for (let i = 0; i < input.length; i++) {
       const t = i / SAMPLE_RATE;
@@ -86,8 +84,6 @@ describe(WsolaPitchShifter, () => {
       return (re * re + im * im) / tail.length ** 2;
     };
     const tones = goertzel(3100 * 1.25) + goertzel(4700 * 1.25);
-    // A clean shift keeps all of it (amplitudes 0.15 and 0.1 give 0.15^2/4 + 0.1^2/4). Matching on the raw
-    // signal kept under 1 % of it, with the highs matched as well it is around a third.
     expect(tones).toBeGreaterThan(0.15 * (0.15 ** 2 / 4 + 0.1 ** 2 / 4));
   });
 
@@ -118,5 +114,92 @@ describe(WsolaPitchShifter, () => {
     shifter.reset();
     shifter.process([input.subarray(0, QUANTUM)], [chunk], QUANTUM);
     expect(chunk.every((value) => value === 0)).toBe(true);
+  });
+
+  describe("hits", () => {
+    const HIT_TIMES = [0.5, 0.93, 1.41, 1.8, 2.33, 2.74, 3.2];
+    const SECONDS = 3.8;
+
+    /** A quiet chord with short noise bursts at irregular times, so they land at every phase of the grains */
+    function drums(): Float32Array {
+      const samples = new Float32Array(Math.round(SECONDS * SAMPLE_RATE));
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / SAMPLE_RATE;
+        samples[i] = 0.05 * Math.sin(2 * Math.PI * 110 * t) + 0.05 * Math.sin(2 * Math.PI * 220 * t) + 0.04 * Math.sin(2 * Math.PI * 277.2 * t);
+      }
+      let seed = 4242;
+      for (const time of HIT_TIMES) {
+        const start = Math.round(time * SAMPLE_RATE);
+        for (let i = 0; i < 0.03 * SAMPLE_RATE; i++) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          samples[start + i] = (samples[start + i] ?? 0) + (seed / 4294967296 - 0.5) * 1.6 * Math.exp(-i / (0.004 * SAMPLE_RATE));
+        }
+      }
+      return samples;
+    }
+
+    /** Start times (s) of the bursts in the signal, the level crosses 30 % of the biggest, and stays under 10 % of it for 3 ms before the next one counts */
+    function bursts(samples: Float32Array): number[] {
+      const window = Math.round(0.0015 * SAMPLE_RATE);
+      const quiet = Math.round(0.003 * SAMPLE_RATE);
+      const level = new Float32Array(samples.length);
+      let peak = 0;
+      for (let i = 0; i < samples.length; i++) {
+        let max = 0;
+        for (let j = Math.max(0, i - window); j <= i; j++) max = Math.max(max, Math.abs(samples[j] ?? 0));
+        level[i] = max;
+        peak = Math.max(peak, max);
+      }
+      const starts: number[] = [];
+      let inside = false;
+      let quietFor = 0;
+      for (let i = 0; i < level.length; i++) {
+        const value = level[i] ?? 0;
+        if (!inside && value > 0.3 * peak) {
+          inside = true;
+          quietFor = 0;
+          starts.push(i / SAMPLE_RATE);
+        } else if (inside) {
+          quietFor = value < 0.1 * peak ? quietFor + 1 : 0;
+          if (quietFor >= quiet) inside = false;
+        }
+      }
+      return starts;
+    }
+
+    it.each([0.5, 0.8, 1.25, 2])("plays each hit once and on time at a ratio of %s", (ratio) => {
+      const found = bursts(shift(drums(), ratio));
+      expect(found).toHaveLength(HIT_TIMES.length);
+      const offsets = found.map((time, index) => time - (HIT_TIMES[index] ?? 0));
+      const middle = [...offsets].sort((a, b) => a - b)[Math.floor(offsets.length / 2)] ?? 0;
+      for (const offset of offsets) expect(Math.abs(offset - middle)).toBeLessThan(0.006);
+    });
+
+    it("does not need the hit handling at a ratio of 1", () => {
+      const found = bursts(shift(drums(), 1));
+      expect(found).toHaveLength(HIT_TIMES.length);
+    });
+  });
+
+  it("does not move audio away from its place when many splices match as well", () => {
+    const input = new Float32Array(SAMPLE_RATE * 3);
+    for (let i = 0; i < input.length; i++) input[i] = 0.5 * Math.sin((2 * Math.PI * 60 * i) / SAMPLE_RATE);
+    const start = Math.round(1.7 * SAMPLE_RATE);
+    for (let i = 0; i < 0.2 * SAMPLE_RATE; i++) input[start + i] = (input[start + i] ?? 0) + 0.5 * Math.exp(-i / (0.03 * SAMPLE_RATE));
+    const output = shift(input, 1, { hopSeconds: 0.05, seekSeconds: 0.025, preEmphasis: 0, searchStrides: [16, 4, 1], transients: false });
+    // The output is the input delayed by about the latency, which a splice in a periodic tone cannot tell apart
+    // from a few periods more or less, so look for the delay that fits best around it
+    const nominal = Math.round(0.175 * SAMPLE_RATE);
+    let bestError = Number.POSITIVE_INFINITY;
+    for (let delay = nominal - 300; delay <= nominal + 300; delay += 2) {
+      let difference = 0;
+      let energy = 0;
+      for (let i = start - 4000; i < start + 12000; i += 2) {
+        difference += ((output[i + delay] ?? 0) - (input[i] ?? 0)) ** 2;
+        energy += (input[i] ?? 0) ** 2;
+      }
+      bestError = Math.min(bestError, difference / energy);
+    }
+    expect(bestError).toBeLessThan(0.05);
   });
 });
