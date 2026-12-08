@@ -70,6 +70,9 @@ func applyFilePermissionsToShare(link *Share, perms users.SourceFilePermissions)
 	link.AllowModify = perms.Modify
 	link.AllowDelete = perms.Delete
 	link.AllowCreate = perms.Create
+	if !perms.Modify {
+		link.AllowReplacements = false
+	}
 	if !perms.View {
 		link.EnableOnlyOffice = false
 	}

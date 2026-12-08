@@ -16,6 +16,7 @@ func TestPublicUploadHandlerDeniesOverrideWhenReplacementsDisallowed(t *testing.
 			ShareSettings: share.ShareSettings{
 				FrontendShareInfo: share.FrontendShareInfo{
 					ShareType:         "upload",
+					AllowCreate:       true,
 					AllowReplacements: false,
 				},
 			},
@@ -42,6 +43,7 @@ func TestPublicUploadHandlerAllowsOverrideQueryWhenReplacementsAllowed(t *testin
 			ShareSettings: share.ShareSettings{
 				FrontendShareInfo: share.FrontendShareInfo{
 					ShareType:         "upload",
+					AllowCreate:       true,
 					AllowReplacements: true,
 				},
 			},

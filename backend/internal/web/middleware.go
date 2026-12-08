@@ -103,13 +103,6 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		if source.Config.Private {
 			return http.StatusForbidden, fmt.Errorf("the target source is private")
 		}
-		// Get file information with options
-		getContent := r.URL.Query().Get("content") == "true"
-		getMetadata := r.URL.Query().Get("metadata") == "true"
-		reachedDownloadsLimit := link.Downloads >= link.DownloadsLimit && link.DownloadsLimit > 0
-		if link.DisableFileViewer || reachedDownloadsLimit {
-			getContent = false
-		}
 		userValue, err := state.UserForShareOwner(link)
 		if err != nil {
 			return http.StatusNotFound, errors.ErrShareNotFound
@@ -119,13 +112,20 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			return http.StatusNotFound, errors.ErrShareNotFound
 		}
 		share.ClampShareInPlace(&userValue, &data.Share, source.Name)
+		// Get file information with options (after clamp so permission flags are current).
+		getContent := r.URL.Query().Get("content") == "true"
+		getMetadata := r.URL.Query().Get("metadata") == "true"
+		reachedDownloadsLimit := data.Share.Downloads >= data.Share.DownloadsLimit && data.Share.DownloadsLimit > 0
+		if data.Share.DisableFileViewer || reachedDownloadsLimit {
+			getContent = false
+		}
 		// get user scope path from share
 		userScope, err := data.ShareUser.GetScopeForSourceName(source.Name)
 		if err != nil {
 			return http.StatusForbidden, err
 		}
 		// so trim user scope from link.Path
-		pathWithoutUserScope := utils.JoinPathAsUnix("/", strings.TrimPrefix(link.Path, userScope), path)
+		pathWithoutUserScope := utils.JoinPathAsUnix("/", strings.TrimPrefix(data.Share.Path, userScope), path)
 		if !strings.HasSuffix(pathWithoutUserScope, "/") {
 			pathWithoutUserScope = pathWithoutUserScope + "/"
 		}
@@ -134,7 +134,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		// share password check and before the path lookup, so no lookup error (access rules,
 		// symlinks, permissions, index errors) can tell an existing path from a missing one, and
 		// content is never read.
-		if link.ShareType == "upload" && isUploadShareReadRoute(r) {
+		if data.Share.ShareType == "upload" && isUploadShareReadRoute(r) {
 			return uploadShareReadNotFound()
 		}
 		// Skip FileInfoFaster prefetch for performance; handlers must apply equivalent
@@ -158,8 +158,8 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			Content:                  getContent,
 			Metadata:                 getMetadata,
 			AlbumArt:   strings.Contains(r.URL.Path, "/preview"),
-			ShowHidden: link.ShowHidden,
-			HideFileExt:              link.HideFileExt,
+			ShowHidden: data.Share.ShowHidden,
+			HideFileExt:              data.Share.HideFileExt,
 			FollowSymlinks:           true,
 			ShowPinnedItems:          true,
 			ShareHash:                hash,
@@ -168,9 +168,9 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			logger.Errorf("error fetching file info for share. hash=%v path=%v error=%v", hash, path, err)
 			return ErrToStatus(err), errors.ErrShareNotFound
 		}
-		file.Source = link.Hash
-		file.Hash = link.Hash
-		if !link.EnableOnlyOffice || link.DisableFileViewer || reachedDownloadsLimit {
+		file.Source = data.Share.Hash
+		file.Hash = data.Share.Hash
+		if !data.Share.EnableOnlyOffice || data.Share.DisableFileViewer || reachedDownloadsLimit {
 			file.OnlyOfficeId = ""
 		}
 		if file.Type != "directory" {

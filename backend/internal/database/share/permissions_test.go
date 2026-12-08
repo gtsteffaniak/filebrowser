@@ -206,6 +206,35 @@ func TestOwnerAllowsPublicShareAccess_widenedScopeUnchanged(t *testing.T) {
 	}
 }
 
+func TestClampShareInPlace_clearsReplacementsWhenModifyLost(t *testing.T) {
+	initPermissionsTestSources(t)
+
+	link := Share{ShareColumns: ShareColumns{Hash: "h", Path: "/"}}
+	link.AllowModify = true
+	link.AllowCreate = true
+	link.AllowReplacements = true
+
+	owner := &users.User{
+		FrontendUser: users.FrontendUser{Username: "owner"},
+		BackendScopes: []users.BackendScope{
+			{Path: "/default", Scope: "/", Permissions: users.SourceFilePermissions{
+				View: true, Download: true, Modify: false, Create: true, Delete: false,
+			}},
+		},
+		BackendSourcePermissions: map[string]users.SourceFilePermissions{
+			"/default": {View: true, Download: true, Modify: false, Create: true, Delete: false},
+		},
+		Version: users.SourcePermissionsMigrationVersion,
+	}
+	ClampShareInPlace(owner, &link, "default")
+	if link.AllowReplacements {
+		t.Fatal("expected AllowReplacements false when owner lacks modify")
+	}
+	if !link.AllowCreate {
+		t.Fatal("expected AllowCreate to remain true")
+	}
+}
+
 func TestClampShareToOwner_adminUnchanged(t *testing.T) {
 	initPermissionsTestSources(t)
 

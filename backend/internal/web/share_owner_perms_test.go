@@ -212,6 +212,37 @@ func TestPublicShare_afterOwnerDowngrade_uploadRefused(t *testing.T) {
 	})
 }
 
+func TestPublicShare_uploadTypeRefusedWhenOwnerLosesCreate(t *testing.T) {
+	sourceRoot, sourceName, owner, _ := setupOwnerPermsShareTest(t)
+	adminStripOwnerFilePerms(t, owner.ID, sourceRoot)
+
+	uploadShare := ownerPermsShareHash + "_upload_type"
+	sh := &share.Share{
+		ShareSettings: share.ShareSettings{
+			FrontendShareInfo: share.FrontendShareInfo{ShareType: "upload"},
+			ShareLimits:       share.ShareLimits{SourceName: sourceName},
+		},
+		ShareColumns: share.ShareColumns{Hash: uploadShare, Path: "/shared"},
+		SourcePath:   sourceRoot,
+		UserID:       owner.ID,
+		Version:      1,
+	}
+	sh.AllowCreate = true
+	if err := state.CreateShare(sh); err != nil {
+		t.Fatalf("CreateShare: %v", err)
+	}
+
+	shareBeforeAfter(t, uploadShare, func() {
+		d := publicShareContext(t, uploadShare, sourceName, "drop.dat")
+		req := httptest.NewRequest(http.MethodPost, "/public/api/resources?hash="+uploadShare, nil)
+		rec := httptest.NewRecorder()
+		status, err := publicUploadHandler(rec, req, d)
+		if status != http.StatusForbidden {
+			t.Fatalf("upload share expected forbidden without create, status=%d err=%v", status, err)
+		}
+	})
+}
+
 func TestPublicShare_ownerDowngrade_scopeOffPathRefused(t *testing.T) {
 	sourceRoot, sourceName, owner, _ := setupOwnerPermsShareTest(t)
 	fetched, err := state.GetUserByID(owner.ID)
