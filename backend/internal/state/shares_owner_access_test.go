@@ -1,8 +1,10 @@
 package state
 
 import (
+	"errors"
 	"testing"
 
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 )
@@ -71,8 +73,8 @@ func TestGetShareRejectsWhenOwnerLacksSharePermission(t *testing.T) {
 		t.Fatalf("UpdateUser: %v", err)
 	}
 
-	if _, err := GetShare(hash); err == nil {
-		t.Fatal("GetShare must reject shares whose owner lost Share permission")
+	if _, err := GetShare(hash); !errors.Is(err, liberrors.ErrShareDisabled) {
+		t.Fatalf("GetShare must return ErrShareDisabled when owner lost Share permission, got %v", err)
 	}
 	got, err := GetShareForManagement(hash)
 	if err != nil {
@@ -96,7 +98,7 @@ func TestGetShareRejectsWhenOwnerDeleted(t *testing.T) {
 		t.Fatalf("DeleteUser: %v", err)
 	}
 
-	if _, err := GetShare(hash); err == nil {
-		t.Fatal("GetShare must reject shares whose owner was deleted")
+	if _, err := GetShare(hash); !errors.Is(err, liberrors.ErrShareDisabled) {
+		t.Fatalf("GetShare must return ErrShareDisabled when owner was deleted, got %v", err)
 	}
 }

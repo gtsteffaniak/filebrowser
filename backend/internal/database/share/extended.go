@@ -75,15 +75,32 @@ func (l *Share) IsExpired() bool {
 }
 
 // IsDisabled reports whether public share access should be refused. Computed at read time only.
+// Covers expiration (including kept-expired), missing owner, owners without Share permission,
+// and paths the owner no longer holds under OwnerAllowsPublicShareAccess (#3557).
 func (l *Share) IsDisabled() bool {
-	if l == nil {
+	if l == nil || l.Hash == "" {
 		return true
 	}
 	if l.IsExpired() {
 		return true
 	}
-	if !l.ownerHasSharePermission() {
+	if ownerUserResolver == nil {
+		return false
+	}
+	owner, err := l.resolveShareOwner()
+	if err != nil {
 		return true
+	}
+	if owner == nil {
+		return false
+	}
+	if !owner.Permissions.Share {
+		return true
+	}
+	if sourceName := l.GetSourceName(); sourceName != "" {
+		if !OwnerAllowsPublicShareAccess(owner, l, sourceName) {
+			return true
+		}
 	}
 	return false
 }

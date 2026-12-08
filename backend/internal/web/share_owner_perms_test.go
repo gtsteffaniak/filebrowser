@@ -3,10 +3,12 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
@@ -244,7 +246,7 @@ func TestPublicShare_uploadTypeRefusedWhenOwnerLosesCreate(t *testing.T) {
 }
 
 func TestPublicShare_ownerDowngrade_scopeOffPathRefused(t *testing.T) {
-	sourceRoot, sourceName, owner, _ := setupOwnerPermsShareTest(t)
+	sourceRoot, _, owner, _ := setupOwnerPermsShareTest(t)
 	fetched, err := state.GetUserByID(owner.ID)
 	if err != nil {
 		t.Fatalf("GetUserByID: %v", err)
@@ -259,25 +261,15 @@ func TestPublicShare_ownerDowngrade_scopeOffPathRefused(t *testing.T) {
 		t.Fatalf("UpdateUser: %v", err)
 	}
 
-	shareBeforeAfter(t, ownerPermsShareHash, func() {
-		link, err := state.GetShare(ownerPermsShareHash)
-		if err != nil {
-			t.Fatalf("GetShare: %v", err)
-		}
-		ownerNow, err := state.UserForShareOwner(link)
-		if err != nil {
-			t.Fatalf("UserForShareOwner: %v", err)
-		}
-		if share.OwnerAllowsPublicShareAccess(&ownerNow, &link, sourceName) {
-			t.Fatal("expected scope check to refuse share")
-		}
-		req := httptest.NewRequest(http.MethodGet, "/public/api/resources?hash="+ownerPermsShareHash+"&path=", nil)
-		rec := httptest.NewRecorder()
-		withHashFile(publicGetResourceHandler)(rec, req)
-		if rec.Result().StatusCode != http.StatusNotFound {
-			t.Fatalf("expected 404 for out-of-scope share, got %d", rec.Result().StatusCode)
-		}
-	})
+	if _, err := state.GetShare(ownerPermsShareHash); !errors.Is(err, liberrors.ErrShareDisabled) {
+		t.Fatalf("GetShare must return ErrShareDisabled when path is outside owner scope, got %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/public/api/resources?hash="+ownerPermsShareHash+"&path=", nil)
+	rec := httptest.NewRecorder()
+	withHashFile(publicGetResourceHandler)(rec, req)
+	if rec.Result().StatusCode != http.StatusNotFound {
+		t.Fatalf("expected 404 for out-of-scope share, got %d", rec.Result().StatusCode)
+	}
 }
 
 func TestPublicShare_middlewareRefusesOutOfScopeShare(t *testing.T) {

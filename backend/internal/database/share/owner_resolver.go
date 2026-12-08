@@ -1,6 +1,10 @@
 package share
 
-import "github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+import (
+	"fmt"
+
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+)
 
 // OwnerUserResolver loads a share owner by stable user id.
 type OwnerUserResolver func(userID uint64) (*users.User, error)
@@ -12,16 +16,16 @@ func SetOwnerUserResolver(r OwnerUserResolver) {
 	ownerUserResolver = r
 }
 
-func (l *Share) ownerHasSharePermission() bool {
+func (l *Share) resolveShareOwner() (*users.User, error) {
 	if l == nil || l.UserID == 0 {
-		return false
+		return nil, fmt.Errorf("missing share owner")
 	}
 	if ownerUserResolver == nil {
-		return true
+		return nil, nil
 	}
 	owner, err := ownerUserResolver(l.UserID)
 	if err != nil || owner == nil {
-		return false
+		return nil, fmt.Errorf("share owner not found")
 	}
-	return owner.Permissions.Share
+	return owner, nil
 }

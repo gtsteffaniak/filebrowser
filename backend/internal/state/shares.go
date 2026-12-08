@@ -1,11 +1,13 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -35,15 +37,27 @@ func GetShare(identifier string) (share.Share, error) {
 
 	link, exists := resolveShareLocked(identifier)
 	if !exists {
-		return share.Share{}, fmt.Errorf("share not found")
+		return share.Share{}, liberrors.ErrShareNotFound
 	}
 
 	if link.IsDisabled() {
-		return share.Share{}, fmt.Errorf("share expired")
+		return share.Share{}, liberrors.ErrShareDisabled
 	}
 
 	// Return a value copy - automatically immutable
 	return copyShareLink(link), nil
+}
+
+// PublicShareLookupErr maps GetShare failures for anonymous/public share routes so disabled
+// shares are indistinguishable from missing ones (404 share not found).
+func PublicShareLookupErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, liberrors.ErrShareDisabled) {
+		return liberrors.ErrShareNotFound
+	}
+	return err
 }
 
 // GetShareForManagement retrieves a share for owner/admin management, including kept-expired shares.

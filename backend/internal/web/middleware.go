@@ -68,7 +68,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		link, err := state.GetShare(hash)
 		if err != nil {
 			data.Share = share.Share{}
-			return http.StatusNotFound, errors.ErrShareNotFound
+			return http.StatusNotFound, state.PublicShareLookupErr(err)
 		}
 		// Defensive check: data.User should be set by withOrWithoutUserHelper
 		if data.User == nil {
@@ -105,12 +105,9 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		}
 		userValue, err := state.UserForShareOwner(link)
 		if err != nil {
-			return http.StatusNotFound, errors.ErrShareNotFound
+			return http.StatusInternalServerError, fmt.Errorf("share owner unavailable: %w", err)
 		}
 		data.ShareUser = &userValue
-		if !share.OwnerAllowsPublicShareAccess(&userValue, &data.Share, source.Name) {
-			return http.StatusNotFound, errors.ErrShareNotFound
-		}
 		share.ClampShareInPlace(&userValue, &data.Share, source.Name)
 		// Get file information with options (after clamp so permission flags are current).
 		getContent := r.URL.Query().Get("content") == "true"

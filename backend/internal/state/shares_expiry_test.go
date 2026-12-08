@@ -1,9 +1,11 @@
 package state
 
 import (
+	"errors"
 	"testing"
 	"time"
 
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 )
 
@@ -34,8 +36,8 @@ func TestGetShareRejectsExpiredEvenWhenKept(t *testing.T) {
 	if err := CreateShare(keptExpiredShare(hash)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := GetShare(hash); err == nil {
-		t.Fatal("GetShare must reject expired shares even when KeepAfterExpiration is true")
+	if _, err := GetShare(hash); !errors.Is(err, liberrors.ErrShareDisabled) {
+		t.Fatalf("GetShare must return ErrShareDisabled for kept-expired shares, got %v", err)
 	}
 }
 
