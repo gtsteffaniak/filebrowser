@@ -19,6 +19,8 @@ export interface BandSplitProfile {
 const DELAY_RING_SIZE = 1 << 17;
 /** Two cascaded 2nd order Butterworth filters make a Linkwitz-Riley 4th order crossover: the bands add up flat */
 const BUTTERWORTH_Q = Math.SQRT1_2;
+/** Most a band delay moves per output sample, so a correction bends the pitch of that band by only a few percent */
+const DELAY_SLEW = 1 / 32;
 
 export class BandSplitPitchShifter {
   private readonly channels: number;
@@ -38,6 +40,10 @@ export class BandSplitPitchShifter {
   /** How far each band is delayed, -1 until both have started */
   private lowDelay = -1;
   private highDelay = -1;
+  private lowTarget = 0;
+  private highTarget = 0;
+  /** Input position difference between the bands that goes with the startup delays */
+  private alignOffset = Number.NaN;
 
   constructor(sampleRate: number, channels: number, profile: BandSplitProfile) {
     this.channels = Math.max(1, channels);
@@ -70,6 +76,9 @@ export class BandSplitPitchShifter {
     this.count = 0;
     this.lowDelay = -1;
     this.highDelay = -1;
+    this.lowTarget = 0;
+    this.highTarget = 0;
+    this.alignOffset = Number.NaN;
   }
 
   /** Samples between an input sample and the same sample at the output once playing */
@@ -107,9 +116,23 @@ export class BandSplitPitchShifter {
       const difference = this.low.startLatency - this.high.startLatency;
       this.lowDelay = Math.min(DELAY_RING_SIZE - 1, Math.max(0, -difference));
       this.highDelay = Math.min(DELAY_RING_SIZE - 1, Math.max(0, difference));
+      this.lowTarget = this.lowDelay;
+      this.highTarget = this.highDelay;
+    } else if (this.lowDelay >= 0) {
+      this.retarget();
     }
     this.mix(output, length);
     this.count += length;
+  }
+
+  private retarget(): void {
+    const low = this.low.outputInputPosition;
+    const high = this.high.outputInputPosition;
+    if (low < 0 || high < 0) return;
+    if (Number.isNaN(this.alignOffset)) this.alignOffset = low - high - (this.lowDelay - this.highDelay);
+    const difference = low - high - this.alignOffset;
+    this.lowTarget = Math.min(DELAY_RING_SIZE - 2, Math.max(0, difference));
+    this.highTarget = Math.min(DELAY_RING_SIZE - 2, Math.max(0, -difference));
   }
 
   private ensureScratch(length: number): void {
@@ -124,6 +147,8 @@ export class BandSplitPitchShifter {
   private mix(output: ArrayLike<Float32Array>, length: number): void {
     const mask = DELAY_RING_SIZE - 1;
     const ready = this.lowDelay >= 0;
+    let lowDelay = this.lowDelay;
+    let highDelay = this.highDelay;
     for (let ch = 0; ch < this.channels; ch++) {
       const out = output[ch];
       const lowRing = this.lowRing[ch];
@@ -131,14 +156,33 @@ export class BandSplitPitchShifter {
       const lowOut = this.lowOut[ch];
       const highOut = this.highOut[ch];
       if (!out || !lowRing || !highRing || !lowOut || !highOut) continue;
+      lowDelay = this.lowDelay;
+      highDelay = this.highDelay;
       for (let i = 0; i < length; i++) {
         const position = (this.count + i) & mask;
         lowRing[position] = lowOut[i] ?? 0;
         highRing[position] = highOut[i] ?? 0;
-        out[i] = ready
-          ? (lowRing[(this.count + i - this.lowDelay) & mask] ?? 0) + (highRing[(this.count + i - this.highDelay) & mask] ?? 0)
-          : 0;
+        if (!ready) {
+          out[i] = 0;
+          continue;
+        }
+        lowDelay += Math.max(-DELAY_SLEW, Math.min(DELAY_SLEW, this.lowTarget - lowDelay));
+        highDelay += Math.max(-DELAY_SLEW, Math.min(DELAY_SLEW, this.highTarget - highDelay));
+        out[i] = readDelayed(lowRing, this.count + i, lowDelay) + readDelayed(highRing, this.count + i, highDelay);
       }
     }
+    if (ready) {
+      this.lowDelay = lowDelay;
+      this.highDelay = highDelay;
+    }
   }
+}
+
+function readDelayed(ring: Float32Array, position: number, delay: number): number {
+  const whole = Math.floor(delay);
+  const fraction = delay - whole;
+  const mask = DELAY_RING_SIZE - 1;
+  const newer = ring[(position - whole) & mask] ?? 0;
+  if (fraction === 0) return newer;
+  return newer + ((ring[(position - whole - 1) & mask] ?? 0) - newer) * fraction;
 }

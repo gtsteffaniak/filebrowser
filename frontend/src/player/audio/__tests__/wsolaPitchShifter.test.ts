@@ -10,11 +10,17 @@ function sine(frequency: number, seconds: number): Float32Array {
   return samples;
 }
 
-function shift(input: Float32Array, ratio: number, profile = MUSIC_PROFILE): Float32Array {
+function shift(
+  input: Float32Array,
+  ratio: number,
+  profile = MUSIC_PROFILE,
+  beforeQuantum?: (shifter: WsolaPitchShifter, start: number) => void,
+): Float32Array {
   const shifter = new WsolaPitchShifter(SAMPLE_RATE, 1, profile);
   shifter.setRatio(ratio);
   const output = new Float32Array(input.length);
   for (let start = 0; start < input.length; start += QUANTUM) {
+    beforeQuantum?.(shifter, start);
     const length = Math.min(QUANTUM, input.length - start);
     const chunk = new Float32Array(length);
     shifter.process([input.subarray(start, start + length)], [chunk], length);
@@ -56,8 +62,12 @@ describe(WsolaPitchShifter, () => {
   it.each([0.1, 0.3, 4, 12])("handles the extreme ratio %s without gaps or non-finite samples", (ratio) => {
     const output = shift(sine(220, 2), ratio).subarray(SAMPLE_RATE);
     expect(output.every(Number.isFinite)).toBe(true);
-    const peak = output.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
-    expect(peak).toBeGreaterThan(0.2);
+    const window = SAMPLE_RATE / 20;
+    for (let start = 0; start + window <= output.length; start += window) {
+      let energy = 0;
+      for (const value of output.subarray(start, start + window)) energy += value * value;
+      expect(Math.sqrt(energy / window)).toBeGreaterThan(0.1);
+    }
   });
 
   it("keeps the level of the signal", () => {
@@ -93,12 +103,15 @@ describe(WsolaPitchShifter, () => {
   });
 
   it("clamps ratios that are out of range", () => {
-    const shifter = new WsolaPitchShifter(SAMPLE_RATE, 1);
-    shifter.setRatio(100);
-    shifter.setRatio(Number.NaN);
-    const output = new Float32Array(QUANTUM);
-    for (let i = 0; i < 400; i++) shifter.process([sine(440, 0.01).subarray(0, QUANTUM)], [output], QUANTUM);
-    expect(output.every(Number.isFinite)).toBe(true);
+    const input = sine(440, 1);
+    let updated = false;
+    const clamped = shift(input, 100, MUSIC_PROFILE, (shifter, start) => {
+      if (updated || start < SAMPLE_RATE / 2) return;
+      updated = true;
+      shifter.setRatio(Number.NaN);
+    });
+    expect(updated).toBe(true);
+    expect(clamped).toEqual(shift(input, MAX_PITCH_RATIO));
     expect(MIN_PITCH_RATIO).toBeLessThanOrEqual(0.3 / 3 + 1e-9);
     expect(MAX_PITCH_RATIO).toBeGreaterThanOrEqual(3 / 0.25);
   });

@@ -29,7 +29,10 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
     this.shifter = createPitchShifterDsp(sampleRate, 2, options?.processorOptions ?? MUSIC_SHIFTER);
     this.port.onmessage = (event: MessageEvent) => {
       const data = event.data;
-      if (data === "dispose") this.alive = false;
+      if (data === "dispose") {
+        this.alive = false;
+        this.port.close();
+      }
       else if (data === "reset") this.shifter.reset();
       else if (typeof data === "object" && data !== null) {
         this.target = Math.min(MAX_PITCH_RATIO, Math.max(MIN_PITCH_RATIO, Number(data.ratio) || 1));
