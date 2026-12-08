@@ -113,6 +113,10 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		if data.Share.IsDisabled() {
 			return http.StatusNotFound, state.PublicShareLookupErr(errors.ErrShareDisabled)
 		}
+		// Validate the owner snapshot used for path resolution (IsDisabled resolves the owner again).
+		if !share.OwnerAllowsPublicShareAccess(&userValue, &data.Share, source.Name) {
+			return http.StatusNotFound, state.PublicShareLookupErr(errors.ErrShareDisabled)
+		}
 		share.ClampShareInPlace(&userValue, &data.Share, source.Name)
 		// Get file information with options (after clamp so permission flags are current).
 		getContent := r.URL.Query().Get("content") == "true"

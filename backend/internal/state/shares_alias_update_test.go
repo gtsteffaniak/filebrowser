@@ -5,18 +5,43 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 // resetShareCacheForAliasTest gives the test a fresh, empty share cache (the test store does not
 // load persisted shares) and restores empty maps afterward.
 func initAliasShareOwnerResolver(t *testing.T) {
 	t.Helper()
+	oldMap := settings.Config.Server.SourceMap
+	oldName := settings.Config.Server.NameToSource
+	settings.Config.Server.SourceMap = map[string]*settings.Source{
+		"/src": {Name: "src", Path: "/src"},
+	}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{
+		"src": {Name: "src", Path: "/src"},
+	}
+	t.Cleanup(func() {
+		settings.Config.Server.SourceMap = oldMap
+		settings.Config.Server.NameToSource = oldName
+	})
+	users.SetSourceNameResolver(func(name string) (string, error) {
+		if name == "src" {
+			return "/src", nil
+		}
+		return "", nil
+	})
 	share.SetOwnerUserResolver(func(userID uint64) (*users.User, error) {
+		perms := users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true, Delete: true}
 		return &users.User{
 			ID: userID,
 			FrontendUser: users.FrontendUser{
 				Permissions: users.Permissions{Share: true},
 			},
+			BackendScopes: []users.BackendScope{
+				{Path: "/src", Scope: "/", Permissions: perms},
+			},
+			BackendSourcePermissions: map[string]users.SourceFilePermissions{"/src": perms},
+			Version:                  users.SourcePermissionsMigrationVersion,
 		}, nil
 	})
 	t.Cleanup(func() { share.SetOwnerUserResolver(nil) })

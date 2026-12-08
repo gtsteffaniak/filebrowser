@@ -86,7 +86,11 @@ func (l *Share) IsDisabled() bool {
 	if !owner.Permissions.Share {
 		return true
 	}
-	if src := l.GetSourceName(); src != "" && !OwnerAllowsPublicShareAccess(owner, l, src) {
+	src := l.GetSourceName()
+	if src == "" {
+		return true
+	}
+	if !OwnerAllowsPublicShareAccess(owner, l, src) {
 		return true
 	}
 	return false
