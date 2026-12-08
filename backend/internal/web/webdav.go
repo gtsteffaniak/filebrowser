@@ -699,36 +699,25 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		if scopeErr != nil {
 			return scopeErr
 		}
-		fullFromIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
-		fullToIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
-		realSrc, srcResolveErr := idx.GetRealPathForRemoval(userScope, fullFromIndexPath)
-		if srcResolveErr != nil {
-			if errors.Is(srcResolveErr, commonerrors.ErrPathEscapesScope) {
+		fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+		toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+		realSrc, isSrcDir, srcErr := idx.GetRealPathScoped(userScope, fromScoped)
+		if srcErr != nil {
+			if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
 				return os.ErrPermission
 			}
-			return srcResolveErr
+			return srcErr
 		}
-		realDst, dstResolveErr := idx.GetRealPathForMutation(userScope, fullToIndexPath)
-		if dstResolveErr != nil {
-			if errors.Is(dstResolveErr, commonerrors.ErrPathEscapesScope) {
+		realDest, dstErr := idx.GetRealPathForRemoval(userScope, toScoped)
+		if dstErr != nil {
+			if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
 				return os.ErrPermission
 			}
-			return dstResolveErr
-		}
-
-		isSrcDir := false
-		if info, statErr := ffs.fs.Stat(ctx, oldPath); statErr == nil {
-			isSrcDir = info.IsDir()
+			return dstErr
 		}
 		fromIndexPath := idx.MakeIndexPath(realSrc, isSrcDir).String()
-		toIndexPath := idx.MakeIndexPath(realDst, isSrcDir).String()
-
-		sourcePath := ""
-		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
-			sourcePath = sourceInfo.Path
-		} else {
-			sourcePath = idx.Path
-		}
+		toIndexPath := idx.MakeIndexPath(realDest, isSrcDir).String()
+		sourcePath := idx.Path
 		// x/net webdav moveFiles may RemoveAll the destination before Rename; that path already
 		// released replaced destination bytes from the counters (see RemoveAll above).
 		overwriteBytes := int64(0)
