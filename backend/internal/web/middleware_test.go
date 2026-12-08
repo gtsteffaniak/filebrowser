@@ -818,17 +818,20 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 	}
 	itemsOwner := owner
 	itemsOwner.BackendScopes = []users.BackendScope{{Path: srvRoot, Scope: "/"}}
-	if err := state.AllowUser(srvRoot, utils.IndexPathFromNormalized("/", true), itemsOwner.Username); err != nil {
-		t.Fatal(err)
-	}
 	indexing.SetTestIndex("srv", srvRoot)
 	t.Cleanup(indexing.ClearTestIndices)
-	if idx := indexing.GetIndex("srv"); idx != nil {
-		idx.Config.ResolvedRules.IndexingDisabled = true
+	idx := indexing.GetIndex("srv")
+	if idx == nil {
+		t.Fatal("expected test index for srv")
+	}
+	idx.Config.ResolvedRules.IndexingDisabled = true
+	shareRootIndex := idx.MakeIndexPath(srvRoot, true)
+	if err := state.AllowUser(srvRoot, shareRootIndex, itemsOwner.Username); err != nil {
+		t.Fatal(err)
 	}
 	itemsCtx := &Context{
 		ShareUser: &itemsOwner,
-		IndexPath: "/",
+		IndexPath: shareRootIndex.String(),
 		Share: share.Share{
 			SourcePath: "/srv",
 			ShareSettings: share.ShareSettings{
