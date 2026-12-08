@@ -7,7 +7,8 @@ import {
   normalizeTranscodeSessionStatus,
   shouldAutoStartTranscode,
   deliverNativeTranscodeStatus,
-  nativeTranscodeStartSec,
+  transcodeOfferStartSec,
+  hasMissingNativeVideoDimensions,
   resolveInitialTranscodeMode,
   canDeliverNativeTranscodeOffer,
 } from '@/plyr/transcodeMode.js';
@@ -100,16 +101,50 @@ describe('native fallback status delivery', () => {
 describe('native fallback playhead', () => {
   it('preserves the position before the viewer is replaced', () => {
     const viewer = { player: { currentTime: 120.5 }, mediaElement: { currentTime: 120 } };
-    const startSec = nativeTranscodeStartSec(viewer);
+    const startSec = transcodeOfferStartSec(viewer);
     viewer.player.currentTime = 0;
     expect(startSec).toBe(120.5);
   });
   it('uses the media element before Plyr is available and handles unplayed previews', () => {
-    expect(nativeTranscodeStartSec({ mediaElement: { currentTime: 15 } })).toBe(15);
-    expect(nativeTranscodeStartSec({})).toBe(0);
-    expect(nativeTranscodeStartSec({ player: { currentTime: NaN } })).toBe(0);
-    expect(nativeTranscodeStartSec({ player: { currentTime: -1 } })).toBe(0);
-    expect(nativeTranscodeStartSec(null)).toBeNull();
+    expect(transcodeOfferStartSec({ mediaElement: { currentTime: 15 } })).toBe(15);
+    expect(transcodeOfferStartSec({})).toBe(0);
+    expect(transcodeOfferStartSec({ player: { currentTime: NaN } })).toBe(0);
+    expect(transcodeOfferStartSec({ player: { currentTime: -1 } })).toBe(0);
+    expect(transcodeOfferStartSec(null)).toBeNull();
+  });
+
+  it('retains the requested HLS seek when capacity is reported before seeking', () => {
+    const replacement = { player: { currentTime: 0 }, mediaElement: { currentTime: 0 } };
+    expect(transcodeOfferStartSec(replacement, { hlsStartSec: 120 })).toBe(120);
+  });
+
+  it('preserves a genuine zero HLS seek and does not substitute an invalid one', () => {
+    const viewer = { player: { currentTime: 120 } };
+    expect(transcodeOfferStartSec(viewer, { hlsStartSec: 0 })).toBe(0);
+    expect(transcodeOfferStartSec(viewer, { hlsStartSec: NaN })).toBeNull();
+  });
+});
+
+describe('native video dimensions', () => {
+  const noPicture = { videoWidth: 0, videoHeight: 0, duration: 120 };
+
+  it('does not interpret audio-only MP4 or unknown stream metadata as a failed video', () => {
+    expect(hasMissingNativeVideoDimensions(noPicture, { audioCodec: 'aac' })).toBe(false);
+    expect(hasMissingNativeVideoDimensions(noPicture)).toBe(false);
+    expect(hasMissingNativeVideoDimensions(noPicture, { videoCodec: 'unknown', audioCodec: 'aac' })).toBe(false);
+  });
+
+  it('offers fallback for a known video stream with no picture', () => {
+    expect(hasMissingNativeVideoDimensions(noPicture, { videoCodec: 'h264', audioCodec: 'aac' })).toBe(true);
+    expect(hasMissingNativeVideoDimensions(noPicture, { videoCodec: 'av1' })).toBe(true);
+  });
+
+  it('ignores normal video dimensions and incomplete or invalid media metadata', () => {
+    const meta = { videoCodec: 'h264' };
+    expect(hasMissingNativeVideoDimensions({ ...noPicture, videoWidth: 1920, videoHeight: 1080 }, meta)).toBe(false);
+    expect(hasMissingNativeVideoDimensions({ ...noPicture, duration: 0 }, meta)).toBe(false);
+    expect(hasMissingNativeVideoDimensions({ ...noPicture, duration: NaN }, meta)).toBe(false);
+    expect(hasMissingNativeVideoDimensions(null, meta)).toBe(false);
   });
 });
 

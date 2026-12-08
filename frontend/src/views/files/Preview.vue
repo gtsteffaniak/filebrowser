@@ -163,7 +163,7 @@ import {
 import { isPdfFile } from "@/utils/mediaFile.js";
 import { shouldUsePdfPreviewFallback } from "@/utils/pdfPreview.js";
 import { TranscodePlaybackController } from "@/plyr/transcodePlaybackController.js";
-import { isTranscodeAvailable, shouldAutoStartTranscode, deliverNativeTranscodeStatus, nativeTranscodeStartSec, canDeliverNativeTranscodeOffer } from "@/plyr/transcodeMode.js";
+import { isTranscodeAvailable, shouldAutoStartTranscode, deliverNativeTranscodeStatus, transcodeOfferStartSec, canDeliverNativeTranscodeOffer } from "@/plyr/transcodeMode.js";
 export default {
   name: "preview",
   components: {
@@ -883,7 +883,7 @@ export default {
       this.transcodePlaybackController = null;
     },
     /** plyrViewer failed native playback or detected an unsupported container. */
-    handleVideoTranscodeOffer(status, { expectedIdentity } = {}) {
+    handleVideoTranscodeOffer(status, { expectedIdentity, hlsStartSec } = {}) {
       if (this.previewClosing || this.previewType !== 'video' || getters.isShare()) {
         return;
       }
@@ -892,8 +892,9 @@ export default {
       if (expectedIdentity !== undefined && !this.canApplyNativeTranscodeOffer(expectedIdentity)) {
         return;
       }
-      // Capture the playhead before the offer or activation unmounts Plyr.
-      const startSec = nativeTranscodeStartSec(this.$refs.plyrViewer);
+      // Capture native playback before remounting. A failed HLS startup
+      // supplies its requested seek, not the replacement player's position.
+      const startSec = transcodeOfferStartSec(this.$refs.plyrViewer, { hlsStartSec });
       if (startSec !== null) {
         this.transcodeStartSec = startSec;
       }

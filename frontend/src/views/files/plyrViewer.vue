@@ -294,6 +294,7 @@ import {
   isTranscodeAvailable,
   deliverNativeTranscodeStatus,
   resolveInitialTranscodeMode,
+  hasMissingNativeVideoDimensions,
 } from '@/plyr/transcodeMode.js';
 import { transcodeLog, transcodeWarn } from '@/plyr/transcodeDebug.js';
 import { isPlayBlockedError, primePlay } from '@/plyr/playbackIntent.js';
@@ -2028,11 +2029,7 @@ export default {
       if (this.transcodeOfferEmitted || getters.isShare()) {
         return;
       }
-      const video = this.mediaElement;
-      if (!video || video.videoWidth > 0 || video.videoHeight > 0) {
-        return;
-      }
-      if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      if (!hasMissingNativeVideoDimensions(this.mediaElement, this.transcodeProbeParams())) {
         return;
       }
       void this.offerTranscodePlayback({ nativeFailure: true });
@@ -2263,7 +2260,7 @@ export default {
             this.$emit('needs-transcode', normalizeTranscodeSessionStatus(status, {
               source: this.req?.source,
               path: this.req?.path,
-            }));
+            }), { hlsStartSec: seekSec });
           },
           onShowError: (err) => {
             notify.showError(err?.message || this.$t('player.transcodeFailed'));

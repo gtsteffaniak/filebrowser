@@ -63,11 +63,22 @@ export async function deliverNativeTranscodeStatus(fetchStatus, { isCurrent, onS
   if (isCurrent()) onStatus(status);
 }
 
-/** Snapshot a native playhead before remounting. Null means no viewer to snapshot. */
-export function nativeTranscodeStartSec(viewer) {
+/** Snapshot native playback, or retain the requested seek for a failed HLS startup. */
+export function transcodeOfferStartSec(viewer, { hlsStartSec } = {}) {
+  if (hlsStartSec !== undefined) {
+    return Number.isFinite(hlsStartSec) && hlsStartSec >= 0 ? hlsStartSec : null;
+  }
   if (!viewer) return null;
   const time = viewer.player?.currentTime ?? viewer.mediaElement?.currentTime;
   return Number.isFinite(time) && time > 0 ? time : 0;
+}
+
+/** Zero dimensions only imply a missing picture when a video stream is known. */
+export function hasMissingNativeVideoDimensions(video, { videoCodec } = {}) {
+  const codec = typeof videoCodec === 'string' ? videoCodec.trim().toLowerCase() : '';
+  if (!codec || codec === 'none' || codec === 'unknown' || codec === 'n/a') return false;
+  return Boolean(video && video.videoWidth === 0 && video.videoHeight === 0
+    && Number.isFinite(video.duration) && video.duration > 0);
 }
 
 /** An explicit HLS URL takes precedence over native codec detection. */
