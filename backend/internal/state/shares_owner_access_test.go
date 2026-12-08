@@ -59,8 +59,8 @@ func createOwnerShare(t *testing.T, hash string, ownerID uint64) {
 
 func TestGetShareRejectsWhenOwnerLacksSharePermission(t *testing.T) {
 	newAuthSigningKeyTestStore(t)
-	wireShareOwnerResolverForTest(t)
 	resetShareCacheForAliasTest(t)
+	wireShareOwnerResolverForTest(t)
 
 	owner := createShareOwner(t, "owner_no_share_access", users.Permissions{Share: true})
 	const hash = "owner-revoked-share-01"
@@ -85,8 +85,8 @@ func TestGetShareRejectsWhenOwnerLacksSharePermission(t *testing.T) {
 
 func TestGetShareRejectsWhenOwnerDeleted(t *testing.T) {
 	newAuthSigningKeyTestStore(t)
-	wireShareOwnerResolverForTest(t)
 	resetShareCacheForAliasTest(t)
+	wireShareOwnerResolverForTest(t)
 
 	owner := createShareOwner(t, "owner_deleted_share", users.Permissions{Share: true})
 	const hash = "deleted-owner-share-01"
