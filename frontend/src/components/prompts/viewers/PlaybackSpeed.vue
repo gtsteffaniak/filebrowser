@@ -1,5 +1,5 @@
 <template>
-  <div class="card-content playback-speed-content">
+  <div class="card-content playback-speed-content settings-items">
     <div class="speed-block">
       <span class="speed-value">{{ t("player.playbackSpeed.speedValue", { value: speed.toFixed(2) }) }}</span>
       <div class="slider-row">
@@ -141,7 +141,7 @@ function close(): void {
   font-size: 1.2em;
 }
 
-.item {
+.settings-items .item {
   padding-top: 0.75em;
   padding-bottom: 0.75em;
 }
