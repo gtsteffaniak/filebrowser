@@ -70,14 +70,16 @@ func appendLoadDetail(detail *string, shadowLoad, concurrent int64) {
 
 // shadowWarmLatency re-runs the go-media path without probe cache so ffmpeg's
 // read is not compared to a cold-first go-media sample only.
+//
+// Every warm measurement takes a shared media read slot first and starts the
+// stopwatch after it is acquired, so time spent waiting for a slot does not
+// count as read cost. The slot is released after the measurement.
 func shadowWarmLatency(op, path string) time.Duration {
 	switch op {
 	case "probe":
 		return probeShadowWarmLatency(path)
 	case "duration":
 		return durationShadowWarmLatency(path)
-	case "video thumbnail":
-		return videoThumbnailShadowWarmLatency(path)
 	default:
 		return 0
 	}
@@ -87,6 +89,8 @@ func probeShadowWarmLatency(path string) time.Duration {
 	if !Enabled() {
 		return 0
 	}
+	release := acquireMediaReadSlot()
+	defer release()
 	start := time.Now()
 	f, info, err := openFileInfo(path)
 	if err != nil {
@@ -105,6 +109,8 @@ func durationShadowWarmLatency(path string) time.Duration {
 	if !Enabled() {
 		return 0
 	}
+	release := acquireMediaReadSlot()
+	defer release()
 	start := time.Now()
 	f, info, err := openFileInfo(path)
 	if err != nil {
@@ -118,14 +124,19 @@ func durationShadowWarmLatency(path string) time.Duration {
 	return time.Since(start)
 }
 
-// videoThumbnailShadowWarmLatency uses a fixed small frame request so shadow
-// mode can tell decode cost from cold page-cache effects.
-func videoThumbnailShadowWarmLatency(path string) time.Duration {
+// videoThumbnailWarmLatency repeats the cold thumbnail request with the same
+// width, height, quality, and seek, so the warm sample does the same work as
+// the request it is compared against. Only the read cost differs: the page
+// cache is hot on this run.
+func videoThumbnailWarmLatency(path string, width, height, quality int, seekPercent float64) time.Duration {
 	if !Enabled() || !supportsVideoThumbnail(path) {
 		return 0
 	}
+	release := acquireMediaReadSlot()
+	defer release()
 	start := time.Now()
-	if _, ok := videoThumbnailFast(path, 256, 256, 72, 10, false); !ok {
+	// limitRead is false because the slot is already held above.
+	if _, ok := videoThumbnailFast(path, width, height, quality, seekPercent, false); !ok {
 		return 0
 	}
 	return time.Since(start)
