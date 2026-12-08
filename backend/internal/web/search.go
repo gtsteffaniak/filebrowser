@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -21,8 +22,6 @@ import (
 // searchTimeout bounds how long a single search may hold the index database. When it
 // elapses (or the client disconnects) the running query is interrupted.
 const searchTimeout = 15 * time.Second
-
-var errViewNotAllowedInSource = errors.New("user is not allowed to view files in this source")
 
 type prepSearchStatusError struct {
 	status int
@@ -310,7 +309,7 @@ func filterSearchSourcesByViewPermission(d *Context, sources []string, combinedP
 		filteredCombined[source] = combinedPath[source]
 	}
 	if len(filtered) == 0 {
-		return nil, nil, &prepSearchStatusError{status: http.StatusForbidden, err: errViewNotAllowedInSource}
+		return nil, nil, &prepSearchStatusError{status: http.StatusForbidden, err: libErrors.ErrViewNotAllowedInSource}
 	}
 	return filtered, filteredCombined, nil
 }

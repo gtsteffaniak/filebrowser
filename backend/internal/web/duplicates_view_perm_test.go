@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
+	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -79,8 +81,8 @@ func TestDuplicatesHandlerRequiresViewPermission(t *testing.T) {
 	if status != http.StatusForbidden {
 		t.Fatalf("status=%d, want %d (err=%v)", status, http.StatusForbidden, err)
 	}
-	if err == nil || err.Error() != "user is not allowed to view files in this source" {
-		t.Fatalf("err=%v, want view denial", err)
+	if !errors.Is(err, libErrors.ErrViewNotAllowedInSource) {
+		t.Fatalf("err=%v, want %v", err, libErrors.ErrViewNotAllowedInSource)
 	}
 }
 

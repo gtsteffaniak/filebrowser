@@ -39,5 +39,6 @@ var (
 	ErrPasskeyNotEnabled    = errors.New("passkey authentication is not enabled")
 	ErrPasskeyInvalidSession = errors.New("invalid or expired passkey session")
 	ErrQuotaExceeded         = errors.New("quota exceeded")
-	ErrShareNotFound         = errors.New("share not found")
+	ErrShareNotFound           = errors.New("share not found")
+	ErrViewNotAllowedInSource  = errors.New("user is not allowed to view files in this source")
 )
