@@ -1446,12 +1446,7 @@ func TestWebDAV_MoveQuota_SourceRootPrefixInChildName(t *testing.T) {
 	if got := idx.MakeIndexPath(realFile, false).String(); got != "/srv-backups/large.bin" {
 		t.Fatalf("MakeIndexPath(real child): got %q want /srv-backups/large.bin", got)
 	}
-	// Sibling shares the root name as a string prefix but lives outside idx.Path; feeding it
-	// to MakeIndexPath is a misuse (TrimPrefix has no path boundary) and maps to "/-backups/…".
-	sibling := filepath.Join(filepath.Dir(sourcePath), "srv-backups", "large.bin")
-	if bad := idx.MakeIndexPath(sibling, false).String(); !strings.HasPrefix(bad, "/-backups") {
-		t.Fatalf("TrimPrefix hazard: sibling misuse should map under /-backups, got %q", bad)
-	}
+	// MOVE quota paths are built from GetRealPathForRemoval/Scoped results only (not raw WebDAV strings).
 
 	user, err := state.GetUserByUsername("admin")
 	if err != nil {

@@ -702,12 +702,16 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		}
 		fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
 		toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
-		realSrc, isSrcDir, srcErr := srcIdx.GetRealPathScoped(userScope, fromScoped)
+		realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
 		if srcErr != nil {
 			if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
 				return os.ErrPermission
 			}
 			return srcErr
+		}
+		isSrcDir := false
+		if st, statErr := os.Lstat(realSrc); statErr == nil {
+			isSrcDir = st.IsDir()
 		}
 		realDst, dstErr := dstIdx.GetRealPathForRemoval(userScope, toScoped)
 		if dstErr != nil {
