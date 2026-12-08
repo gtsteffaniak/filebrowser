@@ -992,7 +992,7 @@ func moveResourceImpl(isSrcDir bool, sourceIndex, destIndex, realsrc, realdst st
 
 	// Update access rules for the moved path
 	if srcIdx.Path == dstIdx.Path {
-		go s.updateAccessRulesOnMove(
+		s.updateAccessRulesOnMove(
 			srcIdx.Path,
 			srcIdx.MakeIndexPath(realsrc, isSrcDir),
 			dstIdx.MakeIndexPath(realdst, isSrcDir),

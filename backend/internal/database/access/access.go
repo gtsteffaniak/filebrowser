@@ -1473,6 +1473,28 @@ func (s *Storage) HasAnyVisibleItems(sourcePath string, parentPath utils.IndexPa
 	return false
 }
 
+// GetDescendantRules returns rule path keys strictly under indexPath on sourcePath.
+// Keys are copied before return so callers may call Permitted without holding the read lock.
+func (s *Storage) GetDescendantRules(sourcePath string, indexPath utils.IndexPath) []string {
+	indexPath = s.checkPathForSource(sourcePath, indexPath)
+	prefix := s.ruleKeyForNL(sourcePath, indexPath)
+
+	s.mux.RLock()
+	rulesBySource, ok := s.AllRules[sourcePath]
+	if !ok {
+		s.mux.RUnlock()
+		return nil
+	}
+	keys := make([]string, 0)
+	for rulePath := range rulesBySource {
+		if rulePath != prefix && strings.HasPrefix(rulePath, prefix) {
+			keys = append(keys, rulePath)
+		}
+	}
+	s.mux.RUnlock()
+	return keys
+}
+
 // RemoveUserCascade removes a user from either the allow or deny list for a given path and all its subpaths.
 // This is used for cascade delete operations when deleting user access from a directory tree.
 // The allow parameter determines which list to remove from: true for allow list, false for deny list.

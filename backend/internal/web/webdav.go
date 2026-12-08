@@ -212,6 +212,52 @@ func (ffs *filteredFileSystem) checkAccess(requestPath string) error {
 	return nil
 }
 
+func (ffs *filteredFileSystem) checkDescendantAccessForRemove(requestPath string) error {
+	idx := indexing.GetIndex(ffs.source)
+	if idx == nil {
+		return nil
+	}
+	userScope, err := ffs.user.GetScopeForSourceName(ffs.source)
+	if err != nil {
+		return err
+	}
+	indexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(requestPath, "/"))
+	isDir := false
+	if info, statErr := ffs.fs.Stat(context.Background(), requestPath); statErr == nil {
+		isDir = info.IsDir()
+	}
+	ip := utils.IndexPathFromNormalized(indexPath, isDir).AsDirectory()
+	if state.DescendantDenied(idx.Path, ip, ffs.user.Username) {
+		return errDescendantAccessDenied
+	}
+	return nil
+}
+
+func (ffs *filteredFileSystem) updateAccessRulesAfterRename(oldPath, newPath string) {
+	idx := indexing.GetIndex(ffs.source)
+	if idx == nil {
+		return
+	}
+	userScope, err := ffs.user.GetScopeForSourceName(ffs.source)
+	if err != nil {
+		logger.Warningf("webdav rename: scope lookup failed: %v", err)
+		return
+	}
+	oldIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+	newIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+	isDir := false
+	if info, statErr := ffs.fs.Stat(context.Background(), newPath); statErr == nil {
+		isDir = info.IsDir()
+	}
+	if _, updateErr := state.UpdateAccessRulesOnMove(
+		idx.Path,
+		utils.IndexPathFromNormalized(oldIndexPath, isDir),
+		utils.IndexPathFromNormalized(newIndexPath, isDir),
+	); updateErr != nil {
+		logger.Warningf("webdav rename: access rule update failed: %v", updateErr)
+	}
+}
+
 // checkScopePath verifies that a WebDAV request path cannot traverse a symlink
 // resolving outside the user's scope. Write targets may not exist yet (the
 // deepest existing ancestor is resolved); forRemoval keeps the leaf unresolved
@@ -609,6 +655,9 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 		logger.Debugf("RemoveAll: access denied for %s: %v", requestPath, err)
 		return err
 	}
+	if err := ffs.checkDescendantAccessForRemove(requestPath); err != nil {
+		return err
+	}
 	if err := ffs.checkScopePath(requestPath, true); err != nil {
 		logger.Debugf("RemoveAll: scope check denied for %s: %v", requestPath, err)
 		return err
@@ -773,7 +822,8 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 			}
 		}
 	}
-	if skipCopyMoveQuota {
+	ffs.updateAccessRulesAfterRename(oldPath, newPath)
+	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
 		return nil
 	}
 	activity.RecordWebDAVUser(ffs.httpReq, ffs.user, activitydb.Entry{

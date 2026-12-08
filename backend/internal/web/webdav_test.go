@@ -1473,3 +1473,94 @@ func TestWebDAV_MoveQuota_SourceRootPrefixInChildName(t *testing.T) {
 		t.Fatalf("source file missing after rejected move: %v", err)
 	}
 }
+
+func TestWebDAV_RemoveAllRefusesDeniedDescendant(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	parent := filepath.Join(source1Path, "tree")
+	child := filepath.Join(parent, "hidden")
+	if err := os.MkdirAll(child, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(parent, "top.txt"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	user := &users.User{
+		ID:           1,
+		FrontendUser: users.FrontendUser{Username: "deluser"},
+		BackendScopes: []users.BackendScope{
+			{Path: source1Path, Scope: "/"},
+		},
+		BackendSourcePermissions: webDAVPermsForPaths(true, true, true, true, source1Path),
+		Version:                  users.SourcePermissionsMigrationVersion,
+	}
+	applyBackendSourcePerms(user, user.BackendSourcePermissions)
+
+	if err := state.DenyUser(source1Path, utils.IndexPathFromNormalized("/tree/hidden/", true), "deluser"); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodDelete, "/dav/source1/tree", nil)
+	req.SetPathValue("source", "source1")
+	req.SetPathValue("path", "/tree")
+	w := httptest.NewRecorder()
+	_, _ = webDAVHandler(w, req, &requestContext{User: user})
+	if w.Code == http.StatusNoContent {
+		t.Fatal("DELETE should be refused when a denied path is inside the folder")
+	}
+	if _, err := os.Stat(filepath.Join(parent, "top.txt")); err != nil {
+		t.Fatal("folder should remain on disk")
+	}
+}
+
+func TestWebDAV_RenameRelocatesDescendantRules(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	oldDir := filepath.Join(source1Path, "moveme")
+	newDir := filepath.Join(source1Path, "moved")
+	if err := os.MkdirAll(filepath.Join(oldDir, "inner"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	user := &users.User{
+		ID:           1,
+		FrontendUser: users.FrontendUser{Username: "moveuser"},
+		BackendScopes: []users.BackendScope{
+			{Path: source1Path, Scope: "/"},
+		},
+		BackendSourcePermissions: webDAVPermsForPaths(true, true, true, true, source1Path),
+		Version:                  users.SourcePermissionsMigrationVersion,
+	}
+	applyBackendSourcePerms(user, user.BackendSourcePermissions)
+
+	innerPath := utils.IndexPathFromNormalized("/moveme/inner/", true)
+	if err := state.DenyUser(source1Path, innerPath, "denied-user"); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.AllowUser(source1Path, innerPath, "allowed-user"); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest("MOVE", "/dav/source1/moveme", nil)
+	req.Header.Set("Destination", "http://example.com/dav/source1/moved")
+	req.SetPathValue("source", "source1")
+	req.SetPathValue("path", "/moveme")
+	w := httptest.NewRecorder()
+	status, err := webDAVHandler(w, req, &requestContext{User: user})
+	if status != 0 && w.Code == 0 {
+		w.Code = status
+	}
+	if w.Code >= 400 {
+		t.Fatalf("MOVE status=%d err=%v", w.Code, err)
+	}
+
+	newInner := utils.IndexPathFromNormalized("/moved/inner/", true)
+	if state.AccessPermitted(source1Path, newInner, "denied-user") {
+		t.Fatal("denied-user should stay denied at relocated inner path")
+	}
+	if !state.AccessPermitted(source1Path, newInner, "allowed-user") {
+		t.Fatal("allowed-user rule should relocate with the folder")
+	}
+	if _, err := os.Stat(newDir); err != nil {
+		t.Fatalf("moved folder missing: %v", err)
+	}
+}

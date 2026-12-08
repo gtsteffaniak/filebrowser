@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file. For commit 
 ## v2.2.1
 
  **Security**:
+ - [High] Recursive delete, copy and move (WebDAV and REST, including public shares and archive deleteAfter) now refuse when an access rule denies the user a path inside the folder, and WebDAV moves carry access rules to the new path (GHSA-35fc-33cp-74g2) reporters @FanzyBear @joemax-o360 @DicksonWu654 @joostgrunwald
  - [Moderate] Upload-only shares no longer list their contents through the public items route (GHSA-fxmc-p684-h63x) reporter @joostgrunwald
  - [Moderate] Search results now respect per-file and per-folder deny rules for users with a non-root scope or a scoped search (GHSA-gmpm-w684-9jp8) reporters @zohuyhieuzo03 @dr-bonez
  - [Moderate] Share creation and updates now require create permission for upload shares and modify permission for the replace-existing-files option on the source (GHSA-m3h3-pj4j-8c6f) reporter @joostgrunwald
