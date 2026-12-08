@@ -98,9 +98,9 @@ func initialize(dbPath string) (bool, error) {
 
 	users.SetUsernameToID(UserIDForUsername)
 	share.SetOwnerUserResolver(func(userID uint64) (*users.User, error) {
-		u, err := GetUserByID(userID)
-		if err != nil {
-			return nil, err
+		u, lookupErr := GetUserByID(userID)
+		if lookupErr != nil {
+			return nil, lookupErr
 		}
 		return &u, nil
 	})
