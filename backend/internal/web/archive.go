@@ -328,6 +328,13 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	// compare real paths so symlinks and sources with overlapping roots are caught too
 	if req.DeleteAfter {
 		for _, full := range itemPaths {
+			_, isDir, pathErr := idx.GetRealPath(full)
+			if pathErr != nil {
+				continue
+			}
+			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(full, isDir), isDir); descErr != nil {
+				return http.StatusForbidden, descErr
+			}
 			itemReal, removalErr := idx.GetRealPathForRemoval(userScope, full)
 			if removalErr != nil {
 				continue
@@ -393,9 +400,6 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 		for _, item := range toDelete {
-			if descErr := checkDescendantAccess(d, idx.Path, utils.IndexPathFromNormalized(item.indexPath, item.isDir), item.isDir); descErr != nil {
-				return http.StatusForbidden, descErr
-			}
 			if err := files.DeleteFiles(req.FromSource, userScope, item.indexPath, item.isDir); err != nil {
 				logger.Errorf("Failed to delete source after archive: %v", err)
 			}

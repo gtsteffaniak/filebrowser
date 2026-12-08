@@ -1657,11 +1657,13 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
 				continue
 			}
-			if req.Overwrite && !req.Rename {
-				if state.DescendantDenied(dstIdx.Path, utils.IndexPathFromNormalized(fullDstIndexPath, isSrcDir).AsDirectory(), permUser) {
+			if !req.Rename {
+				if _, statErr := os.Stat(realDest); statErr == nil {
+					if state.DescendantDenied(dstIdx.Path, utils.IndexPathFromNormalized(fullDstIndexPath, isSrcDir).AsDirectory(), permUser) {
 					item.Message = errDescendantAccessDenied.Error()
-					appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
-					continue
+						appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
+						continue
+					}
 				}
 			}
 		case "move", "rename":
