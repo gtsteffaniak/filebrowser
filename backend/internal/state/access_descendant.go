@@ -18,3 +18,12 @@ func DescendantDenied(sourcePath string, indexPath utils.IndexPath, username str
 	}
 	return false
 }
+
+// DescendantRulesExist reports whether any access rule is stored strictly under
+// indexPath on sourcePath, regardless of which users it applies to.
+func DescendantRulesExist(sourcePath string, indexPath utils.IndexPath) bool {
+	if accessDb == nil {
+		return false
+	}
+	return len(accessDb.GetDescendantRules(sourcePath, indexPath.AsDirectory())) > 0
+}

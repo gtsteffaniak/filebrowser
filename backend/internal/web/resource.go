@@ -1663,7 +1663,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		permUser := accessCheckUsername(d)
 		switch req.Action {
 		case "copy":
-			if state.DescendantDenied(srcIdx.Path, srcIdx.MakeIndexPath(realSrc, isSrcDir).AsDirectory(), permUser) {
+			if descendantDeniedForUser(srcIdx.Path, srcIdx, fullSrcIndexPath, realSrc, isSrcDir, permUser) {
 				item.Message = errDescendantAccessDenied.Error()
 				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
 				continue
@@ -1675,7 +1675,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		case "move", "rename":
 			if item.FromSource != item.ToSource {
-				if state.DescendantDenied(srcIdx.Path, srcIdx.MakeIndexPath(realSrc, isSrcDir).AsDirectory(), permUser) {
+				if descendantRulesUnderFolder(srcIdx.Path, srcIdx, fullSrcIndexPath, realSrc, isSrcDir) {
 					item.Message = errDescendantAccessDenied.Error()
 					appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
 					continue

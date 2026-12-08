@@ -20,6 +20,30 @@ func checkDescendantAccess(d *Context, sourcePath string, indexPath utils.IndexP
 	return nil
 }
 
+func descendantDeniedForUser(sourcePath string, idx *indexing.Index, fullIndexPath, realPath string, isDir bool, username string) bool {
+	if state.DescendantDenied(sourcePath, utils.IndexPathFromNormalized(fullIndexPath, isDir).AsDirectory(), username) {
+		return true
+	}
+	lexical := utils.IndexPathFromNormalized(fullIndexPath, isDir).AsDirectory()
+	resolved := idx.MakeIndexPath(realPath, isDir).AsDirectory()
+	if resolved.String() == lexical.String() {
+		return false
+	}
+	return state.DescendantDenied(sourcePath, resolved, username)
+}
+
+func descendantRulesUnderFolder(sourcePath string, idx *indexing.Index, fullIndexPath, realPath string, isDir bool) bool {
+	lexical := utils.IndexPathFromNormalized(fullIndexPath, isDir).AsDirectory()
+	if state.DescendantRulesExist(sourcePath, lexical) {
+		return true
+	}
+	resolved := idx.MakeIndexPath(realPath, isDir).AsDirectory()
+	if resolved.String() == lexical.String() {
+		return false
+	}
+	return state.DescendantRulesExist(sourcePath, resolved)
+}
+
 func checkDescendantAccessForRemoval(d *Context, idx *indexing.Index, boundScope, fullIndexPath string, isDir bool) error {
 	requested := utils.IndexPathFromNormalized(fullIndexPath, isDir)
 	if err := checkDescendantAccess(d, idx.Path, requested, isDir); err != nil {

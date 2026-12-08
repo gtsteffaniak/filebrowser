@@ -56,4 +56,7 @@ func TestDescendantDenied(t *testing.T) {
 	if DescendantDenied(source, parent, actor) {
 		t.Fatal("deny for another user should not block actor")
 	}
+	if !DescendantRulesExist(source, parent) {
+		t.Fatal("expected descendant rules while other user is denied under parent")
+	}
 }
