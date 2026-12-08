@@ -29,6 +29,7 @@ import (
 
 func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCreate bool) (int, error) {
 	if u == nil || u.Permissions.Admin {
+		sharedefaults.NormalizeUploadShareEditable(editable)
 		return 0, nil
 	}
 	defaults := state.GetShareDefaults()
@@ -329,7 +330,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			if permErr != nil {
 				return http.StatusForbidden, permErr
 			}
-			share.ClampShareEditable(ownerPerms, &req.ShareEditable)
+			if clampErr := share.ClampShareEditable(ownerPerms, &req.ShareEditable); clampErr != nil {
+				return http.StatusForbidden, clampErr
+			}
 		}
 		err = state.UpdateShare(req.Hash, func(link *share.Share) error {
 			shouldResetCounts := link.DownloadsLimit != req.DownloadsLimit ||
@@ -452,7 +455,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	if permErr != nil {
 		return http.StatusForbidden, permErr
 	}
-	share.ClampShareEditable(ownerPerms, &req.ShareEditable)
+	if clampErr := share.ClampShareEditable(ownerPerms, &req.ShareEditable); clampErr != nil {
+		return http.StatusForbidden, clampErr
+	}
 	shareLimits := req.ShareLimits
 	shareLimits.SourceName = source.Name
 

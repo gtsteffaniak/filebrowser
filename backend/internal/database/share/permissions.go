@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 )
 
@@ -116,13 +117,15 @@ func EffectiveFilePermissions(user *users.User, link *Share, sourceName string) 
 }
 
 // ClampShareEditable limits client-requested share flags to what the owner is allowed on the source.
-func ClampShareEditable(ownerPerms users.SourceFilePermissions, editable *ShareEditable) {
+// It returns errors.ErrShareOwnerLacksCreate when shareType is upload but the owner cannot create on the source.
+func ClampShareEditable(ownerPerms users.SourceFilePermissions, editable *ShareEditable) error {
 	if editable == nil {
-		return
+		return nil
 	}
 	editable.AllowModify = editable.AllowModify && ownerPerms.Modify
 	editable.AllowCreate = editable.AllowCreate && ownerPerms.Create
 	editable.AllowDelete = editable.AllowDelete && ownerPerms.Delete
+	editable.AllowReplacements = editable.AllowReplacements && ownerPerms.Modify
 	if !ownerPerms.Download {
 		editable.DisableDownload = true
 	}
@@ -130,4 +133,8 @@ func ClampShareEditable(ownerPerms users.SourceFilePermissions, editable *ShareE
 		editable.DisableFileViewer = true
 		editable.EnableOnlyOffice = false
 	}
+	if editable.ShareType == "upload" && !ownerPerms.Create {
+		return errors.ErrShareOwnerLacksCreate
+	}
+	return nil
 }
