@@ -1575,26 +1575,26 @@ func TestWebDAV_MoveOverwriteRejectedPreservesDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{"limited", "outside"} {
-		if err := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); err != nil {
-			t.Fatal(err)
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(sourcePath, "limited", "keep.bin"), []byte("dest"), 0644); err != nil {
-		t.Fatal(err)
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "limited", "keep.bin"), []byte("dest"), 0644); writeErr != nil {
+		t.Fatal(writeErr)
 	}
 	payload := strings.Repeat("x", 18*1024)
-	if err := os.WriteFile(filepath.Join(sourcePath, "outside", "large.bin"), []byte(payload), 0644); err != nil {
-		t.Fatal(err)
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "outside", "large.bin"), []byte(payload), 0644); writeErr != nil {
+		t.Fatal(writeErr)
 	}
-	if err := indexing.GetIndex("Downloads").RefreshDirectory("/", true); err != nil {
-		t.Fatal(err)
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
 	}
 	limitedQuota, err := state.CreateFolderQuota(sourcePath, "/limited", user.ID, 12*1024, databasequota.MeterAccounted)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/limited/keep.bin", "", 4); err != nil {
-		t.Fatal(err)
+	if applyErr := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/limited/keep.bin", "", 4); applyErr != nil {
+		t.Fatal(applyErr)
 	}
 	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/keep.bin"
 	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/large.bin", nil, map[string]string{
@@ -1719,17 +1719,17 @@ func TestWebDAV_MoveOutDebitsSourceFolderQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{"box", "outside"} {
-		if err := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); err != nil {
-			t.Fatal(err)
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
 		}
 	}
 	const fileSize = 10 * 1024
 	payload := strings.Repeat("m", fileSize)
-	if err := os.WriteFile(filepath.Join(sourcePath, "outside", "file.bin"), []byte(payload), 0644); err != nil {
-		t.Fatal(err)
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "outside", "file.bin"), []byte(payload), 0644); writeErr != nil {
+		t.Fatal(writeErr)
 	}
-	if err := indexing.GetIndex("Downloads").RefreshDirectory("/", true); err != nil {
-		t.Fatal(err)
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
 	}
 	boxQuota, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 50*1024, databasequota.MeterAccounted)
 	if err != nil {

@@ -15,7 +15,7 @@ import (
 var CopyMoveDirectoryWalksForTest atomic.Int64
 
 // CopyMovePathSizes returns logical (accounted) and indexed byte sizes for a move/copy item.
-func CopyMovePathSizes(sourceName, indexPath, realPath string, isDir bool) (logical int64, indexed int64, ok bool) {
+func CopyMovePathSizes(sourceName, indexPath, realPath string, isDir bool) (logical int64, indexed int64, found bool) {
 	idx := indexing.GetIndex(sourceName)
 	rollupIndexed, hasRollup := int64(0), false
 	if sz, have := IndexedPathBytes(sourceName, indexPath, isDir); have {
@@ -23,7 +23,7 @@ func CopyMovePathSizes(sourceName, indexPath, realPath string, isDir bool) (logi
 		rollupIndexed = sz
 		logical = sz
 		indexed = sz
-		ok = true
+		found = true
 	}
 	if realPath == "" {
 		if hasRollup {
@@ -33,8 +33,8 @@ func CopyMovePathSizes(sourceName, indexPath, realPath string, isDir bool) (logi
 	}
 	if idx == nil {
 		if !isDir {
-			st, err := os.Stat(realPath)
-			if err != nil {
+			st, statErr := os.Stat(realPath)
+			if statErr != nil {
 				if hasRollup {
 					return logical, indexed, true
 				}
@@ -53,12 +53,13 @@ func CopyMovePathSizes(sourceName, indexPath, realPath string, isDir bool) (logi
 		return walkLogical, walkIndexed, true
 	}
 	if !isDir {
-		st, err := os.Stat(realPath)
-		if err != nil {
+		st, statErr := os.Stat(realPath)
+		if statErr != nil {
 			if hasRollup {
 				return logical, indexed, true
 			}
-			return 0, 0, false
+			sz, have := IndexedPathBytes(sourceName, indexPath, false)
+			return sz, sz, have
 		}
 		logical = st.Size()
 		if idx.Config.UseLogicalSize {
@@ -72,25 +73,27 @@ func CopyMovePathSizes(sourceName, indexPath, realPath string, isDir bool) (logi
 		return logical, indexed, true
 	}
 	walkLogical, walkIndexed, walkErr := directoryUsageWalk(idx, realPath)
-	if walkErr != nil {
-		if hasRollup {
-			return logical, indexed, true
-		}
+	if walkErr == nil {
+		logical, indexed = walkLogical, walkIndexed
+		found = true
+	} else if !hasRollup {
 		return 0, 0, false
 	}
-	logical, indexed = walkLogical, walkIndexed
-	ok = true
-	if hasRollup && rollupIndexed > 0 {
+	if dirRollup, hasDirRollup := IndexedPathBytes(sourceName, indexPath, true); hasDirRollup {
+		found = true
 		if idx.Config.UseLogicalSize {
-			if rollupIndexed > logical {
-				logical = rollupIndexed
-				indexed = rollupIndexed
+			if dirRollup > logical {
+				logical = dirRollup
+				indexed = dirRollup
 			}
-		} else if rollupIndexed > indexed {
-			indexed = rollupIndexed
+		} else if dirRollup > indexed {
+			indexed = dirRollup
 		}
 	}
-	return logical, indexed, ok
+	if !found {
+		return 0, 0, false
+	}
+	return logical, indexed, found
 }
 
 func directoryUsageWalk(idx *indexing.Index, realDir string) (logical int64, indexed int64, err error) {
