@@ -726,10 +726,36 @@ func renameInDir(dir webdav.Dir, oldPath, newPath string) error {
 		// Like webdav.Dir.Rename, refuse to move the root.
 		return os.ErrInvalid
 	}
-	return fileutils.MoveFile(
-		filepath.Join(string(dir), filepath.FromSlash(oldName)),
-		filepath.Join(string(dir), filepath.FromSlash(newName)),
-	)
+	src := filepath.Join(string(dir), filepath.FromSlash(oldName))
+	dst := filepath.Join(string(dir), filepath.FromSlash(newName))
+	// A collection can't be moved into itself. os.Rename refuses it on one
+	// device, but across mounts the copy fallback would copy it into itself.
+	if isWithin(dst, src) || isWithin(resolvePath(dst), resolvePath(src)) {
+		return os.ErrInvalid
+	}
+	return fileutils.MoveFile(src, dst)
+}
+
+// resolvePath resolves symlinks in the longest existing prefix of p, so that a
+// destination that does not exist yet is still compared by its real location.
+func resolvePath(p string) string {
+	rest := ""
+	for cur := p; ; cur = filepath.Dir(cur) {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			return filepath.Join(resolved, rest)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(cur), rest)
+	}
+}
+
+// isWithin reports whether p is a strict descendant of dir.
+func isWithin(p, dir string) bool {
+	rel, err := filepath.Rel(dir, p)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (ffs *filteredFileSystem) Stat(ctx context.Context, requestPath string) (os.FileInfo, error) {

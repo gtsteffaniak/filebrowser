@@ -56,6 +56,56 @@ func TestRenameInDir_MovesAcrossMounts(t *testing.T) {
 	}
 }
 
+// Moving a directory into itself must fail, also when the destination is on
+// another mount, where the copy fallback would otherwise copy it into itself.
+func TestRenameInDir_RefusesDescendantAcrossMounts(t *testing.T) {
+	otherMount, err := os.MkdirTemp("/dev/shm", "filebrowser-webdav-")
+	if err != nil {
+		t.Skipf("/dev/shm is not available: %v", err)
+	}
+	t.Cleanup(func() { os.RemoveAll(otherMount) })
+	srcDir := t.TempDir()
+	if deviceOf(t, srcDir) == deviceOf(t, otherMount) {
+		t.Skip("the temp dir and /dev/shm are on the same device")
+	}
+
+	// src/mnt is a symlink to the other mount, so src/mnt/new is inside src
+	// but on another device.
+	src := filepath.Join(srcDir, "src")
+	if err = os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(src, "file.txt"), []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(otherMount, filepath.Join(src, "mnt")); err != nil {
+		t.Fatal(err)
+	}
+
+	err = renameInDir(webdav.Dir("/"), src, filepath.Join(src, "mnt", "new"))
+	if !errors.Is(err, os.ErrInvalid) {
+		t.Fatalf("moving a directory into itself: err = %v, want os.ErrInvalid", err)
+	}
+	if _, err = os.Stat(filepath.Join(otherMount, "new")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("destination was created: %v", err)
+	}
+	if _, err = os.Stat(filepath.Join(src, "file.txt")); err != nil {
+		t.Fatalf("source changed: %v", err)
+	}
+
+	// A destination on the other mount whose parent is a symlink back into src.
+	if err = os.Symlink(src, filepath.Join(otherMount, "back")); err != nil {
+		t.Fatal(err)
+	}
+	err = renameInDir(webdav.Dir("/"), src, filepath.Join(otherMount, "back", "new"))
+	if !errors.Is(err, os.ErrInvalid) {
+		t.Fatalf("moving a directory into itself through a symlink: err = %v, want os.ErrInvalid", err)
+	}
+	if _, err = os.Stat(filepath.Join(src, "new")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("destination was created: %v", err)
+	}
+}
+
 func TestRenameInDir_RefusesRoot(t *testing.T) {
 	dir := webdav.Dir(t.TempDir())
 	if err := renameInDir(dir, "/", "/moved"); !errors.Is(err, os.ErrInvalid) {
