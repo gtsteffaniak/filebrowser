@@ -688,10 +688,92 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		return err
 	}
 
+	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
+	var patchSessionID string
+	if !skipCopyMoveQuota {
+		srcIdx := indexing.GetIndex(ffs.source)
+		if srcIdx == nil {
+			return fmt.Errorf("source not found")
+		}
+		dstIdx := srcIdx
+		userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
+		if scopeErr != nil {
+			return scopeErr
+		}
+		fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+		toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+		realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
+		if srcErr != nil {
+			if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
+				return os.ErrPermission
+			}
+			return srcErr
+		}
+		isSrcDir := false
+		if st, statErr := os.Lstat(realSrc); statErr == nil {
+			isSrcDir = st.IsDir()
+		}
+		realDst, dstErr := dstIdx.GetRealPathForRemoval(userScope, toScoped)
+		if dstErr != nil {
+			if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
+				return os.ErrPermission
+			}
+			return dstErr
+		}
+		// MakeIndexPath expects absolute filesystem paths under the source root, not index-relative strings.
+		fromIndexPath := srcIdx.MakeIndexPath(realSrc, isSrcDir).String()
+		dstIsDir := isSrcDir
+		if st, statErr := os.Stat(realDst); statErr == nil {
+			dstIsDir = st.IsDir()
+		}
+		toIndexPath := dstIdx.MakeIndexPath(realDst, dstIsDir).String()
+
+		sourcePath := ""
+		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
+			sourcePath = sourceInfo.Path
+		} else {
+			sourcePath = srcIdx.Path
+		}
+		// x/net webdav moveFiles may RemoveAll the destination before Rename; that path already
+		// released replaced destination bytes from the counters (see RemoveAll above).
+		overwriteBytes := int64(0)
+		patchSessionID = newQuotaSessionID()
+		quotaCtx := copyMoveQuotaContext(
+			&Context{User: ffs.user},
+			"move",
+			ffs.source,
+			ffs.source,
+			sourcePath,
+			sourcePath,
+			fromIndexPath,
+			toIndexPath,
+			isSrcDir,
+			overwriteBytes,
+			patchSessionID,
+		)
+		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
+			if _, ok := quota.AsError(quotaErr); ok {
+				return quotaErr
+			}
+			return os.ErrPermission
+		}
+	}
+
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
+		if !skipCopyMoveQuota && patchSessionID != "" {
+			releaseCopyMoveQuota(patchSessionID)
+		}
 		return err
 	}
-	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
+	if !skipCopyMoveQuota && patchSessionID != "" {
+		if commitErr := commitCopyMoveQuota(patchSessionID); commitErr != nil {
+			logger.Warningf("quota commit after webdav move failed, retrying: %v", commitErr)
+			if retryErr := state.ForceCommitSessionQuota(patchSessionID, 0); retryErr != nil {
+				logger.Warningf("quota commit after webdav move failed: %v", retryErr)
+			}
+		}
+	}
+	if skipCopyMoveQuota {
 		return nil
 	}
 	activity.RecordWebDAVUser(ffs.httpReq, ffs.user, activitydb.Entry{

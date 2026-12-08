@@ -116,8 +116,8 @@ func searchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	for _, result := range response {
 		index := indexing.GetIndex(result.Source)
 		combinedPath := searchOptions.combinedPath[result.Source]
-		indexPath := utils.JoinPathAsUnix(combinedPath, result.Path)
-		if !state.AccessPermitted(index.Path, utils.IndexPathFromNormalized(indexPath, true), d.User.Username) {
+		isDir := result.Type == "directory"
+		if !state.AccessPermitted(index.Path, utils.IndexPathFromNormalized(result.Path, isDir), d.User.Username) {
 			continue // Silently skip this file/folder
 		}
 		// Remove the user scope from the path (modifying in place is safe - these are fresh allocations)

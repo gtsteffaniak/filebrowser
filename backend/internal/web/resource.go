@@ -714,8 +714,8 @@ func resourcePauseHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 // @Failure 404 {object} map[string]string "Source not found"
 // @Router /public/api/resources/pause [post]
 func PublicPauseHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
-		return http.StatusForbidden, fmt.Errorf("pausing uploads is not allowed for this share")
+	if !d.Share.AllowCreate {
+		return http.StatusForbidden, errors.ErrUploadNotAllowed
 	}
 	src, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {
@@ -1200,12 +1200,14 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 // @Failure 501 {object} map[string]string "Uploading disabled for non-upload shares"
 // @Router /public/api/resources [post]
 func publicUploadHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
-		return http.StatusForbidden, fmt.Errorf("uploading is disabled for this share")
+	if !d.Share.AllowCreate {
+		return http.StatusForbidden, errors.ErrUploadNotAllowed
 	}
 	q := r.URL.Query()
-	if !d.Share.AllowReplacements && (q.Get("action") == "override" || q.Get("override") == "true") {
-		return http.StatusForbidden, fmt.Errorf("cannot overwrite files for this share")
+	if q.Get("action") == "override" || q.Get("override") == "true" {
+		if !d.Share.AllowReplacements {
+			return http.StatusForbidden, errors.ErrShareReplaceNotAllowed
+		}
 	}
 	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {
