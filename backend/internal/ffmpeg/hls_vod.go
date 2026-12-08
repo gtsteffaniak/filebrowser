@@ -14,6 +14,8 @@ type VODSegmentList = ops.VODSegmentList
 // VODPlaylistOptions configures URIs in BuildVODPlaylist.
 type VODPlaylistOptions = ops.VODPlaylistOptions
 
+type VODSubtitleOutput = ops.VODSubtitleOutput
+
 // HLSVODJobOptions configures StartHLSVODSegmentJob.
 type HLSVODJobOptions = ops.HLSVODJobOptions
 

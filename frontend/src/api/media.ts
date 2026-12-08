@@ -29,14 +29,15 @@ function mediaScope(source?: string): MetadataScope {
 }
 
 // GET /api/media/{endpoint} or /public/api/media/{endpoint}
-function fetchMedia(endpoint: string, scope: MetadataScope, params: Record<string, string>): Promise<Response> {
+function fetchMedia(endpoint: string, scope: MetadataScope, params: Record<string, string>, signal?: AbortSignal): Promise<Response> {
   if (scope.isShare) {
     const password = localStorage.getItem(`sharepass:${scope.hash}`) || "";
     return fetchURL(getPublicApiPath(`media/${endpoint}`, { hash: scope.hash, ...params }), {
       headers: { "X-SHARE-PASSWORD": encodeURIComponent(password) },
+      signal,
     });
   }
-  return fetchURL(getApiPath(`media/${endpoint}`, { source: scope.source, ...params }));
+  return fetchURL(getApiPath(`media/${endpoint}`, { source: scope.source, ...params }), { signal });
 }
 
 export function getSubtitleContent(source: string, path: string, subtitleName: string, embedded = false): Promise<string> {
@@ -54,6 +55,14 @@ export function getSubtitleContent(source: string, path: string, subtitleName: s
       throw err;
     }
   });
+}
+
+export async function getSubtitleWindow(source: string, path: string, name: string, start: number, session: string, client: string, signal: AbortSignal): Promise<string> {
+  const response = await fetchMedia("subtitles", mediaScope(source), {
+    path, name, embedded: "true", start: String(start),
+    ...(session ? { transcodeSession: session, client } : {}),
+  }, signal);
+  return response.text();
 }
 
 export function getLyrics(source: string, path: string): Promise<Lyrics> {

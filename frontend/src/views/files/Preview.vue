@@ -32,7 +32,6 @@
           ref="plyrViewer"
           :previewType="previewType"
           :raw="raw"
-          :subtitlesList="subtitlesList"
           :lyrics="lyrics"
           :req="req"
           :listing="listing"
@@ -141,7 +140,6 @@ import { goToItem, removeTrailingSlash, removeLastDir } from "@/utils/url.js";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import { isRawImageMimeType } from "@/utils/mimetype.js";
-import { convertToVTT, getSubtitleFormatExtension } from "@/utils/subtitles.js";
 import { parseLyrics } from "@/utils/lyrics.ts";
 import { globalVars } from "@/utils/constants.ts";
 import { navigatePlaybackQueue } from "@/utils/playbackQueue.js";
@@ -176,7 +174,6 @@ export default {
       name: "",
       fullSize: true,
       currentPrompt: null, // Replaces Vuex getter `currentPrompt`
-      subtitlesList: [],
       lyrics: [],
       lyricsFetchedForPath: null,
       isDeleted: false,
@@ -307,9 +304,6 @@ export default {
     },
     isTransitioning() {
       return state.navigation.isTransitioning;
-    },
-    getSubtitles() {
-      return this.subtitles();
     },
     req() {
       return state.req;
@@ -491,7 +485,6 @@ export default {
         const directoryPath = removeLastDir(state.req.path) || '/';
         await this.attachDirMediaMetadata(this.listing, directoryPath);
       }
-      this.subtitlesList = await this.subtitles();
       if (this.previewType === 'audio' && this.lyricsFetchedForPath !== state.req.path) {
         this.lyricsFetchedForPath = state.req.path;
         if (state.req.metadata?.hasLyrics) {
@@ -541,54 +534,6 @@ export default {
       } catch (e) {
         console.warn("Preview: media metadata fetch failed", e);
       }
-    },
-    async subtitles() {
-      if (!state.req.subtitles?.length) {
-        return [];
-      }
-      const subs = [];
-      // Fetch subtitle content for each track using the media API
-      for (let index = 0; index < state.req.subtitles.length; index++) {
-        const subtitleTrack = state.req.subtitles.at(index);
-        try {
-          // Fetch subtitle content from API using name and embedded
-          const content = await mediaApi.getSubtitleContent(
-            state.req.source,
-            state.req.path,
-            subtitleTrack.name,
-            subtitleTrack.embedded,
-          );
-          if (!content || content.length === 0) {
-            console.warn("Subtitle track has no content:", subtitleTrack.name);
-            continue;
-          }
-          // Convert to VTT if needed
-          let vttContent = content;
-          if (!content.startsWith("WEBVTT")) {
-            const ext = getSubtitleFormatExtension(subtitleTrack.name);
-            vttContent = convertToVTT(ext, content);
-          }
-          if (vttContent.startsWith("WEBVTT")) {
-            // Create a virtual file (Blob) and get a URL for it
-            const blob = new Blob([vttContent], { type: "text/vtt" });
-            const vttURL = URL.createObjectURL(blob);
-
-            subs.push({
-              name: subtitleTrack.name,
-              src: vttURL,
-              srclang: subtitleTrack.srclang || subtitleTrack.language,
-            });
-          } else {
-            console.warn(
-              "Skipping subtitle track - no WEBVTT header after conversion:",
-              subtitleTrack.name
-            );
-          }
-        } catch (err) {
-          console.error("Failed to load subtitle:", subtitleTrack.name, err);
-        }
-      }
-      return subs;
     },
     async keyEvent(event) {
       if (getters.currentPromptName() || event.repeat) {
