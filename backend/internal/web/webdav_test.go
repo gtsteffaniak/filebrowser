@@ -1423,3 +1423,57 @@ func TestWebDAV_ChunkedUploadStagingRenameNotDoubleCounted(t *testing.T) {
 		t.Fatalf("public quota usage=%d, want %d (staging rename must not double-count)", used, wantSize)
 	}
 }
+
+// TestWebDAV_MoveQuota_SourceRootPrefixInChildName guards MakeIndexPath usage: the source
+// root must not be confused with a sibling path when the root name is a prefix of a folder
+// (e.g. root /tmp/x/srv vs folder srv-backups). Quota checks must use real paths under the root.
+func TestWebDAV_MoveQuota_SourceRootPrefixInChildName(t *testing.T) {
+	tempDir := t.TempDir()
+	sourcePath := filepath.Join(tempDir, "x", "srv")
+	sourcePath = setupDeleteQuotaTestAt(t, sourcePath)
+	for _, dir := range []string{"srv-backups", "dest"} {
+		if err := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	payload := strings.Repeat("z", 18*1024)
+	if err := os.WriteFile(filepath.Join(sourcePath, "srv-backups", "large.bin"), []byte(payload), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	idx := indexing.GetIndex("Downloads")
+	realFile := filepath.Join(sourcePath, "srv-backups", "large.bin")
+	if got := idx.MakeIndexPath(realFile, false).String(); got != "/srv-backups/large.bin" {
+		t.Fatalf("MakeIndexPath(real child): got %q want /srv-backups/large.bin", got)
+	}
+	// Sibling path shares the root prefix as a string but is not under the source tree.
+	sibling := filepath.Join(filepath.Dir(sourcePath), "srv-backups", "large.bin")
+	if bad := idx.MakeIndexPath(sibling, false).String(); bad == "/srv-backups/large.bin" {
+		t.Fatalf("MakeIndexPath must not treat sibling path as index path under root")
+	}
+
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := idx.RefreshDirectory("/", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.CreateFolderQuota(sourcePath, "/dest", user.ID, 12*1024, databasequota.MeterAccounted); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/srv-backups/large.bin", "", int64(len(payload))); err != nil {
+		t.Fatal(err)
+	}
+
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/dest/large.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/srv-backups/large.bin", nil, map[string]string{
+		"Destination": destHeader,
+	})
+	if code < 400 {
+		t.Fatalf("MOVE over destination quota with prefix root name: code=%d, want failure", code)
+	}
+	if _, err := os.Stat(realFile); err != nil {
+		t.Fatalf("source file missing after rejected move: %v", err)
+	}
+}

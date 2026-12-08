@@ -691,33 +691,45 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
 	var patchSessionID string
 	if !skipCopyMoveQuota {
-		idx := indexing.GetIndex(ffs.source)
-		if idx == nil {
+		srcIdx := indexing.GetIndex(ffs.source)
+		if srcIdx == nil {
 			return fmt.Errorf("source not found")
 		}
+		dstIdx := srcIdx
 		userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
 		if scopeErr != nil {
 			return scopeErr
 		}
 		fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
 		toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
-		realSrc, isSrcDir, srcErr := idx.GetRealPathScoped(userScope, fromScoped)
+		realSrc, isSrcDir, srcErr := srcIdx.GetRealPathScoped(userScope, fromScoped)
 		if srcErr != nil {
 			if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
 				return os.ErrPermission
 			}
 			return srcErr
 		}
-		realDest, dstErr := idx.GetRealPathForRemoval(userScope, toScoped)
+		realDst, dstErr := dstIdx.GetRealPathForMutation(userScope, toScoped)
 		if dstErr != nil {
 			if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
 				return os.ErrPermission
 			}
 			return dstErr
 		}
-		fromIndexPath := idx.MakeIndexPath(realSrc, isSrcDir).String()
-		toIndexPath := idx.MakeIndexPath(realDest, isSrcDir).String()
-		sourcePath := idx.Path
+		// MakeIndexPath expects absolute filesystem paths under the source root, not index-relative strings.
+		fromIndexPath := srcIdx.MakeIndexPath(realSrc, isSrcDir).String()
+		dstIsDir := isSrcDir
+		if st, statErr := os.Stat(realDst); statErr == nil {
+			dstIsDir = st.IsDir()
+		}
+		toIndexPath := dstIdx.MakeIndexPath(realDst, dstIsDir).String()
+
+		sourcePath := ""
+		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
+			sourcePath = sourceInfo.Path
+		} else {
+			sourcePath = srcIdx.Path
+		}
 		// x/net webdav moveFiles may RemoveAll the destination before Rename; that path already
 		// released replaced destination bytes from the counters (see RemoveAll above).
 		overwriteBytes := int64(0)
