@@ -144,6 +144,9 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		if track.Index == nil {
 			return http.StatusNotFound, fmt.Errorf("embedded subtitle track '%s' not found", name)
 		}
+		if ffmpeg.IsBitmapSubtitleCodec(track.Codec) {
+			return http.StatusUnsupportedMediaType, fmt.Errorf("bitmap subtitle track '%s' cannot be converted to WebVTT", name)
+		}
 		// go-media fast path (MKV, WebM, MP4). Falls back to ffmpeg when unsupported or failed.
 		legacy := func() (string, bool) {
 			svc := ffmpeg.Get()

@@ -331,3 +331,34 @@ func TestSubtitlesHandler_ShareRejectsSidecarPastEscapingDirSymlink(t *testing.T
 		t.Fatalf("response leaked subtitle past directory symlink")
 	}
 }
+
+func TestSubtitlesHandler_RejectsBitmapBeforeExtraction(t *testing.T) {
+	sourceRoot, adminUser := setupSubtitlesHTTPTest(t)
+	videoPath := filepath.Join(sourceRoot, "clip.mkv")
+	if err := os.WriteFile(videoPath, []byte("video"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	prev := files.FileInfoFasterFunc
+	t.Cleanup(func() { files.FileInfoFasterFunc = prev })
+	files.FileInfoFasterFunc = func(opts utils.FileOptions, user *users.User) (*iteminfo.ExtendedFileInfo, error) {
+		index := 4
+		return &iteminfo.ExtendedFileInfo{
+			FileInfo: iteminfo.FileInfo{
+				Path: opts.Path,
+				ItemInfo: iteminfo.ItemInfo{
+					Type: "video/x-matroska",
+				},
+			},
+			Subtitles: []utils.SubtitleTrack{
+				{Name: "Track 4", Embedded: true, Codec: "hdmv_pgs_subtitle", Index: &index},
+			},
+			RealPath: videoPath,
+		}, nil
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/media/subtitles?source=Downloads&path=/clip.mkv&name=Track%204&embedded=true", nil)
+	rec := httptest.NewRecorder()
+	status, err := subtitlesHandler(rec, req, &Context{User: adminUser})
+	if status != http.StatusUnsupportedMediaType || err == nil {
+		t.Fatalf("status=%d err=%v, want unsupported media type", status, err)
+	}
+}
