@@ -46,10 +46,20 @@ func OwnerAllowsPublicShareAccess(owner *users.User, link *Share, sourceName str
 	return sharePathWithinOwnerScope(link.Path, ownerScope)
 }
 
+// shareFilePermissionsForClamp returns stored share flags, applying the upload-share create baseline
+// used at read time (legacy rows may have AllowCreate=false on upload shares).
+func shareFilePermissionsForClamp(link *Share) users.SourceFilePermissions {
+	perms := link.FilePermissions()
+	if link != nil && link.ShareType == "upload" {
+		perms.Create = true
+	}
+	return perms
+}
+
 // ClampShareToOwner intersects stored share flags with the owner's current per-source file permissions.
 // It does not persist changes; admin owners are left unchanged.
 func ClampShareToOwner(owner *users.User, link *Share, sourceName string) users.SourceFilePermissions {
-	stored := link.FilePermissions()
+	stored := shareFilePermissionsForClamp(link)
 	if owner == nil || link == nil || link.Hash == "" || owner.Permissions.Admin {
 		return stored
 	}
@@ -70,9 +80,6 @@ func applyFilePermissionsToShare(link *Share, perms users.SourceFilePermissions)
 	link.AllowModify = perms.Modify
 	link.AllowDelete = perms.Delete
 	link.AllowCreate = perms.Create
-	if !perms.Modify {
-		link.AllowReplacements = false
-	}
 	if !perms.View {
 		link.EnableOnlyOffice = false
 	}
@@ -80,10 +87,20 @@ func applyFilePermissionsToShare(link *Share, perms users.SourceFilePermissions)
 
 // ClampShareInPlace updates link's editable flags to the owner's current permissions (no DB write).
 func ClampShareInPlace(owner *users.User, link *Share, sourceName string) {
-	if owner == nil || link == nil || owner.Permissions.Admin {
+	if owner == nil || link == nil {
+		return
+	}
+	if link.ShareType == "upload" {
+		link.AllowCreate = true
+	}
+	if owner.Permissions.Admin {
 		return
 	}
 	applyFilePermissionsToShare(link, ClampShareToOwner(owner, link, sourceName))
+	ownerPerms, err := owner.FilePermsForSourceName(sourceName)
+	if err != nil || !ownerPerms.Modify {
+		link.AllowReplacements = false
+	}
 }
 
 // EffectiveFilePermissions returns share-scoped permissions clamped to the share owner's current access,

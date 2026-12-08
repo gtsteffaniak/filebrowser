@@ -206,6 +206,74 @@ func TestOwnerAllowsPublicShareAccess_widenedScopeUnchanged(t *testing.T) {
 	}
 }
 
+func TestClampShareInPlace_preservesReplacementsWhenShareModifyFalseButOwnerHasModify(t *testing.T) {
+	initPermissionsTestSources(t)
+
+	link := Share{ShareColumns: ShareColumns{Hash: "h", Path: "/"}}
+	link.ShareType = "upload"
+	link.AllowModify = false
+	link.AllowCreate = true
+	link.AllowReplacements = true
+
+	owner := &users.User{
+		FrontendUser: users.FrontendUser{Username: "owner"},
+		BackendScopes: []users.BackendScope{
+			{Path: "/default", Scope: "/", Permissions: users.SourceFilePermissions{
+				View: true, Download: true, Modify: true, Create: true, Delete: false,
+			}},
+		},
+		BackendSourcePermissions: map[string]users.SourceFilePermissions{
+			"/default": {View: true, Download: true, Modify: true, Create: true, Delete: false},
+		},
+		Version: users.SourcePermissionsMigrationVersion,
+	}
+	ClampShareInPlace(owner, &link, "default")
+	if !link.AllowReplacements {
+		t.Fatal("expected AllowReplacements to remain when owner still has modify")
+	}
+}
+
+func TestClampShareInPlace_uploadBaselineCreateBeforeOwnerClamp(t *testing.T) {
+	initPermissionsTestSources(t)
+
+	link := Share{ShareColumns: ShareColumns{Hash: "h", Path: "/"}}
+	link.ShareType = "upload"
+	link.AllowCreate = false
+
+	owner := &users.User{
+		FrontendUser: users.FrontendUser{Username: "owner"},
+		BackendScopes: []users.BackendScope{
+			{Path: "/default", Scope: "/", Permissions: fullPerms()},
+		},
+		BackendSourcePermissions: map[string]users.SourceFilePermissions{"/default": fullPerms()},
+		Version:                  users.SourcePermissionsMigrationVersion,
+	}
+	ClampShareInPlace(owner, &link, "default")
+	if !link.AllowCreate {
+		t.Fatal("expected upload share to allow create when owner retains create")
+	}
+}
+
+func TestClampShareInPlace_adminUploadShareGetsCreateBaseline(t *testing.T) {
+	initPermissionsTestSources(t)
+
+	link := Share{ShareColumns: ShareColumns{Hash: "h", Path: "/"}}
+	link.ShareType = "upload"
+	link.AllowCreate = false
+
+	admin := &users.User{
+		FrontendUser: users.FrontendUser{
+			Username:    "admin",
+			Permissions: users.Permissions{Admin: true},
+		},
+		Version: users.SourcePermissionsMigrationVersion,
+	}
+	ClampShareInPlace(admin, &link, "default")
+	if !link.AllowCreate {
+		t.Fatal("expected admin-owned upload share request copy to allow create")
+	}
+}
+
 func TestClampShareInPlace_clearsReplacementsWhenModifyLost(t *testing.T) {
 	initPermissionsTestSources(t)
 
