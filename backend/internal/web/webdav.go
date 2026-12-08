@@ -691,24 +691,42 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
 	var patchSessionID string
 	if !skipCopyMoveQuota {
+		idx := indexing.GetIndex(ffs.source)
+		if idx == nil {
+			return fmt.Errorf("source not found")
+		}
 		userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
 		if scopeErr != nil {
 			return scopeErr
 		}
-		fromRel := strings.TrimPrefix(oldPath, "/")
-		toRel := strings.TrimPrefix(newPath, "/")
-		fromIndexPath := utils.JoinScopedIndexPath(userScope, fromRel)
-		toIndexPath := utils.JoinScopedIndexPath(userScope, toRel)
+		fullFromIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+		fullToIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+		realSrc, srcResolveErr := idx.GetRealPathForRemoval(userScope, fullFromIndexPath)
+		if srcResolveErr != nil {
+			if errors.Is(srcResolveErr, commonerrors.ErrPathEscapesScope) {
+				return os.ErrPermission
+			}
+			return srcResolveErr
+		}
+		realDst, dstResolveErr := idx.GetRealPathForMutation(userScope, fullToIndexPath)
+		if dstResolveErr != nil {
+			if errors.Is(dstResolveErr, commonerrors.ErrPathEscapesScope) {
+				return os.ErrPermission
+			}
+			return dstResolveErr
+		}
 
 		isSrcDir := false
 		if info, statErr := ffs.fs.Stat(ctx, oldPath); statErr == nil {
 			isSrcDir = info.IsDir()
 		}
+		fromIndexPath := idx.MakeIndexPath(realSrc, isSrcDir).String()
+		toIndexPath := idx.MakeIndexPath(realDst, isSrcDir).String()
 
 		sourcePath := ""
 		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
 			sourcePath = sourceInfo.Path
-		} else if idx := indexing.GetIndex(ffs.source); idx != nil {
+		} else {
 			sourcePath = idx.Path
 		}
 		// x/net webdav moveFiles may RemoveAll the destination before Rename; that path already
