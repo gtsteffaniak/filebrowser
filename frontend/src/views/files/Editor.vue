@@ -25,7 +25,7 @@ import { useRoute, useRouter, type RouteLocationNormalized } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
 import type { Ace } from "ace-builds";
 import { state, getters, mutations } from "@/store/index.ts";
-import type { FileListItem } from "@/store/types.ts";
+import type { FileListItem } from "@/types/files.ts";
 import { resourcesApi } from "@/api/index.js";
 import { pathsMatch, removeLastDir } from "@/utils/url.js";
 import { notify } from "@/notify/index.ts";
@@ -44,7 +44,7 @@ import { editorConfig, type EditorConfig } from "@/utils/config/editorConfig.ts"
 import { rejectPutIfQuotaExceeded } from "@/utils/uploadQuota.js";
 
 type Req = typeof state.req;
-interface AceRendererInternal { $gutterLayer: { $renderer: unknown } }
+interface AceRendererInternal { $gutterLayer: { $renderer: object | null } }
 
 const props = withDefaults(defineProps<{
   viewerMode?: boolean;

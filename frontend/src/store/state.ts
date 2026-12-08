@@ -2,6 +2,7 @@ import { markRaw, reactive } from 'vue';
 import { detectLocale } from "@/i18n/index.ts";
 import { globalVars } from "@/utils/constants.ts";
 import { normalizeDarkMode, systemPrefersDark } from "@/utils/theme.js";
+import type { NotificationHistoryEntry } from "@/notify/types.ts";
 import type { StoreState } from "./types.ts";
 
 export const state: StoreState = reactive({
@@ -40,9 +41,7 @@ export const state: StoreState = reactive({
   sidebarLinkDefaultsPolicy: { items: [] },
   toolAccessDefaultsPolicy: { items: [] },
   shareDefaultsPolicy: { values: {}, enforced: {} },
-  usages: {},
   editor: {
-    instance: null,
     dirty: false,
     saveHandler: null,
     jsonFormatted: false,
@@ -124,7 +123,6 @@ export const state: StoreState = reactive({
     listingScrollTop: 0,
   },
   previewRaw: "",
-  oldReq: {},
   pickerSorting: loadPickerSorting(),
   clipboard: {
     key: "",
@@ -137,28 +135,12 @@ export const state: StoreState = reactive({
   lastSelectedIndex: null,
   multiple: false,
   upload: {
-    uploads: {},
-    queue: [],
-    progress: [],
-    sizes: [],
     isUploading: false,
   },
   prompts: [],
   promptIdCounter: 0,
-  show: null,
-  showConfirm: null,
   route: {},
-  settings: {
-    signup: false,
-    createUserDir: false,
-    userHomeBasePath: "",
-    rules: [],
-    frontend: {
-      disableExternal: false,
-      name: "",
-      files: "",
-    },
-  },
+  settings: null,
   navigation: {
     show: false,
     hoverNav: false,
@@ -205,15 +187,12 @@ export const state: StoreState = reactive({
   },
 });
 
-/**
- * Load notification history from sessionStorage
- * @returns {Array}
- */
-function loadNotificationHistory(): unknown[] {
+/** Load notification history from sessionStorage */
+function loadNotificationHistory(): NotificationHistoryEntry[] {
   try {
     const stored = sessionStorage.getItem('notificationHistory');
     const parsed: unknown = stored ? JSON.parse(stored) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? (parsed as NotificationHistoryEntry[]) : [];
   } catch (error) {
     console.error('Failed to load notification history:', error);
     return [];

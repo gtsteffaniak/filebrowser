@@ -1,6 +1,7 @@
 import { TRANSCODE_HLS_MODES, type TranscodeHlsMode } from "@/player/transcoding/transcodeMode.ts";
 import { getObjectProperty } from "@/utils/object.js";
 import { parseTranscodeModeFromQuery } from "@/player/playback/playbackQuery.ts";
+import type { PlaybackQuery } from "@/player/playback/playbackQuery.ts";
 
 // Storage keys keep the legacy "plyr" prefix
 const PLAYER_STORAGE_KEY = "plyr";
@@ -126,11 +127,11 @@ export function loadPreferredTranscodeMode(): TranscodeHlsMode {
 }
 
 /** URL transcode param wins; otherwise use localStorage (default quality). */
-export function resolveTranscodeModeForPlayback(query: Record<string, unknown> | undefined): TranscodeHlsMode {
+export function resolveTranscodeModeForPlayback(query: PlaybackQuery | undefined): TranscodeHlsMode {
   return parseTranscodeModeFromQuery(query) ?? loadPreferredTranscodeMode();
 }
 
-export function isTranscodeModeRequestedInUrl(query: Record<string, unknown> | undefined): boolean {
+export function isTranscodeModeRequestedInUrl(query: PlaybackQuery | undefined): boolean {
   return parseTranscodeModeFromQuery(query) !== null;
 }
 
