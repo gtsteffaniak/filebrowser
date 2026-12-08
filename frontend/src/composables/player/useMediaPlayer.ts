@@ -1,12 +1,7 @@
+import type { VideoPlayerStore } from "@videojs/html";
 import { type ShallowRef, watch } from "vue";
-// The only value import of `plyr`: the whole player is created and destroyed here so the
-// Video.js 10 migration has a single place to replace. Its stylesheet is in `MediaPlayer.vue`.
-import Plyr from "plyr";
-import { useI18n } from "@/i18n/index.ts";
-import { blockSeekOnInput } from "@/player/ui/seekOnRelease.ts";
 import { router } from "@/router/index.ts";
 import { mutations, state } from "@/store/index.ts";
-import { globalVars } from "@/utils/config/constants.ts";
 import { buildPlaybackQueryPatch, playbackQueryChanged } from "@/player/playback/playbackQuery.ts";
 import { getEndOfMediaAction, navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import { buildItemUrl, removeTrailingSlash } from "@/utils/files/url.js";
@@ -20,15 +15,25 @@ function decodePathSafely(path: string): string {
   }
 }
 
-type NativePlay = () => Promise<void> | void;
-type PlyrRuntimeOptions = Plyr.Options & { playsinline?: boolean; preload?: string };
-
-/** Plyr keeps `media` and a no-arg `off()` at runtime but its typings omit them. */
-interface PlyrRuntime {
-  media?: HTMLMediaElement;
-  off: () => void;
-  captions?: { currentTrack: number; currentTrackNode?: TextTrack };
-}
+/** What the composables shared by the audio and video players read from either store. */
+export type PlaybackStore = Pick<
+  VideoPlayerStore,
+  | "target"
+  | "subscribe"
+  | "paused"
+  | "ended"
+  | "currentTime"
+  | "duration"
+  | "playbackRate"
+  | "volume"
+  | "muted"
+  | "play"
+  | "pause"
+  | "seek"
+  | "setVolume"
+  | "setMuted"
+  | "setPlaybackRate"
+>;
 
 export interface MountedFileKey {
   source: string;
@@ -66,29 +71,14 @@ export function resolveMountedFileKey(source?: string, path?: string): MountedFi
   };
 }
 
-const PLYR_CONTROLS = [
-  "play-large",
-  "rewind",
-  "play",
-  "fast-forward",
-  "progress",
-  "current-time",
-  "duration",
-  "mute",
-  "volume",
-  "captions",
-  "settings",
-  "pip",
-  "fullscreen",
-];
-const AUDIO_EXCLUDED_CONTROLS = ["play-large", "captions", "pip", "fullscreen"];
-
 export type MediaKind = "audio" | "video";
 
-interface MediaPlayerOptions {
-  /** Decides the control set and whether fullscreen is available. */
+interface MediaPlayerOptions<Store extends PlaybackStore> {
+  /** Decides which player element (`<video-player>` or `<audio-player>`) is awaited. */
   kind: MediaKind;
-  player: ShallowRef<Plyr | null>;
+  player: ShallowRef<Store | null>;
+  /** The `<video-player>` / `<audio-player>` element rendered by the component. */
+  getPlayerElement: () => { readonly store: Store } | null | undefined;
   /** The <audio>/<video> element rendered by the component. */
   getMediaElement: () => HTMLMediaElement | null | undefined;
   /** Source/path of the file currently requested (may be cleared during a close). */
@@ -104,12 +94,11 @@ interface MediaPlayerOptions {
   restoreSource?: () => void | Promise<void>;
 }
 
-/** Creates, wires, stops and destroys Plyr , and ends/advances playback. */
-export function useMediaPlayer(options: MediaPlayerOptions) {
+/** Connects the Video.js store, wires its events, stops and releases the media, and ends/advances playback. */
+export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayerOptions<Store>) {
   const { player } = options;
-  const { t } = useI18n();
-  let nativePlay: NativePlay | null = null;
   let releasedFor: MountedFileKey | null = null;
+  const cleanups: Array<() => void> = [];
 
   const lifecycle: {
     mountedFile: MountedFileKey | null;
@@ -118,89 +107,36 @@ export function useMediaPlayer(options: MediaPlayerOptions) {
     mountInProgress: boolean;
   } = { mountedFile: null, tornDown: false, unmounted: false, mountInProgress: false };
 
-  /** The Plyr options both players share; `createPlayer` merges the per-player extras over them. */
-  function buildPlyrOptions(extra: Plyr.Options): PlyrRuntimeOptions {
-    const isVideo = options.kind === "video";
-    return {
-      controls: isVideo ? [...PLYR_CONTROLS] : PLYR_CONTROLS.filter((id) => !AUDIO_EXCLUDED_CONTROLS.includes(id)),
-      settings: ["captions", "quality", "speed", "playback", "loop"],
-      speed: {
-        selected: 1,
-        options: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2],
-      },
-      disableContextMenu: true,
-      seekTime: 10,
-      hideControls: true,
-      keyboard: { focused: true, global: true },
-      loop: { active: false },
-      blankVideo: "",
-      muted: false,
-      autoplay: false,
-      playsinline: true,
-      clickToPlay: false, // we manage this ourselves with the gestures, plyr has a issue where this doesn't work in mobile.
-      resetOnEnd: false,
-      preload: "none",
-      fullscreen: {
-        enabled: isVideo,
-        fallback: true,
-        iosNative: true,
-        container: ".media-player",
-      },
-      iconUrl: `${globalVars.baseURL}public/static/img/plyr.svg`,
-      listeners: {
-        seek: blockSeekOnInput,
-      },
-      ...extra,
-      i18n: {
-        playback: t("player.playbackMode"),
-        loop: t("player.loop"),
-        ...extra.i18n,
-      },
-      tooltips: { controls: true, seek: true, ...extra.tooltips },
-    };
-  }
-
-  /** `extra` holds what only one player needs */
-  function createPlayer(extra: Plyr.Options = {}): Plyr | null {
-    const el = options.getMediaElement();
-    if (!el) return null;
-    player.value = new Plyr(el, buildPlyrOptions(extra));
+  /** Waits for the player element to be defined and exposes its store. Null when torn down meanwhile or without an element. */
+  async function createPlayer(): Promise<Store | null> {
+    await customElements.whenDefined(options.kind === "video" ? "video-player" : "audio-player");
+    const element = options.getPlayerElement();
+    if (!element || lifecycle.tornDown) return null;
+    player.value = element.store;
     return player.value;
   }
 
-  /**
-   * Replaces `play()` so the handler can attach a deferred source first; the
-   * original stays reachable through `getNativePlay()`.
-   */
-  function overridePlay(handler: (nativePlay: NativePlay) => Promise<void> | void): void {
-    const current = player.value;
-    if (!current) return;
-    nativePlay = current.play.bind(current);
-    current.play = () => handler(() => (nativePlay as NativePlay)());
+  /** Listens on the media element; `destroyPlayer` removes every listener. */
+  function onPlayerEvent(event: keyof HTMLMediaElementEventMap, fn: () => void): void {
+    const media = options.getMediaElement();
+    if (!media) return;
+    media.addEventListener(event, fn);
+    cleanups.push(() => media.removeEventListener(event, fn));
   }
 
-  function getNativePlay(): NativePlay | null {
-    return nativePlay;
-  }
-
-  function restoreNativePlay(): void {
-    if (player.value && nativePlay) {
-      player.value.play = nativePlay;
-    }
-    nativePlay = null;
-  }
-
-  /** Subscribes to player events; `player.off()` in `destroyPlayer` removes them all. */
-  function onPlayerEvent(event: Plyr.StandardEvent | Plyr.Html5Event, fn: () => void): void {
-    player.value?.on(event, fn);
+  /** Reports store changes; `destroyPlayer` unsubscribes. */
+  function subscribeStore(fn: () => void): void {
+    const store = player.value;
+    if (!store) return;
+    cleanups.push(store.subscribe(fn));
   }
 
   /** The events both players handle the same way; `extra` runs after the shared handling of play, pause and timeupdate. */
   function setupSharedEvents(extra: { play?: () => void; pause?: () => void; timeupdate?: () => void } = {}): void {
     const current = player.value;
     if (!current) return;
-    mutations.setPlaybackState(current.playing);
-    const events: [Plyr.StandardEvent | Plyr.Html5Event, () => void][] = [
+    mutations.setPlaybackState(!current.paused);
+    const events: [keyof HTMLMediaElementEventMap, () => void][] = [
       ["ended", handleMediaEnd],
       [
         "play",
@@ -234,9 +170,47 @@ export function useMediaPlayer(options: MediaPlayerOptions) {
       onPlayerEvent(event, handler);
     }
   }
+  function setupVolumeSliderFeedback(): void {
+    const container = getContainerElement();
+    const store = player.value;
+    if (!container || !store) return;
+    let dragging = false;
+    let wheelUntil = 0;
+    let last = { volume: store.volume, muted: store.muted };
+    const onDragStart = (event: Event): void => {
+      dragging = event.target instanceof Element && event.target.closest("media-volume-slider") !== null;
+    };
+    const onDragEnd = (): void => {
+      dragging = false;
+    };
+    const onWheel = (event: Event): void => {
+      if (event.target instanceof Element && event.target.closest("media-volume-slider")) wheelUntil = performance.now() + 300;
+    };
+    container.addEventListener("wheel", onWheel, { passive: true });
+    container.addEventListener("drag-start", onDragStart);
+    container.addEventListener("drag-end", onDragEnd);
+    cleanups.push(() => {
+      container.removeEventListener("wheel", onWheel);
+      container.removeEventListener("drag-start", onDragStart);
+      container.removeEventListener("drag-end", onDragEnd);
+    });
+    subscribeStore(() => {
+      const next = { volume: store.volume, muted: store.muted };
+      const changed = next.volume !== last.volume || next.muted !== last.muted;
+      last = next;
+      if ((dragging || performance.now() < wheelUntil) && changed) {
+        container.dispatchEvent(new KeyboardEvent("keydown", { key: "F13", code: "F13", bubbles: true, cancelable: true }));
+      }
+    });
+  }
 
   function getActiveMediaElement(): HTMLMediaElement | null {
-    return (player.value as (Plyr & PlyrRuntime) | null)?.media ?? options.getMediaElement() ?? null;
+    return options.getMediaElement() ?? null;
+  }
+
+  /** The skin's `<media-container>`: the fullscreen target and the layout root. */
+  function getContainerElement(): HTMLElement | null {
+    return options.getMediaElement()?.closest<HTMLElement>("media-container") ?? null;
   }
 
   function stopMediaElement(media: HTMLMediaElement | null = null): void {
@@ -259,20 +233,11 @@ export function useMediaPlayer(options: MediaPlayerOptions) {
     }
   }
 
-  /** Plyr keeps the selected caption by index and track node. When the next file has a track at the same index, Plyr sees "no change" */
-  function resetCaptionTrack(): void {
-    const captions = (player.value as (Plyr & PlyrRuntime) | null)?.captions;
-    if (!captions) return;
-    captions.currentTrack = -1;
-    captions.currentTrackNode = undefined;
-  }
-
-  /** Stops the current file and keeps the instance alive; the playback rate survives the `load()`. */
+  /** Stops the current file and keeps the player alive; the playback rate survives the `load()`. */
   function releaseFile(intendedRate?: number): void {
     const media = getActiveMediaElement();
     if (media) media.defaultPlaybackRate = intendedRate ?? media.playbackRate;
     stopMediaElement(media);
-    resetCaptionTrack();
     options.onReleaseFile?.();
     releasedFor = lifecycle.mountedFile;
   }
@@ -293,22 +258,21 @@ export function useMediaPlayer(options: MediaPlayerOptions) {
     const media = getActiveMediaElement();
     if (!media) return;
     const rate = media.defaultPlaybackRate || 1;
-    if (player.value) player.value.speed = rate;
+    if (player.value?.target) player.value.setPlaybackRate(rate);
     else media.playbackRate = rate;
   }
 
-  /** Removes listeners, stops the element and destroys the instance. No-op without an instance. */
+  /** Removes listeners, stops the element and drops the store. No-op without a store. */
   function destroyPlayer(media: HTMLMediaElement | null): void {
     const current = player.value;
     if (!current) {
       stopMediaElement(media);
       return;
     }
-    (current as Plyr & PlyrRuntime).off();
+    for (const cleanup of cleanups.splice(0)) cleanup();
     stopMediaElement(media);
-    current.destroy();
     player.value = null;
-    // hls.js can re-attach its MediaSource while Plyr tears down; stop the
+    // hls.js can re-attach its MediaSource while the element is torn down; stop the
     // element once more so no audio survives the unmount.
     stopMediaElement(media);
   }
@@ -362,8 +326,10 @@ export function useMediaPlayer(options: MediaPlayerOptions) {
     if (lifecycle.tornDown) {
       return;
     }
-    if (player.value) {
-      player.value.togglePlay();
+    const store = player.value;
+    if (store?.target) {
+      if (store.paused) void store.play();
+      else store.pause();
       return;
     }
     const media = options.getMediaElement();
@@ -373,10 +339,10 @@ export function useMediaPlayer(options: MediaPlayerOptions) {
   }
 
   function restartCurrentFile(): void {
-    if (player.value) {
-      player.value.currentTime = 0;
-      player.value.play();
-    }
+    const store = player.value;
+    if (!store?.target) return;
+    void store.seek(0);
+    void store.play();
   }
 
   function handleMediaEnd(): void {
@@ -402,11 +368,11 @@ export function useMediaPlayer(options: MediaPlayerOptions) {
     lifecycle,
     setupSharedEvents,
     createPlayer,
-    overridePlay,
-    getNativePlay,
-    restoreNativePlay,
     onPlayerEvent,
+    subscribeStore,
+    setupVolumeSliderFeedback,
     getActiveMediaElement,
+    getContainerElement,
     stopMediaElement,
     releaseFile,
     resumeFile,

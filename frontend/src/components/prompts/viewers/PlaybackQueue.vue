@@ -31,6 +31,7 @@
             v-for="item in visibleQueue"
             :key="`${item.path}-${item.index}`"
             class="queue-item"
+            data-interactive
             :data-index="item.index"
             :class="{ 'current': item.index === currentQueueIndex }"
             @click="navigateToItem(item.index)"

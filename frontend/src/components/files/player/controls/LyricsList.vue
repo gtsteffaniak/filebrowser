@@ -18,6 +18,7 @@
           :key="index"
           :class="{ active: syncedLyrics && !line.untimed && line.timestamp === lyrics[activeLyricIndex]?.timestamp, 'no-seek': !isSeekable(line) }"
           class="lyric-line"
+          data-interactive
           @click.stop="isSeekable(line) && seek(line.timestamp)"
           @keydown.enter.stop.prevent="isSeekable(line) && seek(line.timestamp)"
           @keydown.space.stop.prevent="isSeekable(line) && seek(line.timestamp)"
@@ -46,7 +47,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import type Plyr from "plyr";
+import type { PlaybackStore } from "@/composables/player/useMediaPlayer.ts";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { useI18n } from "@/i18n/index.ts";
 import { isSyncedLyrics } from "@/player/tracks/lyrics.ts";
@@ -57,7 +58,7 @@ const scrollLocked = defineModel<boolean>("scrollLocked");
 const props = withDefaults(
   defineProps<{
     lyrics?: LyricLines;
-    player?: Plyr | null;
+    player?: PlaybackStore | null;
     /** tighter spacing for the mobile view */
     compact?: boolean;
   }>(),
@@ -95,7 +96,7 @@ function hasFullWordCoverage(line: LyricLines[number]) {
 // Seek the player to the given timestamp (in milliseconds)
 function seek(timestampMs: number) {
   const player = props.player;
-  if (player) player.currentTime = timestampMs / 1000;
+  if (player?.target) void player.seek(timestampMs / 1000);
 }
 
 function findActiveIndex(items: readonly { timestamp: number; untimed?: boolean }[], currentMs: number, preferLast = false) {
@@ -141,14 +142,11 @@ async function scrollAfterRender() {
   scrollToActiveLine();
 }
 
-// a destroyed player throws on both, and there is nothing left to listen to
-function listen(player: Plyr | null | undefined, subscribe: boolean) {
-  try {
-    if (subscribe) player?.on("timeupdate", syncLyrics);
-    else player?.off("timeupdate", syncLyrics);
-  } catch {
-    /* ignore */
-  }
+let unsubscribeStore: (() => void) | null = null;
+
+function listen(player: PlaybackStore | null | undefined, subscribe: boolean) {
+  unsubscribeStore?.();
+  unsubscribeStore = subscribe && player ? player.subscribe(syncLyrics) : null;
 }
 
 watch(
@@ -219,7 +217,8 @@ onBeforeUnmount(() => listen(props.player, false));
   user-select: none;
 }
 
-.lyric-line {
+.lyrics-list .lyric-line {
+  margin: 1em 0;
   padding: 0.5em 0;
   opacity: 0.6;
   cursor: pointer;
@@ -295,7 +294,7 @@ onBeforeUnmount(() => listen(props.player, false));
   padding-top: 0.2em;
 }
 
-.compact .lyric-line {
+.compact .lyrics-list .lyric-line {
   padding: 0.2em 0;
   opacity: 0.5;
 }

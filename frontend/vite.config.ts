@@ -64,7 +64,14 @@ export default defineConfig(({ command }) => {
 
   const plugins = [
     ...protectTemplateStyles(),
-    vue(),
+    vue({
+      template: {
+        compilerOptions: {
+          isCustomElement: (tag: string) =>
+            tag === "video-player" || tag === "audio-player" || tag.startsWith("media-"),
+        },
+      },
+    }),
     VueI18nPlugin({
       dropMessageCompiler: true,
       include: [path.resolve(import.meta.dirname, "./src/i18n/**/*.json")],

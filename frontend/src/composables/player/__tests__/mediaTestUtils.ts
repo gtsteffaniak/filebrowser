@@ -1,8 +1,7 @@
 import type { TranscodeSession, TranscodeStatus } from "@/types/transcode.ts";
-import type Plyr from "plyr";
 import { type Mock, vi } from "vitest";
 import { type App, createApp, defineComponent, h, nextTick } from "vue";
-import type { useMediaPlayer as realUseMediaPlayer } from "../useMediaPlayer.ts";
+import type { PlaybackStore, useMediaPlayer as realUseMediaPlayer } from "../useMediaPlayer.ts";
 
 // --- Shared helpers for player tests ---
 
@@ -48,19 +47,32 @@ type Options = Parameters<typeof realUseMediaPlayer>[0];
 type Handlers = { play?: () => void; pause?: () => void; timeupdate?: () => void };
 
 export class FakePlayer {
-  speed = 1;
-  playing = false;
+  target: HTMLMediaElement;
+  paused = true;
+  ended = false;
   duration = 0;
   currentTime = 0;
-  elements = { container: document.createElement("div") };
-  fullscreen: { active: boolean; enter: Mock } = { active: false, enter: vi.fn() };
-  on: Mock = vi.fn();
-  off: Mock = vi.fn();
+  playbackRate = 1;
+  volume = 1;
+  muted = false;
+  volumeAvailability = "available";
+  textTrackList: never[] = [];
+  isFullscreen = false;
+  handlers: Handlers = {};
   destroy: Mock = vi.fn();
+  subscribe: Mock = vi.fn(() => () => {});
   pause: Mock = vi.fn();
   playMock: Mock = vi.fn(() => Promise.resolve());
   play: Mock = this.playMock;
+  seek: Mock = vi.fn(() => Promise.resolve(0));
+  setVolume: Mock = vi.fn();
+  setMuted: Mock = vi.fn();
+  setPlaybackRate: Mock = vi.fn();
+  selectSubtitlesTrack: Mock = vi.fn();
+  requestFullscreen: Mock = vi.fn();
+  exitFullscreen: Mock = vi.fn();
   constructor(readonly media: HTMLMediaElement) {
+    this.target = media;
     fakePlayers.push(this);
   }
 }
@@ -85,35 +97,23 @@ export function useMediaPlayer(options: Options) {
     mountInProgress: false,
   };
   let fake: FakePlayer | null = null;
-  let nativePlay: (() => Promise<void> | void) | null = null;
 
   return {
     lifecycle,
-    createPlayer: () => {
+    createPlayer: async () => {
       const media = options.getMediaElement();
       if (!media) return null;
       fake = new FakePlayer(media);
-      options.player.value = fake as unknown as Plyr;
+      options.player.value = fake as unknown as PlaybackStore;
       return options.player.value;
     },
     setupSharedEvents: (extra: Handlers = {}) => {
-      for (const event of ["play", "pause", "timeupdate"] as const) {
-        const handler = extra[event];
-        if (handler) fake?.on(event, handler);
-      }
+      if (fake) fake.handlers = extra;
     },
-    onPlayerEvent: (event: string, handler: () => void) => fake?.on(event, handler),
-    overridePlay: (handler: (native: () => Promise<void> | void) => Promise<void> | void) => {
-      if (!fake) return;
-      nativePlay = fake.play.bind(fake);
-      fake.play = vi.fn(() => handler(() => nativePlay?.()));
-    },
-    getNativePlay: () => nativePlay,
-    restoreNativePlay: () => {
-      if (fake && nativePlay) fake.play = vi.fn(nativePlay);
-      nativePlay = null;
-    },
+    subscribeStore: (fn: () => void) => fake?.subscribe(fn),
+    setupVolumeSliderFeedback: () => {},
     getActiveMediaElement: () => fake?.media ?? options.getMediaElement() ?? null,
+    getContainerElement: () => null,
     stopMediaElement,
     releaseFile: () => options.onReleaseFile?.(),
     resumeFile: () => {},

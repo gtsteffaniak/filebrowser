@@ -16,10 +16,3 @@ export function zoneFromClientX(clientX: number, rect: Pick<DOMRect, "left" | "w
   }
   return "center";
 }
-
-/** True when swipe handler should preserve edge-tap state */
-export function isStationaryTap(dx: number, dy: number, edgeKind: EdgeKind | null = null): boolean {
-  const ax = Math.abs(dx);
-  const ay = Math.abs(dy);
-  return !edgeKind && ax < 5 && ay < 5;
-}

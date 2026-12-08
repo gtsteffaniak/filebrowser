@@ -121,8 +121,12 @@
   cursor: pointer;
 }
 
+video-player:not(:defined),
+audio-player:not(:defined) {
+  visibility: hidden;
+}
+
 .clickable:hover,
-.plyr .plyr__control:hover,
 button:hover,
 .action:hover,
 .listing-item.drag-hover {

@@ -1,4 +1,3 @@
-import type Plyr from "plyr";
 import { computed, nextTick, ref, type Ref, type ShallowRef, watch } from "vue";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { getTranscodeSessions } from "@/api/transcode.ts";
@@ -8,7 +7,7 @@ import { getCachedViewToken } from "@/api/viewToken.js";
 import { useI18n } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { appendMediaFragment, isPlayBlockedError, type PlayPrime } from "@/player/playback/playbackIntent.ts";
-import { errorMessage, type PlayerError } from "@/player/playerErrors.ts";
+import { errorMessage, errorName, type PlayerError } from "@/player/playerErrors.ts";
 import { transcodeLog, transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 import {
   isTranscodeAvailable,
@@ -22,6 +21,7 @@ import {
   type TranscodeRecoverContext,
   type TranscodeStartFailureReason,
 } from "@/player/transcoding/transcodePlaybackController.ts";
+import type { PlaybackStore } from "@/composables/player/useMediaPlayer.ts";
 import { createTranscodeClientId } from "@/player/transcoding/transcodeSession.ts";
 import { router } from "@/router/index.ts";
 import { getters, mutations } from "@/store/index.ts";
@@ -83,25 +83,21 @@ interface TeardownTranscodeOptions {
 }
 
 export interface UseTranscodePlaybackOptions {
-  player: ShallowRef<Plyr | null>;
+  player: ShallowRef<PlaybackStore | null>;
   shouldAutoplay: Ref<boolean>;
   getReq: () => TranscodeRequest;
   getRaw: () => string;
   getRoute: () => RouteLocationNormalizedLoaded;
   getVideoElement: () => HTMLVideoElement | null | undefined;
-  /** The element Plyr plays on; falls back to the template ref before the player exists. */
+  /** The element the player plays on; falls back to the template ref before the player exists. */
   getPlaybackMedia: () => HTMLMediaElement | null | undefined;
-  /** The browser's own play(), captured by useMediaPlayer before it is overridden. */
-  getNativePlay: () => (() => void | Promise<void>) | null | undefined;
+  /** The skin's `<media-container>`; its aspect ratio follows the transcoded stream. */
+  getContainerElement: () => HTMLElement | null;
   isTornDown: () => boolean;
   isPlaybackLoading: () => boolean;
   /** Called when the native stream is bound, so the loading indicator expects playback. */
   onStreamAttach: () => void;
   onPlaybackStart: () => void;
-  /** Re-applies the custom Plyr settings menus after the transcode state changed. */
-  ensurePlaybackModeApplied: () => void;
-  /** Syncs the (Plyr DOM) transcode menu with `transcodeMode`. */
-  onModeMenuChange: () => void;
   /** The player must be released: the offer replaces it in the template. */
   onOfferShown: () => void;
 }
@@ -120,13 +116,11 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
     getRoute,
     getVideoElement,
     getPlaybackMedia,
-    getNativePlay,
+    getContainerElement,
     isTornDown,
     isPlaybackLoading,
     onStreamAttach,
     onPlaybackStart,
-    ensurePlaybackModeApplied,
-    onModeMenuChange,
     onOfferShown,
   } = options;
   const { t } = useI18n();
@@ -364,8 +358,8 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
     };
     const readTime = () => player.value?.currentTime ?? el.currentTime;
     const writeTime = (time: number) => {
-      if (player.value) {
-        player.value.currentTime = time;
+      if (player.value?.target) {
+        void player.value.seek(time);
       } else {
         el.currentTime = time;
       }
@@ -508,6 +502,8 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
     const resumeTime = snap?.currentTime ?? resumeSeekSeconds.value;
     const streamUrl = appendMediaFragment(getRaw(), resumeTime ?? 0);
     if (streamUrl && !el.getAttribute("src")) {
+      el.dispatchEvent(new Event("emptied"));
+      if (snap?.wasPlaying !== false) onStreamAttach();
       el.setAttribute("src", streamUrl);
       lockedNativeVideoSrc.value = streamUrl;
       if (snap?.wasPlaying !== false) {
@@ -574,8 +570,7 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
       if (generation !== fileGeneration || isTornDown()) {
         return;
       }
-      const playCall = getNativePlay() ?? (() => player.value?.play?.() ?? el.play());
-      void Promise.resolve(playCall())
+      void Promise.resolve(player.value?.target ? player.value.play() : el.play())
         .then(() => {
           if (generation !== fileGeneration) {
             return;
@@ -632,27 +627,7 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
       showTranscodeOffer({ enabled: false, canStart: false, sessions: [] });
       return;
     }
-    const requestId = ++offerRequestId;
-    offerLookupPending = true;
-    try {
-      const status = await getTranscodeSessions();
-      if (requestId !== offerRequestId || isTornDown()) {
-        return;
-      }
-      offerLookupPending = false;
-      showTranscodeOffer(normalizeTranscodeSessionStatus(status, {
-          source: getReq()?.source,
-          path: getReq()?.path,
-        }),
-      );
-    } catch (err) {
-      if (requestId !== offerRequestId || isTornDown()) {
-        return;
-      }
-      offerLookupPending = false;
-      console.error("Failed to check transcode sessions:", err);
-      showTranscodeOffer({ enabled: true, canStart: true, sessions: [] });
-    }
+    await loadAndShowTranscodeOffer();
   }
   /** Looks up the session status and shows the offer for it */
   async function loadAndShowTranscodeOffer(): Promise<void> {
@@ -707,11 +682,10 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
     if (!video) {
       return;
     }
-    const container = player.value.elements?.container;
+    const container = getContainerElement();
     if (container && video.videoWidth > 0 && video.videoHeight > 0) {
       container.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
     }
-    ensurePlaybackModeApplied();
   }
 
   function resumeTranscodePlayback(): Promise<void> {
@@ -724,15 +698,15 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
       mediaPaused: media?.paused,
       readyState: media?.readyState,
     });
-    const playResult = player.value?.play ? player.value.play() : media?.play();
+    const playResult = player.value?.target ? player.value.play() : media?.play();
     return Promise.resolve(playResult)
       .then(() => {
         transcodeLog("resumeTranscodePlayback play resolved");
       })
-      .catch((playErr: Error) => {
+      .catch((playErr: PlayerError) => {
         transcodeWarn("player.play failed during transcode attach", {
-          name: playErr?.name,
-          message: playErr?.message,
+          name: errorName(playErr),
+          message: errorMessage(playErr),
         });
         if (isPlayBlockedError(playErr)) {
           armResumeOnNextGesture();
@@ -951,7 +925,6 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
         replaceSessionId: effectiveReplaceSessionId,
         startSec: seekSec,
         playPrime,
-        // The element Plyr plays on is the <video> of this player.
         getVideoElement: getPlaybackVideo,
         nextTick: () => nextTick(),
         shouldAutoplay: shouldPlay,
@@ -1010,7 +983,6 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
         // the play event fired by attachVideoStreamAndPlay re-enter
         // startTranscodePlayback and spin on the 409 limit.
         transcodeMode.value = "native";
-        onModeMenuChange();
         requestUrlSync();
         await switchToNativePlayback();
         return { ok: false, reason: "capacity" };
@@ -1022,7 +994,6 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
         isTranscodeHlsMode(transcodeMode.value)
       ) {
         transcodeMode.value = "native";
-        onModeMenuChange();
         requestUrlSync();
         if (formatNeedsTranscode.value) {
           // offer transcoding again so the user can retry.
@@ -1035,7 +1006,6 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
         return { ok: false, reason: result.reason };
       }
       if (result.ok) {
-        onModeMenuChange();
         requestUrlSync({ transcodeMode: activeMode });
       }
       return { ok: result.ok === true, reason: result.reason };
@@ -1066,7 +1036,7 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
 
   async function switchToNativePlayback({ autoplay }: { autoplay?: boolean } = {}): Promise<void> {
     const currentTime = player.value?.currentTime ?? 0;
-    const shouldPlay = autoplay ?? !!player.value?.playing;
+    const shouldPlay = autoplay ?? (player.value ? !player.value.paused : false);
     transcodeLog("switchToNativePlayback", { currentTime, shouldPlay });
     const generation = fileGeneration;
 
@@ -1122,7 +1092,7 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
     pendingModeRequest = null;
     invalidateOfferRequest();
     const previousMode = transcodeMode.value;
-    const wasPlaying = !!player.value?.playing;
+    const wasPlaying = player.value ? !player.value.paused : false;
     profileChangePaused.value = !wasPlaying;
     transcodeLog("switchTranscodeMode start", {
       mode,
@@ -1194,11 +1164,9 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
       } else {
         await switchToNativePlayback({ autoplay: wasPlaying });
       }
-      onModeMenuChange();
     } catch (err) {
       console.error("Transcode mode switch failed:", err);
       transcodeMode.value = previousMode;
-      onModeMenuChange();
       if (previousMode === "native") {
         await switchToNativePlayback();
       } else {

@@ -3,7 +3,7 @@ import i18n from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import type { PlaybackLoop, PlaybackMode } from "@/types/media.ts";
-import url from "@/utils/files/url.js";
+import url, { removeTrailingSlash } from "@/utils/files/url.js";
 import { sortedItems } from "@/utils/listing/sort.ts";
 
 const t = i18n.global.t.bind(i18n.global);
@@ -63,7 +63,7 @@ export function buildPlaybackQueue(
 
   const isCurrent = (item: PartialItem) => {
     if (isShare) {
-      return item.name === currentItem.name;
+      return removeTrailingSlash(item.path ?? '') === removeTrailingSlash(currentItem.path ?? '');
     }
     const sameSource = !item.source || !currentItem.source || item.source === currentItem.source;
     return sameSource && item.path === currentItem.path;
@@ -247,7 +247,7 @@ export function getLoopLabel(loop: PlaybackLoop): string {
   switch (loop) {
     case 'all':    return t('player.PlayAllLoopedPlayback');
     case 'single': return t('player.LoopSingle');
-    default:       return t('player.LoopDisabled');
+    default:       return t('general.disabled');
   }
 }
 
@@ -312,6 +312,39 @@ export function navigatePlaybackQueue(direction: number): boolean {
   url.goToItem(item.source || state.req.source, item.path, undefined, false, getters.isShare());
 
   return true;
+}
+
+function isQueueTarget(item: PartialItem, target: { source?: string; path: string }): boolean {
+  if (getters.isShare()) {
+    return removeTrailingSlash(item.path ?? '') === removeTrailingSlash(target.path);
+  }
+  return item.path === target.path && (!item.source || !target.source || item.source === target.source);
+}
+
+/**
+ * Drops a deleted item from the queue and points the queue at the item that follows it
+ * @returns The item to play next, or null when the item is not queued or nothing is left.
+ */
+export function removeFromPlaybackQueue(target: { source?: string; path: string }): FileListItem | null {
+  const { queue, mode, loop } = state.playbackQueue;
+  const index = queue.findIndex((item) => isQueueTarget(item, target));
+  if (index === -1) return null;
+  const remaining = queue.filter((_, i) => i !== index);
+  const nextIndex = index < remaining.length ? index : loop === 'all' ? 0 : remaining.length - 1;
+  mutations.setPlaybackQueue({ queue: remaining, currentIndex: nextIndex, mode, loop });
+  return remaining.at(nextIndex) ?? null;
+}
+
+/** Points the item at its new name and path after rename keeping the queue order */
+export function renameInPlaybackQueue(target: { source?: string; path: string }, name: string, path: string): void {
+  const { queue, currentIndex, mode, loop } = state.playbackQueue;
+  if (!queue.some((item) => isQueueTarget(item, target))) return;
+  mutations.setPlaybackQueue({
+    queue: queue.map((item) => (isQueueTarget(item, target) ? { ...item, name, path } : item)),
+    currentIndex,
+    mode,
+    loop,
+  });
 }
 
 /** Clears the queue, keeping only the current item. */

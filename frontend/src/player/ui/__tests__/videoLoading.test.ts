@@ -1,39 +1,28 @@
-import type Plyr from "plyr";
 import { describe, expect, it } from "vitest";
-import type { Writable } from "@/composables/player/__tests__/mediaTestUtils.ts";
-import { enableVideoLoadingIndicator, type LoadingMedia, type LoadingPlayer } from "@/player/ui/videoLoading.ts";
-
-type PlayerEvent = keyof Plyr.PlyrEventMap;
+import { enableVideoLoadingIndicator } from "@/player/ui/videoLoading.ts";
 
 function fakePlayer() {
-  const handlers = new Map<PlayerEvent, () => void>();
-  const media: Writable<LoadingMedia> = {
-    currentSrc: "video.mp4",
-    src: "",
+  const video = document.createElement("video");
+  const state = {
     paused: true,
-    readyState: HTMLMediaElement.HAVE_NOTHING,
-    networkState: HTMLMediaElement.NETWORK_IDLE,
+    readyState: HTMLMediaElement.HAVE_NOTHING as number,
+    networkState: HTMLMediaElement.NETWORK_IDLE as number,
   };
-  const player: LoadingPlayer = {
-    media,
-    on: (evt, fn) => {
-      handlers.set(evt, fn);
-    },
-    off: (evt) => {
-      handlers.delete(evt);
-    },
-  };
+  for (const key of Object.keys(state) as (keyof typeof state)[]) {
+    Object.defineProperty(video, key, { get: () => state[key] });
+  }
+  Object.defineProperty(video, "currentSrc", { get: () => "video.mp4" });
   return {
-    player,
-    media,
-    emit: (evt: PlayerEvent) => handlers.get(evt)?.(),
+    video,
+    media: state,
+    emit: (evt: string) => video.dispatchEvent(new Event(evt)),
   };
 }
 
 function startPlayback() {
   const fake = fakePlayer();
   const states: boolean[] = [];
-  enableVideoLoadingIndicator(fake.player, (show) => {
+  enableVideoLoadingIndicator(fake.video, (show) => {
     states.push(show);
   });
   fake.emit("play");

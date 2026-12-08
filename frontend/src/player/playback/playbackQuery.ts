@@ -79,7 +79,7 @@ function parsePlainSecondsString(str: string): number | null {
  * Parse `HH:MM:SS` or `MM:SS` clock time.
  * @returns seconds, or null when the value is not a valid clock time
  */
-export function parseClockTimeString(raw: unknown, options: { requireHours?: boolean } = {}): number | null {
+export function parseClockTimeString(raw: QueryValue | number, options: { requireHours?: boolean } = {}): number | null {
   if (raw === null || raw === undefined || raw === '') {
     return null;
   }
@@ -133,11 +133,11 @@ export function parsePlaybackTimeFromQuery(query: PlaybackQuery | undefined): nu
   if (!query) {
     return null;
   }
-  const primary = getObjectProperty(query, PLAYBACK_TIME_QUERY_KEY);
+  const primary = getObjectProperty<QueryValue>(query, PLAYBACK_TIME_QUERY_KEY);
   if (primary !== null && primary !== undefined && primary !== '') {
     return parseClockTimeString(primary, { requireHours: true });
   }
-  const legacy = getObjectProperty(query, LEGACY_PLAYBACK_TIME_QUERY_KEY);
+  const legacy = getObjectProperty<QueryValue>(query, LEGACY_PLAYBACK_TIME_QUERY_KEY);
   if (legacy !== null && legacy !== undefined && legacy !== '') {
     const str = String(legacy).trim();
     const clock = parseClockTimeString(str);

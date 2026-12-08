@@ -8,7 +8,7 @@ const SESSION_START_TIMEOUT_MS = 30_000;
 
 let clientCounter = 0;
 
-export function createTranscodeClientId(prefix = "plyr"): string {
+export function createTranscodeClientId(prefix = "player"): string {
   clientCounter += 1;
   return `${prefix}-${Date.now()}-${clientCounter}`;
 }
