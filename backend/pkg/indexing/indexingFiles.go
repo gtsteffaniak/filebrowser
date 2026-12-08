@@ -30,6 +30,17 @@ var (
 	realPathGeneration atomic.Uint64
 )
 
+// IndexedDiskBytes rounds a file size up to 4 KiB blocks for index disk-usage metering.
+func IndexedDiskBytes(size int64) int64 {
+	if size == 0 {
+		return 0
+	}
+	if size < 4096 {
+		return 4096
+	}
+	return ((size + 4095) / 4096) * 4096
+}
+
 // getDiskUsage returns the actual disk space used by a file in bytes
 // This is a simplified helper for shallow calculations and API calls
 // For scanning with hardlink detection, use handleFile instead
@@ -49,15 +60,8 @@ func getDiskUsage(fileInfo os.FileInfo, useLogicalSize bool) int64 {
 		return 4096
 	}
 
-	// For files, round up to nearest 4KB block for non-zero files
-	// Note: handleFile in unix.go/windows.go provides more accurate disk usage during scanning
 	size := fileInfo.Size()
-	if size == 0 {
-		return 0
-	}
-	// Round up to nearest 4KB
-	blocks := (size + 4095) / 4096
-	return blocks * 4096
+	return IndexedDiskBytes(size)
 }
 
 // Options holds all configuration options for indexing and filesystem operations

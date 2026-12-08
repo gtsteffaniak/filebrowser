@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/quota"
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -158,6 +159,70 @@ func TestResourceBulkDeleteNestedQuota(t *testing.T) {
 				t.Fatalf("sibling usage=%d, want 7", used)
 			}
 		})
+	}
+}
+
+func TestCommitCopyMove_DebitsSourceFolderOnMoveOut(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"box", "outside"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	const fileSize = 10 * 1024
+	payload := bytes.Repeat([]byte("m"), fileSize)
+	realSrc := filepath.Join(sourcePath, "outside", "file.bin")
+	realBox := filepath.Join(sourcePath, "box", "file.bin")
+	realOutside := filepath.Join(sourcePath, "outside", "file.bin")
+	if writeErr := os.WriteFile(realSrc, payload, 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	boxQuota, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 50*1024, quota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reserveAndCommit := func(fromIdx, toIdx, realFrom, realTo string) {
+		t.Helper()
+		quotaCtx := copyMoveQuotaContext(
+			&Context{User: &user},
+			"move",
+			"Downloads",
+			"Downloads",
+			sourcePath,
+			sourcePath,
+			fromIdx,
+			toIdx,
+			realFrom,
+			realTo,
+			false,
+			false,
+			0,
+			newQuotaSessionID(),
+		)
+		if qErr := checkCopyMoveQuota(&quotaCtx); qErr != nil {
+			t.Fatalf("reserve %s -> %s: %v", fromIdx, toIdx, qErr)
+		}
+		if err := files.MoveResource(false, "Downloads", "Downloads", realFrom, realTo); err != nil {
+			t.Fatal(err)
+		}
+		if err := commitCopyMoveQuota(&quotaCtx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reserveAndCommit("/outside/file.bin", "/box/file.bin", realSrc, realBox)
+	if used, _ := state.GetQuotaCounterSnapshot(boxQuota.ID); used != fileSize {
+		t.Fatalf("after move in: used=%d want %d", used, fileSize)
+	}
+	reserveAndCommit("/box/file.bin", "/outside/file.bin", realBox, realOutside)
+	if used, _ := state.GetQuotaCounterSnapshot(boxQuota.ID); used != 0 {
+		t.Fatalf("after move out: used=%d want 0", used)
 	}
 }
 

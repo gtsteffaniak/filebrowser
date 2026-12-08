@@ -62,6 +62,7 @@ type filteredFileSystem struct {
 	skipRenameActivityFrom string
 	// Cache FileInfoFaster results per path to avoid redundant calls within the same request
 	fileInfoCache map[string]*iteminfo.ExtendedFileInfo
+	moveAdmission *webdavMoveAdmission
 }
 
 // getFileInfo retrieves file information with caching and access control
@@ -254,13 +255,7 @@ func (ffs *filteredFileSystem) updateAccessRulesAfterRename(fromIndexPath utils.
 		logger.Warningf("webdav rename: scope lookup failed: %v", err)
 		return
 	}
-	newScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
-	newReal, realErr := idx.GetRealPathForRemoval(userScope, newScoped)
-	if realErr != nil {
-		logger.Warningf("webdav rename: destination real path lookup failed: %v", realErr)
-		return
-	}
-	toIndexPath := idx.MakeIndexPath(newReal, isDir)
+	_, toIndexPath := webDAVIndexPath(userScope, newPath, isDir)
 	if _, updateErr := state.UpdateAccessRulesOnMove(
 		idx.Path,
 		fromIndexPath,
@@ -686,6 +681,10 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 		indexPath = utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(requestPath, "/"))
 	}
 
+	if ffs.moveAdmission != nil && path.Clean(ffs.moveAdmission.skipRemoveQuotaPath) == path.Clean(requestPath) {
+		return ffs.fs.RemoveAll(ctx, requestPath)
+	}
+
 	var deleteBytes int64
 	var isDir bool
 	if info, err := ffs.fs.Stat(ctx, requestPath); err != nil {
@@ -749,8 +748,9 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		return err
 	}
 
+	oldPath = canonicalWebDAVPath(ctx, ffs, oldPath)
+	newPath = canonicalWebDAVPath(ctx, ffs, newPath)
 	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
-	var patchSessionID string
 
 	srcIdx := indexing.GetIndex(ffs.source)
 	if srcIdx == nil {
@@ -761,7 +761,6 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		return scopeErr
 	}
 	fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
-	toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
 	realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
 	if srcErr != nil {
 		if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
@@ -773,69 +772,46 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 	if st, statErr := os.Lstat(realSrc); statErr == nil {
 		isSrcDir = st.IsDir()
 	}
-	fromRulePath := srcIdx.MakeIndexPath(realSrc, isSrcDir)
+	_, fromRulePath := webDAVIndexPath(userScope, oldPath, isSrcDir)
 
+	var quotaCtx quota.CopyMoveContext
 	if !skipCopyMoveQuota {
-		dstIdx := srcIdx
-		realDst, dstErr := dstIdx.GetRealPathForRemoval(userScope, toScoped)
-		if dstErr != nil {
-			if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
-				return os.ErrPermission
-			}
-			return dstErr
-		}
-		// MakeIndexPath expects absolute filesystem paths under the source root, not index-relative strings.
-		fromIndexPath := fromRulePath.String()
-		dstIsDir := isSrcDir
-		if st, statErr := os.Stat(realDst); statErr == nil {
-			dstIsDir = st.IsDir()
-		}
-		toIndexPath := dstIdx.MakeIndexPath(realDst, dstIsDir).String()
-
-		sourcePath := ""
-		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
-			sourcePath = sourceInfo.Path
+		if ffs.moveAdmission != nil && ffs.moveAdmission.oldPath == oldPath && ffs.moveAdmission.newPath == newPath {
+			quotaCtx = ffs.moveAdmission.ctx
 		} else {
-			sourcePath = srcIdx.Path
-		}
-		// x/net webdav moveFiles may RemoveAll the destination before Rename; that path already
-		// released replaced destination bytes from the counters (see RemoveAll above).
-		overwriteBytes := int64(0)
-		patchSessionID = newQuotaSessionID()
-		quotaCtx := copyMoveQuotaContext(
-			&Context{User: ffs.user},
-			"move",
-			ffs.source,
-			ffs.source,
-			sourcePath,
-			sourcePath,
-			fromIndexPath,
-			toIndexPath,
-			isSrcDir,
-			overwriteBytes,
-			patchSessionID,
-		)
-		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
-			if _, ok := quota.AsError(quotaErr); ok {
-				return quotaErr
+			var prepErr error
+			quotaCtx, skipCopyMoveQuota, prepErr = ffs.prepareMoveQuotaContext(oldPath, newPath)
+			if prepErr != nil {
+				if errors.Is(prepErr, commonerrors.ErrPathEscapesScope) || errors.Is(prepErr, os.ErrPermission) {
+					return os.ErrPermission
+				}
+				return prepErr
 			}
-			return os.ErrPermission
+			if !skipCopyMoveQuota {
+				if quotaErr := checkCopyMoveQuota(&quotaCtx); quotaErr != nil {
+					if _, ok := quota.AsError(quotaErr); ok {
+						return quotaErr
+					}
+					return os.ErrPermission
+				}
+			}
 		}
 	}
-
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
-		if !skipCopyMoveQuota && patchSessionID != "" {
-			releaseCopyMoveQuota(patchSessionID)
+		if quotaCtx.Reserved {
+			releaseCopyMoveQuota(quotaCtx.SessionID)
 		}
+		releaseWebDAVMoveAdmission(ffs)
 		return err
 	}
-	if !skipCopyMoveQuota && patchSessionID != "" {
-		if commitErr := commitCopyMoveQuota(patchSessionID); commitErr != nil {
+	if !skipCopyMoveQuota && quota.NeedsCopyMovePostCommit(quotaCtx) {
+		if commitErr := commitCopyMoveQuota(&quotaCtx); commitErr != nil {
 			logger.Warningf("quota commit after webdav move failed, retrying: %v", commitErr)
-			if retryErr := state.ForceCommitSessionQuota(patchSessionID, 0); retryErr != nil {
+			if retryErr := state.ForceCommitSessionQuota(quotaCtx.SessionID, 0); retryErr != nil {
 				logger.Warningf("quota commit after webdav move failed: %v", retryErr)
 			}
 		}
+		ffs.moveAdmission = nil
 	}
 	ffs.updateAccessRulesAfterRename(fromRulePath, newPath, isSrcDir)
 	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
@@ -978,6 +954,15 @@ func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 			}
 			return 0, nil
 		}
+		if status, err := preflightWebDAVMove(w, r, filteredFS, requestPath, prefix); status != 0 {
+			return status, err
+		}
+		sw := &statusResponseWriter{ResponseWriter: w, status: http.StatusOK}
+		wd.ServeHTTP(sw, r)
+		if sw.status >= 400 {
+			releaseWebDAVMoveAdmission(filteredFS)
+		}
+		return 0, nil
 	}
 	if r.Method == "COPY" {
 		srcRealPath := filepath.Join(scopePath, requestPath)

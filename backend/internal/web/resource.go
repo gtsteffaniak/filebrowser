@@ -1683,9 +1683,15 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 
-		overwriteBytes := int64(0)
+		destExists := false
 		if !req.Rename {
-			overwriteBytes = quota.OverwriteBytesAtPath(item.ToSource, fullDstIndexPath, isSrcDir)
+			if _, statErr := os.Stat(realDest); statErr == nil {
+				destExists = true
+			}
+		}
+		overwriteBytes := int64(0)
+		if destExists {
+			overwriteBytes = quota.OverwriteBytesAtRealPath(item.ToSource, fullDstIndexPath, realDest, isSrcDir)
 		}
 		patchSessionID := newQuotaSessionID()
 		quotaCtx := copyMoveQuotaContext(
@@ -1697,11 +1703,14 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			dstIdx.Path,
 			fullSrcIndexPath,
 			fullDstIndexPath,
+			realSrc,
+			realDest,
+			destExists,
 			isSrcDir,
 			overwriteBytes,
 			patchSessionID,
 		)
-		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
+		if quotaErr := checkCopyMoveQuota(&quotaCtx); quotaErr != nil {
 			if qe, ok := quota.AsError(quotaErr); ok {
 				item.Message = qe.DisplayMessage()
 			} else {
@@ -1742,7 +1751,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			continue
 		}
 
-		if commitErr := commitCopyMoveQuota(patchSessionID); commitErr != nil {
+		if commitErr := commitCopyMoveQuota(&quotaCtx); commitErr != nil {
 			logger.Warningf("quota commit after patch failed, retrying: %v", commitErr)
 			if retryErr := state.ForceCommitSessionQuota(patchSessionID, 0); retryErr != nil {
 				logger.Warningf("quota commit after patch failed: %v", retryErr)
