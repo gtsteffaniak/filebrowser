@@ -6,12 +6,12 @@
  * Plain DSP with no Web Audio types `pitchShifterProcessor.ts` runs inside an AudioWorklet
  */
 
-/** The ratio is the pitch divided by the playback rate, so it reaches 0.3 / 3 and 3 / 0.25 at the slider extremes */
+/** The ratio is the pitch divided by the playback rate */
 export const MIN_PITCH_RATIO = 0.1;
 export const MAX_PITCH_RATIO = 12;
 
 export interface WsolaProfile {
-  /** Distance between two grains. Each grain is twice as long and overlaps its neighbours by half */
+  /** Distance between two grains */
   hopSeconds: number;
   /** How far from its nominal position a grain may move to find the best splice */
   seekSeconds: number;
@@ -23,18 +23,12 @@ export interface WsolaProfile {
   searchStrides?: number[];
 }
 
-/**
- * Long grains: a splice has to span the period of the lowest notes (50 Hz bass is 20 ms) to find a
- * matching phase, and music has no single pitch to lock, so it needs more context.
- */
 export const MUSIC_PROFILE: WsolaProfile = { hopSeconds: 0.03, seekSeconds: 0.015 };
-/** Shorter grains for video, where the audio delay shows as sync offset */
 export const VIDEO_PROFILE: WsolaProfile = { hopSeconds: 0.02, seekSeconds: 0.01 };
 
 /**
- * Splices that match about equally well, which smooth bass-only audio has many of one period apart, would
- * otherwise be picked at random and move the audio around by up to the seek range. A share of the match
- * score is therefore taken off in proportion to the distance from the nominal position.
+ * Splices that match about equally well, which smooth bass-only audio has many of one period apart.
+ * A share of the match score is therefore taken off in proportion to the distance from the nominal position.
  */
 const NOMINAL_BIAS = 0.04;
 /** The search compares every Nth sample then refines around the best match */
@@ -54,8 +48,10 @@ const ONSET_SLOW_SECONDS = 0.03;
 const ONSET_RATIO = 3;
 const ONSET_FLOOR = 0.004;
 const ONSET_REFRACTORY_SECONDS = 0.04;
+
 /** Detection lags the real start of the hit by about this much */
 const ONSET_LAG_SECONDS = 0.001;
+
 /** The protected region of a hit: this much before it, this much after it, with fades of the ramp length */
 const TRANSIENT_PRE_SECONDS = 0.002;
 const TRANSIENT_ATTACK_SECONDS = 0.008;

@@ -149,6 +149,10 @@
           <span>{{ $t("help.media.playbackSpeed") }}</span>
         </div>
         <div class="shortcut-item">
+          <kbd>&lt; / &gt;</kbd>
+          <span>{{ $t("help.media.playbackSpeedStep") }}</span>
+        </div>
+        <div class="shortcut-item">
           <kbd>E</kbd>
           <span>{{ $t("help.media.switchTabs") }}</span>
         </div>

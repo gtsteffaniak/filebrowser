@@ -54,17 +54,11 @@ function setPreservesPitch(media: HTMLMediaElement, value: boolean): void {
   else if (media.preservesPitch !== value) media.preservesPitch = value;
 }
 
-/** Manual pitch is in effect only when asked for and the browser can run the shifter */
+/** Manual pitch activates only when asked and if the browser can run the shifter */
 export function isManualPitchActive(): boolean {
   return playbackSpeed.changePitch && playbackSpeed.manualPitch && isPitchShiftSupported();
 }
 
-/**
- * Change pitch off: browser default (pitch kept). On: the pitch follows the speed. Manual pitch on: the
- * element only resamples (no stretching of its own) and the shifter alone corrects the pitch from the
- * speed's to the chosen one, so its ratio is pitch / rate. A single stretching stage sounds much cleaner
- * than the browser stretching for the speed and the shifter stretching again for the pitch.
- */
 function applyMediaSettings(media: HTMLMediaElement): void {
   setPreservesPitch(media, !playbackSpeed.changePitch);
   const ratio = playbackSpeed.pitchPercent / 100 / media.playbackRate;
@@ -119,7 +113,7 @@ export function resetPlaybackSpeedState(): void {
   setPlaybackSpeedState(defaultPlaybackSpeedState());
 }
 
-/** Registers the active player - `sync` follows rate changes made elsewhere (shortcuts), long-press 2x speed is ignored */
+/** Registers the active player - `sync` follows changes made elsewhere (like shortcuts) long-press 2x speed is ignored */
 export function bindPlaybackSpeed(
   store: SpeedStore,
   getMedia: SpeedTarget["getMedia"],

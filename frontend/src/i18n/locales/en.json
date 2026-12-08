@@ -9,6 +9,8 @@
     "noCreateOptions": "No create options are available"
   },
   "general": {
+    "decrease": "Decrease",
+    "increase": "Increase",
     "show": "Show",
     "hide": "Hide",
     "import": "Import",
@@ -293,7 +295,8 @@
       "mute": "Mute/Unmute the audio playing",
       "loop": "Toggle between loop and single mode",
       "playbackQueue": "Open playback queue or the panel in audio files",
-      "playbackSpeed": "Open playback speed",
+      "playbackSpeed": "Open playback speed prompt",
+      "playbackSpeedStep": "Decrease or increase playback speed",
       "switchTabs": "Switch tabs in the panel in audio files",
       "playbackModes": "Toggle between playback modes (excluding loop and single)",
       "fullscreen": "Toggle fullscreen mode in videos",
@@ -1045,10 +1048,7 @@
       "changePitch": "Change pitch",
       "changePitchDescription": "Off plays with the browser default behavior, on makes the pitch follow the speed",
       "manualPitch": "Manual pitch",
-      "manualPitchDescription": "Shift the pitch independently of the speed",
-      "manualPitchUnavailable": "Needs a secure page (HTTPS or localhost)",
-      "decrease": "Decrease",
-      "increase": "Increase"
+      "manualPitchDescription": "Shift the pitch independently of the speed"
     },
     "visualizer": {
       "title": "Visualizer",

@@ -61,7 +61,7 @@
               @click="showPlaybackSpeedPrompt"
             >
               <media-icon family="neutral" name="speed" class="media-button-icon"></media-icon>
-              <span class="video-speed-label">{{ speedLabel }}</span>
+              <span v-if="speedChanged" class="video-speed-label">{{ speedLabel }}</span>
             </button>
             <media-tooltip trigger="video-speed-trigger" side="bottom" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
               <media-tooltip-label>{{ t('player.playbackSpeed.title') }}</media-tooltip-label>
@@ -259,6 +259,7 @@ let videoLoadingCleanup: VideoLoadingIndicator | null = null;
 // --- Derived state ---
 const hasSubtitles = computed(() => props.subtitlesList.length > 0);
 const speedLabel = computed(() => t("player.playbackSpeed.speedValue", { value: String(Number(playbackSpeed.speed.toFixed(2))) }));
+const speedChanged = computed(() => Number(playbackSpeed.speed.toFixed(2)) !== 1);
 const fileName = computed(() => (props.req.name ? props.req.name.replace(/\.[^/.]+$/, "") : ""));
 const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbeddedArtwork({
   getMetadata: () => props.req.metadata,
