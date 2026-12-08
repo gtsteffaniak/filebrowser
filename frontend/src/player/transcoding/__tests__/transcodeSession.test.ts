@@ -10,7 +10,7 @@ vi.mock("@/api/transcode.ts", () => ({
 import { heartbeatTranscodeSession, startTranscodeSession, stopTranscodeSession } from "@/api/transcode.ts";
 import { TranscodeSessionController } from "@/player/transcoding/transcodeSession.ts";
 
-describe("TranscodeSessionController", () => {
+describe(TranscodeSessionController, () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.mocked(startTranscodeSession).mockResolvedValue(
@@ -36,7 +36,7 @@ describe("TranscodeSessionController", () => {
       clientId: "c1",
     });
     await ctrl.start({});
-    expect(startTranscodeSession).toHaveBeenCalledOnce();
+    expect(startTranscodeSession).toHaveBeenCalledTimes(1);
     ctrl.updatePlayback({ currentTime: 12.5, paused: false });
     vi.advanceTimersByTime(12000);
     expect(heartbeatTranscodeSession).toHaveBeenCalled();

@@ -116,7 +116,7 @@ describe('getApiPath public', () => {
   });
 });
 
-describe('extractSourceFromPath', () => {
+describe(extractSourceFromPath, () => {
   it('extracts source and path from URL', () => {
     const tests = [
       { url: "/files/default/root/file1.txt", expected: { source: "default", path: "/root/file1.txt" } },
@@ -171,7 +171,7 @@ describe('extractSourceFromPath', () => {
   });
 });
 
-describe('pathsMatch', () => {
+describe(pathsMatch, () => {
   it('ignores a trailing slash', () => {
     expect(pathsMatch('/trip/b.jpg/', '/trip/b.jpg')).toBe(true);
     expect(pathsMatch('/trip/b.jpg', '/trip/b.jpg')).toBe(true);
@@ -191,7 +191,7 @@ describe('pathsMatch', () => {
   });
 });
 
-describe('buildWebDavUrl', () => {
+describe(buildWebDavUrl, () => {
   it('replaces the files route with dav and keeps the base URL', () => {
     expect(buildWebDavUrl('data', '/my/files')).toBe('/files/dav/data/my/files');
   });

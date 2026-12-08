@@ -263,8 +263,7 @@ export async function writeFinalArtifacts(opts: {
 }
 
 function renderMarkdownReport(doc: ReturnType<typeof buildPerfResultsDocument>): string {
-  const lines: string[] = ["# Listing performance report", ""];
-  lines.push(`Generated: ${doc.generatedAt}`);
+  const lines: string[] = ["# Listing performance report", "", `Generated: ${doc.generatedAt}`];
   if (doc.git.sha) {
     lines.push(
       `Revision: \`${doc.git.sha.slice(0, 12)}\`${doc.git.dirty ? " (dirty tree)" : ""}`,

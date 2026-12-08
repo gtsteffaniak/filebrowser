@@ -26,11 +26,10 @@ type MessageArgs<K extends MessageKey> = MessageKey extends K
   : [MessageParams[K]] extends [never]
   ? []
   : [RequiredParams<K>] extends [never]
-    ? [named?: { [P in MessageParams[K]]?: unknown }]
+    ? [named?: Partial<Record<MessageParams[K], unknown>>]
     : [
-        named: { [P in RequiredParams<K>]: unknown } & {
-          [P in Extract<MessageParams[K], OptionalParam>]?: unknown;
-        },
+        named: Record<RequiredParams<K>, unknown> &
+          Partial<Record<Extract<MessageParams[K], OptionalParam>, unknown>>,
       ];
 
 type ExactKey<K extends MessageKey> = MessageKey extends K ? never : K;

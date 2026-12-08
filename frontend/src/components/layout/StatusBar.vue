@@ -189,10 +189,8 @@ export default {
         } else {
           newMode = "gallery";
         }
-      }
-
-      // List/Compact family - switch based on size
-      if (currentMode === "list" || currentMode === "compact") {
+      } else if (currentMode === "list" || currentMode === "compact") {
+        // List/Compact family - switch based on size
         if (size <= 3) {
           newMode = "compact";
         } else {

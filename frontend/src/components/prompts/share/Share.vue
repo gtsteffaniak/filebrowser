@@ -63,8 +63,8 @@
           :loading="linksLoading"
         >
           <template #cell-expire="{ row }">
-            <template v-if="row.expire !== 0">{{ humanTime(row.expire) }}</template>
-            <template v-else>{{ $t("general.permanent") }}</template>
+            <template v-if="row.expire === 0">{{ $t("general.permanent") }}</template>
+            <template v-else>{{ humanTime(row.expire) }}</template>
           </template>
           <template #cell-editShare="{ row }">
             <button

@@ -60,7 +60,7 @@ import {
 } from "../htmlPreview.ts";
 import { state } from "@/store/index.ts";
 
-describe("HTML_PREVIEW_SANDBOX", () => {
+describe("HTML_PREVIEW_SANDBOX constant", () => {
   it("uses same-origin without scripts so the session cookie reaches subresources", () => {
     expect(HTML_PREVIEW_SANDBOX).toContain("allow-same-origin");
     expect(HTML_PREVIEW_SANDBOX).not.toContain("allow-scripts");
@@ -84,7 +84,7 @@ describe("HTML_PREVIEW_SANDBOX", () => {
   });
 });
 
-describe("isLocalResourceReference", () => {
+describe(isLocalResourceReference, () => {
   it("treats relative paths as local", () => {
     expect(isLocalResourceReference("./style.css")).toBe(true);
     expect(isLocalResourceReference("../img/a.png")).toBe(true);
@@ -105,7 +105,7 @@ describe("isLocalResourceReference", () => {
   });
 });
 
-describe("buildPreviewResourceUrl", () => {
+describe(buildPreviewResourceUrl, () => {
   it("rewrites relative paths for same-directory siblings", () => {
     const base = "/files/index.html";
     expect(buildPreviewResourceUrl("./app.js", base, "src")).toContain(
@@ -142,7 +142,7 @@ describe("buildPreviewResourceUrl", () => {
   });
 });
 
-describe("rewriteSrcset", () => {
+describe(rewriteSrcset, () => {
   it("rewrites each candidate URL", () => {
     const result = rewriteSrcset(
       "small.png 1x, large.png 2x",
@@ -156,7 +156,7 @@ describe("rewriteSrcset", () => {
   });
 });
 
-describe("rewriteCssContent", () => {
+describe(rewriteCssContent, () => {
   it("rewrites url() and @import references", () => {
     const css = `
       @import "fonts/roboto.woff2";
@@ -168,7 +168,7 @@ describe("rewriteCssContent", () => {
   });
 });
 
-describe("isAllowedTopNavigationUrl", () => {
+describe(isAllowedTopNavigationUrl, () => {
   it("accepts in-app HTML viewer routes for the active source", () => {
     const href = `${window.location.origin}/files/src/pages/other.html`;
     expect(isAllowedTopNavigationUrl(href, "src")).toBe(true);
@@ -180,7 +180,7 @@ describe("isAllowedTopNavigationUrl", () => {
   });
 });
 
-describe("buildHtmlPreview", () => {
+describe(buildHtmlPreview, () => {
   it("keeps the fragment on cross-page viewer links", () => {
     const { srcdoc } = buildHtmlPreview('<a href="other.html#section-2">Next</a>', "/pages/index.html", "src");
     const anchor = new DOMParser().parseFromString(srcdoc, "text/html").querySelector("a");

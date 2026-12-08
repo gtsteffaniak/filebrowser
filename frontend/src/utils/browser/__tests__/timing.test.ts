@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { debounce } from "../timing.ts";
 
-describe("debounce", () => {
+describe(debounce, () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
