@@ -105,11 +105,13 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		}
 		userValue, err := state.UserForShareOwner(link)
 		if err != nil {
-			return http.StatusInternalServerError, fmt.Errorf("share owner unavailable: %w", err)
+			logger.Errorf("share owner lookup failed for public share hash=%s: %v", hash, err)
+			return http.StatusNotFound, errors.ErrShareNotFound
 		}
 		data.ShareUser = &userValue
-		if !share.OwnerAllowsPublicShareAccess(&userValue, &data.Share, source.Name) {
-			return http.StatusNotFound, errors.ErrShareNotFound
+		// Re-check IsDisabled after owner resolution to catch TOCTOU scope/permission changes since GetShare.
+		if data.Share.IsDisabled() {
+			return http.StatusNotFound, state.PublicShareLookupErr(errors.ErrShareDisabled)
 		}
 		share.ClampShareInPlace(&userValue, &data.Share, source.Name)
 		// Get file information with options (after clamp so permission flags are current).
