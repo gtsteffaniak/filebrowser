@@ -1,5 +1,5 @@
 import type { StartTranscodeSessionBody, TranscodeHeartbeatBody, TranscodeSession, TranscodeStatus } from "@/types/transcode.ts";
-import { getApiPath } from "@/utils/url.js";
+import { getApiPath } from "@/utils/files/url.js";
 import { fetchJSON, fetchURL } from "./utils.ts";
 
 /** POST /api/media/transcode/sessions */

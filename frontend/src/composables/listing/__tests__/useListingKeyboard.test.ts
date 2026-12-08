@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, defineComponent, h, ref, type App } from "vue";
 import type { FileListItemIndex } from "@/types/files.ts";
-import type { VirtualListingHandle } from "@/utils/listing/virtualListing.ts";
+import type { VirtualListingHandle } from "@/utils/listing/virtualListingRegistry.ts";
 
 const { state, mutations, getters, router, typeAhead } = vi.hoisted(() => ({
   typeAhead: { process: vi.fn((): { matches: Array<{ index: number }>; nextPos: number } => ({ matches: [], nextPos: 0 })) },
@@ -28,12 +28,12 @@ const { state, mutations, getters, router, typeAhead } = vi.hoisted(() => ({
 }));
 vi.mock("@/store", () => ({ state, mutations, getters }));
 vi.mock("@/router", () => ({ router }));
-vi.mock("@/utils", () => ({
-  url: { removeLastDir: () => "/a", buildItemUrl: (source: string, path: string) => `/files/${source}${path}` },
+vi.mock("@/utils/files/url.js", () => ({
+  default: { removeLastDir: () => "/a", buildItemUrl: (source: string, path: string) => `/files/${source}${path}` },
 }));
-vi.mock("@/utils/download", () => ({ default: vi.fn() }));
+vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
 vi.mock("@/api", () => ({ resourcesApi: { getPreviewURL: vi.fn() } }));
-vi.mock("@/utils/listingTypeAhead.js", () => ({
+vi.mock("@/utils/listing/listingTypeAhead.js", () => ({
   isTypeAheadSessionActive: () => false,
   processTypeAheadKey: () => typeAhead.process(),
   resetTypeAheadSession: vi.fn(),

@@ -70,9 +70,9 @@
 </template>
 
 <script>
-import { materialSymbols, getIconClass } from "@/utils/material-symbols.js";
-import { copyToClipboard } from "@/utils/clipboard.js";
-import { globalVars } from "@/utils/constants.ts";
+import { materialSymbols, getIconClass } from "@/utils/ui/material-symbols.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { globalVars } from "@/utils/config/constants.ts";
 
 export default {
   name: "MaterialIconPicker",

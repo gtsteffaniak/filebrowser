@@ -7,7 +7,7 @@ vi.mock("@/store", () => ({
 }));
 
 import TextPreview from "./TextPreview.vue";
-import { clearTextPreviewCache } from "@/utils/textPreview.ts";
+import { clearTextPreviewCache } from "@/utils/preview/textPreview.ts";
 
 function payload(overrides: Record<string, unknown> = {}) {
   return {

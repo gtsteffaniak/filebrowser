@@ -2,18 +2,18 @@
   <div class="viewer-background">
     <div v-if="loading" class="status-text">{{ t('general.loading', { suffix: "..." }) }}</div>
     <div v-else-if="error" class="status-text error">{{ error }}</div>
-    <!-- biome-ignore lint/nursery/noVueVHtml: sanitized by sanitizeDocxHtml -->
+    <!-- biome-ignore lint/nursery/noVueVHtml: sanitized by DOMPurify -->
     <div v-else class="docx-page" v-html="docxHtml"></div>
   </div>
 </template>
 
 <script setup lang="ts">
+import DOMPurify from "dompurify";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { resourcesApi } from "@/api/index.js";
 import { ensureViewToken, refreshViewToken, requestViewIdentity } from "@/api/viewToken.js";
 import { state, mutations, getters } from "@/store/index.ts";
-import { sanitizeDocxHtml } from "@/utils/docxPreview.ts";
-import { removeLastDir } from "@/utils/url.js";
+import { removeLastDir } from "@/utils/files/url.js";
 import { useI18n } from "@/i18n/index.ts";
 
 const { t } = useI18n();
@@ -175,7 +175,7 @@ async function loadFile() {
     const { convertToHtml } = mammoth;
     const result = await convertToHtml({ arrayBuffer });
     if (seq !== loadSeq) return;
-    docxHtml.value = sanitizeDocxHtml(result.value);
+    docxHtml.value = DOMPurify.sanitize(result.value);
   } catch (e) {
     if (seq !== loadSeq) return;
     error.value = (e as Error).message || "An unknown error occurred.";

@@ -23,7 +23,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { CSSProperties } from "vue";
 import { useRoute } from "vue-router";
 import { state } from "@/store/index.ts";
-import { hideInteractiveTooltip } from "@/utils/tooltipHelp.js";
+import { hideInteractiveTooltip } from "@/utils/ui/tooltipHelp.js";
 
 const margin = 15;
 const adjustedX = ref(0);

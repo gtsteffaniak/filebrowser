@@ -28,8 +28,8 @@ vi.mock("@/store/index.ts", async () => {
     mutations: { setPlaybackState: vi.fn() },
   };
 });
-vi.mock("@/utils/constants.ts", () => ({ globalVars: { baseURL: "/", name: "FB", loginIcon: "/icon.png" } }));
-vi.mock("@/utils/url.js", () => ({
+vi.mock("@/utils/config/constants.ts", () => ({ globalVars: { baseURL: "/", name: "FB", loginIcon: "/icon.png" } }));
+vi.mock("@/utils/files/url.js", () => ({
   buildItemUrl: (source: string, path: string) => `/files/${source}${path}`,
   removeTrailingSlash: (path: string) => path.replace(/\/$/, ""),
 }));

@@ -316,7 +316,7 @@ import Errors from "@/views/Errors.vue";
 import {
   hideInteractiveTooltip,
   showHoverComponentTooltip,
-} from "@/utils/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.js";
 import { getters, mutations, state } from "@/store/index.ts";
 import { toStandardLocale } from "@/i18n/index.ts";
 import {
@@ -334,7 +334,7 @@ import {
   rowsStateFromOptionalColumns,
   allOptionalColumnsSelected,
   formatOptionalColumnsParam,
-} from "@/utils/activityDetails.js";
+} from "@/utils/activity/activityDetails.js";
 import {
   generateActivityTimeline,
   activityBucketLookup,
@@ -342,19 +342,19 @@ import {
   chartBarLayout,
   clampActivityChartInterval,
   activityChartIntervalAllowed,
-} from "@/utils/activityChartTime.js";
-import { formatTimestamp } from "@/utils/moment.ts";
+} from "@/utils/activity/activityChartTime.js";
+import { formatTimestamp } from "@/utils/listing/moment.ts";
 import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
 import SharePickerButton from "@/components/tools/SharePickerButton.vue";
 import PathPickerButton from "@/components/files/PathPickerButton.vue";
-import { globalVars } from "@/utils/constants.ts";
-import { getObjectProperty } from "@/utils/object.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { getObjectProperty } from "@/utils/browser/object.js";
 import {
   filterEventTypesForScope,
   formatEventTypeQueryValue,
   formatActivityViewerQueryString,
   normalizeEventTypeQueryValue,
-} from "@/utils/activityViewerQuery.js";
+} from "@/utils/activity/activityViewerQuery.js";
 
 function queryValuePresent(value) {
   return value !== undefined && value !== null;

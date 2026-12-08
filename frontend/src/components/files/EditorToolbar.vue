@@ -140,9 +140,9 @@ import ace from "ace-builds";
 import type { Ace } from "ace-builds";
 import { mutations, state, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import { removeLastDir } from "@/utils/url.js";
-import { popEnter, popLeave } from "@/utils/transitions.ts";
-import { copyToClipboard } from "@/utils/clipboard.js";
+import { removeLastDir } from "@/utils/files/url.js";
+import { popEnter, popLeave } from "@/utils/ui/transitions.ts";
+import { copyToClipboard } from "@/utils/browser/clipboard.js";
 import { notify } from "@/notify/index.ts";
 
 interface AnchorRange {

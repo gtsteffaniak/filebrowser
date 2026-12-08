@@ -31,8 +31,8 @@
 
 <script>
 import { state, getters } from "@/store/index.ts";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
-import { getTypeInfo } from "@/utils/mimetype.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getTypeInfo } from "@/utils/files/mimetype.js";
 
 export default {
   name: "ShareInfo",

@@ -1,5 +1,5 @@
 import { notify } from "@/notify/index.ts"
-import { getApiPath } from '@/utils/url.js'
+import { getApiPath } from '@/utils/files/url.js'
 import { fetchURL } from "./utils.ts"
 
 // GET /api/wopi/session: the editor URL and the access token the browser

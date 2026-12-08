@@ -2,7 +2,7 @@
 
 import type { TranscodeProfile, TranscodeStatus } from "@/types/transcode.ts";
 import { state } from "@/store/index.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 
 /**
  * `ffmpegAvailable` is a static page constant that mirrors ffmpeg availability, which

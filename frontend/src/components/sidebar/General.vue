@@ -71,17 +71,17 @@
 </template>
 
 <script>
-import { logout } from "@/utils/auth.js";
-import { globalVars } from "@/utils/constants.ts";
+import { logout } from "@/utils/users/auth.js";
+import { globalVars } from "@/utils/config/constants.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.js";
 import SidebarLinks from "./Links.vue";
-import { url } from "@/utils/index.ts";
-import { normalizeDarkMode } from "@/utils/theme.js";
-import { collapseEnter, collapseLeave } from "@/utils/transitions.ts";
+import url from "@/utils/files/url.js";
+import { normalizeDarkMode } from "@/utils/ui/theme.js";
+import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 
 export default {
   name: "SidebarGeneral",

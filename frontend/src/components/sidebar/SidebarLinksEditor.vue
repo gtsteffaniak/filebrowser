@@ -421,21 +421,48 @@
 import { state, getters, mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { shareApi } from "@/api/index.js";
-import { availableTools } from "@/utils/toolAccess.js";
-import { getIconClass } from "@/utils/material-symbols.js";
+import { availableTools } from "@/utils/users/toolAccess.js";
+import { getIconClass } from "@/utils/ui/material-symbols.js";
 import FileList from "../files/FileList.vue";
 import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
 import YamlEditorPanel from "@/components/prompts/YamlEditorPanel.vue";
-import { sidebarLinkKey } from "@/utils/sidebarLinkKeys.js";
-import { createDragReorder } from "@/utils/dragAndDropReorder.js";
+import { createDragReorder } from "@/utils/ui/dragAndDropReorder.js";
 import { CORE_SCHEMA, dump, load, mergeTag } from "js-yaml";
 import {
   baseSidebarCategory,
   isRootOnlySidebarCategory,
   isSourceSidebarCategory,
   withRootOnlySuffix,
-} from "@/utils/sidebarCategory.ts";
+} from "@/utils/users/sidebarCategory.ts";
+
+function normalizeTarget(target) {
+  const t = (target || "").trim();
+  if (!t || t === "#") {
+    return "/";
+  }
+  if (!t.startsWith("/")) {
+    return `/${t}`;
+  }
+  if (t !== "/" && t.endsWith("/")) {
+    return t.slice(0, -1);
+  }
+  return t;
+}
+
+/** Stable sidebar link key (matches backend LinkKeyForDisplay). */
+export function sidebarLinkKey(link) {
+  if (!link) {
+    return "";
+  }
+  if (isSourceSidebarCategory(link.category) && link.sourceName) {
+    return `source:${link.sourceName}:${normalizeTarget(link.target)}`;
+  }
+  if (link.category === "tool" && link.target === "/tools") {
+    return "tool:/tools";
+  }
+  return `${link.category}:${(link.target || "").trim()}`;
+}
 
 export default {
   name: "SidebarLinksEditor",

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/utils/constants', () => {
+vi.mock('@/utils/config/constants', () => {
   return {
     globalVars: {
       baseURL: "unit-testing",

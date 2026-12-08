@@ -239,29 +239,29 @@ import UserDefaultsAccountSection from "@/components/settings/UserDefaultsAccoun
 import PasswordRequirementsHint from "@/components/PasswordRequirementsHint.vue";
 import UserGroupsField from "@/components/settings/UserGroupsField.vue";
 import Errors from "@/views/Errors.vue";
-import { evaluatePasswordPolicy } from "@/utils/passwordPolicy.js";
+import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
 import { notify } from "@/notify/index.ts";
-import { validateLogin } from "@/utils/auth.js";
-import { globalVars } from "@/utils/constants.ts";
+import { validateLogin } from "@/utils/users/auth.js";
+import { globalVars } from "@/utils/config/constants.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import { getObjectProperty, setObjectProperty } from "@/utils/object.js";
+import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
 import {
   GB,
   bytesFromCustomAmount,
   customAmountFromBytes,
-} from "@/utils/quotaUnits.js";
+} from "@/utils/users/quotaUnits.js";
 import {
   sectionsFromFlatUser,
   applySectionsToFlatUser,
   isFlatProfileFieldEnforced,
-} from "@/utils/userProfileSections.js";
+} from "@/utils/users/userProfileSections.js";
 import {
   createUserEditSession,
   destroyUserEditSession,
   getUserEditSession,
   subscribeUserEditSession,
   updateUserEditSession,
-} from "@/utils/userEditSession.js";
+} from "@/utils/users/userEditSession.js";
 
 /** Flat user fields editable via admin user edit (matches profile PATCH surface). */
 const PROFILE_SNAPSHOT_FIELDS = [

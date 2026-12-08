@@ -18,7 +18,7 @@
 
 <script>
 import { SETTINGS_ACCORDION_KEY } from "./settingsAccordion.js";
-import { collapseEnter, collapseLeave } from "@/utils/transitions.ts";
+import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 
 export default {
   name: 'SettingsItem',

@@ -346,7 +346,7 @@ describe("useListingVirtualization", () => {
 
   it("is only reachable while the listing is mounted", async () => {
     await mount();
-    const { getVirtualListing } = await import("@/utils/listing/virtualListing.ts");
+    const { getVirtualListing } = await import("@/utils/listing/virtualListingRegistry.ts");
     expect(getVirtualListing()).toBe(api.handle);
     app.unmount();
     expect(getVirtualListing()).toBeNull();

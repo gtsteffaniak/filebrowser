@@ -25,11 +25,11 @@
 import { notify } from "@/notify/index.ts";
 import { mutations, state } from "@/store/index.ts";
 import UserProfilePreferences from "@/components/settings/UserProfilePreferences.vue";
-import { settings } from "@/utils/constants.ts";
+import { settings } from "@/utils/config/constants.ts";
 import {
   sectionsFromFlatUser,
   applySectionsToFlatUser,
-} from "@/utils/userProfileSections.js";
+} from "@/utils/users/userProfileSections.js";
 
 function cloneUser(user) {
   return JSON.parse(

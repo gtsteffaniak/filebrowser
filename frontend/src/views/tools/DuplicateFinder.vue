@@ -128,12 +128,12 @@ import { useI18n } from "@/i18n/index.ts";
 import { toolsApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.js";
 import { eventBus } from "@/store/eventBus.ts";
 import ListingItem from "@/components/files/ListingItem.vue";
 import PathPickerButton from "@/components/files/PathPickerButton.vue";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 
 defineOptions({ name: "DuplicateFinder" });
 

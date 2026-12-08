@@ -42,8 +42,8 @@
 import { router } from "@/router/index.ts";
 import { getters, state, mutations } from "@/store/index.ts";
 import Action from "@/components/Action.vue";
-import { globalVars } from "@/utils/constants.ts";
-import { url } from "@/utils/index.ts";
+import { globalVars } from "@/utils/config/constants.ts";
+import url from "@/utils/files/url.js";
 
 export default {
   name: "UnifiedHeader",

@@ -22,7 +22,7 @@ import {
   registerVirtualListing,
   type VirtualListingHandle,
   type VirtualScrollOptions,
-} from "@/utils/listing/virtualListing.ts";
+} from "@/utils/listing/virtualListingRegistry.ts";
 
 const DEFAULT_MIN_ITEMS = 40; // Listings with fewer items than this don't use virtual scrolling
 const ESTIMATED_ROW_PITCH = 56; // Row height guess until the first measurement

@@ -20,7 +20,7 @@ import {
   onTooltipHelpMouseLeave,
   onTooltipHelpTouchEnd,
   useTapForTooltip,
-} from "@/utils/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.js";
 
 export default {
   name: "HelpTooltipIcon",

@@ -54,7 +54,7 @@ import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import EntityPickerList from "./EntityPickerList.vue";
-import { groupNameErrorText } from "@/utils/groups.js";
+import { groupNameErrorText } from "@/utils/users/groups.js";
 
 export default {
   name: "group-edit",
