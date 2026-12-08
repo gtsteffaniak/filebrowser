@@ -69,3 +69,19 @@ export function nativeTranscodeStartSec(viewer) {
   const time = viewer.player?.currentTime ?? viewer.mediaElement?.currentTime;
   return Number.isFinite(time) && time > 0 ? time : 0;
 }
+
+/** An explicit HLS URL takes precedence over native codec detection. */
+export function resolveInitialTranscodeMode({ enabled, startTranscode = false, requestedMode, preferredMode } = {}) {
+  if (!enabled) return 'native';
+  if (isTranscodeHlsMode(requestedMode)) return normalizeTranscodeMode(requestedMode);
+  if (startTranscode && isTranscodeHlsMode(preferredMode)) return normalizeTranscodeMode(preferredMode);
+  return 'native';
+}
+
+/** A URL is a request, not proof of active HLS playback. Only proactive checks defer to it. */
+export function canDeliverNativeTranscodeOffer({
+  activationPending = false, switching = false, hlsMode = false, proactive = false, requestedMode,
+} = {}) {
+  return !activationPending && !switching && !hlsMode
+    && !(proactive && isTranscodeHlsMode(requestedMode));
+}

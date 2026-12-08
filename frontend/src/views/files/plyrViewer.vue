@@ -293,6 +293,7 @@ import {
   isTranscodeHlsMode,
   isTranscodeAvailable,
   deliverNativeTranscodeStatus,
+  resolveInitialTranscodeMode,
 } from '@/plyr/transcodeMode.js';
 import { transcodeLog, transcodeWarn } from '@/plyr/transcodeDebug.js';
 import { isPlayBlockedError, primePlay } from '@/plyr/playbackIntent.js';
@@ -382,6 +383,7 @@ export default {
     'navigate-next': () => true,
     'close-preview': () => true,
     'needs-transcode': () => true,
+    'native-playback-restored': () => true,
   },
   data() {
     return {
@@ -506,6 +508,7 @@ export default {
       loopButtons: null,
       loopValueSpan: null,
       transcodeOfferEmitted: false,
+      nativeOfferGeneration: 0,
       mountPlyrInProgress: false,
       /** Armed when autoplay is blocked so the next user gesture can resume playback. */
       resumeOnGestureArmed: false,
@@ -1177,6 +1180,7 @@ export default {
       this.lockedNativeVideoSrc = null;
       this.hasStartedPlayback = false;
       this.transcodeOfferEmitted = false;
+      this.nativeOfferGeneration += 1;
       this.transcodeFallbackAttempted = false;
       this.overlaidHintApi?.reset();
     },
@@ -1985,6 +1989,7 @@ export default {
         return;
       }
       this.transcodeOfferEmitted = true;
+      const generation = ++this.nativeOfferGeneration;
       const expectedIdentity = requestViewIdentity(this.req);
       const offerContext = { expectedIdentity };
       if (!this.transcodeEnabled) {
@@ -1995,7 +2000,7 @@ export default {
       }
       await deliverNativeTranscodeStatus(getTranscodeSessions, {
         isCurrent: () => {
-          if (this.plyrTeardownDone || this.isTranscodePlaybackMode
+          if (generation !== this.nativeOfferGeneration || this.plyrTeardownDone || this.isTranscodePlaybackMode
             || requestViewIdentity(this.req) !== expectedIdentity
             || requestViewIdentity(state.req) !== expectedIdentity) {
             return false;
@@ -2113,24 +2118,12 @@ export default {
       this.$emit('playback-start');
     },
     initTranscodeModeFromRoute() {
-      if (this.previewType !== 'video' || !this.transcodeEnabled) {
-        this.transcodeMode = 'native';
-        return;
-      }
-      if (this.startTranscode) {
-        this.transcodeMode = resolveTranscodeModeForPlayback(this.$route?.query);
-        return;
-      }
-      if (needsTranscodeFirst(this.transcodeProbeParams())) {
-        this.transcodeMode = 'native';
-        return;
-      }
-      const urlTranscode = parseTranscodeModeFromQuery(this.$route?.query);
-      if (urlTranscode) {
-        this.transcodeMode = urlTranscode;
-        return;
-      }
-      this.transcodeMode = 'native';
+      this.transcodeMode = resolveInitialTranscodeMode({
+        enabled: this.previewType === 'video' && this.transcodeEnabled,
+        startTranscode: this.startTranscode,
+        requestedMode: parseTranscodeModeFromQuery(this.$route?.query),
+        preferredMode: this.startTranscode ? resolveTranscodeModeForPlayback(this.$route?.query) : undefined,
+      });
     },
     resolveActiveTranscodeMode() {
       const urlMode = parseTranscodeModeFromQuery(this.$route?.query);
@@ -2420,7 +2413,14 @@ export default {
           btn.removeAttribute('aria-disabled');
         }
       }
-    },    async switchToNativePlayback({ autoplay } = {}) {
+    },
+    notifyNativePlaybackRestored() {
+      if (this.plyrTeardownDone) return;
+      this.transcodeOfferEmitted = false;
+      this.nativeOfferGeneration += 1;
+      this.$emit('native-playback-restored', { expectedIdentity: requestViewIdentity(this.req) });
+    },
+    async switchToNativePlayback({ autoplay } = {}) {
       const currentTime = this.player?.currentTime ?? 0;
       const shouldPlay = autoplay ?? !!this.player?.playing;
       transcodeLog('switchToNativePlayback', { currentTime, shouldPlay });
@@ -2436,6 +2436,7 @@ export default {
           controller.dispose({ stopSession: true });
         }
       }
+      this.notifyNativePlaybackRestored();
       this.lockedNativeVideoSrc = null;
       this.videoStreamAttached = false;
       // hls.js leaves its (now revoked) MediaSource blob URL on the element, and
@@ -2486,6 +2487,9 @@ export default {
         currentTime: this.player?.currentTime,
       });
       this.transcodeSwitchInProgress = true;
+      // Invalidate a native offer even if the user switches back before it settles.
+      this.nativeOfferGeneration += 1;
+      this.transcodeOfferEmitted = false;
       // Capture before mode/teardown changes so same-file profile switches always
       // send replaceSessionId even if the controller is mid-start.
       const replaceSessionId = this.transcodePlayback?.sessionController?.session?.id
@@ -2505,7 +2509,7 @@ export default {
             manageSwitchState: false,
           });
         } else if (needsTranscodeFirst(this.transcodeProbeParams())) {
-          this.transcodeOfferEmitted = false;
+          this.notifyNativePlaybackRestored();
           if (!this.usesSharedTranscodePlayback()) {
             this.teardownTranscodePlayback({ stopSession: true });
           }
@@ -2537,6 +2541,11 @@ export default {
       } finally {
         this.transcodeSwitchInProgress = false;
         this.syncPlaybackUrl({ transcodeMode: this.transcodeMode });
+        // A native source can fail while the switch guard is still set.
+        // Recheck the current media error after the transition completes.
+        if (this.transcodeMode === 'native' && !this.plyrTeardownDone) {
+          this.onVideoPlaybackError({ target: this.player?.media || this.mediaElement });
+        }
         transcodeLog('switchTranscodeMode done', {
           mode: this.transcodeMode,
           transcodeActive: this.transcodeActive,

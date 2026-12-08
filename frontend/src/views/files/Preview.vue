@@ -42,6 +42,7 @@
           :sharedTranscodePlayback="transcodePlaybackController"
           @playback-start="playbackStarted = true"
           @needs-transcode="handleVideoTranscodeOffer"
+          @native-playback-restored="handleNativePlaybackRestored"
           :class="{ 'plyr-background': previewType === 'audio' }"
           @navigate-previous="navigatePrevious"
           @navigate-next="navigateNext"
@@ -162,7 +163,7 @@ import {
 import { isPdfFile } from "@/utils/mediaFile.js";
 import { shouldUsePdfPreviewFallback } from "@/utils/pdfPreview.js";
 import { TranscodePlaybackController } from "@/plyr/transcodePlaybackController.js";
-import { isTranscodeAvailable, shouldAutoStartTranscode, deliverNativeTranscodeStatus, nativeTranscodeStartSec } from "@/plyr/transcodeMode.js";
+import { isTranscodeAvailable, shouldAutoStartTranscode, deliverNativeTranscodeStatus, nativeTranscodeStartSec, canDeliverNativeTranscodeOffer } from "@/plyr/transcodeMode.js";
 export default {
   name: "preview",
   components: {
@@ -190,6 +191,8 @@ export default {
       playbackStarted: false,
       videoTranscodeOffer: null,
       transcodePlaybackActive: false,
+      transcodeMountGeneration: 0,
+      nativeOfferGeneration: 0,
       transcodePlaybackController: null,
       lastVideoPreviewPath: null,
       automaticTranscodeAttempted: false,
@@ -325,7 +328,7 @@ export default {
       return !this.videoTranscodeOffer;
     },
     plyrViewerKey() {
-      return `${requestViewIdentity(state.req)}-${this.transcodePlaybackActive ? 'transcode' : 'native'}`;
+      return `${requestViewIdentity(state.req)}-${this.transcodeMountGeneration}`;
     },
     transcodeOfferMessage() {
       if (!this.videoTranscodeOffer) {
@@ -422,6 +425,8 @@ export default {
         this.disposeTranscodePlaybackController();
         this.videoTranscodeOffer = null;
         this.transcodePlaybackActive = false;
+        this.transcodeMountGeneration = 0;
+        this.nativeOfferGeneration += 1;
         this.lastVideoPreviewPath = videoIdentity;
         this.automaticTranscodeAttempted = false;
         this.transcodeStartSec = null;
@@ -816,16 +821,34 @@ export default {
       });
     },
     /** Select HLS before mounting Plyr when metadata indicates native playback will fail. */
-    canApplyNativeTranscodeOffer(expectedIdentity) {
+    canApplyNativeTranscodeOffer(expectedIdentity, { proactive = false } = {}) {
       const viewer = this.$refs.plyrViewer;
       return !this.previewClosing
         && requestViewIdentity(state.req) === expectedIdentity
         && this.previewType === 'video' && !getters.isShare()
-        && !this.transcodePlaybackActive && !parseTranscodeModeFromQuery(this.$route?.query)
-        && !viewer?.transcodeSwitchInProgress && !viewer?.isTranscodePlaybackMode;
+        && !this.videoTranscodeOffer
+        && canDeliverNativeTranscodeOffer({
+          activationPending: this.transcodePlaybackActive,
+          switching: viewer?.transcodeSwitchInProgress,
+          hlsMode: viewer?.isTranscodePlaybackMode,
+          proactive,
+          requestedMode: parseTranscodeModeFromQuery(this.$route?.query),
+        });
+    },
+    handleNativePlaybackRestored({ expectedIdentity }) {
+      if (this.previewClosing || requestViewIdentity(state.req) !== expectedIdentity) {
+        return;
+      }
+      // The viewer already changed its source in place. Do not remount it.
+      this.transcodePlaybackActive = false;
+      this.automaticTranscodeAttempted = true;
+      this.nativeOfferGeneration += 1;
     },
     async checkProactiveVideoTranscodeOffer(expectedIdentity) {
-      if (!this.canApplyNativeTranscodeOffer(expectedIdentity)) {
+      const generation = this.nativeOfferGeneration;
+      const isCurrent = () => generation === this.nativeOfferGeneration
+        && this.canApplyNativeTranscodeOffer(expectedIdentity, { proactive: true });
+      if (!isCurrent()) {
         return;
       }
       const meta = state.req.metadata || {};
@@ -844,7 +867,7 @@ export default {
         return;
       }
       await deliverNativeTranscodeStatus(getTranscodeSessions, {
-        isCurrent: () => this.canApplyNativeTranscodeOffer(expectedIdentity),
+        isCurrent,
         onStatus: (status) => this.handleVideoTranscodeOffer(status, { expectedIdentity }),
         onError: (err) => {
           console.warn('Failed to check transcode for unsupported format:', err);
@@ -877,7 +900,7 @@ export default {
       status = this.normalizeTranscodeSessionStatus(status);
       if (shouldAutoStartTranscode(status, {
         attempted: this.automaticTranscodeAttempted,
-        alreadyActive: this.transcodePlaybackActive || Boolean(parseTranscodeModeFromQuery(this.$route?.query)),
+        alreadyActive: this.transcodePlaybackActive || Boolean(this.$refs.plyrViewer?.isTranscodePlaybackMode),
       })) {
         this.activateVideoTranscode();
         return;
@@ -918,6 +941,8 @@ export default {
     },
     activateVideoTranscode({ userInitiated = false } = {}) {
       this.automaticTranscodeAttempted = true;
+      this.nativeOfferGeneration += 1;
+      this.transcodeMountGeneration += 1;
       if (!this.transcodePlaybackController || this.transcodePlaybackController.disposed) {
         this.transcodePlaybackController = new TranscodePlaybackController();
       }

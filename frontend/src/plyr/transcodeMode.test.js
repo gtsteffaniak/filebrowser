@@ -8,6 +8,8 @@ import {
   shouldAutoStartTranscode,
   deliverNativeTranscodeStatus,
   nativeTranscodeStartSec,
+  resolveInitialTranscodeMode,
+  canDeliverNativeTranscodeOffer,
 } from '@/plyr/transcodeMode.js';
 
 describe('transcodeMode', () => {
@@ -108,5 +110,39 @@ describe('native fallback playhead', () => {
     expect(nativeTranscodeStartSec({ player: { currentTime: NaN } })).toBe(0);
     expect(nativeTranscodeStartSec({ player: { currentTime: -1 } })).toBe(0);
     expect(nativeTranscodeStartSec(null)).toBeNull();
+  });
+});
+
+describe('requested HLS mode and return to native playback', () => {
+  it.each(TRANSCODE_HLS_MODES)('honors explicit %s before checking native playback', (requestedMode) => {
+    expect(resolveInitialTranscodeMode({ enabled: true, requestedMode })).toBe(requestedMode);
+    expect(resolveInitialTranscodeMode({ enabled: false, requestedMode })).toBe('native');
+  });
+
+  it('uses the preferred profile only when HLS startup was requested', () => {
+    expect(resolveInitialTranscodeMode({ enabled: true, preferredMode: 'balanced' })).toBe('native');
+    expect(resolveInitialTranscodeMode({ enabled: true, startTranscode: true, preferredMode: 'balanced' })).toBe('balanced');
+    expect(resolveInitialTranscodeMode({ enabled: true, startTranscode: true, preferredMode: 'balanced', requestedMode: 'quality' })).toBe('quality');
+  });
+
+  it('defers proactive checks to explicit HLS URLs but allows actual native failures', () => {
+    const requestedMode = 'quality';
+    expect(canDeliverNativeTranscodeOffer({ proactive: true, requestedMode })).toBe(false);
+    expect(canDeliverNativeTranscodeOffer({ requestedMode })).toBe(true);
+    expect(canDeliverNativeTranscodeOffer({ requestedMode, hlsMode: true })).toBe(false);
+  });
+
+  it('blocks offers during startup, active HLS and manual switches', () => {
+    for (const guard of ['activationPending', 'switching', 'hlsMode']) {
+      expect(canDeliverNativeTranscodeOffer({ [guard]: true })).toBe(false);
+    }
+  });
+
+  it('permits a manual offer after switching Off without another automatic activation', () => {
+    const status = { enabled: true, canStart: true };
+    expect(canDeliverNativeTranscodeOffer({ activationPending: true, hlsMode: true })).toBe(false);
+    expect(canDeliverNativeTranscodeOffer({ switching: true })).toBe(false);
+    expect(canDeliverNativeTranscodeOffer({ requestedMode: 'quality' })).toBe(true);
+    expect(shouldAutoStartTranscode(status, { attempted: true })).toBe(false);
   });
 });
