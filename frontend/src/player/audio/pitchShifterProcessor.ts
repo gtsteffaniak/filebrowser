@@ -20,6 +20,7 @@ const RENDER_QUANTUM = 128;
 class PitchShifterProcessor extends AudioWorkletProcessor {
   private readonly shifter: PitchShifterDsp;
   private alive = true;
+  private inactive = false;
   private target = 1;
   private current = 1;
   private readonly smoothing = 1 - Math.exp(-RENDER_QUANTUM / (sampleRate * RATIO_SMOOTHING_SECONDS));
@@ -33,7 +34,11 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
         this.alive = false;
         this.port.close();
       }
-      else if (data === "reset") this.shifter.reset();
+      else if (data === "inactive") this.inactive = true;
+      else if (data === "reset") {
+        this.inactive = false;
+        this.shifter.reset();
+      }
       else if (typeof data === "object" && data !== null) {
         this.target = Math.min(MAX_PITCH_RATIO, Math.max(MIN_PITCH_RATIO, Number(data.ratio) || 1));
         if (data.immediate) this.current = this.target;
@@ -43,7 +48,7 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
 
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const output = outputs[0];
-    if (!output?.length) return this.alive;
+    if (!output?.length || this.inactive) return this.alive;
     if (this.current !== this.target) {
       this.current += (this.target - this.current) * this.smoothing;
       if (Math.abs(this.target - this.current) < RATIO_SETTLED) this.current = this.target;
