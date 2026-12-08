@@ -12,7 +12,6 @@ import (
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
@@ -80,7 +79,8 @@ func TestSearchHandlerHonorsDenyRuleForScopedUser(t *testing.T) {
 			Scope: "/userA",
 		}},
 	}
-	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/userA/secretA.txt", false), user.Username); err != nil {
+	idx := indexing.GetIndex(sourceName)
+	if err := state.DenyUser(sourcePath, idx.MakeIndexPath("/userA/secretA.txt", false), user.Username); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,7 +108,8 @@ func TestSearchHandlerHonorsDenyRuleForSubfolderSearch(t *testing.T) {
 			Scope: "/",
 		}},
 	}
-	if err := state.DenyUser(sourcePath, utils.IndexPathFromNormalized("/userA/secretA.txt", false), user.Username); err != nil {
+	idx := indexing.GetIndex(sourceName)
+	if err := state.DenyUser(sourcePath, idx.MakeIndexPath("/userA/secretA.txt", false), user.Username); err != nil {
 		t.Fatal(err)
 	}
 
