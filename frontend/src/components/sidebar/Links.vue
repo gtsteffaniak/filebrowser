@@ -704,6 +704,11 @@ export default {
 
 .usage-info .vue-simple-progress {
   border: var(--borderWidth) solid var(--surfaceSecondary);
+  /* Full pill ends: a large radius clamps to the half-height semicircle,
+     and the border-width offset keeps fills concentric. Override
+     --progress-bar-radius here (or in custom CSS) to restyle. */
+  --progress-border-width: var(--borderWidth);
+  --progress-bar-radius: 999px;
 }
 
 .sidebar-links .inner-card {
@@ -865,10 +870,9 @@ a.sidebar-link-button {
   margin-top: 0.5em;
   margin-bottom: 0;
   padding-bottom: 0;
-  border-bottom: 1px solid var(--divider);
 }
 
-/* When the source switcher sits above the scroll area, the content keeps its tree flush under the divider. */
+/* When the source switcher sits above the scroll area, the content keeps its tree flush below it. */
 .source-card-container + .sidebar-links-content {
   margin-top: 0;
 }
