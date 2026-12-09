@@ -1,6 +1,7 @@
 package state
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/quota"
@@ -60,15 +61,62 @@ func TestCommitQuotaActual(t *testing.T) {
 		t.Fatalf("accounted used=%d want 40 (10 + actual 30)", got)
 	}
 
-	// Negative actuals clamp to zero.
+	// Negative actuals are signed replacement nets (actual minus credit):
+	// they apply as adjustments, with the per-counter floor at zero.
 	if err := ReserveQuota("s3", []QuotaReserveCheck{checks[0]}); err != nil {
 		t.Fatalf("reserve s3: %v", err)
 	}
 	if err := CommitQuotaActual("s3", -50, -50); err != nil {
 		t.Fatalf("commit actual negative: %v", err)
 	}
-	if got := quotaCounters[accountedID].UsedBytes; got != 40 {
-		t.Fatalf("accounted used=%d want 40 (negative clamped)", got)
+	if got := quotaCounters[accountedID].UsedBytes; got != 0 {
+		t.Fatalf("accounted used=%d want 0 (40 + signed net -50, floored at zero)", got)
+	}
+}
+
+// TestCommitQuotaActual_CounterPreInitAtomicity (fix 7): when recreating a
+// deleted counter fails mid-commit, NO counter may change and the session
+// must stay intact for the engine's retry — counters are all initialized
+// before any reservation/usage value is mutated.
+func TestCommitQuotaActual_CounterPreInitAtomicity(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "atomic.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { Close() })
+
+	goodID := "folder-good"
+	goneID := "folder-gone"
+	if err := sqlDb.EnsureQuotaCounter(goodID); err != nil {
+		t.Fatal(err)
+	}
+	quotasMux.Lock()
+	quotaCounters[goodID] = &quotaCounterMem{UsedBytes: 100, ReservedBytes: 50}
+	// Seed the session directly (ReserveQuota would ensure both counters):
+	// this models a counter deleted between admission and commit.
+	reservationsBySession["s-atomic"] = []quotaReservation{
+		{QuotaID: goodID, Kind: "folder", Meter: quota.MeterAccounted, Bytes: 50},
+		{QuotaID: goneID, Kind: "folder", Meter: quota.MeterAccounted, Bytes: 50},
+	}
+	quotasMux.Unlock()
+
+	// Break the store (handle stays non-nil) so recreating the deleted
+	// counter fails — the commit must abort before ANY mutation.
+	if err := sqlDb.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := CommitQuotaActual("s-atomic", 60, 0); err == nil {
+		t.Fatal("expected ensure failure when recreating the deleted counter")
+	}
+	quotasMux.RLock()
+	c := quotaCounters[goodID]
+	_, held := reservationsBySession["s-atomic"]
+	quotasMux.RUnlock()
+	if c.UsedBytes != 100 || c.ReservedBytes != 50 {
+		t.Fatalf("first counter mutated despite abort: used=%d reserved=%d want 100/50", c.UsedBytes, c.ReservedBytes)
+	}
+	if !held {
+		t.Fatal("session must remain intact after aborted commit so Finalize can retry")
 	}
 }
 

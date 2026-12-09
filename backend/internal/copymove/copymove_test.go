@@ -9,6 +9,7 @@ import (
 
 	quotadb "github.com/gtsteffaniak/filebrowser/backend/internal/database/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -198,4 +199,315 @@ func TestAdmit_RefusesDeniedSourceDescendant(t *testing.T) {
 	if _, err := Admit(req); !errors.Is(err, ErrDescendantDenied) {
 		t.Fatalf("admit err=%v want ErrDescendantDenied", err)
 	}
+}
+
+// Fix 2: admission indexed sizing must use the DESTINATION index's
+// UseLogicalSize policy. A logical-size source (1-byte file) copying into an
+// allocated-size destination index must reserve the destination's
+// block-rounded indexed bytes (4096), not the source's 1-byte logical size.
+// Under the old source-policy sizing this reserved 1 byte and slipped under
+// a 2000-byte indexed limit.
+func TestAdmit_IndexedSizingUsesDestinationPolicy(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	dstRoot := filepath.Join(root, "dstroot")
+	if err := os.MkdirAll(dstRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Source index uses logical size; destination index allocates.
+	indexing.SetTestIndex("dstsrc", dstRoot)
+	if srcIdx := indexing.GetIndex("data"); srcIdx != nil {
+		srcIdx.Config.UseLogicalSize = true
+	}
+	if dstIdx := indexing.GetIndex("dstsrc"); dstIdx != nil {
+		dstIdx.Config.UseLogicalSize = false
+		// An index meter only takes effect (vs accounted fallback) when
+		// indexing is enabled and a folder size exists at the quota root.
+		dstIdx.SetFolderSize("/", 0)
+	}
+	// Destination indexed meter with a limit between logical (1) and
+	// allocated (4096).
+	fq, err := state.CreateFolderQuota(dstRoot, "/", principal.ID, 2000, quotadb.MeterIndexSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(root, "tiny.bin"), 1)
+
+	req := &Request{
+		Principal: principal, PermUsername: "engine-user", Action: "copy",
+		FromSourceName: "data", ToSourceName: "dstsrc",
+		FromSourcePath: root, ToSourcePath: dstRoot,
+		FromIndexPath: "/tiny.bin", ToIndexPath: "/tiny.bin",
+		FromRealPath: filepath.Join(root, "tiny.bin"),
+		ToRealPath:   filepath.Join(dstRoot, "tiny.bin"),
+		IsSrcDir:     false, SessionID: "dest-policy-session",
+	}
+	if _, err := Admit(req); err == nil {
+		t.Fatal("1-byte logical source into allocated-size destination must refuse against a 2000-byte indexed limit (4096 allocated)")
+	}
+	// With a limit above the allocated size the copy is admitted and reserves
+	// the destination-policy indexed bytes.
+	if err := state.DeleteFolderQuota(fq.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.CreateFolderQuota(dstRoot, "/", principal.ID, 100000, quotadb.MeterIndexSize); err != nil {
+		t.Fatal(err)
+	}
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit with sufficient indexed limit: %v", err)
+	}
+	if reserved := adm.reservedDeltas[fq.ID]; reserved == 0 {
+		t.Logf("note: reservedDeltas keyed by new quota id; checks=%v", adm.reservedDeltas)
+	}
+	for id, bytes := range adm.reservedDeltas {
+		_ = id
+		if bytes < 4096 {
+			t.Fatalf("reserved indexed bytes=%d want >=4096 (destination allocated policy)", bytes)
+		}
+	}
+}
+
+// Fix 3: the source debit uses the size measured at admission. A concurrent
+// overwrite landing on the destination between execution and Finalize must
+// not change the debit; the destination counter reflects the overwrite's own
+// accounting, posted by its own operation.
+func TestFinalize_DebitUsesAdmittedSizeNotPostExecutionOverwrite(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	// Accounted source quota over /box; no destination quota under /dst.
+	boxQ, err := state.CreateFolderQuota(root, "/box", principal.ID, 100000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box := filepath.Join(root, "box")
+	if err := os.MkdirAll(box, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(box, "file.bin"), 100)
+	if err := state.ApplyQuotaCounterDeltas(map[string]int64{boxQ.ID: 100}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := baseRequest(root, principal, "debit-race-session")
+	req.FromIndexPath = "/box/file.bin"
+	req.FromRealPath = filepath.Join(box, "file.bin")
+	req.ToIndexPath = "/dst/file.bin"
+	req.ToRealPath = filepath.Join(root, "dst", "file.bin")
+	req.IsSrcDir = false
+
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if !adm.DebitSource {
+		t.Fatal("move out of accounted /box must debit the source")
+	}
+	if adm.admittedLogical != 100 {
+		t.Fatalf("admittedLogical=%d want 100 (debit leg must fix the size at admission)", adm.admittedLogical)
+	}
+
+	// Execute the move, then a concurrent writer overwrites the destination
+	// with a LARGER file before Finalize runs.
+	if err := os.Rename(req.FromRealPath, req.ToRealPath); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, req.ToRealPath, 10000)
+
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("finalize: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(boxQ.ID); used != 0 {
+		t.Fatalf("source debit=%d used left=%d want 0 (debit must equal admitted 100, not post-overwrite 10000)", 100-used, used)
+	}
+}
+
+// Fix 4: when the finalize re-measure fails (entry bound exceeded), the
+// reservation is RETAINED, counters are unchanged, and the error is
+// returned. A retried Finalize after the bound clears commits actuals.
+func TestFinalize_RetainsReservationOnMeasureFailureThenRetries(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 100000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+
+	adm, err := Admit(baseRequest(root, principal, "retain-session"))
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if !adm.Reserved {
+		t.Fatal("expected reservation")
+	}
+
+	oldBound := maxMeasureEntries
+	maxMeasureEntries = 0
+	t.Cleanup(func() { maxMeasureEntries = oldBound })
+
+	if err := os.Rename(filepath.Join(root, "srcdir"), filepath.Join(root, "dst", "srcdir")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Finalize(adm); err == nil {
+		t.Fatal("finalize with failed re-measure must return an error (reservation retained)")
+	}
+	if !adm.Reserved {
+		t.Fatal("reservation must be retained after failed re-measure")
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); used != 0 || reserved != 100 {
+		t.Fatalf("counters must be unchanged after failed finalize: used=%d reserved=%d want 0/100", used, reserved)
+	}
+
+	// Transient failure clears; the retried Finalize commits actuals once.
+	maxMeasureEntries = oldBound
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("retried finalize: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); used != 100 || reserved != 0 {
+		t.Fatalf("after retry used=%d reserved=%d want 100/0", used, reserved)
+	}
+	// A third Finalize is a no-op (idempotent legs), never a double charge.
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("third finalize: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 100 {
+		t.Fatalf("after redundant finalize used=%d want 100", used)
+	}
+}
+
+// Fix 5 (reserved variant): a shrinking item commits a signed negative net —
+// the counter ends at the actual size, not clamped at the credited amount.
+func TestFinalize_ShrinkBelowCreditReservedVariant(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 1000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 150)
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
+	if err := state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := baseRequest(root, principal, "shrink-reserved-session")
+	req.Overwrite = true
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	// Reserved 50 (150 admitted - 100 credit). Then the item shrinks to 40
+	// before execution completes.
+	if err := writeSizedErr(filepath.Join(root, "srcdir", "payload.bin"), 40); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(dstDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(root, "srcdir"), dstDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("finalize: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 40 {
+		t.Fatalf("used=%d want 40 (signed net 40-100=-60 applied to 100)", used)
+	}
+}
+
+// Fix 5 (no-reservation variant): a credit-netted admit that shrank must
+// DECREASE the counter via the signed rebuild, not clamp to the credit.
+func TestFinalize_ShrinkBelowCreditNoReservationVariant(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 1000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
+	if err := state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := baseRequest(root, principal, "shrink-nores-session")
+	req.Overwrite = true
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if adm.Reserved {
+		t.Fatalf("equal-size overwrite must reserve nothing, got %v", adm.reservedDeltas)
+	}
+	if err := writeSizedErr(filepath.Join(root, "srcdir", "payload.bin"), 40); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(dstDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(root, "srcdir"), dstDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("finalize: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 40 {
+		t.Fatalf("used=%d want 40 (signed rebuild must apply the -60 shrink)", used)
+	}
+}
+
+// Fix 6: when the destination tree exceeds the measure bound, logical credit
+// is ZERO (no rollup substitution into the accounted class) while indexed
+// credit may still come from the rollup.
+func TestMeasureDestinationCredit_ZeroLogicalOnBoundExceeded(t *testing.T) {
+	root, _ := setupEngineTest(t)
+	dstDir := filepath.Join(root, "dst", "bigdest")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 5; i++ {
+		writeSized(t, filepath.Join(dstDir, strings.Repeat("f", 1)+string(rune('a'+i))+".bin"), 1)
+	}
+	if idx := indexing.GetIndex("data"); idx != nil {
+		idx.SetFolderSize("/dst/bigdest/", 5*4096)
+	}
+
+	oldBound := maxMeasureEntries
+	maxMeasureEntries = 2
+	t.Cleanup(func() { maxMeasureEntries = oldBound })
+
+	req := &Request{
+		ToSourceName: "data", ToIndexPath: "/dst/bigdest", ToRealPath: dstDir,
+		IsSrcDir: true, Overwrite: true,
+	}
+	logical, indexed := measureDestinationCredit(req)
+	if logical != 0 {
+		t.Fatalf("logical credit=%d want 0 on measure failure (rollup must not substitute)", logical)
+	}
+	if indexed != 5*4096 {
+		t.Fatalf("indexed credit=%d want rollup %d (indexed class keeps rollup credit)", indexed, 5*4096)
+	}
+}
+
+// Fix 9: a missing-source measure failure is a quota error whose text leaks
+// no filesystem path (share admission surfaces it verbatim).
+func TestMeasureItem_MissingFileErrorHasNoPath(t *testing.T) {
+	_, _, err := measureItem(filepath.Join(t.TempDir(), "secret", "missing.bin"), false, true)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "missing.bin") {
+		t.Fatalf("measure error leaks filesystem path: %q", err.Error())
+	}
+	if _, ok := quota.AsError(err); !ok {
+		t.Fatalf("measure error must be a quota error, got %T", err)
+	}
+}
+
+func writeSizedErr(path string, size int) error {
+	return os.WriteFile(path, []byte(strings.Repeat("x", size)), 0o644)
 }
