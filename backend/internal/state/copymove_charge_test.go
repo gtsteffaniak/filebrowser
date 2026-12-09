@@ -28,17 +28,26 @@ func TestCopyMoveNeedsDestinationCharge(t *testing.T) {
 	principal := &users.User{ID: 42}
 	sourceName := "src"
 
-	if CopyMoveNeedsDestinationCharge(principal, sourceName, sourcePath, "/box/a", "/box/b", "move", "", 0) {
+	if CopyMoveNeedsDestinationCharge(principal, sourceName, sourceName, sourcePath, "/box/a", "/box/b", "move", "", 0) {
 		t.Fatal("rename within folder quota root should not charge destination")
 	}
-	if !CopyMoveNeedsDestinationCharge(principal, sourceName, sourcePath, "/outside/x", "/box/y", "move", "", 0) {
+	if !CopyMoveNeedsDestinationCharge(principal, sourceName, sourceName, sourcePath, "/outside/x", "/box/y", "move", "", 0) {
 		t.Fatal("move into folder quota from outside should charge destination")
 	}
-	if !CopyMoveNeedsDestinationCharge(principal, sourceName, sourcePath, "/outside/x", "/box/y", "copy", "", 0) {
+	if !CopyMoveNeedsDestinationCharge(principal, sourceName, sourceName, sourcePath, "/outside/x", "/box/y", "copy", "", 0) {
 		t.Fatal("copy into folder quota should charge destination")
 	}
-	if CopyMoveNeedsDestinationCharge(nil, sourceName, sourcePath, "/outside/x", "/box/y", "move", "", 0) {
+	if CopyMoveNeedsDestinationCharge(nil, sourceName, sourceName, sourcePath, "/outside/x", "/box/y", "move", "", 0) {
 		t.Fatal("nil principal should not charge")
+	}
+	// Cross-source move (M3): the source index path textually sitting under the destination
+	// quota root must not take the in-root exemption — the destination meter genuinely gains
+	// the bytes, so admission must size the item.
+	if !CopyMoveNeedsDestinationCharge(principal, "other", sourceName, sourcePath, "/box/a", "/box/b", "move", "", 0) {
+		t.Fatal("cross-source move into folder quota root should charge destination")
+	}
+	if !CopyMoveNeedsDestinationCharge(principal, "other", sourceName, sourcePath, "/box/a", "/box/b", "rename", "", 0) {
+		t.Fatal("cross-source rename into folder quota root should charge destination")
 	}
 }
 
@@ -63,18 +72,66 @@ func TestCopyMoveNeedsDestinationCharge_ScopeAndShare(t *testing.T) {
 		}},
 	}
 	// The scope meter charges a copy from outside the scope, and exempts a move from inside it.
-	if !CopyMoveNeedsDestinationCharge(principal, "src", sourcePath, "/outside/x", "/scope/y", "copy", "", 0) {
+	if !CopyMoveNeedsDestinationCharge(principal, "src", "src", sourcePath, "/outside/x", "/scope/y", "copy", "", 0) {
 		t.Fatal("copy into a scope quota should charge destination")
 	}
-	if CopyMoveNeedsDestinationCharge(principal, "src", sourcePath, "/scope/a", "/scope/b", "move", "", 0) {
+	if CopyMoveNeedsDestinationCharge(principal, "src", "src", sourcePath, "/scope/a", "/scope/b", "move", "", 0) {
 		t.Fatal("in-scope move should not charge destination")
+	}
+	// Cross-source (M3): a move whose source path textually sits under the destination scope
+	// still charges that scope's meter.
+	if !CopyMoveNeedsDestinationCharge(principal, "other", "src", sourcePath, "/scope/a", "/scope/b", "move", "", 0) {
+		t.Fatal("cross-source move into scope quota should charge destination")
 	}
 	// A share quota charges every copy/move; without a limit it charges nothing.
 	noScope := &users.User{ID: 42}
-	if !CopyMoveNeedsDestinationCharge(noScope, "src", sourcePath, "/a", "/b", "move", "hash", 1024) {
+	if !CopyMoveNeedsDestinationCharge(noScope, "src", "src", sourcePath, "/a", "/b", "move", "hash", 1024) {
 		t.Fatal("share quota should charge destination")
 	}
-	if CopyMoveNeedsDestinationCharge(noScope, "src", sourcePath, "/a", "/b", "move", "hash", 0) {
+	if CopyMoveNeedsDestinationCharge(noScope, "src", "src", sourcePath, "/a", "/b", "move", "hash", 0) {
 		t.Fatal("share without a limit should not charge destination")
+	}
+}
+
+// TestBuildCopyMoveReserveChecks_CrossSource pins the commit side of M3: a cross-source move
+// whose source index path textually sits under the destination folder quota root must produce
+// a destination reserve check (before the identity fix it silently produced none). A same-source
+// in-root move still produces no check.
+func TestBuildCopyMoveReserveChecks_CrossSource(t *testing.T) {
+	oldFolders, oldSources := folderQuotasByID, folderQuotasBySource
+	folderQuotasByID = make(map[string]*quota.FolderQuota)
+	folderQuotasBySource = make(map[string][]string)
+	t.Cleanup(func() {
+		folderQuotasByID, folderQuotasBySource = oldFolders, oldSources
+	})
+
+	const sourcePath = "/data"
+	storeFolderQuota(quota.FolderQuota{
+		ID:         "box",
+		Source:     sourcePath,
+		Path:       "/box",
+		LimitBytes: 1 << 20,
+		Meter:      quota.MeterAccounted,
+		UserID:     42,
+	})
+	principal := &users.User{ID: 42}
+
+	sameSource := BuildCopyMoveReserveChecks(principal, "src", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 0, "", 0)
+	if len(sameSource) != 0 {
+		t.Fatalf("same-source in-root move: expected no reserve checks, got %+v", sameSource)
+	}
+
+	crossSource := BuildCopyMoveReserveChecks(principal, "other", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 0, "", 0)
+	if len(crossSource) != 1 {
+		t.Fatalf("cross-source move: expected one reserve check, got %+v", crossSource)
+	}
+	if crossSource[0].QuotaID != "box" || crossSource[0].DeltaBytes != 500 {
+		t.Fatalf("cross-source move: expected box charge of 500, got %+v", crossSource[0])
+	}
+
+	// Overwrite credit still applies cross-source: replacing 500 of 500 bytes charges nothing.
+	credited := BuildCopyMoveReserveChecks(principal, "other", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 500, "", 0)
+	if len(credited) != 0 {
+		t.Fatalf("cross-source move with full overwrite credit: expected no checks, got %+v", credited)
 	}
 }

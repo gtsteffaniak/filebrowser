@@ -16,16 +16,19 @@ const copyMoveDestinationChargeProbe int64 = 1
 // destination folder and scope meters add no bytes on an in-root rename/move, and index rollups (or
 // zero size) are enough to build reserve checks. Overwrite credit is deliberately not an input; it
 // is applied by BuildCopyMoveReserveChecks once the real item size is known.
-func CopyMoveNeedsDestinationCharge(principal *users.User, sourceName, sourcePath, fromIndexPath, toIndexPath, action, shareHash string, shareLimit int64) bool {
+// sourceName/sourcePath identify the DESTINATION source; fromSourceName identifies the SOURCE
+// source, so a cross-source move never takes the in-root exemption and always needs sizing (M3).
+func CopyMoveNeedsDestinationCharge(principal *users.User, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action, shareHash string, shareLimit int64) bool {
 	if principal == nil {
 		return false
 	}
 	fromIndexPath = normalizeQuotaPath(fromIndexPath)
 	toIndexPath = normalizeQuotaPath(toIndexPath)
 	principalID := principal.ID
+	sameSource := fromSourceName == sourceName
 
 	for _, fq := range ApplicableFolderQuotas(sourcePath, toIndexPath, principalID) {
-		if copyMoveItemDelta(action, fromIndexPath, fq.Path, copyMoveDestinationChargeProbe, 0) > 0 {
+		if copyMoveItemDelta(action, sameSource, fromIndexPath, fq.Path, copyMoveDestinationChargeProbe, 0) > 0 {
 			return true
 		}
 	}
@@ -35,7 +38,7 @@ func CopyMoveNeedsDestinationCharge(principal *users.User, sourceName, sourcePat
 			continue
 		}
 		scopePath := scopeIndexPath(principal, sourceName)
-		if copyMoveItemDelta(action, fromIndexPath, scopePath, copyMoveDestinationChargeProbe, 0) > 0 {
+		if copyMoveItemDelta(action, sameSource, fromIndexPath, scopePath, copyMoveDestinationChargeProbe, 0) > 0 {
 			return true
 		}
 	}

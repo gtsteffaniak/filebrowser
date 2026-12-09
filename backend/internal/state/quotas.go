@@ -975,8 +975,13 @@ func IndexedPathBytes(sourceName, indexPath string, isDir bool) (int64, bool) {
 	return fi.Size, true
 }
 
-func copyMoveItemDelta(action, fromIndexPath string, quotaRoot string, itemSize, overwrite int64) int64 {
-	if action == "move" || action == "rename" {
+// copyMoveItemDelta computes how many bytes a meter at quotaRoot gains from a copy/move.
+// sameSource is false when the item moves between different sources (source names differ):
+// the in-root exemption must not apply then, because quotaRoot and fromIndexPath are index
+// paths in different sources and textual containment across sources is meaningless — the
+// destination meter genuinely gains the bytes (M3).
+func copyMoveItemDelta(action string, sameSource bool, fromIndexPath string, quotaRoot string, itemSize, overwrite int64) int64 {
+	if sameSource && (action == "move" || action == "rename") {
 		if indexPathCovers(quotaRoot, fromIndexPath) {
 			return 0
 		}
@@ -1002,14 +1007,17 @@ func copyMoveChargeBytes(meter string, logicalSize, indexedSize int64) int64 {
 
 // BuildCopyMoveReserveChecks builds reserve checks for copy/move into toIndexPath. itemLogical and
 // itemIndexed are the two size estimates; each quota charges the one its effective meter uses.
-func BuildCopyMoveReserveChecks(principal *users.User, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemLogical, itemIndexed, overwrite int64, shareHash string, shareLimit int64) []QuotaReserveCheck {
+// sourceName/sourcePath identify the DESTINATION source; fromSourceName identifies the SOURCE
+// source, so the in-root move exemption applies only within one source (M3).
+func BuildCopyMoveReserveChecks(principal *users.User, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemLogical, itemIndexed, overwrite int64, shareHash string, shareLimit int64) []QuotaReserveCheck {
 	principalID := principal.ID
 	checks := []QuotaReserveCheck{}
+	sameSource := fromSourceName == sourceName
 
 	for _, fq := range ApplicableFolderQuotas(sourcePath, toIndexPath, principalID) {
 		effective := quota.EffectiveMeter(configuredFolderMeter(fq), sourceName, fq.Path)
 		itemSize := copyMoveChargeBytes(effective, itemLogical, itemIndexed)
-		delta := copyMoveItemDelta(action, fromIndexPath, fq.Path, itemSize, overwrite)
+		delta := copyMoveItemDelta(action, sameSource, fromIndexPath, fq.Path, itemSize, overwrite)
 		if delta <= 0 {
 			continue
 		}
@@ -1036,7 +1044,7 @@ func BuildCopyMoveReserveChecks(principal *users.User, sourceName, sourcePath, f
 		}
 		effective := quota.EffectiveMeter(configured, sourceName, scopePath)
 		itemSize := copyMoveChargeBytes(effective, itemLogical, itemIndexed)
-		delta := copyMoveItemDelta(action, fromIndexPath, scopePath, itemSize, overwrite)
+		delta := copyMoveItemDelta(action, sameSource, fromIndexPath, scopePath, itemSize, overwrite)
 		if delta <= 0 {
 			continue
 		}
