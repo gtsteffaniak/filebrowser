@@ -13,8 +13,8 @@ import (
 
 func TestSubtitlePiecesOverlapAcrossPlaybackWindows(t *testing.T) {
 	key := t.Name()
-	first, _ := parseSubtitlePiece("WEBVTT\n\n00:00:10.000 --> 00:00:14.000 align:start\nfirst\n", 0)
-	second, _ := parseSubtitlePiece("WEBVTT\n\n00:01.000 --> 00:05.000 align:start\nfirst\n\n00:03.000 --> 00:04.000\nsecond\n", 9)
+	first := parseSubtitlePiece("WEBVTT\n\n00:00:10.000 --> 00:00:14.000 align:start\nfirst\n", 0)
+	second := parseSubtitlePiece("WEBVTT\n\n00:01.000 --> 00:05.000 align:start\nfirst\n\n00:03.000 --> 00:04.000\nsecond\n", 9)
 	rememberSubtitlePiece(key, subtitleInterval{0, 10.5}, first)
 	rememberSubtitlePiece(key, subtitleInterval{9, 24}, second)
 
@@ -47,13 +47,13 @@ func TestSubtitlePiecesReadOnlyUncoveredIntervals(t *testing.T) {
 }
 
 func TestSubtitlePieceRestoresSeekOffset(t *testing.T) {
-	cues, _ := parseSubtitlePiece("WEBVTT\n\n00:03.125 --> 00:05.250\ncaption\n", 24)
+	cues := parseSubtitlePiece("WEBVTT\n\n00:03.125 --> 00:05.250\ncaption\n", 24)
 	if content := renderSubtitleCues(cues); !strings.Contains(content, "00:00:27.125 --> 00:00:29.250\ncaption") {
 		t.Fatalf("unexpected timestamp: %s", content)
 	}
 }
 
-func TestSubtitlePieceNativeWindowSharesCache(t *testing.T) {
+func TestSubtitlePieceWindowSharesCache(t *testing.T) {
 	media := mediacache.Key{Path: t.Name(), Size: 100}
 	wanted := subtitleInterval{24, 36}
 	calls := 0
@@ -65,7 +65,7 @@ func TestSubtitlePieceNativeWindowSharesCache(t *testing.T) {
 		return "WEBVTT\n\n00:01.250 --> 00:03.250\ncaption\n", nil
 	}
 	for range 2 {
-		got, err := readSubtitleWindow(context.Background(), media, 3, wanted, 2, 100, "", 0, extract)
+		got, err := readSubtitleWindow(context.Background(), media, 3, wanted, 2, 100, extract)
 		if err != nil || !strings.Contains(got, "00:00:25.000 --> 00:00:27.000\ncaption") {
 			t.Fatalf("unexpected window: %q, %v", got, err)
 		}
@@ -91,7 +91,7 @@ func TestSubtitlePieceFreshSeekPrioritizesCurrentWindow(t *testing.T) {
 		return "WEBVTT\n\n00:03.250 --> 00:04.250\ncurrent\n", nil
 	}
 	for range 2 {
-		got, err := readSubtitleWindow(context.Background(), media, 3, wanted, 0, 100, "", 0, extract)
+		got, err := readSubtitleWindow(context.Background(), media, 3, wanted, 0, 100, extract)
 		if err != nil || !strings.Contains(got, "00:00:58.000 --> 00:01:02.000\nactive") ||
 			!strings.Contains(got, "00:01:03.000 --> 00:01:04.000\ncurrent") {
 			t.Fatalf("unexpected seek window: %q, %v", got, err)
@@ -111,7 +111,7 @@ func TestSubtitlePieceDifferentWindowsDoNotBlockSeek(t *testing.T) {
 	defer close(unblock)
 	oldDone := make(chan error, 1)
 	go func() {
-		_, err := readSubtitleWindow(ctx, media, 3, subtitleInterval{0, 12}, 0, 100, "", 0,
+		_, err := readSubtitleWindow(ctx, media, 3, subtitleInterval{0, 12}, 0, 100,
 			func(ctx context.Context, _ string, _ int, _, _ float64) (string, error) {
 				close(started)
 				select {
@@ -128,7 +128,7 @@ func TestSubtitlePieceDifferentWindowsDoNotBlockSeek(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	got, err := readSubtitleWindow(ctx, media, 3, subtitleInterval{60, 72}, 0, 100, "", 0,
+	got, err := readSubtitleWindow(ctx, media, 3, subtitleInterval{60, 72}, 0, 100,
 		func(_ context.Context, _ string, _ int, start, duration float64) (string, error) {
 			if start != 59.75 || duration != 12.5 {
 				t.Fatalf("unexpected seek interval: %v + %v", start, duration)
@@ -177,7 +177,7 @@ func TestSubtitlePieceCanceledExtractionIsNotCached(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	wanted := subtitleInterval{0, 12}
-	_, err := readSubtitleWindow(ctx, media, 3, wanted, 0, 100, "", 0,
+	_, err := readSubtitleWindow(ctx, media, 3, wanted, 0, 100,
 		func(context.Context, string, int, float64, float64) (string, error) {
 			cancel()
 			return "WEBVTT\n\n", nil
@@ -219,7 +219,7 @@ func TestSubtitlePieceConcurrentRequestsReuseExtraction(t *testing.T) {
 	}
 	results := make(chan result, 2)
 	read := func() {
-		content, err := readSubtitleWindow(ctx, media, 3, wanted, 0, 100, "", 0, extract)
+		content, err := readSubtitleWindow(ctx, media, 3, wanted, 0, 100, extract)
 		results <- result{content, err}
 	}
 	go read()

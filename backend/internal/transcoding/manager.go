@@ -61,16 +61,13 @@ type producer struct {
 	suspended bool
 	// resume wakes a suspended producer (segment request or un-pause
 	// heartbeat). Buffered 1 so multiple wake-ups coalesce.
-	resume            chan struct{}
-	subtitles         *subtitleJob
-	subtitlesDisabled bool
+	resume chan struct{}
 }
 
 // clientLease tracks one heartbeat stream's freshness and pause state.
 type clientLease struct {
-	seen     time.Time
-	paused   bool
-	subtitle *int
+	seen   time.Time
+	paused bool
 }
 
 type playbackSession struct {
@@ -262,7 +259,6 @@ type StartInput struct {
 	ReplaceSessionID string
 	ClientID         string
 	StartSec         float64
-	SubtitleIndex    *int
 }
 
 func (m *Manager) Start(ctx context.Context, in StartInput) (SessionInfo, error) {
@@ -368,7 +364,7 @@ func (m *Manager) tryReuseSessionLocked(in StartInput, reuseKey, clientID string
 	}
 	if m.sessionReusableLocked(sess, in.StartSec) {
 		now := time.Now()
-		sess.clients[clientID] = clientLease{seen: now, paused: true, subtitle: in.SubtitleIndex}
+		sess.clients[clientID] = clientLease{seen: now, paused: true}
 		sess.lastActivity = now
 		sess.lastHeartbeat = now
 		return m.publicSession(sess, true), true, nil
@@ -642,7 +638,7 @@ func (m *Manager) newSessionLocked(ps pendingStart, jobDir, generation string, s
 		realPath:      ps.in.RealPath,
 		plan:          ps.plan,
 		state:         StateStarting,
-		clients:       map[string]clientLease{ps.clientID: {seen: now, paused: true, subtitle: ps.in.SubtitleIndex}},
+		clients:       map[string]clientLease{ps.clientID: {seen: now, paused: true}},
 		lastActivity:  now,
 		lastHeartbeat: now,
 		startedAt:     now,
@@ -729,7 +725,7 @@ func (m *Manager) runProducer(ctx context.Context, sess *playbackSession) {
 				p.clearSegmentsOnStart = true
 			}
 			m.mu.Unlock()
-		case producerRestartSeek, producerRestartWithoutSubtitles:
+		case producerRestartSeek:
 			// runProducerJob picks the pending vodRestartIndex back up.
 			continue
 		case producerSuspended:
@@ -770,7 +766,6 @@ const (
 	// producerSuspended: every client stayed paused past the grace window, so
 	// the job was cancelled. The producer parks until demand wakes it.
 	producerSuspended
-	producerRestartWithoutSubtitles
 )
 
 // runProducerJob runs one ffmpeg job for the generation and watches it through
@@ -808,26 +803,8 @@ func (m *Manager) runProducerJob(ctx context.Context, gen, jobDir, realPath stri
 	planCopy.vodClearFromIndex = p.clearSegmentsOnStart
 	p.clearSegmentsOnStart = false
 	vodSess = p.vodSession
-	subtitles := m.prepareSubtitleJobLocked(p, realPath, vodPlaylistStartSec(plan, startIndex))
-	p.subtitles = subtitles
-	if subtitles != nil {
-		planCopy.subtitleOutputs = subtitles.outputs
-		defer os.RemoveAll(subtitles.dir)
-	}
 	m.mu.Unlock()
 	job, err := m.engine.StartVODJob(jobCtx, realPath, jobDir, planCopy, startIndex, vodSess)
-	if err != nil && subtitles != nil && jobCtx.Err() == nil {
-		m.mu.Lock()
-		if p := m.producerForGenerationLocked(gen); p != nil {
-			p.subtitles = nil
-			p.subtitlesDisabled = true
-		}
-		m.mu.Unlock()
-		subtitles = nil
-		planCopy.subtitleOutputs = nil
-		job, err = m.engine.StartVODJob(jobCtx, realPath, jobDir, planCopy, startIndex, vodSess)
-	}
-
 	if err != nil {
 		m.mu.Lock()
 		if p := m.producerForGenerationLocked(gen); p != nil {
@@ -868,13 +845,6 @@ func (m *Manager) runProducerJob(ctx context.Context, gen, jobDir, realPath stri
 		case <-ctx.Done():
 			return producerGone
 		case err := <-jobDone:
-			if subtitles != nil && err == nil {
-				end := plan.mediaDurationSec
-				if bounded, ok := job.(interface{ StopIndex() int }); ok && bounded.StopIndex() > 0 {
-					end = vodPlaylistStartSec(plan, bounded.StopIndex())
-				}
-				subtitles.publish(end)
-			}
 			m.mu.Lock()
 			restartSeek := false
 			suspended := false
@@ -882,18 +852,6 @@ func (m *Manager) runProducerJob(ctx context.Context, gen, jobDir, realPath stri
 			if p := m.producerForGenerationLocked(gen); p != nil {
 				restartSeek = p.vodRestartIndex >= 0
 				suspended = p.suspended && !restartSeek
-				p.subtitles = nil
-				if subtitles != nil && err != nil && !restartSeek && !suspended {
-					// Recover an AV job if the added subtitle output fails.
-					p.subtitlesDisabled = true
-					m.refreshVODEncodeHead(p, jobDir, plan)
-					if p.encodeHead < plan.vodList.Count() {
-						p.vodRestartIndex = p.encodeHead
-						p.clearSegmentsOnStart = true
-						m.mu.Unlock()
-						return producerRestartWithoutSubtitles
-					}
-				}
 				if !restartSeek && !suspended && err == nil {
 					m.refreshVODEncodeHead(p, jobDir, plan)
 					if p.encodeHead < plan.vodList.Count() {
@@ -1251,13 +1209,7 @@ func (m *Manager) Heartbeat(username, sessionID string, req HeartbeatRequest) er
 	}
 	clientID := normalizeClientID(req.ClientID)
 	now := time.Now()
-	lease := sess.clients[clientID]
-	lease.seen = now
-	lease.paused = req.Paused
-	if req.ClearSubtitle {
-		lease.subtitle = nil
-	}
-	sess.clients[clientID] = lease
+	sess.clients[clientID] = clientLease{seen: now, paused: req.Paused}
 	sess.lastHeartbeat = now
 	sess.lastActivity = now
 	sess.playheadSec = req.PlayheadSec

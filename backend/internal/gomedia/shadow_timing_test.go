@@ -11,7 +11,7 @@ import (
 
 func TestTimeRegressionOutcomeColdIO(t *testing.T) {
 	record, label, detail := timeRegressionOutcome(
-		400*time.Millisecond, 50*time.Millisecond, 80*time.Millisecond, 0, 0)
+		600*time.Millisecond, 50*time.Millisecond, 80*time.Millisecond, 0, 0)
 	require.True(t, record)
 	require.Equal(t, LabelColdIO, label)
 	require.Contains(t, detail, "warm")
@@ -38,8 +38,14 @@ func TestTimeRegressionCandidate(t *testing.T) {
 }
 
 func TestTimeRegressionOutcomeColdIOWhenNotUnderBurst(t *testing.T) {
-	record, label, _ := timeRegressionOutcome(
+	record, _, _ := timeRegressionOutcome(
 		180*time.Millisecond, 70*time.Millisecond, 70*time.Millisecond, 2, 2)
+	require.False(t, record, "mild coldIO with low concurrency is not stored")
+}
+
+func TestTimeRegressionOutcomeColdIOAboveMinLatency(t *testing.T) {
+	record, label, _ := timeRegressionOutcome(
+		600*time.Millisecond, 70*time.Millisecond, 70*time.Millisecond, 2, 2)
 	require.True(t, record)
 	require.Equal(t, LabelColdIO, label)
 }

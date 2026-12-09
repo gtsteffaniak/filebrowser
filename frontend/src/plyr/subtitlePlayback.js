@@ -58,11 +58,10 @@ export class SubtitlePlayback {
     this.retryAt = 0;
   }
 
-  update({ subtitle, track, playlist, client, awaitingPlaylist, time, duration, seek }) {
+  update({ subtitle, track, awaitingPlayback, time, duration, seek }) {
     const embedded = !!subtitle?.embedded;
-    const session = embedded ? playlist : null;
-    const key = subtitle && (!embedded || !awaitingPlaylist || session)
-      ? JSON.stringify([subtitle.name, embedded, session || null]) : null;
+    const key = subtitle && (!embedded || !awaitingPlayback)
+      ? JSON.stringify([subtitle.name, embedded]) : null;
     if (this.selection !== key || (embedded && (seek || (this.track && this.track !== track)))) {
       this.reset();
       this.selection = key;
@@ -95,7 +94,7 @@ export class SubtitlePlayback {
     if (this.loaded.has(start) || (Number.isFinite(duration) && start >= duration)) return;
 
     this.request(async (signal) => {
-      const vtt = await getSubtitleWindow(this.source, this.path, subtitle.name, start, session || '', session ? (client || '') : '', signal);
+      const vtt = await getSubtitleWindow(this.source, this.path, subtitle.name, start, signal);
       if (signal.aborted) return;
       for (const { start, end, text, settings } of parseSubtitleCues(vtt)) {
         const id = JSON.stringify([start, end, text, settings]);

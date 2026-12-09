@@ -28,20 +28,20 @@ export class TranscodeSessionController {
     this.paused = true;
   }
 
-  async start({ replaceSessionId, startSec, subtitleIndex } = {}) {
+  async start({ replaceSessionId, startSec } = {}) {
     try {
-      return await this.startOnce({ replaceSessionId, startSec, subtitleIndex });
+      return await this.startOnce({ replaceSessionId, startSec });
     } catch (err) {
       // The session we were told to replace is already gone; retry without it.
       if (err?.status === 404 && replaceSessionId) {
         transcodeWarn('replace target missing; retrying without replaceSessionId', { replaceSessionId });
-        return this.startOnce({ startSec, subtitleIndex });
+        return this.startOnce({ startSec });
       }
       throw err;
     }
   }
 
-  async startOnce({ replaceSessionId, startSec, subtitleIndex } = {}) {
+  async startOnce({ replaceSessionId, startSec } = {}) {
     transcodeLog('session start request', {
       source: this.source,
       path: this.path,
@@ -59,7 +59,6 @@ export class TranscodeSessionController {
       replaceSessionId,
       clientId: this.clientId,
       startSec,
-      subtitleIndex,
     });
     this.session = result;
     transcodeLog('session start response', {
@@ -97,16 +96,6 @@ export class TranscodeSessionController {
         }
       });
     }, Math.max(intervalSec, 5) * 1000);
-  }
-
-  clearSubtitleSelection() {
-    if (!this.session?.id) return;
-    void heartbeatTranscodeSession(this.session.id, {
-      playheadSec: this.lastPlayhead,
-      paused: this.paused,
-      clientId: this.clientId,
-      clearSubtitle: true,
-    }).catch(() => {});
   }
 
   updatePlayback({ currentTime, paused }) {

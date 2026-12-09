@@ -133,16 +133,24 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 	copyImpossible := false
 	plan.segmentSec = defaults.SegmentDurationSec
 	if plan.remux || plan.videoCopy {
-		rawKeyframes, kfErr := probeKeyframesCached(ctx, svc, realPath, stat.Size(), stat.ModTime().UnixNano(), plan.segmentSec, mediaSpan{durationSec: info.Duration, startTimeSec: info.StartTime}, true)
+		index, kfErr := probeKeyframesCached(ctx, svc, realPath, stat.Size(), stat.ModTime().UnixNano(), plan.segmentSec, mediaSpan{durationSec: info.Duration, startTimeSec: info.StartTime}, true)
 		if kfErr != nil {
 			copyImpossible = true
 			logger.Warningf("transcode: keyframe probe failed on %s (%v) — forcing video transcode for HLS", realPath, kfErr)
-		} else if len(rawKeyframes) == 0 {
+		} else if len(index.times) == 0 {
 			// Pre-flight (or a keyframe-free stream) proved copy impossible
 			// without paying for the full-file demux.
 			copyImpossible = true
 		} else {
-			keyframes, _ = ffmpeg.PrepareHLSMediaTimeline(rawKeyframes, info.Duration, info.StartTime)
+			if index.durationSec > 0 {
+				info.Duration = index.durationSec
+				plan.info.Duration = index.durationSec
+				plan.durationCorrected = true
+			}
+			keyframes, _ = ffmpeg.PrepareHLSMediaTimeline(index.times, info.Duration, info.StartTime)
+			if len(keyframes) == 0 {
+				copyImpossible = true
+			}
 		}
 	}
 	plan.buildTimeline(keyframes)
@@ -151,12 +159,9 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 	}
 
 	if (plan.remux || plan.videoCopy) && (copyImpossible || vodMaxSegmentDuration(plan.vodList) > maxCopySegmentDurationSec(plan.segmentSec)) {
-		logger.Infof(
-			"transcode: longest keyframe segment %.1fs exceeds %.1fs cap on %s — forcing video transcode for HLS",
-			vodMaxSegmentDuration(plan.vodList),
-			maxCopySegmentDurationSec(plan.segmentSec),
-			realPath,
-		)
+		if !copyImpossible {
+			logger.Infof("transcode: longest keyframe segment %.1fs exceeds %.1fs cap on %s — forcing video transcode for HLS", vodMaxSegmentDuration(plan.vodList), maxCopySegmentDurationSec(plan.segmentSec), realPath)
+		}
 		pipeline.ForceVideoTranscode = true
 		buildIn = ffmpeg.BuildHLSSegmentBuildInput(info, pipeline)
 		params, err = svc.BuildHLSSegmentParams(ctx, realPath, buildIn, true)
@@ -185,6 +190,10 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 	// Generations produced before the publisher model serve corrupt or
 	// unverifiable timelines, so the cache namespace is versioned.
 	plan.cacheFingerprint = "vod-" + ffmpeg.HLSCacheFingerprint(cacheID)
+	if plan.durationCorrected {
+		// Keep the fixed-length playlist separate from earlier generations.
+		plan.cacheFingerprint = fmt.Sprintf("%s-tail-%.3f", plan.cacheFingerprint, plan.mediaDurationSec)
+	}
 	return plan, nil
 }
 
@@ -251,7 +260,6 @@ func (e *MediaEngine) StartVODJob(ctx context.Context, realPath, outputDir strin
 		Throttle:               settings.TranscodeThrottleConfig(),
 		ClearSegmentsFromIndex: plan.vodClearFromIndex,
 		Session:                session,
-		SubtitleOutputs:        plan.subtitleOutputs,
 	}
 	if planUsesExplicitCopy(plan) {
 		// Explicit-cut copy jobs align restarts to the synthetic playlist grid
@@ -298,11 +306,11 @@ type hlsPlan struct {
 	keyframes         []float64
 	segmentSec        float64
 	mediaDurationSec  float64
+	durationCorrected bool
 	cacheFingerprint  string
 	vodList           ffmpeg.VODSegmentList
 	playlistBody      string
 	vodClearFromIndex bool
-	subtitleOutputs   []ffmpeg.VODSubtitleOutput
 }
 
 // maxHeightForProfile returns the configured output height cap for a profile.

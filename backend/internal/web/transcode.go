@@ -13,8 +13,6 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 
 	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/ffmpeg"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/mediacache"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/transcoding"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -80,21 +78,6 @@ func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		return status, resolveErr
 	}
 
-	var subtitleIndex *int
-	if req.SubtitleIndex != nil {
-		// The preview already loaded these metadata. Only pass known text
-		// tracks to FFmpeg without adding another probe to playback startup.
-		if key, err := mediacache.Stat(realPath); err == nil {
-			tracks, _ := mediacache.SubtitleTracks.Get(key.String())
-			for _, track := range tracks {
-				if track.Index != nil && *track.Index == *req.SubtitleIndex && ffmpeg.CanCoExtractSubtitle(track.Codec) {
-					subtitleIndex = track.Index
-					break
-				}
-			}
-		}
-	}
-
 	userLimit := effectiveUserLimit(d.User.MaxConcurrentTranscodes)
 
 	logger.Infof("[transcode] POST sessions user=%s source=%q path=%q profile=%q replace=%q client=%q startSec=%.2f",
@@ -110,7 +93,6 @@ func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		ReplaceSessionID: strings.TrimSpace(req.ReplaceSessionID),
 		ClientID:         req.ClientID,
 		StartSec:         req.StartSec,
-		SubtitleIndex:    subtitleIndex,
 	})
 	if startErr != nil {
 		logger.Infof("[transcode] POST sessions failed user=%s err=%v", d.User.Username, startErr)

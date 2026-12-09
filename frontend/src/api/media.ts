@@ -57,10 +57,9 @@ export function getSubtitleContent(source: string, path: string, subtitleName: s
   });
 }
 
-export async function getSubtitleWindow(source: string, path: string, name: string, start: number, session: string, client: string, signal: AbortSignal): Promise<string> {
+export async function getSubtitleWindow(source: string, path: string, name: string, start: number, signal: AbortSignal): Promise<string> {
   const response = await fetchMedia("subtitles", mediaScope(source), {
     path, name, embedded: "true", start: String(start),
-    ...(session ? { transcodeSession: session, client } : {}),
   }, signal);
   return response.text();
 }

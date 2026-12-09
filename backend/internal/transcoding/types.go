@@ -113,15 +113,13 @@ type StartRequest struct {
 	ReplaceSessionID string  `json:"replaceSessionId,omitempty"`
 	ClientID         string  `json:"clientId,omitempty"`
 	StartSec         float64 `json:"startSec,omitempty"`
-	SubtitleIndex    *int    `json:"subtitleIndex,omitempty"`
 }
 
 // HeartbeatRequest updates client activity for a session.
 type HeartbeatRequest struct {
-	PlayheadSec   float64 `json:"playheadSec"`
-	Paused        bool    `json:"paused"`
-	ClientID      string  `json:"clientId,omitempty"`
-	ClearSubtitle bool    `json:"clearSubtitle,omitempty"`
+	PlayheadSec float64 `json:"playheadSec"`
+	Paused      bool    `json:"paused"`
+	ClientID    string  `json:"clientId,omitempty"`
 }
 
 // EventPayload is sent over SSE for capacity/lifecycle updates.

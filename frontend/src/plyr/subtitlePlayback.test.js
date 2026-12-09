@@ -20,28 +20,28 @@ afterEach(() => {
 describe('incremental subtitle playback', () => {
   it('leaves subtitle content untouched with captions off', () => {
     const playback = new SubtitlePlayback('source', '/video.mkv');
-    playback.update({ playlist: 'id', time: 12 });
+    playback.update({ time: 12 });
     expect(getSubtitleWindow).not.toHaveBeenCalled();
     expect(getSubtitleContent).not.toHaveBeenCalled();
   });
 
-  it('requests bounded embedded windows in native playback without a session', async () => {
+  it('requests bounded embedded windows in native playback without a transcode session', async () => {
     const playback = new SubtitlePlayback('source', '/video.mp4');
     const track = makeTrack();
     getSubtitleWindow.mockResolvedValue('WEBVTT\n');
     playback.update({ subtitle: english, track, time: 27 });
-    expect(getSubtitleWindow.mock.calls[0].slice(2, 6)).toEqual(['English', 24, '', '']);
+    expect(getSubtitleWindow.mock.calls[0].slice(2, 4)).toEqual(['English', 24]);
     await vi.waitFor(() => expect(playback.pending).toBeNull());
     playback.update({ subtitle: english, track, time: 73, seek: true });
-    expect(getSubtitleWindow.mock.calls[1].slice(2, 6)).toEqual(['English', 72, '', '']);
+    expect(getSubtitleWindow.mock.calls[1].slice(2, 4)).toEqual(['English', 72]);
     await vi.waitFor(() => expect(playback.pending).toBeNull());
     expect(getSubtitleContent).not.toHaveBeenCalled();
     playback.dispose();
   });
 
-  it('does not request embedded windows while waiting for HLS', () => {
+  it('does not request embedded windows while waiting for playback', () => {
     const playback = new SubtitlePlayback('source', '/video.mkv');
-    playback.update({ subtitle: english, track: makeTrack(), time: 27, awaitingPlaylist: true });
+    playback.update({ subtitle: english, track: makeTrack(), time: 27, awaitingPlayback: true });
     expect(getSubtitleWindow).not.toHaveBeenCalled();
     expect(getSubtitleContent).not.toHaveBeenCalled();
   });
@@ -51,14 +51,14 @@ describe('incremental subtitle playback', () => {
     const oldTrack = makeTrack();
     let finishOld;
     getSubtitleWindow.mockImplementationOnce(() => new Promise((resolve) => { finishOld = resolve; }));
-    playback.update({ subtitle: english, track: oldTrack, playlist: 'id', time: 27 });
+    playback.update({ subtitle: english, track: oldTrack, time: 27 });
     const first = getSubtitleWindow.mock.calls[0];
-    expect(first.slice(2, 5)).toEqual(['English', 24, 'id']);
+    expect(first.slice(2, 4)).toEqual(['English', 24]);
 
     getSubtitleWindow.mockResolvedValueOnce('WEBVTT\n');
-    playback.update({ subtitle: spanish, track: makeTrack(), playlist: 'id', time: 27 });
-    expect(first[6].aborted).toBe(true);
-    expect(getSubtitleWindow.mock.calls[1].slice(2, 5)).toEqual(['Spanish', 24, 'id']);
+    playback.update({ subtitle: spanish, track: makeTrack(), time: 27 });
+    expect(first[4].aborted).toBe(true);
+    expect(getSubtitleWindow.mock.calls[1].slice(2, 4)).toEqual(['Spanish', 24]);
     finishOld(windowContent);
     await vi.waitFor(() => expect(playback.pending).toBeNull());
     expect(oldTrack.addCue).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe('incremental subtitle playback', () => {
     const first = getSubtitleWindow.mock.calls[0];
     getSubtitleWindow.mockResolvedValueOnce('WEBVTT\n');
     playback.update({ subtitle: english, track: makeTrack(), time: 27 });
-    expect(first[6].aborted).toBe(true);
+    expect(first[4].aborted).toBe(true);
     expect(getSubtitleWindow).toHaveBeenCalledTimes(2);
     finishOld(windowContent);
     await vi.waitFor(() => expect(playback.pending).toBeNull());
@@ -91,7 +91,7 @@ describe('incremental subtitle playback', () => {
     });
     const playback = new SubtitlePlayback('source', '/video.mkv');
     const track = makeTrack();
-    const selection = { subtitle: english, playlist: 'id', track };
+    const selection = { subtitle: english, track };
     getSubtitleWindow.mockResolvedValue(windowContent);
     playback.update({ ...selection, time: 10 });
     await vi.waitFor(() => expect(playback.pending).toBeNull());

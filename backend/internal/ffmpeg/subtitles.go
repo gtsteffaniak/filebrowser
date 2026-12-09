@@ -90,16 +90,6 @@ func IsBitmapSubtitleCodec(codec string) bool {
 	}
 }
 
-// CanCoExtractSubtitle reports codecs supported by the HLS WebVTT output.
-func CanCoExtractSubtitle(codec string) bool {
-	switch strings.ToLower(strings.TrimSpace(codec)) {
-	case "subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text":
-		return true
-	default:
-		return false
-	}
-}
-
 func mapSubtitleTracks(tracks []goffmpeg.SubtitleTrack) []utils.SubtitleTrack {
 	streams := make([]SubtitleStream, 0, len(tracks))
 	for _, t := range tracks {

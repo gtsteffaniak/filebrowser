@@ -5,8 +5,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -109,128 +107,9 @@ func cachedSubtitleInterval(key string, wanted subtitleInterval) ([]subtitleInte
 	return nil, cues
 }
 
-type subtitleJob struct {
-	media   mediacache.Key
-	dir     string
-	start   float64
-	outputs []ffmpeg.VODSubtitleOutput
-}
-
-func (m *Manager) prepareSubtitleJobLocked(p *producer, realPath string, start float64) *subtitleJob {
-	if p.subtitlesDisabled {
-		return nil
-	}
-	var tracks []int
-	now := time.Now()
-	for _, session := range m.sessions {
-		if session.generation != p.generation {
-			continue
-		}
-		for _, lease := range session.clients {
-			if lease.subtitle != nil && now.Sub(lease.seen) <= reconnectGrace && !slices.Contains(tracks, *lease.subtitle) {
-				tracks = append(tracks, *lease.subtitle)
-			}
-		}
-	}
-	if len(tracks) == 0 {
-		return nil
-	}
-	key, err := mediacache.Stat(realPath)
-	if err != nil {
-		return nil
-	}
-	slices.Sort(tracks)
-	dir, err := os.MkdirTemp(p.jobDir, ".subtitles-")
-	if err != nil {
-		return nil
-	}
-	job := &subtitleJob{media: key, dir: dir, start: start}
-	for _, track := range tracks {
-		job.outputs = append(job.outputs, ffmpeg.VODSubtitleOutput{
-			StreamIndex: track,
-			Path:        filepath.Join(dir, fmt.Sprintf("%d.vtt", track)),
-		})
-	}
-	return job
-}
-
-func (job *subtitleJob) publish(end float64) {
-	for _, output := range job.outputs {
-		data, err := os.ReadFile(output.Path)
-		if err != nil {
-			continue
-		}
-		cues, _ := parseSubtitlePiece(string(data), 0)
-		rememberSubtitlePiece(job.media.Stream(output.StreamIndex), subtitleInterval{job.start, end}, cues)
-	}
-}
-
-// SelectSubtitle records demand for this playback client. A selection does not
-// wake, reposition, or restart the shared AV producer.
-func (m *Manager) SelectSubtitle(username, id, client, realPath string, index *int) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	session, err := m.ownedSessionLocked(username, id)
-	if err != nil {
-		return err
-	}
-	if realPath != "" && session.realPath != realPath {
-		return ErrNotFound
-	}
-	clientID := normalizeClientID(client)
-	lease, ok := session.clients[clientID]
-	if !ok {
-		return ErrNotFound
-	}
-	lease.subtitle = index
-	session.clients[clientID] = lease
-	return nil
-}
-
-func (m *Manager) activeSubtitleOutput(username, id string, media mediacache.Key, index int, wanted subtitleInterval) (string, float64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	session, err := m.ownedSessionLocked(username, id)
-	if err != nil || session.realPath != media.Path {
-		return "", 0
-	}
-	p := m.producerForGenerationLocked(session.generation)
-	if p == nil || p.subtitles == nil || p.subtitles.media != media || p.subtitles.start >= wanted.end {
-		return "", 0
-	}
-	for _, output := range p.subtitles.outputs {
-		if output.StreamIndex == index {
-			return output.Path, p.subtitles.start
-		}
-	}
-	return "", 0
-}
-
-// ReadSubtitleWindow uses a window already produced by HLS when available. If
-// a seek or track switch hits an uncovered window, read only that interval.
-func (m *Manager) ReadSubtitleWindow(ctx context.Context, username, id, path string, index, start int) (string, error) {
-	media, err := mediacache.Stat(path)
-	if err != nil {
-		return "", err
-	}
-	m.mu.Lock()
-	session, err := m.ownedSessionLocked(username, id)
-	if err != nil || session.realPath != path {
-		m.mu.Unlock()
-		return "", ErrNotFound
-	}
-	containerStart := session.plan.info.StartTime
-	mediaEnd := session.plan.mediaDurationSec
-	m.mu.Unlock()
-
-	wanted := subtitleInterval{float64(start), min(float64(start+SubtitleWindowSeconds), mediaEnd)}
-	output, jobStart := m.activeSubtitleOutput(username, id, media, index, wanted)
-	return readSubtitleWindow(ctx, media, index, wanted, containerStart, mediaEnd, output, jobStart, ffmpeg.Get().ExtractSubtitleWindow)
-}
-
-// ReadNativeSubtitleWindow reads the same cached intervals without an HLS
-// session. Callers must authorize access to path before invoking it.
-func ReadNativeSubtitleWindow(ctx context.Context, path string, index, start int) (string, error) {
+// ReadSubtitleWindow reads cached subtitle intervals independently of native
+// or HLS playback. Callers must authorize access to path before invoking it.
+func ReadSubtitleWindow(ctx context.Context, path string, index, start int) (string, error) {
 	media, err := mediacache.Stat(path)
 	if err != nil {
 		return "", err
@@ -250,7 +129,7 @@ func ReadNativeSubtitleWindow(ctx context.Context, path string, index, start int
 		mediaEnd = float64(start+SubtitleWindowSeconds) + subtitleReadOverlap
 	}
 	wanted := subtitleInterval{float64(start), min(float64(start+SubtitleWindowSeconds), mediaEnd)}
-	return readSubtitleWindow(ctx, media, index, wanted, info.StartTime, mediaEnd, "", 0, svc.ExtractSubtitleWindow)
+	return readSubtitleWindow(ctx, media, index, wanted, info.StartTime, mediaEnd, svc.ExtractSubtitleWindow)
 }
 
 type subtitleWindowExtractor func(context.Context, string, int, float64, float64) (string, error)
@@ -292,7 +171,7 @@ func renderSubtitleWindow(cues []subtitleCue, wanted subtitleInterval) string {
 	return renderSubtitleCues(cues)
 }
 
-func readSubtitleWindow(ctx context.Context, media mediacache.Key, index int, wanted subtitleInterval, containerStart, mediaEnd float64, output string, jobStart float64, extract subtitleWindowExtractor) (string, error) {
+func readSubtitleWindow(ctx context.Context, media mediacache.Key, index int, wanted subtitleInterval, containerStart, mediaEnd float64, extract subtitleWindowExtractor) (string, error) {
 	if wanted.end <= wanted.start {
 		return renderSubtitleCues(nil), nil
 	}
@@ -310,19 +189,6 @@ func readSubtitleWindow(ctx context.Context, media mediacache.Key, index int, wa
 		return "", err
 	}
 	defer release()
-	if output != "" {
-		if data, err := os.ReadFile(output); err == nil {
-			// A later cue proves that FFmpeg passed its start time. Its text
-			// may still be in flight, so publish only complete earlier cues.
-			partial, watermark := parseSubtitlePiece(string(data), 0)
-			if watermark > jobStart && watermark > wanted.start {
-				partial = slices.DeleteFunc(partial, func(cue subtitleCue) bool {
-					return float64(cue.start)/1000 >= watermark
-				})
-				rememberSubtitlePiece(key, subtitleInterval{jobStart, watermark}, partial)
-			}
-		}
-	}
 	gaps, cues = cachedSubtitleInterval(key, wanted)
 	for _, gap := range gaps {
 		// Adjacent outputs can contain the same caption. Keep the original
@@ -339,7 +205,7 @@ func readSubtitleWindow(ctx context.Context, media mediacache.Key, index int, wa
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		partial, _ := parseSubtitlePiece(content, from)
+		partial := parseSubtitlePiece(content, from)
 		rememberSubtitlePiece(key, subtitleInterval{from, to}, partial)
 	}
 	if len(gaps) > 0 {
@@ -366,9 +232,8 @@ func formatSubtitleTimestamp(ms int64) string {
 	return fmt.Sprintf("%02d:%02d:%02d.%03d", ms/3600000, ms/60000%60, ms/1000%60, ms%1000)
 }
 
-func parseSubtitlePiece(content string, offset float64) ([]subtitleCue, float64) {
+func parseSubtitlePiece(content string, offset float64) []subtitleCue {
 	var cues []subtitleCue
-	var watermark float64
 	for block := range strings.SplitSeq(strings.ReplaceAll(content, "\r\n", "\n"), "\n\n") {
 		loc := subtitleTiming.FindStringSubmatchIndex(block)
 		if loc == nil {
@@ -376,7 +241,6 @@ func parseSubtitlePiece(content string, offset float64) ([]subtitleCue, float64)
 		}
 		from := int64(math.Round((subtitleTimestamp(block[loc[2]:loc[3]]) + offset) * 1000))
 		to := int64(math.Round((subtitleTimestamp(block[loc[4]:loc[5]]) + offset) * 1000))
-		watermark = max(watermark, float64(from)/1000)
 		if to <= from {
 			continue
 		}
@@ -386,7 +250,7 @@ func parseSubtitlePiece(content string, offset float64) ([]subtitleCue, float64)
 			body:  strings.TrimRight(block[loc[6]:], "\n"),
 		})
 	}
-	return cues, watermark
+	return cues
 }
 
 func renderSubtitleCues(cues []subtitleCue) string {

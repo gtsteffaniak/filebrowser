@@ -199,6 +199,10 @@ var shadowFfmpegSem = make(chan struct{}, 1)
 // value and legacy closure alive.
 const maxShadowQueue = 32
 
+// shadowSkipFastInFlight skips spawning a shadow comparison while many go-media
+// fast paths are active, so background ffmpeg work does not compete with them.
+const shadowSkipFastInFlight = 32
+
 // shadowAdmit holds one token per admitted shadow comparison.
 var shadowAdmit = make(chan struct{}, maxShadowQueue)
 
@@ -249,7 +253,13 @@ func runLegacy[T any](legacy Legacy[T]) (T, bool, time.Duration) {
 // shadow mode legacy also runs in the background, so an ffmpeg success that
 // go-media missed is recorded as an error regression.
 func timed[T any](op, path string, legacy Legacy[T], diff Differ[T], fast func() (T, bool)) (T, bool) {
-	return timedOutcome(op, path, legacy, diff, func() (T, bool, bool) {
+	return timedWarm(op, path, legacy, diff, nil, fast)
+}
+
+// timedWarm is timed with a warm re-measure that matches the caller's request.
+// warm may be nil, in which case shadowWarmLatency is used for op.
+func timedWarm[T any](op, path string, legacy Legacy[T], diff Differ[T], warm func() time.Duration, fast func() (T, bool)) (T, bool) {
+	return timedOutcome(op, path, legacy, diff, warm, func() (T, bool, bool) {
 		v, ok := fast()
 		// Consume the mark even when shadow is off, so it never outlives the call.
 		return v, ok, !ok && takeUnsupported(op, path)
@@ -260,7 +270,7 @@ func timed[T any](op, path string, legacy Legacy[T], diff Differ[T], fast func()
 // unsupported is only meaningful when ok is false. It travels with the call, not
 // through the shared mark map, so every caller that shares a fast result (for
 // example through a singleflight group) sees the same outcome.
-func timedOutcome[T any](op, path string, legacy Legacy[T], diff Differ[T], fast func() (v T, ok, unsupported bool)) (T, bool) {
+func timedOutcome[T any](op, path string, legacy Legacy[T], diff Differ[T], warm func() time.Duration, fast func() (v T, ok, unsupported bool)) (T, bool) {
 	start := time.Now()
 	shadowLoad := shadowInFlight.Load()
 	concurrentAtStart := shadowLoad + fastInFlight.Load()
@@ -281,8 +291,12 @@ func timedOutcome[T any](op, path string, legacy Legacy[T], diff Differ[T], fast
 	if !ShadowEnabled() || legacy == nil {
 		return v, true
 	}
+	if fastInFlight.Load() > shadowSkipFastInFlight {
+		shadowLogf("go-media shadow skipped for %s %s: %d fast paths in flight", op, path, fastInFlight.Load())
+		return v, true
+	}
 	spawnShadow(func() {
-		runShadow(op, path, goLatency, v, legacy, diff, shadowLoad, concurrentAtStart)
+		runShadow(op, path, goLatency, v, legacy, diff, warm, shadowLoad, concurrentAtStart)
 	})
 	return v, true
 }
@@ -324,7 +338,8 @@ func runFallbackShadowOutcome[T any](op, path string, legacy Legacy[T], unsuppor
 
 // runShadow times legacy, compares it with the go-media value, and logs the
 // result. It runs off the request path, so a panic is recovered and logged.
-func runShadow[T any](op, path string, goLatency time.Duration, fast T, legacy Legacy[T], diff Differ[T], shadowLoad, concurrentAtStart int64) {
+// warm, when nil, defaults to shadowWarmLatency for op.
+func runShadow[T any](op, path string, goLatency time.Duration, fast T, legacy Legacy[T], diff Differ[T], warm func() time.Duration, shadowLoad, concurrentAtStart int64) {
 	regressed := false
 	ffOK := false
 	var ffLatency time.Duration
@@ -355,7 +370,11 @@ func runShadow[T any](op, path string, goLatency time.Duration, fast T, legacy L
 	// background, which could skew the next request's timing.
 	var goWarm time.Duration
 	if timeRegressionCandidate(goLatency, ffLatency) {
-		goWarm = shadowWarmLatency(op, path)
+		if warm == nil {
+			goWarm = shadowWarmLatency(op, path)
+		} else {
+			goWarm = warm()
+		}
 	}
 	if ok, label, detail := timeRegressionOutcome(goLatency, goWarm, ffLatency, shadowLoad, concurrentAtStart); ok {
 		countsAsRegression := label == LabelTimeRegression

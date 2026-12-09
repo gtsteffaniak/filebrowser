@@ -379,7 +379,6 @@ export default {
   data() {
     return {
       subtitlePlayback: null,
-      subtitleSession: null,
       // Toast
       toastVisible: false,
       toastTimeout: null,
@@ -1245,8 +1244,6 @@ export default {
       }
       this.plyrTeardownDone = true;
       this.subtitlePlayback?.dispose();
-      this.subtitleSession?.clearSubtitleSelection();
-      this.subtitleSession = null;
       this.cleanupAlbumArt();
 
       if (this.scrubPreviewCleanup) {
@@ -2213,7 +2210,6 @@ export default {
           clientId: this.transcodeClientId,
           replaceSessionId: effectiveReplaceSessionId,
           startSec: seekSec,
-          subtitleIndex: this.selectedSubtitle()?.index,
           playPrime,
           getVideoElement: () => this.player?.media || this.mediaElement,
           nextTick: () => this.$nextTick(),
@@ -2804,18 +2800,11 @@ export default {
       const video = this.$refs.videoElement;
       const subtitle = this.selectedSubtitle();
       const track = this.player?.captions?.currentTrackNode;
-      const session = this.transcodePlayback?.sessionController;
-      const subtitleSession = subtitle?.embedded && session?.session?.id ? session : null;
-      if (this.subtitleSession !== subtitleSession) {
-        this.subtitleSession?.clearSubtitleSelection();
-        this.subtitleSession = subtitleSession;
-      }
       this.subtitlePlayback.update({
         subtitle,
         track,
-        playlist: session?.session?.id,
-        client: session?.clientId,
-        awaitingPlaylist: this.wantsTranscodePlayback || this.transcodeSwitchInProgress,
+        awaitingPlayback: this.transcodeSwitchInProgress
+          || (this.wantsTranscodePlayback && !this.transcodePlayback?.sessionController?.session?.id),
         time: video?.currentTime,
         duration: video?.duration,
         seek,

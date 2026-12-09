@@ -104,7 +104,6 @@ export class TranscodePlaybackController {
     clientId,
     replaceSessionId,
     startSec,
-    subtitleIndex,
     playPrime,
     getVideoElement,
     nextTick,
@@ -197,7 +196,7 @@ export class TranscodePlaybackController {
     };
 
     try {
-      await controller.start({ replaceSessionId, startSec, subtitleIndex });
+      await controller.start({ replaceSessionId, startSec });
       if (!this.isCurrentAttempt(attempt)) {
         transcodeLog('discarding stale session start response', {
           sessionId: controller.session?.id,

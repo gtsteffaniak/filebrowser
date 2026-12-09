@@ -155,29 +155,10 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			if err != nil || start < 0 || start > int(1e8) || start%n != 0 {
 				return http.StatusBadRequest, fmt.Errorf("invalid subtitle window")
 			}
-			session := r.URL.Query().Get("transcodeSession")
 			if err := r.Context().Err(); err != nil {
 				return http.StatusRequestTimeout, err
 			}
-			if session == "" {
-				content, err = transcoding.ReadNativeSubtitleWindow(r.Context(), fileInfo.RealPath, *track.Index, start)
-			} else {
-				if d.Share.Hash != "" {
-					return http.StatusBadRequest, fmt.Errorf("transcode session not allowed for public share")
-				}
-				mgr, managerErr := transcodeManager()
-				if managerErr != nil {
-					return http.StatusServiceUnavailable, managerErr
-				}
-				var selected *int
-				if ffmpeg.CanCoExtractSubtitle(track.Codec) {
-					selected = track.Index
-				}
-				if err := mgr.SelectSubtitle(d.User.Username, session, r.URL.Query().Get("client"), fileInfo.RealPath, selected); err != nil {
-					return transcodeErrorStatus(err), err
-				}
-				content, err = mgr.ReadSubtitleWindow(r.Context(), d.User.Username, session, fileInfo.RealPath, *track.Index, start)
-			}
+			content, err = transcoding.ReadSubtitleWindow(r.Context(), fileInfo.RealPath, *track.Index, start)
 			if err != nil {
 				if r.Context().Err() != nil {
 					return http.StatusRequestTimeout, r.Context().Err()
