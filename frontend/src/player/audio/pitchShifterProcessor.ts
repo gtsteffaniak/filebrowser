@@ -18,6 +18,9 @@ const RATIO_SETTLED = 1e-4;
 const RENDER_QUANTUM = 128;
 
 class PitchShifterProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [{ name: "active", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" }];
+  }
   private readonly shifter: PitchShifterDsp;
   private alive = true;
   private inactive = true;
@@ -47,9 +50,9 @@ class PitchShifterProcessor extends AudioWorkletProcessor {
     };
   }
 
-  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+  process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean {
     const output = outputs[0];
-    if (!output?.length || this.inactive) return this.alive;
+    if (!output?.length || this.inactive || (parameters.active?.[0] ?? 0) < 0.5) return this.alive;
     if (this.current !== this.target) {
       this.current += (this.target - this.current) * this.smoothing;
       if (Math.abs(this.target - this.current) < RATIO_SETTLED) this.current = this.target;
