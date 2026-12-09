@@ -6,39 +6,43 @@ import (
 )
 
 // CopyMoveNeedsSourceDebit reports whether a successful move/rename must debit accounted source quotas.
-func CopyMoveNeedsSourceDebit(principal *users.User, sourceName, sourcePath, fromIndexPath, toIndexPath, action string) bool {
+// fromSourceName/fromSourcePath identify the SOURCE source; toSourceName identifies the DESTINATION
+// source, so the in-root exemption applies only within one source (M3 mirror): a cross-source move
+// A:/box/a -> B:/box/b leaves A's /box quota even though /box/b textually sits under it.
+func CopyMoveNeedsSourceDebit(principal *users.User, fromSourceName, fromSourcePath, toSourceName, fromIndexPath, toIndexPath, action string) bool {
 	if principal == nil || (action != "move" && action != "rename") {
 		return false
 	}
 	fromIndexPath = normalizeQuotaPath(fromIndexPath)
 	toIndexPath = normalizeQuotaPath(toIndexPath)
-	for _, fq := range ListFolderQuotasForSource(sourcePath) {
+	sameSource := fromSourceName == toSourceName
+	for _, fq := range ListFolderQuotasForSource(fromSourcePath) {
 		if fq.LimitBytes <= 0 || (fq.UserID != 0 && fq.UserID != principal.ID) {
 			continue
 		}
 		if !indexPathCovers(fq.Path, fromIndexPath) {
 			continue
 		}
-		if indexPathCovers(fq.Path, toIndexPath) {
+		if sameSource && indexPathCovers(fq.Path, toIndexPath) {
 			continue
 		}
-		if quota.EffectiveMeter(configuredFolderMeter(fq), sourceName, fq.Path) == quota.MeterAccounted {
+		if quota.EffectiveMeter(configuredFolderMeter(fq), fromSourceName, fq.Path) == quota.MeterAccounted {
 			return true
 		}
 	}
-	scopePath := scopeIndexPath(principal, sourceName)
-	if !indexPathCovers(scopePath, fromIndexPath) || indexPathCovers(scopePath, toIndexPath) {
+	scopePath := scopeIndexPath(principal, fromSourceName)
+	if !indexPathCovers(scopePath, fromIndexPath) || (sameSource && indexPathCovers(scopePath, toIndexPath)) {
 		return false
 	}
 	for _, bs := range principal.BackendScopes {
-		if bs.Path != sourcePath || bs.Quota == nil || bs.Quota.LimitBytes <= 0 {
+		if bs.Path != fromSourcePath || bs.Quota == nil || bs.Quota.LimitBytes <= 0 {
 			continue
 		}
 		configured := bs.Quota.Meter
 		if configured == "" {
 			configured = quota.MeterIndexScope
 		}
-		if quota.EffectiveMeter(configured, sourceName, scopePath) == quota.MeterAccounted {
+		if quota.EffectiveMeter(configured, fromSourceName, scopePath) == quota.MeterAccounted {
 			return true
 		}
 	}
@@ -46,7 +50,8 @@ func CopyMoveNeedsSourceDebit(principal *users.User, sourceName, sourcePath, fro
 }
 
 // ApplyCopyMoveSourceDebit frees accounted usage on quota roots the source leaves after a successful move/rename.
-func ApplyCopyMoveSourceDebit(principal *users.User, sourceName, sourcePath, fromIndexPath, toIndexPath, action, shareHash string, logicalSize int64) error {
+// toSourceName is the DESTINATION source identity; the in-root exemption applies only within one source.
+func ApplyCopyMoveSourceDebit(principal *users.User, fromSourceName, fromSourcePath, toSourceName, fromIndexPath, toIndexPath, action, shareHash string, logicalSize int64) error {
 	if principal == nil || logicalSize <= 0 {
 		return nil
 	}
@@ -55,19 +60,20 @@ func ApplyCopyMoveSourceDebit(principal *users.User, sourceName, sourcePath, fro
 	}
 	fromIndexPath = normalizeQuotaPath(fromIndexPath)
 	toIndexPath = normalizeQuotaPath(toIndexPath)
+	sameSource := fromSourceName == toSourceName
 
 	var deltas map[string]int64
-	for _, fq := range ListFolderQuotasForSource(sourcePath) {
+	for _, fq := range ListFolderQuotasForSource(fromSourcePath) {
 		if fq.LimitBytes <= 0 || (fq.UserID != 0 && fq.UserID != principal.ID) {
 			continue
 		}
 		if !indexPathCovers(fq.Path, fromIndexPath) {
 			continue
 		}
-		if indexPathCovers(fq.Path, toIndexPath) {
+		if sameSource && indexPathCovers(fq.Path, toIndexPath) {
 			continue
 		}
-		if quota.EffectiveMeter(configuredFolderMeter(fq), sourceName, fq.Path) != quota.MeterAccounted {
+		if quota.EffectiveMeter(configuredFolderMeter(fq), fromSourceName, fq.Path) != quota.MeterAccounted {
 			continue
 		}
 		if deltas == nil {
@@ -75,23 +81,37 @@ func ApplyCopyMoveSourceDebit(principal *users.User, sourceName, sourcePath, fro
 		}
 		deltas[fq.ID] -= logicalSize
 	}
-	scopePath := scopeIndexPath(principal, sourceName)
-	scopeDebit := indexPathCovers(scopePath, fromIndexPath) && !indexPathCovers(scopePath, toIndexPath)
+	scopePath := scopeIndexPath(principal, fromSourceName)
+	scopeDebit := indexPathCovers(scopePath, fromIndexPath) && (!sameSource || !indexPathCovers(scopePath, toIndexPath))
 	if len(deltas) == 0 && !scopeDebit {
 		return nil
 	}
+	var scopeIDs []string
+	if scopeDebit {
+		scopeIDs = accountedScopeQuotaIDs(principal, fromSourceName, fromSourcePath)
+	}
 	quotasMux.Lock()
 	defer quotasMux.Unlock()
+	// Pre-initialize every counter before applying any debit: a failed init
+	// leaves all counters untouched, so a Finalize retry debits exactly once.
+	for id := range deltas {
+		if err := ensureQuotaCounterMemLocked(id); err != nil {
+			return err
+		}
+	}
+	for _, id := range scopeIDs {
+		if err := ensureQuotaCounterMemLocked(id); err != nil {
+			return err
+		}
+	}
 	for id, delta := range deltas {
 		if err := applyCounterDeltaLocked(id, delta); err != nil {
 			return err
 		}
 	}
-	if scopeDebit {
-		for _, id := range accountedScopeQuotaIDs(principal, sourceName, sourcePath) {
-			if err := applyCounterDeltaLocked(id, -logicalSize); err != nil {
-				return err
-			}
+	for _, id := range scopeIDs {
+		if err := applyCounterDeltaLocked(id, -logicalSize); err != nil {
+			return err
 		}
 	}
 	signalQuotaFlush()

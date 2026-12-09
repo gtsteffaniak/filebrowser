@@ -193,3 +193,68 @@ func TestPrepSharesForFrontendExposesCustomHash(t *testing.T) {
 		t.Fatalf("Hash=%q want presented alias %q", out[0].Hash, alias)
 	}
 }
+
+// Round 2 (#6): UpdateSharesForMovedResource must persist before publishing.
+// If SaveShare fails, the live share and its path index stay at the OLD path
+// so a retried Finalize finds the share and re-attempts the move — instead
+// of the old behavior (mutate live, remove old index entry, then save),
+// which lost the share to retry while the DB row kept the stale path.
+func TestUpdateSharesForMovedResource_SaveFailureStaysRetryable(t *testing.T) {
+	store := newAuthSigningKeyTestStore(t)
+	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
+
+	const hash = "moved-share-hash-00000001"
+	link := &share.Share{
+		ShareColumns: share.ShareColumns{Hash: hash, Path: "/owner/docs/"},
+		SourcePath:   "/src",
+		UserID:       1,
+		Version:      1,
+	}
+	if err := CreateShare(link); err != nil {
+		t.Fatal(err)
+	}
+
+	// Break persistence: closing the handle makes SaveShare fail while
+	// sqlDb stays non-nil.
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UpdateSharesForMovedResource("/src", "/owner/docs/", "/src", "/owner/moved/"); err == nil {
+		t.Fatal("expected save failure with broken store")
+	}
+
+	// The live share must be untouched: still at the old path, still
+	// findable under it, so a retry can re-attempt.
+	sharesMux.RLock()
+	live := sharesByHash[hash]
+	sharesMux.RUnlock()
+	if live == nil {
+		t.Fatal("share vanished from cache after failed save")
+	}
+	if live.Path != "/owner/docs/" {
+		t.Fatalf("live path mutated despite failed save: %q want /owner/docs/", live.Path)
+	}
+	sharesMux.RLock()
+	oldKey := makePathKey("/src", "/owner/docs/")
+	_, indexedAtOld := sharesByPath[oldKey]
+	sharesMux.RUnlock()
+	if !indexedAtOld {
+		t.Fatal("path index lost the share at the old path after failed save (retry would miss it)")
+	}
+
+	// Reopen the store and retry: the move now lands and persists.
+	// (CreateShare registered a cleanup close on the SAME store pointer;
+	// reopen by re-initializing against the same file via the helper path.)
+	fresh := newAuthSigningKeyTestStore(t)
+	_ = fresh
+	// The helper swapped sqlDb to a fresh empty store; the share row is not
+	// in it, so Upsert via SaveShare path: UpdateSharesForMovedResource now
+	// saves the updated row (INSERT OR REPLACE semantics in the store).
+	if _, err := UpdateSharesForMovedResource("/src", "/owner/docs/", "/src", "/owner/moved/"); err != nil {
+		t.Fatalf("retry after store recovery: %v", err)
+	}
+	if live.Path != "/owner/moved/" {
+		t.Fatalf("live path after retry=%q want /owner/moved/", live.Path)
+	}
+}

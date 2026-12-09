@@ -809,7 +809,7 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		quotaReserved = true
 		// Fallback only: the destination may already be deleted by now, so a failure here is returned
 		// before the rename and releases the reservation.
-		if state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action) {
+		if state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, ffs.source, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action) {
 			measured, measureErr := ffs.measureMoveSourceBytes(realSrc, isSrcDir)
 			if measureErr != nil {
 				releaseCopyMoveQuota(quotaCtx.SessionID)
@@ -835,7 +835,7 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		}
 	}
 	if debitSource {
-		if debitErr := state.ApplyCopyMoveSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, moveOutBytes); debitErr != nil {
+		if debitErr := state.ApplyCopyMoveSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, ffs.source, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, moveOutBytes); debitErr != nil {
 			logger.Warningf("quota source debit after webdav move failed: %v", debitErr)
 		}
 	}

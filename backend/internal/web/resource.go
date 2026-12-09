@@ -2,8 +2,8 @@ package web
 
 import (
 	"context"
-	stderrors "errors"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +17,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/copymove"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/errors"
@@ -1634,6 +1635,10 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		// Auto-rename if requested
 		if req.Rename {
 			realDest = addVersionSuffix(realDest)
+			// The engine's ToIndexPath must be the VERSIONED lexical
+			// destination: Finalize relocates access rules under the lexical
+			// path, and the unversioned sibling must not inherit them (M10).
+			fullDstIndexPath = path.Join(path.Dir(fullDstIndexPath), filepath.Base(realDest))
 			if !state.AccessPermittedAtRealPath(dstIdx, d.User.Username, realDest, isSrcDir) {
 				item.Message = "access denied to destination path"
 				if d.Share.Hash != "" {
@@ -1660,52 +1665,48 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 
-		permUser := accessCheckUsername(d)
-		switch req.Action {
-		case "copy":
-			if descendantDeniedForUser(srcIdx.Path, srcIdx, fullSrcIndexPath, realSrc, isSrcDir, permUser) {
+		// Admission (descendant matrix + quota reservation with per-meter
+		// credit) is owned by the copymove engine; this handler only resolves
+		// paths and executes. The descendant matrix now covers source and
+		// destination × lexical and resolved for every action (M5/M6/M7).
+		shareLimit := int64(0)
+		if d.Share.Hash != "" {
+			shareLimit = d.Share.QuotaLimitBytes
+		}
+		engineReq := &copymove.Request{
+			Principal:       quota.PrincipalForUpload(d.User, d.Share.UserID, d.Share.Hash),
+			PermUsername:    accessCheckUsername(d),
+			Action:          req.Action,
+			FromSourceName:  item.FromSource,
+			ToSourceName:    item.ToSource,
+			FromSourcePath:  srcIdx.Path,
+			ToSourcePath:    dstIdx.Path,
+			FromIndexPath:   fullSrcIndexPath,
+			ToIndexPath:     fullDstIndexPath,
+			FromRealPath:    realSrc,
+			ToRealPath:      realDest,
+			IsSrcDir:        isSrcDir,
+			Overwrite:       !req.Rename,
+			ShareHash:       d.Share.Hash,
+			ShareLimitBytes: shareLimit,
+			SessionID:       newQuotaSessionID(),
+		}
+		admission, admitErr := copymove.Admit(engineReq)
+		if admitErr != nil {
+			if stderrors.Is(admitErr, copymove.ErrDescendantDenied) {
 				item.Message = errDescendantAccessDenied.Error()
 				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
 				continue
 			}
-			if state.DescendantDenied(dstIdx.Path, dstIdx.MakeIndexPath(realDest, isSrcDir).AsDirectory(), permUser) {
-				item.Message = errDescendantAccessDenied.Error()
-				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
-				continue
-			}
-		case "move", "rename":
-			if item.FromSource != item.ToSource {
-				if descendantRulesUnderFolder(srcIdx.Path, srcIdx, fullSrcIndexPath, realSrc, isSrcDir) {
-					item.Message = errDescendantAccessDenied.Error()
-					appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
-					continue
-				}
-			}
-		}
-
-		overwriteBytes := int64(0)
-		if !req.Rename {
-			overwriteBytes = quota.OverwriteBytesAtPath(item.ToSource, fullDstIndexPath, isSrcDir)
-		}
-		patchSessionID := newQuotaSessionID()
-		quotaCtx := copyMoveQuotaContext(
-			d,
-			req.Action,
-			item.FromSource,
-			item.ToSource,
-			srcIdx.Path,
-			dstIdx.Path,
-			fullSrcIndexPath,
-			fullDstIndexPath,
-			isSrcDir,
-			overwriteBytes,
-			patchSessionID,
-		)
-		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
-			if qe, ok := quota.AsError(quotaErr); ok {
+			if qe, ok := quota.AsError(admitErr); ok {
 				item.Message = qe.DisplayMessage()
+			} else if d.Share.Hash != "" {
+				// Shares surface Message verbatim (paths hidden only by
+				// omission): never forward raw engine/filesystem errors,
+				// which can embed absolute paths.
+				item.Message = "operation not permitted"
 			} else {
-				item.Message = quotaErr.Error()
+				item.Message = admitErr.Error()
 			}
 			if d.Share.Hash != "" {
 				response.Failed = append(response.Failed, MoveCopyItem{
@@ -1728,7 +1729,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			isSrcDir: isSrcDir,
 		})
 		if err != nil {
-			releaseCopyMoveQuota(patchSessionID)
+			copymove.Abort(admission)
 			logger.Errorf("Could not run patch action. src=%v dst=%v err=%v", realSrc, realDest, err)
 			if d.Share.Hash != "" {
 				item.Message = "could not run patch action"
@@ -1742,10 +1743,14 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			continue
 		}
 
-		if commitErr := commitCopyMoveQuota(patchSessionID); commitErr != nil {
-			logger.Warningf("quota commit after patch failed, retrying: %v", commitErr)
-			if retryErr := state.ForceCommitSessionQuota(patchSessionID, 0); retryErr != nil {
-				logger.Warningf("quota commit after patch failed: %v", retryErr)
+		// Finalize: commit-time re-measure, source debit, dual rule
+		// relocation, share reconciliation (engine-owned). One bounded retry:
+		// a failed re-measure/commit retains the reservation, and Finalize
+		// is idempotent across legs, so a transient failure can still
+		// reconcile the operation that already executed.
+		if finalizeErr := copymove.Finalize(admission); finalizeErr != nil {
+			if retryErr := copymove.Finalize(admission); retryErr != nil {
+				logger.Warningf("copymove finalize after patch failed: %v (retry: %v)", finalizeErr, retryErr)
 			}
 		}
 
@@ -1918,7 +1923,8 @@ func patchAction(ctx context.Context, params patchActionParams) error {
 		if err != nil {
 			return err
 		}
-		reconcileSharesAfterMove(params.isSrcDir, params.srcIndex, params.dstIndex, params.src, params.dst)
+		// Share reconciliation is owned by copymove.Finalize (called by the
+		// patch handler after patchAction succeeds).
 		return nil
 	default:
 		return fmt.Errorf("unsupported action %s: %w", params.action, errors.ErrInvalidRequestParams)
