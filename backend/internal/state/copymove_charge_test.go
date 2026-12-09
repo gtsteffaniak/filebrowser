@@ -5,6 +5,7 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 )
 
 func TestCopyMoveNeedsDestinationCharge(t *testing.T) {
@@ -116,12 +117,12 @@ func TestBuildCopyMoveReserveChecks_CrossSource(t *testing.T) {
 	})
 	principal := &users.User{ID: 42}
 
-	sameSource := BuildCopyMoveReserveChecks(principal, "src", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 0, "", 0)
+	sameSource := BuildCopyMoveReserveChecks(principal, "src", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 0, 0, "", 0)
 	if len(sameSource) != 0 {
 		t.Fatalf("same-source in-root move: expected no reserve checks, got %+v", sameSource)
 	}
 
-	crossSource := BuildCopyMoveReserveChecks(principal, "other", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 0, "", 0)
+	crossSource := BuildCopyMoveReserveChecks(principal, "other", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 0, 0, "", 0)
 	if len(crossSource) != 1 {
 		t.Fatalf("cross-source move: expected one reserve check, got %+v", crossSource)
 	}
@@ -130,8 +131,68 @@ func TestBuildCopyMoveReserveChecks_CrossSource(t *testing.T) {
 	}
 
 	// Overwrite credit still applies cross-source: replacing 500 of 500 bytes charges nothing.
-	credited := BuildCopyMoveReserveChecks(principal, "other", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 500, "", 0)
+	credited := BuildCopyMoveReserveChecks(principal, "other", "src", sourcePath, "/box/a", "/box/b", "move", 500, 500, 500, 500, "", 0)
 	if len(credited) != 0 {
 		t.Fatalf("cross-source move with full overwrite credit: expected no checks, got %+v", credited)
+	}
+}
+
+// TestBuildCopyMoveReserveChecks_PerMeterCredit pins M8: the accounted meter
+// nets the LOGICAL credit, the index meter nets the INDEXED credit. With
+// logical=1000/indexed=4000 sizes and logical=1000/indexed=4000 credits
+// (tight-quota overwrite), neither meter charges.
+func TestBuildCopyMoveReserveChecks_PerMeterCredit(t *testing.T) {
+	oldFolders, oldSources := folderQuotasByID, folderQuotasBySource
+	folderQuotasByID = make(map[string]*quota.FolderQuota)
+	folderQuotasBySource = make(map[string][]string)
+	t.Cleanup(func() {
+		folderQuotasByID, folderQuotasBySource = oldFolders, oldSources
+		indexing.ClearTestIndices()
+	})
+	// EffectiveMeter stays on the configured index meter only when the source
+	// has indexing enabled and a folder size at the quota root.
+	indexing.SetTestIndex("src", "/data")
+	if idx := indexing.GetIndex("src"); idx != nil {
+		idx.SetFolderSize("/box/", 0)
+	}
+
+	const sourcePath = "/data"
+	storeFolderQuota(quota.FolderQuota{
+		ID:         "acc",
+		Source:     sourcePath,
+		Path:       "/box",
+		LimitBytes: 1 << 20,
+		Meter:      quota.MeterAccounted,
+		UserID:     42,
+	})
+	storeFolderQuota(quota.FolderQuota{
+		ID:         "idx",
+		Source:     sourcePath,
+		Path:       "/box",
+		LimitBytes: 1 << 20,
+		Meter:      quota.MeterIndexSize,
+		UserID:     42,
+	})
+	principal := &users.User{ID: 42}
+
+	// Tight overwrite: item replaces equal-size destination on both meters.
+	checks := BuildCopyMoveReserveChecks(principal, "src", "src", sourcePath, "/outside/a", "/box/b", "copy", 1000, 4000, 1000, 4000, "", 0)
+	if len(checks) != 0 {
+		t.Fatalf("tight overwrite: expected no checks (full per-meter credit), got %+v", checks)
+	}
+
+	// Partial credit: accounted nets logical credit only (1000-600=400),
+	// index nets indexed credit only (4000-1000=3000). A scalar credit would
+	// mischarge one of the two.
+	partial := BuildCopyMoveReserveChecks(principal, "src", "src", sourcePath, "/outside/a", "/box/b", "copy", 1000, 4000, 600, 1000, "", 0)
+	byID := map[string]int64{}
+	for _, c := range partial {
+		byID[c.QuotaID] = c.DeltaBytes
+	}
+	if byID["acc"] != 400 {
+		t.Fatalf("accounted delta=%d want 400 (logical 1000 - logical credit 600); checks=%+v", byID["acc"], partial)
+	}
+	if byID["idx"] != 3000 {
+		t.Fatalf("index delta=%d want 3000 (indexed 4000 - indexed credit 1000); checks=%+v", byID["idx"], partial)
 	}
 }

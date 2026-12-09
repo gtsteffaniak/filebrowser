@@ -67,6 +67,7 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 		itemLogical,
 		itemIndexed,
 		ctx.OverwriteBytes,
+		ctx.OverwriteBytes,
 		ctx.ShareHash,
 		ctx.ShareLimitBytes,
 	)
@@ -82,6 +83,24 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 // CommitCopyMove commits reserved quota after a successful copy/move/rename.
 func CommitCopyMove(sessionID string) error {
 	return state.CommitQuota(sessionID, 0)
+}
+
+// ReserveChecks reserves pre-built checks, mapping failures into quota errors.
+// Used by the copymove engine, which builds checks itself (per-meter credit, M8).
+func ReserveChecks(sessionID string, checks []state.QuotaReserveCheck) error {
+	if len(checks) == 0 {
+		return nil
+	}
+	if err := state.ReserveQuota(sessionID, checks); err != nil {
+		return mapReserveError(err, checks)
+	}
+	return nil
+}
+
+// CommitCopyMoveActual commits the post-execution measured bytes (net of overwrite
+// credit) instead of the reserved bytes (M9 re-measure).
+func CommitCopyMoveActual(sessionID string, logicalActual, indexedActual int64) error {
+	return state.CommitQuotaActual(sessionID, logicalActual, indexedActual)
 }
 
 // ReleaseCopyMove releases quota reservation on failure.

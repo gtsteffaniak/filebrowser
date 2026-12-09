@@ -116,6 +116,138 @@ func TestResourcePatch_Copy_RefusesDeniedDescendant(t *testing.T) {
 	}
 }
 
+// M7: a same-source move must run the denied-for-user source-descendant check
+// (previously gated on cross-source). Moving /parent relocates the denied
+// /parent/hidden tree without authorization.
+func TestResourcePatch_MoveSameSource_RefusesDeniedDescendant(t *testing.T) {
+	sourceRoot, sourceName, username := setupDescendantRulesTest(t)
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"action":"move","items":[{"fromSource":"` + sourceName + `","fromPath":"/parent","toSource":"` + sourceName + `","toPath":"/moved-parent"}]}`
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := ResourcePatchHandler(rec, req, &Context{User: &user})
+	if handlerErr != nil {
+		t.Fatal(handlerErr)
+	}
+	var resp MoveCopyResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 1 || len(resp.Succeeded) != 0 {
+		t.Fatalf("status=%d failed=%+v succeeded=%+v", status, resp.Failed, resp.Succeeded)
+	}
+	if _, err := os.Stat(filepath.Join(sourceRoot, "moved-parent")); !os.IsNotExist(err) {
+		t.Fatal("denied-descendant tree must not be moved")
+	}
+	if _, err := os.Stat(filepath.Join(sourceRoot, "parent", "visible.txt")); err != nil {
+		t.Fatal("parent folder should remain")
+	}
+}
+
+// M5: the copy destination must be checked at BOTH the lexical and resolved
+// paths. With /alias -> /real, a deny stored at /alias/dest/secret is
+// invisible under /real/dest; copying a tree containing secret into
+// /alias/dest must still refuse.
+func TestResourcePatch_Copy_RefusesLexicallyDeniedDestinationDescendant(t *testing.T) {
+	sourceRoot, sourceName, username := setupDescendantRulesTest(t)
+	real := filepath.Join(sourceRoot, "real")
+	if err := os.MkdirAll(filepath.Join(real, "dest"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, filepath.Join(sourceRoot, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	// Incoming tree (allowed for the user) containing a "secret" child.
+	incoming := filepath.Join(sourceRoot, "incoming", "secret")
+	if err := os.MkdirAll(incoming, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(incoming, "file.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Deny stored under the LEXICAL alias representation only.
+	if err := state.DenyUser(sourceRoot, utils.IndexPathFromNormalized("/alias/dest/secret/", true), username); err != nil {
+		t.Fatal(err)
+	}
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"action":"copy","items":[{"fromSource":"` + sourceName + `","fromPath":"/incoming","toSource":"` + sourceName + `","toPath":"/alias/dest"}]}`
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := ResourcePatchHandler(rec, req, &Context{User: &user})
+	if handlerErr != nil {
+		t.Fatal(handlerErr)
+	}
+	var resp MoveCopyResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 1 || len(resp.Succeeded) != 0 {
+		t.Fatalf("status=%d failed=%+v succeeded=%+v", status, resp.Failed, resp.Succeeded)
+	}
+	if _, err := os.Stat(filepath.Join(real, "dest", "secret")); !os.IsNotExist(err) {
+		t.Fatal("denied lexical destination descendant must not be overwritten")
+	}
+}
+
+// M6: a move onto an existing destination must refuse when a destination
+// descendant is denied to the mover, before any overwrite can happen
+// (previously no destination-descendant check existed in any move path).
+func TestResourcePatch_Move_RefusesDeniedDestinationDescendant(t *testing.T) {
+	sourceRoot, sourceName, username := setupDescendantRulesTest(t)
+	// Existing destination tree with a denied child.
+	targetSecret := filepath.Join(sourceRoot, "dest", "target", "secret")
+	if err := os.MkdirAll(targetSecret, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(targetSecret, "keep.txt"), []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceRoot, "dest", "target", "other.txt"), []byte("other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.DenyUser(sourceRoot, utils.IndexPathFromNormalized("/dest/target/secret/", true), username); err != nil {
+		t.Fatal(err)
+	}
+	// Allowed source tree (no denied descendants of its own).
+	incoming := filepath.Join(sourceRoot, "incoming", "secret")
+	if err := os.MkdirAll(incoming, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(incoming, "file.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"action":"move","items":[{"fromSource":"` + sourceName + `","fromPath":"/incoming","toSource":"` + sourceName + `","toPath":"/dest/target"}]}`
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := ResourcePatchHandler(rec, req, &Context{User: &user})
+	if handlerErr != nil {
+		t.Fatal(handlerErr)
+	}
+	var resp MoveCopyResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 1 || len(resp.Succeeded) != 0 {
+		t.Fatalf("status=%d failed=%+v succeeded=%+v", status, resp.Failed, resp.Succeeded)
+	}
+	if _, err := os.Stat(filepath.Join(targetSecret, "keep.txt")); err != nil {
+		t.Fatal("denied destination descendant must remain untouched")
+	}
+	if _, err := os.Stat(filepath.Join(sourceRoot, "incoming", "secret", "file.txt")); err != nil {
+		t.Fatal("source tree should remain when move is refused")
+	}
+}
+
 func TestArchiveCreate_DeleteAfter_RefusesDeniedDescendant(t *testing.T) {
 	sourceRoot, sourceName, username := setupDescendantRulesTest(t)
 	user, err := state.GetUserByUsername(username)
