@@ -245,7 +245,7 @@ func Probe(path string, legacy Legacy[ProbeResult]) (ProbeResult, bool) {
 	if declinedByDesign(path, supportsVideoContainer) {
 		return ProbeResult{}, false
 	}
-	return timedOutcome("probe", path, legacy, probeDiff, func() (ProbeResult, bool, bool) {
+	return timedOutcome("probe", path, legacy, probeDiff, nil, func() (ProbeResult, bool, bool) {
 		out := probeFast(path)
 		return out.res, out.ok, out.unsupported
 	})
@@ -269,28 +269,51 @@ func probeFast(path string) probeOutcome {
 		return probeOutcome{}
 	}
 
-	f, info, err := openFileInfo(path)
+	st, err := os.Stat(path)
 	if err != nil {
 		reportFallback("probe", path, err, "using ffmpeg", "falling back to ffmpeg")
 		return probeOutcome{}
 	}
-	defer f.Close()
-
-	cacheKey := mediacache.FromFileInfo(path, info).String()
+	if !st.Mode().IsRegular() {
+		// Checked before a read slot is taken: opening a FIFO blocks until a writer
+		// appears, and that would hold a shared slot away from other requests.
+		return probeUnsupportedNonRegular(path)
+	}
+	cacheKey := mediacache.FromFileInfo(path, st).String()
 	if res, ok := mediacache.Probes.Get(cacheKey); ok {
 		return probeOutcome{res: res, ok: true}
 	}
 
 	// Coalesce concurrent probes of the same file into one container read.
 	v, _, _ := probeGroup.Do(cacheKey, func() (any, error) {
+		if res, ok := mediacache.Probes.Get(cacheKey); ok {
+			return probeOutcome{res: res, ok: true}, nil
+		}
+		release := acquireMediaReadSlot()
+		defer release()
+		f, info, err := openFileInfo(path)
+		if err != nil {
+			return probeOutcome{unsupported: reportFallback("probe", path, err, "using ffmpeg", "falling back to ffmpeg")}, nil
+		}
+		defer f.Close()
+		// The file may have changed between the stat above and this open. Store the
+		// result under the key of the handle that was actually read.
+		openedKey := mediacache.FromFileInfo(path, info).String()
 		out := parseProbe(path, f, info.Size())
 		if out.ok {
-			mediacache.Probes.Set(cacheKey, out.res)
+			mediacache.Probes.Set(openedKey, out.res)
 		}
 		return out, nil
 	})
 	out, _ := v.(probeOutcome)
 	return out
+}
+
+// probeUnsupportedNonRegular reports a probe of a FIFO, device, or other
+// non-regular entry. It takes the unsupported fallback without opening the file.
+func probeUnsupportedNonRegular(path string) probeOutcome {
+	logger.Warningf("go-media does not support probe for %s (not a regular file); using ffmpeg", path)
+	return probeOutcome{unsupported: true}
 }
 
 // parseProbe reads a container and builds a ProbeResult. When go-media should
@@ -352,17 +375,31 @@ func durationFast(path string) (float64, bool) {
 	if !Enabled() {
 		return 0, false
 	}
+	st, err := os.Stat(path)
+	if err != nil {
+		logFallback("duration", path, err)
+		return 0, false
+	}
+	if !st.Mode().IsRegular() {
+		// Checked before a read slot is taken; see probeFast.
+		logUnsupported("duration", path, "not a regular file")
+		return 0, false
+	}
+	cacheKey := mediacache.FromFileInfo(path, st).String()
+	if d, ok := mediacache.Durations.Get(cacheKey); ok {
+		return d, true
+	}
+	release := acquireMediaReadSlot()
+	defer release()
 	f, info, err := openFileInfo(path)
 	if err != nil {
 		logFallback("duration", path, err)
 		return 0, false
 	}
 	defer f.Close()
-
-	cacheKey := mediacache.FromFileInfo(path, info).String()
-	if d, ok := mediacache.Durations.Get(cacheKey); ok {
-		return d, true
-	}
+	// The file may have changed since the stat above; key the stored value by the
+	// handle that was actually read.
+	openedKey := mediacache.FromFileInfo(path, info).String()
 	res, err := media.Duration(f, info.Size())
 	if err != nil {
 		logFallback("duration", path, err)
@@ -373,7 +410,7 @@ func durationFast(path string) (float64, bool) {
 		return 0, false
 	}
 	d := res.Duration.Seconds()
-	mediacache.Durations.Set(cacheKey, d)
+	mediacache.Durations.Set(openedKey, d)
 	return d, true
 }
 
@@ -599,17 +636,29 @@ func VideoThumbnail(path string, width, height, quality int, seekPercent float64
 	if declinedByDesign(path, supportsVideoThumbnail) {
 		return nil, false
 	}
-	return timed("video thumbnail", path, legacy, thumbnailDiff, func() ([]byte, bool) {
-		return videoThumbnailFast(path, width, height, quality, seekPercent)
+	warm := func() time.Duration {
+		return videoThumbnailWarmLatency(path, width, height, quality, seekPercent)
+	}
+	return timedWarm("video thumbnail", path, legacy, thumbnailDiff, warm, func() ([]byte, bool) {
+		return videoThumbnailFast(path, width, height, quality, seekPercent, true)
 	})
 }
 
-func videoThumbnailFast(path string, width, height, quality int, seekPercent float64) ([]byte, bool) {
+func videoThumbnailFast(path string, width, height, quality int, seekPercent float64, limitRead bool) ([]byte, bool) {
 	if !Enabled() {
 		return nil, false
 	}
 	if !supportsVideoThumbnail(path) {
 		return nil, false
+	}
+	if st, err := os.Stat(path); err == nil && !st.Mode().IsRegular() {
+		// Checked before a read slot is taken; see probeFast.
+		logUnsupported("video thumbnail", path, "not a regular file")
+		return nil, false
+	}
+	if limitRead {
+		release := acquireMediaReadSlot()
+		defer release()
 	}
 	f, size, err := openFile(path)
 	if err != nil {

@@ -61,7 +61,8 @@ func setupShareArchiveDownloadTest(t *testing.T) (sourceRoot string, sourceName 
 	owner = &users.User{
 		ID: 1,
 		FrontendUser: users.FrontendUser{
-			Username: "owner",
+			Username:    "owner",
+			Permissions: users.Permissions{Share: true},
 		},
 	}
 	if err := state.CreateUser(owner, ""); err != nil {

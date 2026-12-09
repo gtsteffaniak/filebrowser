@@ -23,7 +23,12 @@ import (
 // Use a database-backed index because deletion refreshes and removes metadata.
 func setupDeleteQuotaTest(t *testing.T) string {
 	t.Helper()
-	sourcePath := setupPutQuotaTest(t)
+	return setupDeleteQuotaTestAt(t, filepath.Join(t.TempDir(), "downloads"))
+}
+
+func setupDeleteQuotaTestAt(t *testing.T, sourcePath string) string {
+	t.Helper()
+	sourcePath = setupPutQuotaTestAt(t, sourcePath)
 	settings.Config.Http.BaseURL = "/"
 	fileutils.SetFsPermissions(0644, 0755)
 	oldDB := indexing.GetIndexDB()

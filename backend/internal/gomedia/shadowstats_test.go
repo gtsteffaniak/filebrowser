@@ -59,7 +59,7 @@ func TestRegressionCarriesFileKeyWithoutPath(t *testing.T) {
 
 func TestUnsupportedButFfmpegHandledIsListed(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 	get := captureRegressions(t)
 
 	var mu sync.Mutex

@@ -439,7 +439,7 @@ export default {
         if (isShare) {
           // For upload shares, validate password on startup and return early
           // Password validation happens via fetchPub call, which will throw 401 if incorrect
-          // A 501 error means browsing is disabled (expected for upload shares) and indicates auth succeeded
+          // A 404 (or 501 from older servers) means browsing is disabled (expected for upload shares) and indicates auth succeeded
           if (state.shareInfo.shareType === "upload") {
             // Initialize password validation state
             if (state.shareInfo.hasPassword) {
@@ -452,8 +452,8 @@ export default {
                 this.error = null; // Clear any previous errors
               } catch (e) {
                 if (isStale()) return;
-                // 501 means browsing is disabled for upload shares - this is expected and means auth succeeded
-                if (e.status === 501) {
+                // 404 (or 501 from older servers) means browsing is disabled for upload shares - this is expected and means auth succeeded
+                if (e.status === 404 || e.status === 501) {
                   mutations.setShareData({ passwordValid: true });
                   this.error = null; // Clear any previous errors
                 } else {

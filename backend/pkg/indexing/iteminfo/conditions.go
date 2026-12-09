@@ -51,26 +51,6 @@ var FolioConvertable = map[string]bool{
 	".md":   true,
 }
 
-// DocPreviewExtensionsForSPA lists extensions the preview API can render locally
-// (folio) or via the office converter fallback. Values omit the leading dot.
-func DocPreviewExtensionsForSPA() []string {
-	seen := make(map[string]struct{}, len(FolioConvertable)+2)
-	for ext := range FolioConvertable {
-		seen[strings.TrimPrefix(ext, ".")] = struct{}{}
-	}
-	if settings.OfficeIntegrationConfigured() {
-		for _, ext := range []string{".hwp", ".hwpx"} {
-			seen[strings.TrimPrefix(ext, ".")] = struct{}{}
-		}
-	}
-	out := make([]string, 0, len(seen))
-	for ext := range seen {
-		out = append(out, ext)
-	}
-	sort.Strings(out)
-	return out
-}
-
 var ResizableImageTypes = map[string]bool{
 	".jpg":   true,
 	".jpeg":  true,

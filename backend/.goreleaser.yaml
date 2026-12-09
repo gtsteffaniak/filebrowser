@@ -51,15 +51,15 @@ builds:
         goarch: riscv64
 
 archives:
-  - name_template: >
-      {{- if eq .Os "windows" -}}
-      {{.ProjectName}}{{ if ne .Arch "amd64" }}-{{ .Arch }}{{ end }}
-      {{- else if eq .Arch "arm" -}}
-      {{.Os}}-arm-{{ .Arm }}-{{.ProjectName}}
-      {{- else -}}
-      {{.Os}}-{{.Arch}}-{{.ProjectName}}
-      {{- end -}}
+  - name_template: "{{ .Os }}-{{ .ProjectName }}-{{ .Arch }}{{ with .Arm }}-{{ . }}{{ end }}"
     formats: ["tar.gz"]
     format_overrides:
       - goos: windows
         formats: ["zip"]
+
+# One checksum file per archive (e.g. linux-filebrowser-amd64.tar.gz.sha256)
+# instead of a single combined checksums.txt. These sit next to the archives
+# on the release — not inside them — so they can actually verify the download.
+checksum:
+  split: true
+  algorithm: sha256

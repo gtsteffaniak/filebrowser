@@ -48,6 +48,9 @@
       <ToggleSwitch class="item" v-model="localuser.fileLoading.clearAll" @change="updateSettings"
         :name="$t('fileLoading.clearAll')"
         :description="$t('fileLoading.clearAllDescription')" />
+      <ToggleSwitch class="item" v-model="localuser.fileLoading.preserveModTime" @change="updateSettings"
+        :name="$t('fileLoading.preserveModTime')"
+        :description="$t('fileLoading.preserveModTimeDescription')" />
     </div>
     <div class="card-actions">
       <button
@@ -79,6 +82,7 @@ export default {
       localuser: {
         fileLoading: {
           clearAll: false,
+          preserveModTime: false,
           maxConcurrentUpload: null,
           uploadChunkSizeMb: null,
           downloadChunkSizeMb: null,

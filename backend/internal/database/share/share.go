@@ -108,6 +108,7 @@ type ShareFrontend struct {
 	QuotaUsedBytes      int64  `json:"quotaUsedBytes,omitempty"`
 	QuotaReservedBytes  int64  `json:"quotaReservedBytes,omitempty"`
 	QuotaAvailableBytes int64  `json:"quotaAvailableBytes,omitempty"`
+	Disabled            bool   `json:"disabled,omitempty" swaggerignore:"true"`
 }
 
 // SharePostBody is POST /api/share JSON. Plaintext password is hashed to Share.PasswordHash before persist.

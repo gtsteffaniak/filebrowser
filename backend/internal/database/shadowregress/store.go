@@ -13,6 +13,7 @@ package shadowregress
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,7 +35,12 @@ CREATE TABLE IF NOT EXISTS shadow_regressions (
 	format TEXT NOT NULL,
 	size_bytes INTEGER NOT NULL,
 	codecs TEXT NOT NULL DEFAULT '',
-	occurrences INTEGER NOT NULL DEFAULT 1
+	occurrences INTEGER NOT NULL DEFAULT 1,
+	go_ms REAL NOT NULL DEFAULT 0,
+	ffmpeg_ms REAL NOT NULL DEFAULT 0,
+	go_warm_ms REAL NOT NULL DEFAULT 0,
+	shadow_load_at_start INTEGER NOT NULL DEFAULT 0,
+	concurrent_at_start INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_shadow_regressions_created ON shadow_regressions(created_at, id);`
 
@@ -78,7 +84,12 @@ type Entry struct {
 	Detail      string    `json:"detail"`
 	Format      string    `json:"format"`
 	SizeBytes   int64     `json:"sizeBytes"`
-	Codecs      string    `json:"codecs,omitempty"`
+	Codecs             string  `json:"codecs,omitempty"`
+	GoMs               float64 `json:"goMs,omitempty"`
+	FfmpegMs           float64 `json:"ffmpegMs,omitempty"`
+	GoWarmMs           float64 `json:"goWarmMs,omitempty"`
+	ShadowLoadAtStart  int64   `json:"shadowLoadAtStart,omitempty"`
+	ConcurrentAtStart  int64   `json:"concurrentAtStart,omitempty"`
 }
 
 // Store is safe for concurrent use. The zero value is ready to use.
@@ -128,6 +139,22 @@ func migrate(db *dbsql.TempDB) error {
 	}
 	if _, err := db.Exec(incompatibleSchema); err != nil {
 		return fmt.Errorf("create shadow incompatible table: %w", err)
+	}
+	return migrateRegressionColumns(db)
+}
+
+func migrateRegressionColumns(db *dbsql.TempDB) error {
+	alters := []string{
+		`ALTER TABLE shadow_regressions ADD COLUMN go_ms REAL NOT NULL DEFAULT 0`,
+		`ALTER TABLE shadow_regressions ADD COLUMN ffmpeg_ms REAL NOT NULL DEFAULT 0`,
+		`ALTER TABLE shadow_regressions ADD COLUMN go_warm_ms REAL NOT NULL DEFAULT 0`,
+		`ALTER TABLE shadow_regressions ADD COLUMN shadow_load_at_start INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE shadow_regressions ADD COLUMN concurrent_at_start INTEGER NOT NULL DEFAULT 0`,
+	}
+	for _, q := range alters {
+		if _, err := db.Exec(q); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return fmt.Errorf("migrate shadow regressions: %w", err)
+		}
 	}
 	return nil
 }
@@ -232,8 +259,9 @@ func (s *Store) Record(e Entry) error {
 
 	if _, err := tx.Exec(
 		`INSERT INTO shadow_regressions
-			(file_key, first_seen, created_at, operation, label, detail, format, size_bytes, codecs, occurrences)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+			(file_key, first_seen, created_at, operation, label, detail, format, size_bytes, codecs, occurrences,
+			 go_ms, ffmpeg_ms, go_warm_ms, shadow_load_at_start, concurrent_at_start)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
 		 ON CONFLICT(file_key) DO UPDATE SET
 			created_at = excluded.created_at,
 			operation = excluded.operation,
@@ -242,9 +270,14 @@ func (s *Store) Record(e Entry) error {
 			format = excluded.format,
 			size_bytes = excluded.size_bytes,
 			codecs = excluded.codecs,
+			go_ms = excluded.go_ms,
+			ffmpeg_ms = excluded.ffmpeg_ms,
+			go_warm_ms = excluded.go_warm_ms,
+			shadow_load_at_start = excluded.shadow_load_at_start,
+			concurrent_at_start = excluded.concurrent_at_start,
 			occurrences = occurrences + 1`,
 		e.FileKey, e.CreatedAt.UnixMilli(), e.CreatedAt.UnixMilli(), e.Operation, e.Label, e.Detail,
-		e.Format, e.SizeBytes, e.Codecs,
+		e.Format, e.SizeBytes, e.Codecs, e.GoMs, e.FfmpegMs, e.GoWarmMs, e.ShadowLoadAtStart, e.ConcurrentAtStart,
 	); err != nil {
 		return err
 	}
@@ -270,7 +303,8 @@ func (s *Store) List() ([]Entry, error) {
 		return nil, err
 	}
 	rows, err := db.Query(
-		`SELECT first_seen, created_at, occurrences, operation, label, detail, format, size_bytes, codecs
+		`SELECT first_seen, created_at, occurrences, operation, label, detail, format, size_bytes, codecs,
+		        go_ms, ffmpeg_ms, go_warm_ms, shadow_load_at_start, concurrent_at_start
 		 FROM shadow_regressions ORDER BY created_at DESC, id DESC`)
 	if err != nil {
 		return nil, err
@@ -284,7 +318,8 @@ func (s *Store) List() ([]Entry, error) {
 			e                  Entry
 		)
 		if err := rows.Scan(&firstMs, &createdMs, &e.Occurrences, &e.Operation, &e.Label, &e.Detail,
-			&e.Format, &e.SizeBytes, &e.Codecs); err != nil {
+			&e.Format, &e.SizeBytes, &e.Codecs, &e.GoMs, &e.FfmpegMs, &e.GoWarmMs,
+			&e.ShadowLoadAtStart, &e.ConcurrentAtStart); err != nil {
 			return nil, err
 		}
 		e.FirstSeen = time.UnixMilli(firstMs).UTC()

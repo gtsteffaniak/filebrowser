@@ -122,6 +122,20 @@ func cspOriginFromURL(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
+// userThemeCSS returns the CSS of the theme a user picked. New users have no
+// theme name stored, and the settings page shows that as "default", so an
+// empty name has to use the "default" theme too.
+func userThemeCSS(name string) string {
+	if name == "" {
+		name = "default"
+	}
+	theme, ok := settings.Config.Frontend.Styling.CustomThemeOptions[name]
+	if !ok {
+		return ""
+	}
+	return theme.CssRaw
+}
+
 func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestContext, file, contentType string) (int, error) {
 	w.Header().Set("Content-Type", contentType)
 	userSelectedTheme := ""
@@ -133,10 +147,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		commitSHAString = version.CommitSHA
 	}
 	if d.User != nil && d.User.Username != "anonymous" {
-		theme, ok := settings.Config.Frontend.Styling.CustomThemeOptions[d.User.CustomTheme]
-		if ok {
-			userSelectedTheme = theme.CssRaw
-		}
+		userSelectedTheme = userThemeCSS(d.User.CustomTheme)
 		versionString = version.Version
 		commitSHAString = version.CommitSHA
 	} else if !settings.Env.IsPlaywright {
@@ -306,7 +317,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"passwordMinLength":      settings.PasswordMinLength(),
 		"ldapAvailable":          settings.Config.Auth.Methods.LdapAuth.Enabled,
 		"ffmpegAvailable":        settings.FFmpegEnabled(),
-		"docPreviewExtensions":   iteminfo.DocPreviewExtensionsForSPA(),
+		"docPreviewExtensions":   viewerDocExtensionsFor().spa,
 		"updateAvailable":        utils.GetUpdateAvailableUrl(),
 		"disableNavButtons":      disableNavButtons,
 		"userSelectableThemes":   settings.Config.Frontend.Styling.CustomThemeOptions,
