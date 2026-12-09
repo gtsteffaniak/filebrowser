@@ -55,7 +55,8 @@ export class SubtitlePlayback {
     this.cues = new Map();
     this.pending = null;
     this.selection = null;
-    this.retryAt = 0;
+    this.retryTimer = null;
+    this.latestUpdate = null;
   }
 
   update({ subtitle, track, awaitingPlayback, time, duration, seek }) {
@@ -66,7 +67,8 @@ export class SubtitlePlayback {
       this.reset();
       this.selection = key;
     }
-    if (!key || this.pending || Date.now() < this.retryAt) return;
+    this.latestUpdate = key ? { subtitle, track, awaitingPlayback, time, duration } : null;
+    if (!key || this.pending || this.retryTimer !== null) return;
 
     if (!embedded) {
       if (!this.urls[subtitle.name]) {
@@ -116,7 +118,11 @@ export class SubtitlePlayback {
     const request = new AbortController();
     this.pending = request;
     void load(request.signal).catch(() => {
-      if (!request.signal.aborted) this.retryAt = Date.now() + retryDelay;
+      if (request.signal.aborted || this.pending !== request) return;
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        if (this.latestUpdate) this.update(this.latestUpdate);
+      }, retryDelay);
     }).finally(() => {
       if (this.pending === request) this.pending = null;
     });
@@ -125,7 +131,9 @@ export class SubtitlePlayback {
   reset() {
     this.pending?.abort();
     this.pending = null;
-    this.retryAt = 0;
+    if (this.retryTimer !== null) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.latestUpdate = null;
     for (const cue of this.cues.values()) this.track?.removeCue(cue);
     this.cues.clear();
     this.loaded.clear();

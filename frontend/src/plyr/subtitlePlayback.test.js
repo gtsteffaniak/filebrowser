@@ -13,7 +13,8 @@ const makeTrack = () => ({ addCue: vi.fn(), removeCue: vi.fn() });
 const windowContent = 'WEBVTT\n\n00:10.000 --> 00:14.000\nAcross the boundary\n';
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.useRealTimers();
+  vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -103,4 +104,81 @@ describe('incremental subtitle playback', () => {
     expect(track.addCue).toHaveBeenCalledTimes(1);
     playback.dispose();
   });
+  it('retries a failed paused seek without another playback event', async () => {
+    vi.useFakeTimers();
+    const playback = new SubtitlePlayback('source', '/video.mkv');
+    const track = makeTrack();
+    getSubtitleWindow.mockRejectedValueOnce(new Error('temporary failure'))
+      .mockResolvedValue('WEBVTT\n');
+    playback.update({ subtitle: english, track, time: 73, seek: true });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(getSubtitleWindow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(getSubtitleWindow).toHaveBeenCalledTimes(2);
+    expect(getSubtitleWindow.mock.calls[1].slice(2, 4)).toEqual(['English', 72]);
+    expect(playback.pending).toBeNull();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(getSubtitleWindow).toHaveBeenCalledTimes(2);
+    playback.dispose();
+  });
+
+  it('uses the latest playhead and does not duplicate a scheduled retry', async () => {
+    vi.useFakeTimers();
+    const playback = new SubtitlePlayback('source', '/video.mkv');
+    const track = makeTrack();
+    getSubtitleWindow.mockRejectedValueOnce(new Error('temporary failure'))
+      .mockResolvedValue('WEBVTT\n');
+    playback.update({ subtitle: english, track, time: 27 });
+    await vi.advanceTimersByTimeAsync(1000);
+    playback.update({ subtitle: english, track, time: 49 });
+    expect(getSubtitleWindow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getSubtitleWindow).toHaveBeenCalledTimes(2);
+    expect(getSubtitleWindow.mock.calls[1].slice(2, 4)).toEqual(['English', 48]);
+    playback.dispose();
+  });
+
+  it.each(['seek', 'language', 'track', 'captions off', 'dispose'])(
+    'cancels the obsolete retry on %s', async (action) => {
+      vi.useFakeTimers();
+      const playback = new SubtitlePlayback('source', '/video.mkv');
+      const track = makeTrack();
+      getSubtitleWindow.mockRejectedValueOnce(new Error('temporary failure'))
+        .mockResolvedValue('WEBVTT\n');
+      playback.update({ subtitle: english, track, time: 27 });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(getSubtitleWindow).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(1);
+
+      if (action === 'seek') playback.update({ subtitle: english, track, time: 73, seek: true });
+      if (action === 'language') playback.update({ subtitle: spanish, track, time: 27 });
+      if (action === 'track') playback.update({ subtitle: english, track: makeTrack(), time: 27 });
+      if (action === 'captions off') playback.update({ time: 27 });
+      if (action === 'dispose') playback.dispose();
+
+      const expected = ['captions off', 'dispose'].includes(action) ? 1 : 2;
+      expect(getSubtitleWindow).toHaveBeenCalledTimes(expected);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(getSubtitleWindow).toHaveBeenCalledTimes(expected);
+      playback.dispose();
+    },
+  );
+
+  it('does not schedule a retry when an obsolete request rejects after cancellation', async () => {
+    vi.useFakeTimers();
+    const playback = new SubtitlePlayback('source', '/video.mkv');
+    let rejectOld;
+    getSubtitleWindow.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      rejectOld = reject;
+    })).mockResolvedValue('WEBVTT\n');
+    playback.update({ subtitle: english, track: makeTrack(), time: 27 });
+    playback.update({ subtitle: spanish, track: makeTrack(), time: 27 });
+    rejectOld(new Error('aborted'));
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(getSubtitleWindow).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    playback.dispose();
+  });
+
 });
