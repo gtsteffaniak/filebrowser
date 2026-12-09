@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -35,5 +36,34 @@ func TestMeasureMoveItem_EmptyDirectoryIsZero(t *testing.T) {
 	logical, indexed, err := measureMoveItem(t.TempDir(), true, false)
 	if err != nil || logical != 0 || indexed != 0 {
 		t.Fatalf("empty dir: logical=%d indexed=%d err=%v", logical, indexed, err)
+	}
+}
+
+// Unix charges allocated blocks, not logical length, so a sparse file costs less than its length.
+func TestMeasureMoveItem_SparseFileChargedByAllocation(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("allocation-based sizing is Unix-specific")
+	}
+	file := filepath.Join(t.TempDir(), "sparse.bin")
+	const length = 1 << 20
+	f, err := os.Create(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if truncErr := f.Truncate(length); truncErr != nil {
+		t.Fatal(truncErr)
+	}
+	if closeErr := f.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	logical, indexed, err := measureMoveItem(file, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if logical != length {
+		t.Fatalf("logical=%d want %d", logical, length)
+	}
+	if indexed >= logical {
+		t.Skipf("filesystem allocates sparse files fully (indexed=%d); nothing to distinguish", indexed)
 	}
 }

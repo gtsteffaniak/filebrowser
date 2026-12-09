@@ -74,3 +74,9 @@ func (idx *Index) MakeIndexPathPlatform(path string) string {
 	}
 	return path
 }
+
+// FileDiskUsage returns the bytes the index charges for a regular file on Windows: the logical
+// length, or the length rounded up to 4 KiB blocks when useLogicalSize is false.
+func FileDiskUsage(fi os.FileInfo, realPath string, useLogicalSize bool) int64 {
+	return int64(getFileSizeByMode(fi.Size(), useLogicalSize))
+}

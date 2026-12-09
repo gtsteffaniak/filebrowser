@@ -116,13 +116,17 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 		0,
 		newQuotaSessionID(),
 	)
-	// The index has no rollup for a directory created moments ago (MKCOL, then MOVE). Measure it
-	// from the filesystem, but only when a destination quota applies and only for a bounded number of files.
-	if isSrcDir && state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
-		if _, hasRollup := state.IndexedPathBytes(ffs.source, fromIndexPath, true); !hasRollup {
-			logical, indexed, walkErr := measureMoveItem(realSrc, true, srcIdx.Config.UseLogicalSize)
-			if walkErr != nil {
-				return quota.CopyMoveContext{}, "", walkErr
+	// Admission uses filesystem sizes, not index rollups, whenever a destination quota applies:
+	// - a file is always measured (a stat), since its index size can be stale;
+	// - a directory is measured when its rollup is missing or zero (MKCOL, or a scan that predates
+	//   later writes). A genuinely empty directory measures zero and stays movable.
+	// The directory walk is bounded by maxMoveMeasureEntries.
+	if state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
+		rollup, hasRollup := state.IndexedPathBytes(ffs.source, fromIndexPath, isSrcDir)
+		if !isSrcDir || !hasRollup || rollup == 0 {
+			logical, indexed, measureErr := measureMoveItem(realSrc, isSrcDir, srcIdx.Config.UseLogicalSize)
+			if measureErr != nil {
+				return quota.CopyMoveContext{}, "", measureErr
 			}
 			quotaCtx.ItemLogical = logical
 			quotaCtx.ItemIndexed = indexed
@@ -136,19 +140,19 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 const maxMoveMeasureEntries = 100000
 
 // measureMoveItem returns the logical and indexed size of a file or directory tree. Logical is the
-// byte sum. Indexed follows the index's own rule: per-file rounding up to 4 KiB, or logical when the
-// index is configured for logical size. Empty directories measure as zero.
-// It fails closed when the walk errors or exceeds maxMoveMeasureEntries.
+// byte sum. Indexed is what the index charges per file (indexing.FileDiskUsage: allocated blocks on
+// Unix, or 4 KiB rounding on Windows, or logical length when the index uses logical size).
+// Empty directories measure as zero. It fails closed when the walk errors or exceeds maxMoveMeasureEntries.
 func measureMoveItem(realPath string, isDir, useLogicalSize bool) (logical int64, indexed int64, err error) {
 	if !isDir {
 		st, statErr := os.Stat(realPath)
 		if statErr != nil {
 			return 0, 0, statErr
 		}
-		return st.Size(), indexedFileBytes(st.Size(), useLogicalSize), nil
+		return st.Size(), indexing.FileDiskUsage(st, realPath, useLogicalSize), nil
 	}
 	entries := 0
-	err = filepath.WalkDir(realPath, func(_ string, d fs.DirEntry, walkErr error) error {
+	err = filepath.WalkDir(realPath, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -164,7 +168,7 @@ func measureMoveItem(realPath string, isDir, useLogicalSize bool) (logical int64
 			return infoErr
 		}
 		logical += info.Size()
-		indexed += indexedFileBytes(info.Size(), useLogicalSize)
+		indexed += indexing.FileDiskUsage(info, p, useLogicalSize)
 		return nil
 	})
 	if err != nil {
@@ -174,14 +178,6 @@ func measureMoveItem(realPath string, isDir, useLogicalSize bool) (logical int64
 		return 0, 0, quota.UsageUnknownError("directory size unavailable for quota check")
 	}
 	return logical, indexed, nil
-}
-
-// indexedFileBytes mirrors the index's per-file disk usage: zero stays zero, otherwise round up to 4 KiB.
-func indexedFileBytes(size int64, useLogicalSize bool) int64 {
-	if useLogicalSize || size == 0 {
-		return size
-	}
-	return ((size + 4095) / 4096) * 4096
 }
 
 // sourceUsesLogicalSize reports whether the source index sizes files by logical length.

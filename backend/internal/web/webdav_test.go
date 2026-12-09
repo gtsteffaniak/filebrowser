@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -1764,6 +1765,10 @@ func TestWebDAV_MoveEmptyDirectoryWithoutRollupWithinQuota(t *testing.T) {
 // If the source cannot be measured for a source-folder debit, the MOVE must be refused before the
 // library deletes an overwritten destination. The destination must survive.
 func TestWebDAV_MoveOverwriteSourceMeasureFailurePreservesDestination(t *testing.T) {
+	// Root and Windows do not enforce the directory mode this test relies on.
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("directory permissions are not enforced for this user")
+	}
 	sourcePath := setupDeleteQuotaTest(t)
 	user, err := state.GetUserByUsername("admin")
 	if err != nil {
