@@ -19,6 +19,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/copymove"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -62,9 +63,24 @@ type filteredFileSystem struct {
 	skipRenameActivityFrom string
 	// Cache FileInfoFaster results per path to avoid redundant calls within the same request
 	fileInfoCache map[string]*iteminfo.ExtendedFileInfo
-	// moveAdmission is the destination quota reservation taken by preflightWebDAVMove before the
-	// library deletes an overwritten destination. Rename consumes it.
-	moveAdmission *webdavMoveAdmission
+	// moveAdmission is the engine admission taken by preflightWebDAVMove before the
+	// library deletes an overwritten destination. Rename consumes it; the handlers
+	// below release it untouched if Rename never runs.
+	moveAdmission    *copymove.Admission
+	moveAdmissionOld string
+	moveAdmissionNew string
+	// copyAdmission is the engine admission for the in-flight COPY, held so
+	// RemoveAll can skip delete accounting for the admission-owned
+	// destination while the library copies.
+	copyAdmission *copymove.Admission
+	// destMutated records that a write/delete/rename reached the underlying
+	// filesystem during this request. The library runs synchronously on one
+	// goroutine and the ffs is built per request, so the flag needs no lock.
+	// It tells the failure paths whether the destination may have changed:
+	// set → ReconcileFailed (measure what is on disk); unset → plain Abort,
+	// skipping a destination walk for benign pre-mutation failures
+	// (423/412/409/403).
+	destMutated bool
 }
 
 // getFileInfo retrieves file information with caching and access control
@@ -247,31 +263,8 @@ func (ffs *filteredFileSystem) checkDescendantAccessForRemove(requestPath string
 	return nil
 }
 
-func (ffs *filteredFileSystem) updateAccessRulesAfterRename(fromIndexPath utils.IndexPath, newPath string, isDir bool) {
-	idx := indexing.GetIndex(ffs.source)
-	if idx == nil {
-		return
-	}
-	userScope, err := ffs.user.GetScopeForSourceName(ffs.source)
-	if err != nil {
-		logger.Warningf("webdav rename: scope lookup failed: %v", err)
-		return
-	}
-	newScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
-	newReal, realErr := idx.GetRealPathForRemoval(userScope, newScoped)
-	if realErr != nil {
-		logger.Warningf("webdav rename: destination real path lookup failed: %v", realErr)
-		return
-	}
-	toIndexPath := idx.MakeIndexPath(newReal, isDir)
-	if _, updateErr := state.UpdateAccessRulesOnMove(
-		idx.Path,
-		fromIndexPath,
-		toIndexPath,
-	); updateErr != nil {
-		logger.Warningf("webdav rename: access rule update failed: %v", updateErr)
-	}
-}
+// Access-rule relocation after a rename is owned by copymove.Finalize
+// (dual lexical+resolved paths, M10); Rename no longer relocates rules itself.
 
 // checkScopePath verifies that a WebDAV request path cannot traverse a symlink
 // resolving outside the user's scope. Write targets may not exist yet (the
@@ -507,6 +500,7 @@ func (ffs *filteredFileSystem) Mkdir(ctx context.Context, name string, perm os.F
 		return err
 	}
 
+	ffs.destMutated = true
 	if err := ffs.fs.Mkdir(ctx, name, perm); err != nil {
 		return err
 	}
@@ -575,7 +569,13 @@ func (ffs *filteredFileSystem) OpenFile(ctx context.Context, requestPath string,
 		}
 	}
 
-	if isReplaceWrite && ffs.httpReq != nil {
+	// During a WebDAV COPY the engine owns quota (admit before copyFiles,
+	// Finalize after): COPY requests carry no Content-Length, so the upload
+	// branch below would refuse the write outright (unknown size under quota)
+	// and, staging through a temp file, double-charge if it didn't. Writes go
+	// straight to the destination; copyAdmission is set only for the library
+	// COPY window and cleared by the dispatch.
+	if isReplaceWrite && ffs.httpReq != nil && ffs.copyAdmission == nil {
 		userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
 		if scopeErr == nil {
 			rel := strings.TrimPrefix(requestPath, "/")
@@ -638,6 +638,9 @@ func (ffs *filteredFileSystem) OpenFile(ctx context.Context, requestPath string,
 		}
 	}
 
+	if isWrite {
+		ffs.destMutated = true
+	}
 	file, err := ffs.fs.OpenFile(ctx, requestPath, flag, perm)
 	if err != nil {
 		return nil, err
@@ -678,10 +681,22 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 		return err
 	}
 	// The API delete path frees the deleted bytes from the quota counters. Do the same
-	// here: a WebDAV DELETE, and the MOVE over an existing destination that the WebDAV
-	// library implements as RemoveAll + Rename, otherwise leave the old bytes charged
-	// until the next quota recount.
+	// here: a WebDAV DELETE, and the MOVE/COPY over an existing destination that the
+	// WebDAV library implements as RemoveAll + Rename/copy.
 	//
+	// Exception (M8): when an in-flight engine admission owns this destination path,
+	// its replacement was already credited per-meter at admission, so the delete
+	// accounting must be skipped — applying it would subtract the same bytes twice.
+	// The skip keys strictly on the admission-owned destination path (request path
+	// for the library's MOVE/COPY shapes, index path for every shape), never on the
+	// ownCloud chunked-upload staging flag: chunk files were charged on PUT and
+	// their deletes must keep freeing quota.
+	owningAdm := ffs.owningAdmission(requestPath)
+	skipDeleteAccounting := owningAdm != nil
+	if skipDeleteAccounting {
+		logger.Debugf("RemoveAll: destination %s is owned by an in-flight copy/move admission; replacement already credited, skipping delete accounting", requestPath)
+	}
+
 	// The counters and the index speak source-relative paths, while requestPath is
 	// relative to the user's scope, so join the scope the way OpenFile does.
 	indexPath := requestPath
@@ -702,15 +717,46 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 
 	// Collect the adjustments before deleting: a directory delete also has to release
 	// folder quotas nested under it, and their sizes come from the index.
+	//
+	// Admission-owned destinations (M8) skip the covering Deltas — the
+	// admission already credited the replaced bytes per meter. But nested
+	// folder quotas rooted inside the overwritten directory must still be
+	// reset (C5): their counters held the deleted destination's bytes and
+	// would otherwise keep them forever. The exception: quotas the owning
+	// admission itself tracks (C4) settle via its baseline nets at
+	// Finalize/ReconcileFailed, so resetting them here too would
+	// double-relieve the replaced bytes.
 	var adjustments state.DeleteAdjustments
 	if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
 		adjustments = state.PrepareAccountedDelete(ffs.user, ffs.source, sourceInfo.Path, indexPath, "", isDir, deleteBytes)
 	}
 
+	ffs.destMutated = true
 	if err := ffs.fs.RemoveAll(ctx, requestPath); err != nil {
 		return err
 	}
-	if err := state.ApplyAccountedDelete(adjustments); err != nil {
+	if skipDeleteAccounting {
+		// Never reset a quota covering the destination itself (including one
+		// rooted at ToIndexPath — admission credited and settles it) or a
+		// nested quota the admission tracks (settled via C4 baseline nets).
+		covering := map[string]bool{}
+		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
+			for _, fq := range state.ApplicableFolderQuotas(sourceInfo.Path, owningAdm.Req.ToIndexPath, ffs.user.ID) {
+				covering[fq.ID] = true
+			}
+		}
+		resets := adjustments.Resets[:0]
+		for _, id := range adjustments.Resets {
+			if !covering[id] && !owningAdm.TracksNestedQuota(id) {
+				resets = append(resets, id)
+			}
+		}
+		if len(resets) > 0 {
+			if err := state.ApplyAccountedDelete(state.DeleteAdjustments{Resets: resets}); err != nil {
+				logger.Warningf("quota reset after webdav delete failed: %v", err)
+			}
+		}
+	} else if err := state.ApplyAccountedDelete(adjustments); err != nil {
 		logger.Warningf("quota adjust after webdav delete failed: %v", err)
 	}
 	activity.RecordWebDAVUser(ffs.httpReq, ffs.user, activitydb.Entry{
@@ -754,92 +800,75 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 
 	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
 
-	srcIdx := indexing.GetIndex(ffs.source)
-	if srcIdx == nil {
-		return fmt.Errorf("source not found")
-	}
-	userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
-	if scopeErr != nil {
-		return scopeErr
-	}
-	fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
-	realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
-	if srcErr != nil {
-		if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
-			return os.ErrPermission
-		}
-		return srcErr
-	}
-	isSrcDir := false
-	if st, statErr := os.Lstat(realSrc); statErr == nil {
-		isSrcDir = st.IsDir()
-	}
-	fromRulePath := srcIdx.MakeIndexPath(realSrc, isSrcDir)
-
-	// Preflight admits the destination reservation and measures the source before the library
-	// deletes an overwritten destination. Reuse that decision here. Only when no admission exists
-	// does Rename decide on its own.
-	var quotaCtx quota.CopyMoveContext
-	quotaReserved := false
-	debitSource := false
-	var moveOutBytes int64
+	// Preflight admits the move (descendant matrix + quota, M11) before the library
+	// deletes an overwritten destination. Reuse that admission here. Only when no
+	// admission exists — a direct Rename call outside the MOVE handler, e.g. the
+	// library's internal staging rename — does Rename admit on its own.
+	var admission *copymove.Admission
 	if adm := ffs.takeWebDAVMoveAdmission(oldPath, newPath); adm != nil {
-		quotaCtx = adm.ctx
-		quotaReserved = adm.reserved
-		debitSource = adm.debitSource
-		moveOutBytes = adm.moveOutBytes
+		admission = adm
 	} else if !skipCopyMoveQuota {
-		var prepErr error
-		quotaCtx, _, prepErr = ffs.prepareMoveQuotaContext(oldPath, newPath)
-		if prepErr != nil {
-			if _, ok := quota.AsError(prepErr); ok {
-				return prepErr
+		adm, admitErr := ffs.admitWebDAVCopyMove(ctx, ffs.httpReq, "move", oldPath, newPath)
+		if admitErr != nil {
+			if errors.Is(admitErr, copymove.ErrDescendantDenied) {
+				return errDescendantAccessDenied
 			}
-			if errors.Is(prepErr, commonerrors.ErrPathEscapesScope) || errors.Is(prepErr, os.ErrPermission) {
+			if _, ok := quota.AsError(admitErr); ok {
+				return admitErr
+			}
+			if errors.Is(admitErr, os.ErrPermission) {
 				return os.ErrPermission
 			}
-			return prepErr
+			return admitErr
 		}
-		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
-			if _, ok := quota.AsError(quotaErr); ok {
-				return quotaErr
-			}
-			return os.ErrPermission
-		}
-		quotaReserved = true
-		// Fallback only: the destination may already be deleted by now, so a failure here is returned
-		// before the rename and releases the reservation.
-		if state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, ffs.source, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action) {
-			measured, measureErr := ffs.measureMoveSourceBytes(realSrc, isSrcDir)
-			if measureErr != nil {
-				releaseCopyMoveQuota(quotaCtx.SessionID)
-				return measureErr
-			}
-			moveOutBytes = measured
-			debitSource = true
+		if adm != nil {
+			admission = adm
+			// Expose through the same slot preflight uses so the library's
+			// RemoveAll(destination) during this rename sees the owned path.
+			ffs.moveAdmission = admission
+			ffs.moveAdmissionOld = path.Clean(oldPath)
+			ffs.moveAdmissionNew = path.Clean(newPath)
 		}
 	}
+	if admission != nil {
+		defer func() {
+			// Rename consumed the admission; clear the slot so the handler's
+			// deferred release is a no-op and the owned-path skip cannot leak
+			// into a later operation on this filesystem.
+			if ffs.moveAdmission == admission {
+				ffs.moveAdmission = nil
+				ffs.moveAdmissionOld, ffs.moveAdmissionNew = "", ""
+			}
+		}()
+	}
 
+	ffs.destMutated = true
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
-		if quotaReserved {
-			releaseCopyMoveQuota(quotaCtx.SessionID)
+		// The library deleted any overwritten destination before this
+		// rename ran, and this function's deferred slot-clear makes the
+		// handler's release a no-op — so this branch owns the settle.
+		// Reconcile by measure instead of aborting: the destination's
+		// credited bytes must be released when the rename failed after
+		// the delete.
+		if reconcileErr := copymove.ReconcileFailed(admission); reconcileErr != nil {
+			if retryErr := copymove.ReconcileFailed(admission); retryErr != nil {
+				logger.Warningf("copymove reconcile after failed webdav rename failed: %v (retry: %v)", reconcileErr, retryErr)
+			}
 		}
 		return err
 	}
-	if quotaReserved {
-		if commitErr := commitCopyMoveQuota(quotaCtx.SessionID); commitErr != nil {
-			logger.Warningf("quota commit after webdav move failed, retrying: %v", commitErr)
-			if retryErr := state.ForceCommitSessionQuota(quotaCtx.SessionID, 0); retryErr != nil {
-				logger.Warningf("quota commit after webdav move failed: %v", retryErr)
+	// Finalize: commit-time re-measure (M9), source-leg debit, dual-path rule
+	// relocation (M10), share reconciliation — engine-owned. The chunked-upload
+	// staging rename intentionally skips all of it (billed on PUT).
+	if admission != nil {
+		if finalizeErr := copymove.Finalize(admission); finalizeErr != nil {
+			// One bounded retry: a failed re-measure/commit retains the
+			// reservation and Finalize is idempotent across legs.
+			if retryErr := copymove.Finalize(admission); retryErr != nil {
+				logger.Warningf("copymove finalize after webdav move failed: %v (retry: %v)", finalizeErr, retryErr)
 			}
 		}
 	}
-	if debitSource {
-		if debitErr := state.ApplyCopyMoveSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, ffs.source, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, moveOutBytes); debitErr != nil {
-			logger.Warningf("quota source debit after webdav move failed: %v", debitErr)
-		}
-	}
-	ffs.updateAccessRulesAfterRename(fromRulePath, newPath, isSrcDir)
 	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
 		return nil
 	}
@@ -988,12 +1017,47 @@ func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 		defer releaseWebDAVMoveAdmission(filteredFS)
 	}
 	if r.Method == "COPY" {
+		// Admit before the library copies: descendant matrix (M5/M11 at this
+		// surface) and destination quota with per-meter overwrite credit (M8).
+		// COPY requests carry no Content-Length, so the upload-quota branch in
+		// OpenFile charges nothing during copyFiles; the engine Finalize is the
+		// sole quota charger for the copy.
+		admission, status, err := preflightWebDAVCopy(w, r, filteredFS, requestPath, prefix)
+		if status != 0 {
+			return status, err
+		}
+		defer func() { filteredFS.copyAdmission = nil }()
+
 		srcRealPath := filepath.Join(scopePath, requestPath)
 		sw := &statusResponseWriter{ResponseWriter: w, status: http.StatusOK}
 		wd.ServeHTTP(sw, r)
-		if destRealPath, ok := resolveDestination(r, prefix, scopePath); sw.status < 300 && ok {
+		if sw.status >= 300 {
+			// The library may have partially written the destination
+			// (or deleted an overwritten one) before failing. When a
+			// mutation reached disk, reconcile by measure; the flag
+			// keeps benign pre-mutation refusals (423/412/409/403) on
+			// the plain-Abort path with no destination walk.
+			if filteredFS.destMutated {
+				if reconcileErr := copymove.ReconcileFailed(admission); reconcileErr != nil {
+					if retryErr := copymove.ReconcileFailed(admission); retryErr != nil {
+						logger.Warningf("copymove reconcile after failed webdav copy failed: %v (retry: %v)", reconcileErr, retryErr)
+					}
+				}
+			} else {
+				copymove.Abort(admission)
+			}
+			return 200, nil
+		}
+		if destRealPath, ok := resolveDestination(r, prefix, scopePath); ok {
 			if err := fileutils.PreserveModTimes(srcRealPath, destRealPath); err != nil {
 				logger.Debugf("could not preserve modification time on webdav copy: %v", err)
+			}
+		}
+		if admission != nil {
+			if finalizeErr := copymove.Finalize(admission); finalizeErr != nil {
+				if retryErr := copymove.Finalize(admission); retryErr != nil {
+					logger.Warningf("copymove finalize after webdav copy failed: %v (retry: %v)", finalizeErr, retryErr)
+				}
 			}
 		}
 		return 200, nil

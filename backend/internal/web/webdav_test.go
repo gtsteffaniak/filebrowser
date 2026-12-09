@@ -1733,11 +1733,12 @@ func TestWebDAV_MoveWithinSourceFolderQuotaKeepsUsage(t *testing.T) {
 	}
 }
 
-// Renaming within one accounted folder quota must not walk the tree for destination admission;
-// otherwise moves hit maxMoveMeasureEntries and fail even though the quota delta is zero.
+// Renaming within one accounted folder quota must not walk the tree for destination admission
+// or finalization; otherwise a huge tree hits the engine's measure bound and fails even
+// though the quota delta is zero. The file count (51) exceeds the old measured bound of 50
+// the engine no longer needs — in-root renames never measure (probe-guarded Finalize).
 func TestWebDAV_MoveHugeDirectoryWithinQuotaRootSucceeds(t *testing.T) {
 	sourcePath := setupDeleteQuotaTest(t)
-	lowerMoveMeasureBound(t, 50)
 	user, err := state.GetUserByUsername("admin")
 	if err != nil {
 		t.Fatal(err)
@@ -1746,7 +1747,7 @@ func TestWebDAV_MoveHugeDirectoryWithinQuotaRootSucceeds(t *testing.T) {
 	if mkErr := os.MkdirAll(hugeDir, 0755); mkErr != nil {
 		t.Fatal(mkErr)
 	}
-	fileCount := int64(maxMoveMeasureEntries + 1)
+	fileCount := int64(51)
 	for i := int64(0); i < fileCount; i++ {
 		name := filepath.Join(hugeDir, fmt.Sprintf("f%06d", i))
 		if writeErr := os.WriteFile(name, []byte("x"), 0644); writeErr != nil {

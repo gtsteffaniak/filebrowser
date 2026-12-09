@@ -104,6 +104,14 @@ func CommitCopyMoveActual(sessionID string, logicalActual, indexedActual int64) 
 	return state.CommitQuotaActual(sessionID, logicalActual, indexedActual)
 }
 
+// CommitCopyMoveActualPerQuota is CommitCopyMoveActual with per-quota logical
+// overrides for folder quotas rooted at-or-below the destination (Round 4
+// C4): those quotas reserved a whole-item upper bound but commit only the
+// measured subtree bytes that landed under their root.
+func CommitCopyMoveActualPerQuota(sessionID string, logicalActual, indexedActual int64, perQuota map[string]int64) error {
+	return state.CommitQuotaActualPerQuota(sessionID, logicalActual, indexedActual, perQuota)
+}
+
 // ReleaseCopyMove releases quota reservation on failure.
 func ReleaseCopyMove(sessionID string) {
 	state.ReleaseQuota(sessionID)
