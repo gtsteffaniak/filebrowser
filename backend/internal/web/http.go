@@ -14,7 +14,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
@@ -160,8 +159,6 @@ func ErrToStatus(err error) int {
 		return http.StatusMethodNotAllowed
 	case errors.Is(err, preview.ErrUnsupportedFormat):
 		return http.StatusUnsupportedMediaType
-	case errors.Is(err, syscall.ENOSPC):
-		return http.StatusInsufficientStorage
 	default:
 		if qe, ok := quota.AsError(err); ok {
 			if qe.Code == quota.CodeLengthRequired {
