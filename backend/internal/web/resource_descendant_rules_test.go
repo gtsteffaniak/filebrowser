@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/preview"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -240,11 +241,94 @@ func TestResourcePatch_Move_RefusesDeniedDestinationDescendant(t *testing.T) {
 	if len(resp.Failed) != 1 || len(resp.Succeeded) != 0 {
 		t.Fatalf("status=%d failed=%+v succeeded=%+v", status, resp.Failed, resp.Succeeded)
 	}
+	// The engine's descendant guard must be the refusal reason — an OS-level
+	// rename error alone would also fail the move but must not satisfy this.
+	if resp.Failed[0].Message != errDescendantAccessDenied.Error() {
+		t.Fatalf("failed message=%q want %q (engine descendant guard)", resp.Failed[0].Message, errDescendantAccessDenied.Error())
+	}
 	if _, err := os.Stat(filepath.Join(targetSecret, "keep.txt")); err != nil {
 		t.Fatal("denied destination descendant must remain untouched")
 	}
 	if _, err := os.Stat(filepath.Join(sourceRoot, "incoming", "secret", "file.txt")); err != nil {
 		t.Fatal("source tree should remain when move is refused")
+	}
+}
+
+// Fix 8 (M10, versioned lexical destination): a deny stored under a
+// LEXICAL-ONLY path (through a source-side alias, so the adapter's resolved
+// relocation leg cannot match it) must relocate via the engine's lexical
+// leg. With Rename=true onto an existing destination via an alias, that leg
+// must target the VERSIONED lexical destination (/alias/item(1)) — before
+// the fix it targeted /alias/item, dumping the rule on the pre-existing
+// unversioned sibling.
+func TestResourcePatch_MoveRenameViaAlias_RelocatesRulesToVersionedLexicalDest(t *testing.T) {
+	// patchAction deletes thumbnails on move; the preview service must exist.
+	if err := preview.StartPreviewGenerator(1, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	sourceRoot, sourceName, username := setupDescendantRulesTest(t)
+	real := filepath.Join(sourceRoot, "real")
+	if err := os.MkdirAll(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, filepath.Join(sourceRoot, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	// Existing destination at the unversioned name (forces the (1) suffix).
+	if err := os.MkdirAll(filepath.Join(real, "item"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Source tree reached through a source-side alias; the deny is stored
+	// under the lexical-only key /srcalias/inner/ (for ANOTHER user — the
+	// actor's own denies would correctly refuse the move under M7).
+	srcDir := filepath.Join(sourceRoot, "sourcedir")
+	if err := os.MkdirAll(filepath.Join(srcDir, "inner"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcDir, "inner", "data.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(srcDir, filepath.Join(sourceRoot, "srcalias")); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.DenyUser(sourceRoot, utils.IndexPathFromNormalized("/srcalias/inner/", true), "other-user"); err != nil {
+		t.Fatal(err)
+	}
+	user, err := state.GetUserByUsername(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"action":"move","rename":true,"items":[{"fromSource":"` + sourceName + `","fromPath":"/srcalias","toSource":"` + sourceName + `","toPath":"/alias/item"}]}`
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	status, handlerErr := ResourcePatchHandler(rec, req, &Context{User: &user})
+	if handlerErr != nil {
+		t.Fatal(handlerErr)
+	}
+	var resp MoveCopyResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Failed) != 0 || len(resp.Succeeded) != 1 {
+		t.Fatalf("status=%d failed=%+v succeeded=%+v", status, resp.Failed, resp.Succeeded)
+	}
+	// The moved tree landed at the versioned real path.
+	if _, err := os.Stat(filepath.Join(real, "item(1)", "inner", "data.txt")); err != nil {
+		t.Fatalf("expected moved tree at versioned destination: %v", err)
+	}
+	// ...and the lexically-stored deny relocated under the VERSIONED
+	// lexical path, while the unversioned sibling gained no rule.
+	rules, err := state.GetAllRules(sourceRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versioned := utils.IndexPathFromNormalized("/alias/item(1)/inner/", true).String()
+	unversioned := utils.IndexPathFromNormalized("/alias/item/inner/", true).String()
+	if _, ok := rules[versioned]; !ok {
+		t.Fatalf("deny did not relocate to versioned lexical dest %q; rules=%v", versioned, rules)
+	}
+	if _, ok := rules[unversioned]; ok {
+		t.Fatalf("deny wrongly relocated to unversioned sibling %q; rules=%v", unversioned, rules)
 	}
 }
 

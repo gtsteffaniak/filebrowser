@@ -1635,6 +1635,10 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		// Auto-rename if requested
 		if req.Rename {
 			realDest = addVersionSuffix(realDest)
+			// The engine's ToIndexPath must be the VERSIONED lexical
+			// destination: Finalize relocates access rules under the lexical
+			// path, and the unversioned sibling must not inherit them (M10).
+			fullDstIndexPath = path.Join(path.Dir(fullDstIndexPath), filepath.Base(realDest))
 			if !state.AccessPermittedAtRealPath(dstIdx, d.User.Username, realDest, isSrcDir) {
 				item.Message = "access denied to destination path"
 				if d.Share.Hash != "" {
@@ -1696,6 +1700,11 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 			if qe, ok := quota.AsError(admitErr); ok {
 				item.Message = qe.DisplayMessage()
+			} else if d.Share.Hash != "" {
+				// Shares surface Message verbatim (paths hidden only by
+				// omission): never forward raw engine/filesystem errors,
+				// which can embed absolute paths.
+				item.Message = "operation not permitted"
 			} else {
 				item.Message = admitErr.Error()
 			}
@@ -1735,9 +1744,14 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		}
 
 		// Finalize: commit-time re-measure, source debit, dual rule
-		// relocation, share reconciliation (engine-owned).
+		// relocation, share reconciliation (engine-owned). One bounded retry:
+		// a failed re-measure/commit retains the reservation, and Finalize
+		// is idempotent across legs, so a transient failure can still
+		// reconcile the operation that already executed.
 		if finalizeErr := copymove.Finalize(admission); finalizeErr != nil {
-			logger.Warningf("copymove finalize after patch failed: %v", finalizeErr)
+			if retryErr := copymove.Finalize(admission); retryErr != nil {
+				logger.Warningf("copymove finalize after patch failed: %v (retry: %v)", finalizeErr, retryErr)
+			}
 		}
 
 		// Success
