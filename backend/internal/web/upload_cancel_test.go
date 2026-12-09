@@ -337,6 +337,36 @@ func TestOnlyTheLastChunkOfACancelledSessionCleansUp(t *testing.T) {
 	}
 }
 
+func TestQuotaReleaseCannotRaceANewAcquisition(t *testing.T) {
+	var reg uploadSessionRegistry
+	acquired := make(chan struct{})
+	raced := false
+	reg.releaseQuotaIfIdle("a", func(string) {
+		go func() {
+			_ = reg.acquire("/q", "a")
+			close(acquired)
+		}()
+		select {
+		case <-acquired:
+			raced = true
+		case <-time.After(100 * time.Millisecond):
+		}
+	})
+	if raced {
+		t.Fatal("another path took the session while its quota was being released")
+	}
+	select {
+	case <-acquired:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the acquire never went through after the release")
+	}
+	called := false
+	reg.releaseQuotaIfIdle("a", func(string) { called = true })
+	if called {
+		t.Fatal("quota released while a path still holds the session")
+	}
+}
+
 func TestCancelDropsExpiredPairsAtMostOncePerMinute(t *testing.T) {
 	var reg uploadSessionRegistry
 	cancel := func(path string) {

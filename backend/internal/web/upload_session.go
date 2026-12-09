@@ -124,15 +124,18 @@ func (r *uploadSessionRegistry) finish(realPath, sessionID string) bool {
 	return false
 }
 
-func (r *uploadSessionRegistry) holds(sessionID string) bool {
+// releaseQuotaIfIdle calls release for the session when no path holds it any more. The check and the
+// release run under the registry lock, so acquire cannot hand the session to another path in between
+// and have the reservation it is about to make released.
+func (r *uploadSessionRegistry) releaseQuotaIfIdle(sessionID string, release func(string)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, active := range r.sessions {
 		if active.id == sessionID && time.Since(active.lastSeen) <= uploadSessionTTL {
-			return true
+			return
 		}
 	}
-	return false
+	release(sessionID)
 }
 
 // expireForTest marks a path's session as expired without deleting it (for unit tests).

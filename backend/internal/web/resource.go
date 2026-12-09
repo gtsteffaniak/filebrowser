@@ -734,9 +734,7 @@ func cancelUploadSession(r *http.Request, realPath string) (int, error) {
 	removed, running := activeUploadSessions.cancel(realPath, sessionID)
 	if removed && !running {
 		_ = os.Remove(uploadTempPath(realPath, sessionID))
-		if !activeUploadSessions.holds(sessionID) {
-			releaseUploadQuota(sessionID)
-		}
+		activeUploadSessions.releaseQuotaIfIdle(sessionID, releaseUploadQuota)
 	}
 	return http.StatusOK, nil
 }
@@ -1005,9 +1003,7 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		defer func() {
 			if activeUploadSessions.finish(realPath, sessionID) {
 				_ = os.Remove(uploadTempPath(realPath, sessionID))
-				if !activeUploadSessions.holds(sessionID) {
-					releaseUploadQuota(sessionID)
-				}
+				activeUploadSessions.releaseQuotaIfIdle(sessionID, releaseUploadQuota)
 			}
 		}()
 		quotaReserved := false
