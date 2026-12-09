@@ -55,6 +55,7 @@ export async function createPitchShifter(
     processorOptions: profile,
   });
   if (onProcessorError) node.onprocessorerror = onProcessorError;
+  const active = node.parameters.get("active");
   let initial = true;
   let lastRatio = Number.NaN;
   return {
@@ -67,12 +68,15 @@ export async function createPitchShifter(
       initial = false;
     },
     reset(): void {
+      if (active) active.value = 1;
       node.port.postMessage("reset");
     },
     deactivate(): void {
+      if (active) active.value = 0;
       node.port.postMessage("inactive");
     },
     dispose(): void {
+      if (active) active.value = 0;
       node.port.postMessage("dispose");
       node.disconnect();
     },
