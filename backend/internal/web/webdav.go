@@ -73,6 +73,14 @@ type filteredFileSystem struct {
 	// RemoveAll can skip delete accounting for the admission-owned
 	// destination while the library copies.
 	copyAdmission *copymove.Admission
+	// destMutated records that a write/delete/rename reached the underlying
+	// filesystem during this request. The library runs synchronously on one
+	// goroutine and the ffs is built per request, so the flag needs no lock.
+	// It tells the failure paths whether the destination may have changed:
+	// set → ReconcileFailed (measure what is on disk); unset → plain Abort,
+	// skipping a destination walk for benign pre-mutation failures
+	// (423/412/409/403).
+	destMutated bool
 }
 
 // getFileInfo retrieves file information with caching and access control
@@ -492,6 +500,7 @@ func (ffs *filteredFileSystem) Mkdir(ctx context.Context, name string, perm os.F
 		return err
 	}
 
+	ffs.destMutated = true
 	if err := ffs.fs.Mkdir(ctx, name, perm); err != nil {
 		return err
 	}
@@ -629,6 +638,9 @@ func (ffs *filteredFileSystem) OpenFile(ctx context.Context, requestPath string,
 		}
 	}
 
+	if isWrite {
+		ffs.destMutated = true
+	}
 	file, err := ffs.fs.OpenFile(ctx, requestPath, flag, perm)
 	if err != nil {
 		return nil, err
@@ -711,6 +723,7 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 		}
 	}
 
+	ffs.destMutated = true
 	if err := ffs.fs.RemoveAll(ctx, requestPath); err != nil {
 		return err
 	}
@@ -802,8 +815,19 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		}()
 	}
 
+	ffs.destMutated = true
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
-		copymove.Abort(admission)
+		// The library deleted any overwritten destination before this
+		// rename ran, and this function's deferred slot-clear makes the
+		// handler's release a no-op — so this branch owns the settle.
+		// Reconcile by measure instead of aborting: the destination's
+		// credited bytes must be released when the rename failed after
+		// the delete.
+		if reconcileErr := copymove.ReconcileFailed(admission); reconcileErr != nil {
+			if retryErr := copymove.ReconcileFailed(admission); retryErr != nil {
+				logger.Warningf("copymove reconcile after failed webdav rename failed: %v (retry: %v)", reconcileErr, retryErr)
+			}
+		}
 		return err
 	}
 	// Finalize: commit-time re-measure (M9), source-leg debit, dual-path rule
@@ -981,7 +1005,20 @@ func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 		sw := &statusResponseWriter{ResponseWriter: w, status: http.StatusOK}
 		wd.ServeHTTP(sw, r)
 		if sw.status >= 300 {
-			copymove.Abort(admission)
+			// The library may have partially written the destination
+			// (or deleted an overwritten one) before failing. When a
+			// mutation reached disk, reconcile by measure; the flag
+			// keeps benign pre-mutation refusals (423/412/409/403) on
+			// the plain-Abort path with no destination walk.
+			if filteredFS.destMutated {
+				if reconcileErr := copymove.ReconcileFailed(admission); reconcileErr != nil {
+					if retryErr := copymove.ReconcileFailed(admission); retryErr != nil {
+						logger.Warningf("copymove reconcile after failed webdav copy failed: %v (retry: %v)", reconcileErr, retryErr)
+					}
+				}
+			} else {
+				copymove.Abort(admission)
+			}
 			return 200, nil
 		}
 		if destRealPath, ok := resolveDestination(r, prefix, scopePath); ok {

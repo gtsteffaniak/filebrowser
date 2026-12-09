@@ -1729,7 +1729,18 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			isSrcDir: isSrcDir,
 		})
 		if err != nil {
-			copymove.Abort(admission)
+			// The executor may have partially written the destination
+			// (CopyDir merges and continues past errors; a cross-device
+			// move can leave a copied destination behind). Reconcile by
+			// measuring what is actually there instead of releasing the
+			// reservation and leaking the bytes (or the credited
+			// destination). The engine gates the walk on whether any
+			// meter can change; retry once if the measure fails twice.
+			if reconcileErr := copymove.ReconcileFailed(admission); reconcileErr != nil {
+				if retryErr := copymove.ReconcileFailed(admission); retryErr != nil {
+					logger.Warningf("copymove reconcile after failed patch failed: %v (retry: %v)", reconcileErr, retryErr)
+				}
+			}
 			logger.Errorf("Could not run patch action. src=%v dst=%v err=%v", realSrc, realDest, err)
 			if d.Share.Hash != "" {
 				item.Message = "could not run patch action"

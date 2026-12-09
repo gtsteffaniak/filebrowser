@@ -282,6 +282,96 @@ func Abort(adm *Admission) {
 	adm.Reserved = false
 }
 
+// ReconcileFailed is the terminal counterpart to Abort for operations that
+// MAY have mutated destination disk state before failing (a partial COPY
+// left bytes behind; a failed overwrite MOVE deleted the destination before
+// its rename step failed). It measures the destination as it now stands and
+// settles only the quota legs (CommitCopyMoveActual against the reservation
+// plus the no-reservation signed rebuild) — source debit, rule relocation,
+// and share reconciliation are skipped: execution failed, so source state
+// and rules/shares must not move.
+//
+// Uniformly correct across failure points: failed-before-mutation measures
+// the pre-existing tree (net zero against the credit); failed mid-copy
+// charges the retained partial bytes; failed overwrite after the delete
+// measures zero and the signed net releases the credited destination.
+// Adapters discard the admission afterward. Like Finalize it is retryable
+// (a failed measure retains the reservation; completed legs are tracked), so
+// callers should retry once. Safe on a nil Admission.
+func ReconcileFailed(adm *Admission) error {
+	if adm == nil {
+		return nil
+	}
+	req := &adm.Req
+
+	// Nothing held and no rebuild obligation: plain Abort semantics, and
+	// crucially no destination walk. The needsMeasure gate mirrors
+	// Finalize's: a held reservation, or a meter that can gain bytes.
+	needsMeasure := adm.Reserved
+	if !needsMeasure && req.Principal != nil {
+		needsMeasure = state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes)
+	}
+	if !needsMeasure {
+		Abort(adm)
+		return nil
+	}
+
+	actualLogical, actualIndexed := adm.admittedLogical, adm.admittedIndexed
+	if adm.hasMeasured {
+		actualLogical, actualIndexed = adm.measuredLogical, adm.measuredIndexed
+	}
+	if !adm.quotaCommitted && !adm.hasMeasured {
+		logical, indexed, err := measureDestination(req.ToRealPath, useLogicalSizeFor(req.ToSourceName))
+		if err != nil {
+			// Retain the reservation: the caller can retry once the
+			// transient failure clears, same contract as Finalize.
+			logger.Warningf("copymove reconcile-failed: destination measure failed, retaining reservation for retry: %v", err)
+			return err
+		}
+		actualLogical, actualIndexed = logical, indexed
+		adm.measuredLogical, adm.measuredIndexed, adm.hasMeasured = logical, indexed, true
+	}
+
+	netLogical := actualLogical - adm.creditLogical
+	netIndexed := actualIndexed - adm.creditIndexed
+
+	if req.Principal != nil {
+		if err := finalizeQuota(adm, netLogical, netIndexed); err != nil {
+			if retryErr := finalizeQuota(adm, netLogical, netIndexed); retryErr != nil {
+				return retryErr
+			}
+		}
+	} else {
+		Abort(adm)
+	}
+	return nil
+}
+
+// measureDestination sizes the destination as it stands after a failed
+// execution. An absent destination is a valid actual of zero (the overwrite
+// delete already ran). The item kind comes from Lstat so a partial tree of
+// the other kind (a failed overwrite replaced a file with a directory, or
+// vice versa) still measures what is actually there instead of failing on a
+// kind mismatch; a symlink leaf is measured as the link's own size — the
+// failure happened before the library's RemoveAll removed it. Genuine walk
+// errors propagate so the caller retains the reservation.
+func measureDestination(realPath string, useLogicalSize bool) (logical int64, indexed int64, err error) {
+	st, lerr := os.Lstat(realPath)
+	if lerr != nil {
+		if os.IsNotExist(lerr) {
+			return 0, 0, nil
+		}
+		return 0, 0, quota.UsageUnknownError("destination size unavailable for quota check")
+	}
+	if st.Mode()&os.ModeSymlink != 0 {
+		return st.Size(), indexing.FileDiskUsage(st, realPath, useLogicalSize), nil
+	}
+	// Measure by the kind actually on disk, not reqIsDir: a failed overwrite
+	// can leave the other kind behind (a file where the item was a
+	// directory, or a partial directory where it was a file).
+	return measureItem(realPath, st.IsDir(), useLogicalSize, maxFinalizeMeasureEntries)
+}
+
 // Finalize reconciles a successful execution with quota and access state:
 // re-measure the destination and commit actuals (M9), apply deltas for
 // meters that held no reservation, free the source leg, relocate access

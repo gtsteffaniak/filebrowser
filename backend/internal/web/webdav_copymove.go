@@ -10,6 +10,8 @@ import (
 	"path"
 	"strings"
 
+	"github.com/gtsteffaniak/go-logger/logger"
+
 	"github.com/gtsteffaniak/filebrowser/backend/internal/copymove"
 	commonerrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/quota"
@@ -73,20 +75,35 @@ func (ffs *filteredFileSystem) buildWebDAVCopyMoveRequest(action, oldPath, newPa
 		return real, err
 	}
 
-	realSrc, err := resolve(fromLexical, true)
+	// The library copies through OpenFile, which follows a source symlink
+	// leaf and copies the referent. COPY admission must therefore size the
+	// referent: resolve the source for mutation (leaf followed, containment
+	// enforced) and derive IsSrcDir from Stat. MOVE keeps removal semantics
+	// — the library renames the link itself.
+	realSrc, err := resolve(fromLexical, action != "copy")
 	if err != nil {
 		return nil, err
 	}
 	isSrcDir := false
-	if st, statErr := os.Lstat(realSrc); statErr == nil {
+	if action == "copy" {
+		if st, statErr := os.Stat(realSrc); statErr == nil {
+			isSrcDir = st.IsDir()
+		}
+	} else if st, statErr := os.Lstat(realSrc); statErr == nil {
 		isSrcDir = st.IsDir()
 	}
-	realDst, err := resolve(toLexical, false)
+	// The library RemoveAll()s the destination leaf itself before writing,
+	// so the destination must present the leaf preserved (removal
+	// semantics): a symlink leaf inside a limited root is replaced at that
+	// path, not written through to its target. Mutation resolution would
+	// follow the leaf and credit/charge the target's tree instead — the
+	// bytes would land in the limited root charged to nowhere.
+	realDst, err := resolve(toLexical, true)
 	if err != nil {
 		return nil, err
 	}
 	dstIsDir := isSrcDir
-	if st, statErr := os.Stat(realDst); statErr == nil {
+	if st, statErr := os.Lstat(realDst); statErr == nil {
 		dstIsDir = st.IsDir()
 	}
 	fromIndexPath := srcIdx.MakeIndexPath(realSrc, isSrcDir).String()
@@ -203,6 +220,13 @@ func preflightWebDAVMove(w http.ResponseWriter, r *http.Request, ffs *filteredFi
 // preflightWebDAVCopy admits a COPY before the library's copyFiles runs. It
 // returns the admission (possibly nil when there is nothing to admit) for the
 // dispatch to finalize on success or abort on failure.
+//
+// Known limitation (accepted): a Depth: 0 COPY of a directory admits against
+// the full source tree, but the library creates only the empty destination
+// collection — so an accounted destination quota can refuse (507) a
+// zero-byte request. There is no bypass: the error direction over-charges
+// admission, never under. Depth-aware admission sizing (0 for Depth: 0) is
+// deferred.
 func preflightWebDAVCopy(w http.ResponseWriter, r *http.Request, ffs *filteredFileSystem, requestPath, prefix string) (*copymove.Admission, int, error) {
 	if r.Header.Get("Destination") == "" {
 		return nil, 0, nil
@@ -245,15 +269,28 @@ func (ffs *filteredFileSystem) takeWebDAVMoveAdmission(oldPath, newPath string) 
 	return adm
 }
 
-// releaseWebDAVMoveAdmission aborts a preflight admission that Rename never
-// consumed. It is deferred by the MOVE handler, so it runs on every exit path.
+// releaseWebDAVMoveAdmission settles a preflight admission that Rename never
+// consumed. It is deferred by the MOVE handler, so it runs on every exit
+// path. If the library already mutated the destination (its RemoveAll ran
+// before Rename refused), the admission must reconcile by measure — a plain
+// Abort would strand the credited destination's bytes. When nothing was
+// mutated, plain Abort stands.
 func releaseWebDAVMoveAdmission(ffs *filteredFileSystem) {
 	if ffs.moveAdmission == nil {
 		return
 	}
-	copymove.Abort(ffs.moveAdmission)
+	adm := ffs.moveAdmission
 	ffs.moveAdmission = nil
 	ffs.moveAdmissionOld, ffs.moveAdmissionNew = "", ""
+	if ffs.destMutated {
+		if err := copymove.ReconcileFailed(adm); err != nil {
+			if retryErr := copymove.ReconcileFailed(adm); retryErr != nil {
+				logger.Warningf("copymove reconcile after failed webdav move failed: %v (retry: %v)", err, retryErr)
+			}
+		}
+		return
+	}
+	copymove.Abort(adm)
 }
 
 // admissionOwnsPath reports whether requestPath is the destination owned by an

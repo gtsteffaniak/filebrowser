@@ -643,3 +643,210 @@ func TestMeasureItem_MissingFileErrorHasNoPath(t *testing.T) {
 func writeSizedErr(path string, size int) error {
 	return os.WriteFile(path, []byte(strings.Repeat("x", size)), 0o644)
 }
+
+// #4: a COPY that failed mid-flight leaves partial bytes at the destination.
+// ReconcileFailed charges exactly what is on disk and releases the rest of
+// the reservation.
+func TestReconcileFailed_PartialCopyCharged(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 100000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+
+	req := baseRequest(root, principal, "reconcile-copy-session")
+	req.Action = "copy"
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if !adm.Reserved {
+		t.Fatal("expected a reservation")
+	}
+
+	// Mid-copy failure: only half the tree reached the destination.
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(dstDir, "payload.bin"), 40)
+
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); used != 40 || reserved != 0 {
+		t.Fatalf("after reconcile used=%d reserved=%d want 40/0 (partial bytes charged, reservation released)", used, reserved)
+	}
+	// Idempotent: a second call must not double-charge.
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("second reconcile: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 40 {
+		t.Fatalf("used=%d want 40 after redundant reconcile", used)
+	}
+}
+
+// #4: a failed overwrite MOVE deleted the destination before its rename step
+// failed. ReconcileFailed measures the absent destination as zero, so the
+// signed net releases the credited bytes instead of stranding them.
+func TestReconcileFailed_FailedOverwriteReleasesCredit(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 1000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := baseRequest(root, principal, "reconcile-overwrite-session")
+	req.Overwrite = true
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if adm.Reserved {
+		t.Fatalf("equal-size overwrite must reserve nothing, got %v", adm.reservedDeltas)
+	}
+
+	// The overwrite delete ran; the rename then failed. Destination absent.
+	if err := os.RemoveAll(dstDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 0 {
+		t.Fatalf("used=%d want 0 (deleted destination released, not stranded)", used)
+	}
+}
+
+// #4: a failure before any mutation reconciles to a net-zero: the
+// destination still holds its pre-existing tree, so the signed net is zero.
+func TestReconcileFailed_FailureBeforeMutationNetsZero(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 1000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := baseRequest(root, principal, "reconcile-pristine-session")
+	req.Overwrite = true
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+
+	// Nothing executed. Reconcile measures the untouched tree and nets zero.
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 100 {
+		t.Fatalf("used=%d want 100 (unchanged destination nets zero)", used)
+	}
+}
+
+// #4: nil and never-reserved admissions behave as plain Abort — no walk, no error.
+func TestReconcileFailed_NilAndUnreservedAreNoOps(t *testing.T) {
+	if err := ReconcileFailed(nil); err != nil {
+		t.Fatalf("nil admission: %v", err)
+	}
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 1000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+
+	// In-root move: no destination charge, no debit. The gate must keep
+	// ReconcileFailed a plain Abort.
+	req := baseRequest(root, principal, "reconcile-inroot-session")
+	req.ToIndexPath = "/srcdir-renamed"
+	req.ToRealPath = filepath.Join(root, "srcdir-renamed")
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if adm.Reserved {
+		t.Fatal("in-root move must not reserve")
+	}
+	if adm.hasMeasured {
+		t.Fatal("admit must not measure for the in-root case")
+	}
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if adm.hasMeasured {
+		t.Fatal("reconcile of an unreserved admission must not walk the destination")
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 0 {
+		t.Fatalf("used=%d want 0", used)
+	}
+}
+
+// #4: a destination measure failure during reconcile retains the reservation
+// and returns the error, so a retry settles it — the same contract Finalize
+// uses.
+func TestReconcileFailed_ParseFailureRetainsReservation(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 100000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+
+	req := baseRequest(root, principal, "reconcile-retain-session")
+	req.Action = "copy"
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if !adm.Reserved {
+		t.Fatal("expected a reservation")
+	}
+
+	// Partial destination, then poison the measure bound so the walk fails.
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(dstDir, "payload.bin"), 40)
+	oldFinalize := maxFinalizeMeasureEntries
+	maxFinalizeMeasureEntries = 0
+	t.Cleanup(func() { maxFinalizeMeasureEntries = oldFinalize })
+
+	if err := ReconcileFailed(adm); err == nil {
+		t.Fatal("reconcile with failed measure must return an error (reservation retained)")
+	}
+	if !adm.Reserved {
+		t.Fatal("reservation must be retained after failed reconcile measure")
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); used != 0 || reserved != 100 {
+		t.Fatalf("counters must be unchanged after failed reconcile: used=%d reserved=%d want 0/100", used, reserved)
+	}
+
+	// Transient failure clears; the retry settles against the retained bytes.
+	maxFinalizeMeasureEntries = oldFinalize
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("retried reconcile: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); used != 40 || reserved != 0 {
+		t.Fatalf("after retry used=%d reserved=%d want 40/0", used, reserved)
+	}
+}
