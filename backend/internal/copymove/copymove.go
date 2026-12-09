@@ -20,6 +20,8 @@ package copymove
 import (
 	"errors"
 	"os"
+	"path/filepath"
+	"strings"
 
 	quotadb "github.com/gtsteffaniak/filebrowser/backend/internal/database/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -74,6 +76,22 @@ type Request struct {
 	// auto-rename (versioned destination) and fresh destinations.
 	Overwrite bool
 
+	// FollowSourceSymlinks tells the engine the executor copies through
+	// symlinks (the WebDAV library opens children with os.Open semantics,
+	// following links) rather than recreating links (REST's CopyFile does
+	// the latter). When true, source sizing follows nested symlink entries
+	// — scope-contained and cycle-safe — so admission reserves for the
+	// referent bytes the executor will actually write. It never applies to
+	// the overwrite-credit measure: the destination's own tree is removed
+	// as entries, not followed.
+	FollowSourceSymlinks bool
+	// FromScopeRealPath and ToScopeRealPath optionally narrow symlink
+	// containment during follow-mode sizing to the acting user's real scope
+	// root rather than the entire source root. When empty they default to
+	// FromSourcePath / ToSourcePath.
+	FromScopeRealPath string
+	ToScopeRealPath   string
+
 	ShareHash       string
 	ShareLimitBytes int64
 	SessionID       string
@@ -127,6 +145,26 @@ type Admission struct {
 	// been applied, so a retried Finalize does not apply them twice.
 	rebuildApplied bool
 
+	// creditExact is false when the overwrite credit applied at admission
+	// is a conservative estimate rather than an exact measure (the
+	// destination exceeded the admission measure bound, so logical credit
+	// fell back to zero; or a symlink leaf, where the block-rounded index
+	// rollup stands in for logical bytes). ReconcileFailed must not net a
+	// failure measure against an inexact credit — a no-mutation failure
+	// would double-count the destination — so it falls back to plain
+	// Abort. Fresh destinations (no credit) are exact by definition.
+	creditExact bool
+
+	// nestedDeltas caches the per-quota subtree deltas for accounted
+	// folder quotas rooted at-or-below the destination, measured on the
+	// first Finalize/ReconcileFailed attempt that succeeds, so a retry
+	// after a partial quota failure never re-walks. nestedApplied records
+	// that they have been applied exactly once.
+	nestedBaselines map[string]int64
+	nestedRoots     map[string]string // quota ID -> quota-root index path
+	nestedDeltas    map[string]int64
+	nestedApplied   bool
+
 	// DestRequestPath and DestIndexPath identify the destination this
 	// admission owns, for executors that delete an overwritten destination
 	// before moving/copying (the WebDAV library's RemoveAll + Rename). The
@@ -143,7 +181,7 @@ func Admit(req *Request) (*Admission, error) {
 	if err := checkDescendants(req); err != nil {
 		return nil, err
 	}
-	adm := &Admission{Req: *req, reservedDeltas: map[string]int64{}, reservedMeters: map[string]string{}}
+	adm := &Admission{Req: *req, reservedDeltas: map[string]int64{}, reservedMeters: map[string]string{}, creditExact: true, nestedBaselines: map[string]int64{}, nestedRoots: map[string]string{}}
 	if req.Principal == nil {
 		return adm, nil
 	}
@@ -152,15 +190,20 @@ func Admit(req *Request) (*Admission, error) {
 		req.Principal, req.FromSourceName, req.FromSourcePath, req.ToSourceName, req.FromIndexPath, req.ToIndexPath, req.Action,
 	)
 
+	// Nested accounted quotas at-or-below the destination (C4) make the
+	// operation applicable even when no covering quota exists:
+	// HasApplicableQuotas only spans covering meters.
+	nestedRoots := state.NestedDestinationQuotas(req.Principal, req.ToSourceName, req.ToSourcePath, req.ToIndexPath)
 	applicable := state.HasApplicableQuotas(req.Principal, req.ToSourcePath, req.ToIndexPath, req.ShareHash, req.ShareLimitBytes)
-	if !applicable && !adm.DebitSource {
+	if !applicable && !adm.DebitSource && len(nestedRoots) == 0 {
 		return adm, nil
 	}
 
 	// Per-meter overwrite credit from the destination as it exists now.
 	if req.Overwrite {
-		logical, indexed := measureDestinationCredit(req)
+		logical, indexed, exact := measureDestinationCredit(req)
 		adm.creditLogical, adm.creditIndexed = logical, indexed
+		adm.creditExact = exact
 	}
 
 	// Source sizing: when a destination meter would gain bytes, or when a
@@ -184,7 +227,23 @@ func Admit(req *Request) (*Admission, error) {
 	// allocated-size destination index from a logical-size source.
 	var itemLogical, itemIndexed int64
 	if adm.DebitSource || state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes) {
-		logical, indexed, err := measureItem(req.FromRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName), maxMeasureEntries)
+		// An executor that copies through symlinks (FollowSourceSymlinks)
+		// writes referent bytes for nested links; size those so admission
+		// reserves for what will land (C3). Moves keep entry sizing — they
+		// relocate entries, and the debit leg must match the index rollup
+		// that accounted the source entries. The follow measure is bounded
+		// by the same entry limit, scope-contained, and cycle-safe.
+		var logical, indexed int64
+		var err error
+		if req.FollowSourceSymlinks && req.IsSrcDir {
+			bound := req.FromScopeRealPath
+			if bound == "" {
+				bound = req.FromSourcePath
+			}
+			logical, indexed, err = measureItemFollow(req.FromRealPath, useLogicalSizeFor(req.ToSourceName), maxMeasureEntries, bound)
+		} else {
+			logical, indexed, err = measureItem(req.FromRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName), maxMeasureEntries)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -200,6 +259,82 @@ func Admit(req *Request) (*Admission, error) {
 		itemLogical, itemIndexed, adm.creditLogical, adm.creditIndexed,
 		req.ShareHash, req.ShareLimitBytes,
 	)
+	// Nested destination quotas (C4): accounted folder quotas rooted at or
+	// below the destination are not covered by the checks above, which only
+	// span quotas covering ToIndexPath. Reserve the whole item against
+	// each (an upper bound: only the subtree under the quota root actually
+	// lands in that quota, and Finalize/ReconcileFailed commit the measured
+	// subtree actual), so a tight subfolder limit refuses admission instead
+	// of being bypassed. Index meters are excluded: their usage derives
+	// from the index rollup, which reconciles on its own. Skipped entirely
+	// for in-root moves whose source already sits under the same quota
+	// root — the bytes are already counted there, and the whole-item
+	// reserve would double-count them.
+	//
+	// The reserve amount is the item's post-credit size measured the same
+	// way the covering checks saw it: when the covering-charge gate left
+	// itemLogical at the rollup (or zero), fall back to the rollup.
+	// nestedRoots was computed above (it also widens the applicability gate).
+	heldIDs := map[string]bool{}
+	for _, chk := range checks {
+		heldIDs[chk.QuotaID] = true
+	}
+	itemBytes := itemLogical
+	if itemBytes <= 0 {
+		if rollup, ok := state.IndexedPathBytes(req.FromSourceName, req.FromIndexPath, req.IsSrcDir); ok {
+			itemBytes = rollup
+		}
+	}
+	if len(nestedRoots) > 0 {
+		// An overwrite replaces the destination subtree: the bytes that
+		// will newly land under a nested root are the item minus the part
+		// of the credit that sat under that root (baseline below).
+		for _, root := range nestedRoots {
+			if heldIDs[root.ID] {
+				continue
+			}
+			// Record every nested root for settle BEFORE the exemption
+			// below: with a full-subtree baseline, the settle net
+			// (subtree_now − baseline) stays correct for exempt roots
+			// too — it reduces to −(replaced destination bytes).
+			baseline, bExact := nestedBaseline(req, root.Path)
+			if !bExact {
+				adm.creditExact = false
+			}
+			adm.nestedBaselines[root.ID] = baseline
+			adm.nestedRoots[root.ID] = root.Path
+			// In-root move whose source already sits under this quota
+			// root: the bytes are already counted there, so reserving
+			// again would double-count. A move from elsewhere in the
+			// root lands new bytes under the subfolder quota and must
+			// reserve. (Covering quotas get the same exemption via
+			// copyMoveItemDelta.)
+			if req.FromSourceName == req.ToSourceName && req.Action != "copy" {
+				if _, covered := relUnderRoot(req.FromIndexPath, root.Path); covered {
+					continue
+				}
+			}
+			delta := itemBytes
+			if req.Overwrite {
+				delta = itemBytes - baseline
+				if delta < 0 {
+					delta = 0
+				}
+			}
+			if delta <= 0 {
+				continue
+			}
+			used, _ := state.GetQuotaCounterSnapshot(root.ID)
+			checks = append(checks, state.QuotaReserveCheck{
+				QuotaID:    root.ID,
+				Kind:       "folder",
+				Meter:      quotadb.MeterAccounted,
+				LimitBytes: root.LimitBytes,
+				UsedBytes:  used,
+				DeltaBytes: delta,
+			})
+		}
+	}
 	if err := quota.ReserveChecks(req.SessionID, checks); err != nil {
 		return nil, err
 	}
@@ -211,6 +346,64 @@ func Admit(req *Request) (*Admission, error) {
 	}
 	adm.Reserved = len(adm.reservedDeltas) > 0
 	return adm, nil
+}
+
+// nestedBaseline measures the FULL pre-operation subtree under a nested
+// quota root (not just the destination's portion). The settle net
+// (subtree_now − baseline) is then correct in every shape: for an
+// overwrite the root sits inside the destination so the full subtree IS
+// the replaced portion; for an in-root move whose source sits under the
+// same root, the baseline includes the source bytes, so the net reduces
+// to −(replaced destination bytes) — the item's bytes were already
+// counted under the root and must not be charged again. exact is false
+// when the subtree walk fails (exceeded bound or read error), so
+// ReconcileFailed falls back to Abort rather than netting against zero.
+func nestedBaseline(req *Request, quotaIndexPath string) (int64, bool) {
+	rel, ok := relUnderRoot(quotaIndexPath, req.ToIndexPath)
+	if !ok {
+		return 0, true
+	}
+	target := req.ToRealPath
+	if rel != "" {
+		target = target + string(os.PathSeparator) + filepath.FromSlash(rel)
+	}
+	l, _, err := measureDestination(target, useLogicalSizeFor(req.ToSourceName))
+	if err != nil {
+		return 0, false
+	}
+	return l, true
+}
+
+func normalizeIndexPath(p string) string {
+	p = strings.TrimSpace(p)
+	p = strings.TrimSuffix(p, "/")
+	if p == "" {
+		return "/"
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return p
+}
+
+// relUnderRoot returns the slash-separated path of root below parent
+// ("" when equal), or false when root is not at-or-below parent.
+// Normalizes trailing slashes (MakeIndexPath emits "/dst/" for directories)
+// and handles "/" root cleanly.
+func relUnderRoot(root, parent string) (string, bool) {
+	root = normalizeIndexPath(root)
+	parent = normalizeIndexPath(parent)
+	if root == parent {
+		return "", true
+	}
+	if parent == "/" {
+		return strings.TrimPrefix(root, "/"), true
+	}
+	prefix := parent + "/"
+	if strings.HasPrefix(root, prefix) {
+		return root[len(prefix):], true
+	}
+	return "", false
 }
 
 // checkDescendants evaluates the four-axis matrix: source and destination ×
@@ -272,6 +465,19 @@ func destinationExists(realPath string) bool {
 	return err == nil
 }
 
+// TracksNestedQuota reports whether this admission recorded the given
+// quota ID as a nested destination quota (C4): its counter is settled by
+// the engine's per-quota subtree nets at Finalize/ReconcileFailed, so
+// adapter delete accounting must not also reset it (Round 4 C5 — a reset
+// plus the baseline net would double-relieve the replaced bytes).
+func (adm *Admission) TracksNestedQuota(quotaID string) bool {
+	if adm == nil {
+		return false
+	}
+	_, ok := adm.nestedRoots[quotaID]
+	return ok
+}
+
 // Abort releases the admission's quota reservation without committing. Call
 // it when execution failed (or will not run). Safe on a nil Admission.
 func Abort(adm *Admission) {
@@ -304,10 +510,24 @@ func ReconcileFailed(adm *Admission) error {
 	}
 	req := &adm.Req
 
+	// Inexact credit (Round 4 C2): the logical credit fell back to zero or
+	// the block-rounded rollup when the destination exceeded the admission
+	// measure bound or was a symlink leaf. Netting a failure measure
+	// against it would charge the pre-existing destination on a
+	// no-mutation failure. Fall back to plain Abort semantics — the
+	// counters keep the destination's pre-existing bytes, and any partial
+	// mutation is left uncharged (fail-closed for the counter, at the cost
+	// of the partial bytes; a retry of the whole operation re-admits).
+	// Fresh destinations are exact by definition and never reach here.
+	if !adm.creditExact {
+		Abort(adm)
+		return nil
+	}
+
 	// Nothing held and no rebuild obligation: plain Abort semantics, and
 	// crucially no destination walk. The needsMeasure gate mirrors
 	// Finalize's: a held reservation, or a meter that can gain bytes.
-	needsMeasure := adm.Reserved
+	needsMeasure := adm.Reserved || len(adm.nestedRoots) > 0
 	if !needsMeasure && req.Principal != nil {
 		needsMeasure = state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes)
 	}
@@ -336,8 +556,12 @@ func ReconcileFailed(adm *Admission) error {
 	netIndexed := actualIndexed - adm.creditIndexed
 
 	if req.Principal != nil {
-		if err := finalizeQuota(adm, netLogical, netIndexed); err != nil {
-			if retryErr := finalizeQuota(adm, netLogical, netIndexed); retryErr != nil {
+		perQuota, nErr := adm.nestedNets()
+		if nErr != nil {
+			return nErr
+		}
+		if err := finalizeQuota(adm, netLogical, netIndexed, perQuota, true); err != nil {
+			if retryErr := finalizeQuota(adm, netLogical, netIndexed, perQuota, true); retryErr != nil {
 				return retryErr
 			}
 		}
@@ -345,6 +569,40 @@ func ReconcileFailed(adm *Admission) error {
 		Abort(adm)
 	}
 	return nil
+}
+
+// nestedNets measures, per nested destination quota, the subtree now
+// standing under the quota root minus the admission baseline, caching the
+// result for retries. Nil when no nested quotas were recorded. A measure
+// failure propagates so the caller retains the reservation (same retry
+// contract as the destination re-measure).
+func (adm *Admission) nestedNets() (map[string]int64, error) {
+	if adm.nestedDeltas != nil {
+		return adm.nestedDeltas, nil
+	}
+	if len(adm.nestedRoots) == 0 {
+		return nil, nil
+	}
+	req := &adm.Req
+	nets := make(map[string]int64, len(adm.nestedRoots))
+	for id, rootPath := range adm.nestedRoots {
+		rel, ok := relUnderRoot(rootPath, req.ToIndexPath)
+		if !ok {
+			nets[id] = 0
+			continue
+		}
+		target := req.ToRealPath
+		if rel != "" {
+			target = target + string(os.PathSeparator) + filepath.FromSlash(rel)
+		}
+		logical, _, err := measureDestination(target, useLogicalSizeFor(req.ToSourceName))
+		if err != nil {
+			return nil, err
+		}
+		nets[id] = logical - adm.nestedBaselines[id]
+	}
+	adm.nestedDeltas = nets
+	return nets, nil
 }
 
 // measureDestination sizes the destination as it stands after a failed
@@ -404,13 +662,25 @@ func Finalize(adm *Admission) error {
 	// whose item grew). In-root renames and quota-free operations never
 	// walk the tree. The source debit leg does NOT re-measure — it debits
 	// the admission measure (see below).
-	needsMeasure := adm.Reserved
+	needsMeasure := adm.Reserved || len(adm.nestedRoots) > 0
 	if !needsMeasure && req.Principal != nil {
 		needsMeasure = state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes)
 	}
 	measureErr := error(nil)
 	if needsMeasure && !adm.quotaCommitted && !adm.hasMeasured {
-		logical, indexed, err := measureItem(req.ToRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName), maxFinalizeMeasureEntries)
+		var logical, indexed int64
+		var err error
+		if req.FollowSourceSymlinks && req.IsSrcDir {
+			// The executor materialized referents for nested links; size
+			// the destination the same way admission sized the source.
+			bound := req.ToScopeRealPath
+			if bound == "" {
+				bound = req.ToSourcePath
+			}
+			logical, indexed, err = measureItemFollow(req.ToRealPath, useLogicalSizeFor(req.ToSourceName), maxFinalizeMeasureEntries, bound)
+		} else {
+			logical, indexed, err = measureItem(req.ToRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName), maxFinalizeMeasureEntries)
+		}
 		if err != nil {
 			measureErr = err
 			logger.Warningf("copymove finalize: destination re-measure failed, retaining reservation for retry: %v", err)
@@ -437,7 +707,12 @@ func Finalize(adm *Admission) error {
 	netIndexed := actualIndexed - adm.creditIndexed
 
 	if req.Principal != nil && measureErr == nil {
-		note(finalizeQuota(adm, netLogical, netIndexed))
+		perQuota, nErr := adm.nestedNets()
+		if nErr != nil {
+			note(nErr)
+		} else {
+			note(finalizeQuota(adm, netLogical, netIndexed, perQuota, false))
+		}
 	}
 
 	// Source-leg debit with the admission-measured size: that is the size this
@@ -471,14 +746,28 @@ func Finalize(adm *Admission) error {
 // credit-netted admit whose item grew or shrank during execution). On commit
 // failure the reservation is RETAINED (adm.Reserved stays true) and the
 // rebuild legs are skipped, so a retried Finalize cannot double-apply.
-func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
+//
+// perQuota carries measured subtree nets (actual minus admission baseline)
+// for accounted folder quotas rooted at-or-below the destination (C4):
+// reserved ones commit at their override instead of the whole-item net;
+// unreserved ones apply as signed deltas below. failure selects the
+// failure-shaped rebuild builder (no in-root exemption — the source never
+// moved, C1).
+func finalizeQuota(adm *Admission, netLogical, netIndexed int64, perQuota map[string]int64, failure bool) error {
 	req := &adm.Req
 	var firstErr error
 
+	commit := func() error {
+		if len(perQuota) > 0 {
+			return quota.CommitCopyMoveActualPerQuota(req.SessionID, netLogical, netIndexed, perQuota)
+		}
+		return quota.CommitCopyMoveActual(req.SessionID, netLogical, netIndexed)
+	}
+
 	if adm.Reserved && !adm.quotaCommitted {
-		if err := quota.CommitCopyMoveActual(req.SessionID, netLogical, netIndexed); err != nil {
+		if err := commit(); err != nil {
 			logger.Warningf("copymove finalize: commit-actual failed, retrying: %v", err)
-			if retryErr := quota.CommitCopyMoveActual(req.SessionID, netLogical, netIndexed); retryErr != nil {
+			if retryErr := commit(); retryErr != nil {
 				// Retain the reservation: CommitQuotaActual initializes all
 				// counters before mutating, so the session is intact and a
 				// later Finalize retry commits exactly once.
@@ -487,6 +776,23 @@ func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
 		}
 		adm.Reserved = false
 		adm.quotaCommitted = true
+	}
+
+	// Nested quotas that held no reservation (baseline met the item at
+	// admission, so nothing was reserved) still settle their measured
+	// subtree delta. Independent guard: a retry after the commit leg must
+	// not re-apply, and a failure here leaves the commit intact.
+	if !adm.nestedApplied && len(perQuota) > 0 {
+		unreserved := map[string]int64{}
+		for id, delta := range perQuota {
+			if _, held := adm.reservedDeltas[id]; !held && delta != 0 {
+				unreserved[id] = delta
+			}
+		}
+		if err := state.ApplyQuotaCounterDeltas(unreserved); err != nil {
+			return err
+		}
+		adm.nestedApplied = true
 	}
 
 	// Meters with no admission reservation: rebuild signed checks from
@@ -500,12 +806,22 @@ func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
 	}
 	actualLogical := netLogical + adm.creditLogical
 	actualIndexed := netIndexed + adm.creditIndexed
-	checks := state.BuildCopyMoveSignedChecks(
-		req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath,
-		req.FromIndexPath, req.ToIndexPath, req.Action,
-		actualLogical, actualIndexed, adm.creditLogical, adm.creditIndexed,
-		req.ShareHash, req.ShareLimitBytes,
-	)
+	var checks []state.QuotaReserveCheck
+	if failure {
+		checks = state.BuildCopyMoveFailureSignedChecks(
+			req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath,
+			req.FromIndexPath, req.ToIndexPath, req.Action,
+			actualLogical, actualIndexed, adm.creditLogical, adm.creditIndexed,
+			req.ShareHash, req.ShareLimitBytes,
+		)
+	} else {
+		checks = state.BuildCopyMoveSignedChecks(
+			req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath,
+			req.FromIndexPath, req.ToIndexPath, req.Action,
+			actualLogical, actualIndexed, adm.creditLogical, adm.creditIndexed,
+			req.ShareHash, req.ShareLimitBytes,
+		)
+	}
 	accounted := map[string]int64{}
 	indexed := map[string]int64{}
 	for _, chk := range checks {

@@ -113,6 +113,10 @@ func (ffs *filteredFileSystem) buildWebDAVCopyMoveRequest(action, oldPath, newPa
 	if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
 		sourcePath = sourceInfo.Path
 	}
+	scopeRealPath := sourcePath
+	if resolvedScope, scopeRealErr := srcIdx.GetRealPathForMutation(userScope, userScope); scopeRealErr == nil && resolvedScope != "" {
+		scopeRealPath = resolvedScope
+	}
 
 	_, dstErr := os.Lstat(realDst)
 	overwrite := dstErr == nil
@@ -133,6 +137,14 @@ func (ffs *filteredFileSystem) buildWebDAVCopyMoveRequest(action, oldPath, newPa
 		ToRealPath:           realDst,
 		IsSrcDir:             isSrcDir,
 		Overwrite:            overwrite,
+		// The WebDAV library copies through symlinks (os.Open semantics on
+		// file children), so a COPY's admission must size nested links by
+		// their referents (C3). Moves relocate entries and keep entry
+		// sizing — the source debit must match the rollup that accounted
+		// the entries.
+		FollowSourceSymlinks: action == "copy",
+		FromScopeRealPath:    scopeRealPath,
+		ToScopeRealPath:      scopeRealPath,
 		SessionID:            newQuotaSessionID(),
 	}, nil
 }
@@ -293,27 +305,27 @@ func releaseWebDAVMoveAdmission(ffs *filteredFileSystem) {
 	copymove.Abort(adm)
 }
 
-// admissionOwnsPath reports whether requestPath is the destination owned by an
-// in-flight move/copy admission on this filesystem. RemoveAll keys its
-// delete-accounting skip on this (M8): the destination replacement was already
-// credited at admission, so library deletes of it must not subtract again.
-func (ffs *filteredFileSystem) admissionOwnsPath(requestPath string) bool {
+// owningAdmission returns the in-flight admission owning requestPath as its
+// destination, or nil. RemoveAll keys its delete-accounting skip on this (M8)
+// and inspects the admission (C5) so it resets only nested quotas the engine
+// does not track via baseline nets.
+func (ffs *filteredFileSystem) owningAdmission(requestPath string) *copymove.Admission {
 	clean := path.Clean(requestPath)
 	for _, adm := range []*copymove.Admission{ffs.moveAdmission, ffs.copyAdmission} {
 		if adm == nil {
 			continue
 		}
 		if adm.DestRequestPath != "" && path.Clean(adm.DestRequestPath) == clean {
-			return true
+			return adm
 		}
 	}
 	if userScope, err := ffs.user.GetScopeForSourceName(ffs.source); err == nil {
 		indexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(requestPath, "/"))
 		for _, adm := range []*copymove.Admission{ffs.moveAdmission, ffs.copyAdmission} {
 			if adm != nil && adm.DestIndexPath != "" && path.Clean(adm.DestIndexPath) == path.Clean(indexPath) {
-				return true
+				return adm
 			}
 		}
 	}
-	return false
+	return nil
 }

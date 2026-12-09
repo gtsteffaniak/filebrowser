@@ -691,7 +691,8 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 	// for the library's MOVE/COPY shapes, index path for every shape), never on the
 	// ownCloud chunked-upload staging flag: chunk files were charged on PUT and
 	// their deletes must keep freeing quota.
-	skipDeleteAccounting := ffs.admissionOwnsPath(requestPath)
+	owningAdm := ffs.owningAdmission(requestPath)
+	skipDeleteAccounting := owningAdm != nil
 	if skipDeleteAccounting {
 		logger.Debugf("RemoveAll: destination %s is owned by an in-flight copy/move admission; replacement already credited, skipping delete accounting", requestPath)
 	}
@@ -716,21 +717,47 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 
 	// Collect the adjustments before deleting: a directory delete also has to release
 	// folder quotas nested under it, and their sizes come from the index.
+	//
+	// Admission-owned destinations (M8) skip the covering Deltas — the
+	// admission already credited the replaced bytes per meter. But nested
+	// folder quotas rooted inside the overwritten directory must still be
+	// reset (C5): their counters held the deleted destination's bytes and
+	// would otherwise keep them forever. The exception: quotas the owning
+	// admission itself tracks (C4) settle via its baseline nets at
+	// Finalize/ReconcileFailed, so resetting them here too would
+	// double-relieve the replaced bytes.
 	var adjustments state.DeleteAdjustments
-	if !skipDeleteAccounting {
-		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
-			adjustments = state.PrepareAccountedDelete(ffs.user, ffs.source, sourceInfo.Path, indexPath, "", isDir, deleteBytes)
-		}
+	if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
+		adjustments = state.PrepareAccountedDelete(ffs.user, ffs.source, sourceInfo.Path, indexPath, "", isDir, deleteBytes)
 	}
 
 	ffs.destMutated = true
 	if err := ffs.fs.RemoveAll(ctx, requestPath); err != nil {
 		return err
 	}
-	if !skipDeleteAccounting {
-		if err := state.ApplyAccountedDelete(adjustments); err != nil {
-			logger.Warningf("quota adjust after webdav delete failed: %v", err)
+	if skipDeleteAccounting {
+		// Never reset a quota covering the destination itself (including one
+		// rooted at ToIndexPath — admission credited and settles it) or a
+		// nested quota the admission tracks (settled via C4 baseline nets).
+		covering := map[string]bool{}
+		if sourceInfo, ok := settings.Config.Server.NameToSource[ffs.source]; ok {
+			for _, fq := range state.ApplicableFolderQuotas(sourceInfo.Path, owningAdm.Req.ToIndexPath, ffs.user.ID) {
+				covering[fq.ID] = true
+			}
 		}
+		resets := adjustments.Resets[:0]
+		for _, id := range adjustments.Resets {
+			if !covering[id] && !owningAdm.TracksNestedQuota(id) {
+				resets = append(resets, id)
+			}
+		}
+		if len(resets) > 0 {
+			if err := state.ApplyAccountedDelete(state.DeleteAdjustments{Resets: resets}); err != nil {
+				logger.Warningf("quota reset after webdav delete failed: %v", err)
+			}
+		}
+	} else if err := state.ApplyAccountedDelete(adjustments); err != nil {
+		logger.Warningf("quota adjust after webdav delete failed: %v", err)
 	}
 	activity.RecordWebDAVUser(ffs.httpReq, ffs.user, activitydb.Entry{
 		EventType: activitydb.EventDelete,

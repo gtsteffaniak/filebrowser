@@ -485,9 +485,12 @@ func TestMeasureDestinationCredit_ZeroLogicalOnBoundExceeded(t *testing.T) {
 		ToSourceName: "data", ToIndexPath: "/dst/bigdest", ToRealPath: dstDir,
 		IsSrcDir: true, Overwrite: true,
 	}
-	logical, indexed := measureDestinationCredit(req)
+	logical, indexed, exact := measureDestinationCredit(req)
 	if logical != 0 {
 		t.Fatalf("logical credit=%d want 0 on measure failure (rollup must not substitute)", logical)
+	}
+	if exact {
+		t.Fatalf("exact=true want false on bound-exceeded fallback (C2: ReconcileFailed must not net against this credit)")
 	}
 	if indexed != 5*4096 {
 		t.Fatalf("indexed credit=%d want rollup %d (indexed class keeps rollup credit)", indexed, 5*4096)
@@ -848,5 +851,343 @@ func TestReconcileFailed_ParseFailureRetainsReservation(t *testing.T) {
 	}
 	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); used != 40 || reserved != 0 {
 		t.Fatalf("after retry used=%d reserved=%d want 40/0", used, reserved)
+	}
+}
+
+// Round 4 C1: an in-root MOVE failure before mutation must NOT apply the
+// success-shaped -credit reduction to an unreserved outer covering quota —
+// the source never left, so both source and destination remain on disk.
+func TestReconcileFailed_InRootMoveFailureKeepsOuterCredit(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	outerQ, err := state.CreateFolderQuota(root, "/box", principal.ID, 10000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	innerQ, err := state.CreateFolderQuota(root, "/box/dst", principal.ID, 10000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srcDir := filepath.Join(root, "box", "src")
+	dstDir := filepath.Join(root, "box", "dst", "target")
+	if err = os.MkdirAll(srcDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(srcDir, "payload.bin"), 150)
+	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
+
+	// Outer counts both src (150) and dst (100); inner counts dst (100).
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{outerQ.ID: 250, innerQ.ID: 100}); err != nil {
+		t.Fatal(err)
+	}
+
+	req := &Request{
+		Principal:      principal,
+		PermUsername:   "engine-user",
+		Action:         "move",
+		FromSourceName: "data",
+		ToSourceName:   "data",
+		FromSourcePath: root,
+		ToSourcePath:   root,
+		FromIndexPath:  "/box/src/",
+		ToIndexPath:    "/box/dst/target/",
+		FromRealPath:   srcDir,
+		ToRealPath:     dstDir,
+		IsSrcDir:       true,
+		Overwrite:      true,
+		SessionID:      "r4-c1-session",
+	}
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	// Inner reserves 150 - 100 = 50; outer is in-root so reserves 0.
+	if !adm.Reserved {
+		t.Fatal("expected reservation on inner quota")
+	}
+	if _, outerHeld := adm.reservedDeltas[outerQ.ID]; outerHeld {
+		t.Fatal("outer in-root quota must not hold a reservation")
+	}
+
+	// Execution fails before any mutation: both src and dst are untouched.
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(outerQ.ID); used != 250 || reserved != 0 {
+		t.Fatalf("outer quota used=%d reserved=%d want 250/0 (C1: must not release -credit on failed in-root move)", used, reserved)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(innerQ.ID); used != 100 || reserved != 0 {
+		t.Fatalf("inner quota used=%d reserved=%d want 100/0", used, reserved)
+	}
+}
+
+// Round 4 C2: when overwrite logical credit fell back to zero because the
+// destination exceeded maxMeasureEntries (creditExact=false), ReconcileFailed
+// must fall back to Abort rather than netting the 1M-bound destination measure
+// against zero and double-counting the pre-existing tree.
+func TestReconcileFailed_InexactCreditAbortsWithoutDoubleCount(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 10000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 10)
+
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 5; i++ {
+		writeSized(t, filepath.Join(dstDir, string(rune('a'+i))+".bin"), 10)
+	}
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 50}); err != nil {
+		t.Fatal(err)
+	}
+
+	oldBound := maxMeasureEntries
+	maxMeasureEntries = 2
+	t.Cleanup(func() { maxMeasureEntries = oldBound })
+
+	req := baseRequest(root, principal, "r4-c2-session")
+	req.Action = "copy"
+	req.Overwrite = true
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if adm.creditExact {
+		t.Fatal("creditExact must be false when destination exceeds admission measure bound")
+	}
+	if !adm.Reserved {
+		t.Fatal("expected reservation with zero logical credit")
+	}
+
+	// Failure before mutation: ReconcileFailed must Abort, leaving counter at 50.
+	if err := ReconcileFailed(adm); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); used != 50 || reserved != 0 {
+		t.Fatalf("used=%d reserved=%d want 50/0 (C2: must not double-count destination)", used, reserved)
+	}
+}
+
+// Round 4 C3: FollowSourceSymlinks sizes nested in-scope symlinks by referent
+// bytes, handles diamond sibling links (both counted) and ancestor cycles
+// (bounded, zero), and fails closed on dangling or out-of-scope links.
+func TestAdmit_FollowSourceSymlinksSizesReferentAndEnforcesScope(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/userA/dst", principal.ID, 2000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopeA := filepath.Join(root, "userA")
+	scopeB := filepath.Join(root, "userB")
+	sharedSub := filepath.Join(scopeA, "shared")
+	srcDir := filepath.Join(scopeA, "srcdir")
+	for _, d := range []string{sharedSub, srcDir, filepath.Join(scopeA, "dst"), scopeB} {
+		if err = os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 500B target file inside userA's scope, plus 200B file inside sharedSub.
+	inScopeFile := filepath.Join(scopeA, "big.bin")
+	writeSized(t, inScopeFile, 500)
+	writeSized(t, filepath.Join(sharedSub, "part.bin"), 200)
+	// Sibling diamond links to sharedSub (COPY materializes both -> 400B)
+	// + link to big.bin (500B) + cycle link back to srcDir (0B).
+	if err = os.Symlink(inScopeFile, filepath.Join(srcDir, "link-file.bin")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(sharedSub, filepath.Join(srcDir, "diamond1")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(sharedSub, filepath.Join(srcDir, "diamond2")); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(srcDir, filepath.Join(srcDir, "cycle")); err != nil {
+		t.Fatal(err)
+	}
+
+	makeReq := func(session string, follow bool) *Request {
+		return &Request{
+			Principal:            principal,
+			PermUsername:         "engine-user",
+			Action:               "copy",
+			FromSourceName:       "data",
+			ToSourceName:         "data",
+			FromSourcePath:       root,
+			ToSourcePath:         root,
+			FromScopeRealPath:    scopeA,
+			ToScopeRealPath:      scopeA,
+			FromIndexPath:        "/userA/srcdir/",
+			ToIndexPath:          "/userA/dst/srcdir/",
+			FromRealPath:         srcDir,
+			ToRealPath:           filepath.Join(scopeA, "dst", "srcdir"),
+			IsSrcDir:             true,
+			FollowSourceSymlinks: follow,
+			SessionID:            session,
+		}
+	}
+
+	// Follow=true: 500 + 200 + 200 = 900B reserved (diamond counted twice, cycle bounded).
+	admFollow, err := Admit(makeReq("r4-c3-follow", true))
+	if err != nil {
+		t.Fatalf("admit follow: %v", err)
+	}
+	if got := admFollow.reservedDeltas[fq.ID]; got != 900 {
+		t.Fatalf("follow reserved=%d want 900 (500 referent + 2*200 diamond + 0 cycle)", got)
+	}
+	Abort(admFollow)
+
+	// Follow=false (REST copy / MOVE): link entries only, well below 500B.
+	admNoFollow, err := Admit(makeReq("r4-c3-nofollow", false))
+	if err != nil {
+		t.Fatalf("admit no-follow: %v", err)
+	}
+	if got := admNoFollow.reservedDeltas[fq.ID]; got >= 500 {
+		t.Fatalf("no-follow reserved=%d want <500 (entry sizing only)", got)
+	}
+	Abort(admNoFollow)
+
+	// Out-of-user-scope symlink (same source root, different user scope) must fail closed.
+	outOfScopeFile := filepath.Join(scopeB, "secret.bin")
+	writeSized(t, outOfScopeFile, 300)
+	escapeLink := filepath.Join(srcDir, "escape.bin")
+	if err = os.Symlink(outOfScopeFile, escapeLink); err != nil {
+		t.Fatal(err)
+	}
+	if _, escapeErr := Admit(makeReq("r4-c3-escape", true)); escapeErr == nil {
+		t.Fatal("out-of-scope nested symlink must fail admission closed")
+	}
+	if err = os.Remove(escapeLink); err != nil {
+		t.Fatal(err)
+	}
+
+	// Dangling symlink must fail closed.
+	danglingLink := filepath.Join(srcDir, "dangling.bin")
+	if err = os.Symlink(filepath.Join(scopeA, "does-not-exist"), danglingLink); err != nil {
+		t.Fatal(err)
+	}
+	if _, dangleErr := Admit(makeReq("r4-c3-dangling", true)); dangleErr == nil {
+		t.Fatal("dangling nested symlink must fail admission closed")
+	}
+}
+
+// Round 4 C4 + B2: accounted folder quota rooted below ToIndexPath (including
+// trailing-slash MakeIndexPath form "/dst/srcdir/") is reserved at admission
+// and settled at its measured subtree actual on Finalize and ReconcileFailed.
+func TestAdmit_NestedDestinationQuota_ReserveFinalizeReconcile(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	// Tight nested quota at /dst/srcdir/sub (limit 120): whole item is 150 -> refused.
+	tightQ, err := state.CreateFolderQuota(root, "/dst/srcdir/sub", principal.ID, 120, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srcDir := filepath.Join(root, "srcdir")
+	if err = os.MkdirAll(filepath.Join(srcDir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(srcDir, "top.bin"), 50)
+	writeSized(t, filepath.Join(srcDir, "sub", "payload.bin"), 100)
+
+	makeReq := func(session string, overwrite bool) *Request {
+		return &Request{
+			Principal:      principal,
+			PermUsername:   "engine-user",
+			Action:         "copy",
+			FromSourceName: "data",
+			ToSourceName:   "data",
+			FromSourcePath: root,
+			ToSourcePath:   root,
+			FromIndexPath:  "/srcdir/",
+			ToIndexPath:    "/dst/srcdir/", // trailing slash like MakeIndexPath
+			FromRealPath:   srcDir,
+			ToRealPath:     filepath.Join(root, "dst", "srcdir"),
+			IsSrcDir:       true,
+			Overwrite:      overwrite,
+			SessionID:      session,
+		}
+	}
+
+	if _, tightErr := Admit(makeReq("r4-c4-tight", false)); tightErr == nil {
+		t.Fatal("tight nested quota (120) must refuse whole-item copy (150)")
+	}
+	if err = state.DeleteFolderQuota(tightQ.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Roomy nested quota (limit 1000) + covering quota (limit 1000).
+	coverQ, err := state.CreateFolderQuota(root, "/dst", principal.ID, 1000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nestedQ, err := state.CreateFolderQuota(root, "/dst/srcdir/sub", principal.ID, 1000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	adm, err := Admit(makeReq("r4-c4-roomy", false))
+	if err != nil {
+		t.Fatalf("admit roomy: %v", err)
+	}
+	if !adm.TracksNestedQuota(nestedQ.ID) {
+		t.Fatal("admission must track nested quota")
+	}
+	if _, reserved := state.GetQuotaCounterSnapshot(nestedQ.ID); reserved != 150 {
+		t.Fatalf("nested reserved=%d want 150 (whole-item upper bound)", reserved)
+	}
+
+	// Simulate copy landing on disk and finalize.
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err = os.MkdirAll(filepath.Join(dstDir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSized(t, filepath.Join(dstDir, "top.bin"), 50)
+	writeSized(t, filepath.Join(dstDir, "sub", "payload.bin"), 100)
+	if err = Finalize(adm); err != nil {
+		t.Fatalf("finalize: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(coverQ.ID); used != 150 || reserved != 0 {
+		t.Fatalf("covering quota used=%d reserved=%d want 150/0", used, reserved)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(nestedQ.ID); used != 100 || reserved != 0 {
+		t.Fatalf("nested quota used=%d reserved=%d want 100/0 (subtree actual, not whole item 150)", used, reserved)
+	}
+
+	// Overwrite with partial failure leaving only 40B under nested root.
+	adm2, err := Admit(makeReq("r4-c4-reconcile", true))
+	if err != nil {
+		t.Fatalf("admit overwrite: %v", err)
+	}
+	writeSized(t, filepath.Join(dstDir, "sub", "payload.bin"), 40)
+	if err = ReconcileFailed(adm2); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(nestedQ.ID); used != 40 || reserved != 0 {
+		t.Fatalf("after reconcile nested used=%d reserved=%d want 40/0", used, reserved)
+	}
+}
+
+func TestRelUnderRoot_Normalization(t *testing.T) {
+	cases := []struct {
+		root, parent string
+		wantRel      string
+		wantOK       bool
+	}{
+		{"/dst/sub", "/dst/", "sub", true},
+		{"/dst/sub/deep", "/dst/", "sub/deep", true},
+		{"/dst", "/dst/", "", true},
+		{"/dst/sub", "/", "dst/sub", true},
+		{"/", "/", "", true},
+		{"/dst2/sub", "/dst/", "", false},
+	}
+	for _, tc := range cases {
+		rel, ok := relUnderRoot(tc.root, tc.parent)
+		if rel != tc.wantRel || ok != tc.wantOK {
+			t.Errorf("relUnderRoot(%q, %q) = (%q, %v), want (%q, %v)", tc.root, tc.parent, rel, ok, tc.wantRel, tc.wantOK)
+		}
 	}
 }

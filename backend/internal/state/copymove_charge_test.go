@@ -196,3 +196,51 @@ func TestBuildCopyMoveReserveChecks_PerMeterCredit(t *testing.T) {
 		t.Fatalf("index delta=%d want 3000 (indexed 4000 - indexed credit 1000); checks=%+v", byID["idx"], partial)
 	}
 }
+
+// Round 4 C4: NestedDestinationQuotas enumerates accounted folder quotas rooted
+// at-or-below the destination for the principal (skipping index-meter and other
+// users' quotas), and CopyMoveNeedsDestinationCharge gates sizing on them.
+func TestNestedDestinationQuotasAndChargeGate(t *testing.T) {
+	oldFolders, oldSources := folderQuotasByID, folderQuotasBySource
+	folderQuotasByID = make(map[string]*quota.FolderQuota)
+	folderQuotasBySource = make(map[string][]string)
+	t.Cleanup(func() {
+		folderQuotasByID, folderQuotasBySource = oldFolders, oldSources
+		indexing.ClearTestIndices()
+	})
+
+	indexing.SetTestIndex("src", "/data")
+	if idx := indexing.GetIndex("src"); idx != nil {
+		idx.SetFolderSize("/dst/idx/", 4096)
+	}
+
+	const sourcePath = "/data"
+	storeFolderQuota(quota.FolderQuota{ID: "cover", Source: sourcePath, Path: "/dst", LimitBytes: 1 << 20, Meter: quota.MeterAccounted, UserID: 42})
+	storeFolderQuota(quota.FolderQuota{ID: "nested", Source: sourcePath, Path: "/dst/sub", LimitBytes: 1 << 20, Meter: quota.MeterAccounted, UserID: 42})
+	storeFolderQuota(quota.FolderQuota{ID: "idx", Source: sourcePath, Path: "/dst/idx", LimitBytes: 1 << 20, Meter: quota.MeterIndexSize, UserID: 42})
+	storeFolderQuota(quota.FolderQuota{ID: "other-user", Source: sourcePath, Path: "/dst/other", LimitBytes: 1 << 20, Meter: quota.MeterAccounted, UserID: 99})
+	storeFolderQuota(quota.FolderQuota{ID: "elsewhere", Source: sourcePath, Path: "/unrelated", LimitBytes: 1 << 20, Meter: quota.MeterAccounted, UserID: 42})
+
+	principal := &users.User{ID: 42}
+	got := NestedDestinationQuotas(principal, "src", sourcePath, "/dst/")
+	ids := map[string]bool{}
+	for _, fq := range got {
+		ids[fq.ID] = true
+	}
+	if !ids["nested"] || len(ids) != 1 {
+		t.Fatalf("NestedDestinationQuotas ids=%v want only {nested} (cover at destIndexPath is handled by covering builders)", ids)
+	}
+
+	// Remove covering quota so only the nested quota remains: copy and
+	// outside-move must charge; in-root move already under /dst/sub must not.
+	delete(folderQuotasByID, "cover")
+	if !CopyMoveNeedsDestinationCharge(principal, "src", "src", sourcePath, "/outside/item", "/dst/", "copy", "", 0) {
+		t.Fatal("copy into folder with nested accounted quota must need destination charge")
+	}
+	if !CopyMoveNeedsDestinationCharge(principal, "src", "src", sourcePath, "/outside/item", "/dst/", "move", "", 0) {
+		t.Fatal("move from outside into folder with nested accounted quota must need destination charge")
+	}
+	if CopyMoveNeedsDestinationCharge(principal, "src", "src", sourcePath, "/dst/sub/a", "/dst/", "move", "", 0) {
+		t.Fatal("in-root move whose source already sits under the nested quota root must not charge")
+	}
+}

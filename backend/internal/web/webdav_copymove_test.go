@@ -335,3 +335,149 @@ func TestWebDAV_ChunkedUploadDeleteAccountingPreserved(t *testing.T) {
 		t.Fatalf("assembled file missing: %v", err)
 	}
 }
+
+// Round 4 C4 (WebDAV COPY): copying a directory into /dest when /dest/sub has a
+// tight accounted quota is refused with 507 before any bytes land; with headroom
+// it succeeds and charges /dest/sub only for the subtree bytes that landed there.
+func TestWebDAV_CopyIntoNestedSubfolderQuotaEnforcedAndCharged(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mkErr := os.MkdirAll(filepath.Join(sourcePath, "src", "sub"), 0o755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+	if mkErr := os.MkdirAll(filepath.Join(sourcePath, "dest"), 0o755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "src", "top.bin"), []byte(strings.Repeat("t", 4*1024)), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "src", "sub", "child.bin"), []byte(strings.Repeat("c", 10*1024)), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+
+	tightQ, err := state.CreateFolderQuota(sourcePath, "/dest/sub", user.ID, 8*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/dest"
+	if code := doDownloadsWebDAV(t, &user, "COPY", "/src", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	}); code != http.StatusInsufficientStorage {
+		t.Fatalf("tight nested quota COPY: code=%d want 507", code)
+	}
+	if err = state.DeleteFolderQuota(tightQ.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	roomyQ, err := state.CreateFolderQuota(sourcePath, "/dest/sub", user.ID, 64*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := doDownloadsWebDAV(t, &user, "COPY", "/src", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	}); code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("roomy nested quota COPY: code=%d want success", code)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(roomyQ.ID); used != 10*1024 || reserved != 0 {
+		t.Fatalf("nested quota usage=%d reserved=%d want %d/0 (only subtree bytes, not top.bin)", used, reserved, 10*1024)
+	}
+}
+
+// Round 4 C3 (WebDAV COPY): a nested symlink inside a copied directory pointing
+// to a large in-scope file must be sized by its referent at admission so a tight
+// destination quota refuses 507 before any bytes are copied.
+func TestWebDAV_CopyNestedSymlinkEnforcesReferentQuota(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"src", "limited", "store"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, d), 0o755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	target := filepath.Join(sourcePath, "store", "big.bin")
+	if writeErr := os.WriteFile(target, []byte(strings.Repeat("b", 16*1024)), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if symErr := os.Symlink(target, filepath.Join(sourcePath, "src", "alias.bin")); symErr != nil {
+		t.Fatal(symErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	if _, err := state.CreateFolderQuota(sourcePath, "/limited", user.ID, 12*1024, databasequota.MeterAccounted); err != nil {
+		t.Fatal(err)
+	}
+
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/copied"
+	if code := doDownloadsWebDAV(t, &user, "COPY", "/src", nil, map[string]string{
+		"Destination": destHeader,
+	}); code != http.StatusInsufficientStorage {
+		t.Fatalf("COPY with nested symlink over tight quota: code=%d want 507", code)
+	}
+	if _, statErr := os.Stat(filepath.Join(sourcePath, "limited", "copied")); !os.IsNotExist(statErr) {
+		t.Fatalf("refused COPY must not create destination: %v", statErr)
+	}
+}
+
+// Round 4 C5 + C4 (WebDAV overwrite MOVE): overwriting /dest (which holds a
+// nested accounted quota at /dest/sub) with /src (which has no /sub) must clear
+// the nested quota's counter to 0 while keeping the covering quota exact.
+func TestWebDAV_MoveOverwriteDirectoryWithNestedQuotaResetsCleanly(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"src", "dest/sub"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, d), 0o755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	const oldSize = 6 * 1024
+	const newSize = 4 * 1024
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "dest", "sub", "old.bin"), []byte(strings.Repeat("o", oldSize)), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "src", "new.bin"), []byte(strings.Repeat("n", newSize)), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	coverQ, err := state.CreateFolderQuota(sourcePath, "/dest", user.ID, 64*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nestedQ, err := state.CreateFolderQuota(sourcePath, "/dest/sub", user.ID, 64*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{coverQ.ID: oldSize, nestedQ.ID: oldSize}); err != nil {
+		t.Fatal(err)
+	}
+
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/dest"
+	if code := doDownloadsWebDAV(t, &user, "MOVE", "/src", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	}); code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("overwrite MOVE dir with nested quota: code=%d want success", code)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(nestedQ.ID); used != 0 || reserved != 0 {
+		t.Fatalf("nested quota after overwrite used=%d reserved=%d want 0/0 (stale bytes must be cleared)", used, reserved)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(coverQ.ID); used != newSize || reserved != 0 {
+		t.Fatalf("covering quota after overwrite used=%d reserved=%d want %d/0", used, reserved, newSize)
+	}
+}
