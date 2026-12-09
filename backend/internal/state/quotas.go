@@ -642,6 +642,10 @@ func ensureQuotaCounterMemLocked(quotaID string) error {
 }
 
 // CommitQuota applies committed byte delta and releases reservation for session.
+// All accounted counters are initialized before any usage/reservation value is
+// mutated: a failure to recreate a deleted counter leaves the session intact
+// and earlier reservations uncharged, so callers can safely retry (the
+// copymove engine's Finalize does exactly one retry).
 func CommitQuota(sessionID string, deltaBytes int64) error {
 	quotasMux.Lock()
 	defer quotasMux.Unlock()
@@ -652,15 +656,20 @@ func CommitQuota(sessionID string, deltaBytes int64) error {
 	}
 
 	for _, r := range rs {
+		if r.Meter == quota.MeterAccounted || r.Kind == "share" {
+			if err := ensureQuotaCounterMemLocked(r.QuotaID); err != nil {
+				return err
+			}
+		}
+	}
+
+	for _, r := range rs {
 		isAccounted := r.Meter == quota.MeterAccounted || r.Kind == "share"
 		commitBytes := r.Bytes
 		if commitBytes <= 0 && deltaBytes > 0 {
 			commitBytes = deltaBytes
 		}
 		if isAccounted {
-			if err := ensureQuotaCounterMemLocked(r.QuotaID); err != nil {
-				return err
-			}
 			c := quotaCounters[r.QuotaID]
 			if c.ReservedBytes >= r.Bytes {
 				c.ReservedBytes -= r.Bytes
@@ -668,6 +677,9 @@ func CommitQuota(sessionID string, deltaBytes int64) error {
 				c.ReservedBytes = 0
 			}
 			c.UsedBytes += commitBytes
+			if c.UsedBytes < 0 {
+				c.UsedBytes = 0
+			}
 			c.Dirty = true
 			markQuotaCounterDirty(r.QuotaID)
 		} else {
@@ -709,14 +721,12 @@ func releaseSessionReservationsLocked(sessionID string) {
 // logicalActual; index-meter reservations add indexedActual to the pending overlay.
 // Used by the copymove engine's Finalize re-measure (M9): bytes that grew or shrank
 // between admission measurement and execution are charged/credited to reality.
-// Negative actuals clamp to zero.
+// Actuals are SIGNED nets (actual minus overwrite credit): an item that shrank
+// below the replaced destination's credit must decrease the counter, so negative
+// values apply as adjustments (per-counter UsedBytes still floors at zero).
+// All accounted counters are initialized before any value is mutated, so an
+// ensure failure leaves the session intact for a safe retry.
 func CommitQuotaActual(sessionID string, logicalActual, indexedActual int64) error {
-	if logicalActual < 0 {
-		logicalActual = 0
-	}
-	if indexedActual < 0 {
-		indexedActual = 0
-	}
 	quotasMux.Lock()
 	defer quotasMux.Unlock()
 
@@ -726,11 +736,16 @@ func CommitQuotaActual(sessionID string, logicalActual, indexedActual int64) err
 	}
 
 	for _, r := range rs {
-		isAccounted := r.Meter == quota.MeterAccounted || r.Kind == "share"
-		if isAccounted {
+		if r.Meter == quota.MeterAccounted || r.Kind == "share" {
 			if err := ensureQuotaCounterMemLocked(r.QuotaID); err != nil {
 				return err
 			}
+		}
+	}
+
+	for _, r := range rs {
+		isAccounted := r.Meter == quota.MeterAccounted || r.Kind == "share"
+		if isAccounted {
 			c := quotaCounters[r.QuotaID]
 			if c.ReservedBytes >= r.Bytes {
 				c.ReservedBytes -= r.Bytes
@@ -738,6 +753,9 @@ func CommitQuotaActual(sessionID string, logicalActual, indexedActual int64) err
 				c.ReservedBytes = 0
 			}
 			c.UsedBytes += logicalActual
+			if c.UsedBytes < 0 {
+				c.UsedBytes = 0
+			}
 			c.Dirty = true
 			markQuotaCounterDirty(r.QuotaID)
 		} else {
@@ -1166,6 +1184,75 @@ func BuildCopyMoveReserveChecks(principal *users.User, fromSourceName, sourceNam
 				LimitBytes: shareLimit,
 				UsedBytes:  used,
 				DeltaBytes: delta,
+			})
+		}
+	}
+	return checks
+}
+
+// BuildCopyMoveSignedChecks mirrors BuildCopyMoveReserveChecks but emits
+// SIGNED deltas (item minus per-meter overwrite credit, no zero clamp), for
+// engine Finalize's no-reservation reconciliation: when an item shrank below
+// its replacement credit after a credit-netted admission, the destination
+// counter must decrease by the shortfall, not stay at the credited amount.
+// Same-source in-root moves still exempt to zero via the same rule, so this
+// cannot double-charge. Quotas with an exact zero delta are omitted.
+func BuildCopyMoveSignedChecks(principal *users.User, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemLogical, itemIndexed, overwriteLogical, overwriteIndexed int64, shareHash string, shareLimit int64) []QuotaReserveCheck {
+	principalID := principal.ID
+	checks := []QuotaReserveCheck{}
+	sameSource := fromSourceName == sourceName
+
+	signedDelta := func(quotaRoot string, effective string) int64 {
+		if sameSource && (action == "move" || action == "rename") && indexPathCovers(quotaRoot, fromIndexPath) {
+			return 0
+		}
+		itemSize := copyMoveChargeBytes(effective, itemLogical, itemIndexed)
+		return itemSize - copyMoveCreditBytes(effective, overwriteLogical, overwriteIndexed)
+	}
+
+	for _, fq := range ApplicableFolderQuotas(sourcePath, toIndexPath, principalID) {
+		effective := quota.EffectiveMeter(configuredFolderMeter(fq), sourceName, fq.Path)
+		delta := signedDelta(fq.Path, effective)
+		if delta == 0 {
+			continue
+		}
+		used, _ := folderUsageForMeter(effective, sourceName, fq.Path, fq.ID)
+		checks = append(checks, QuotaReserveCheck{
+			QuotaID: fq.ID, Kind: "folder", Meter: effective,
+			LimitBytes: fq.LimitBytes, UsedBytes: used, DeltaBytes: delta,
+		})
+	}
+
+	for _, bs := range principal.BackendScopes {
+		if bs.Path != sourcePath || bs.Quota == nil || bs.Quota.LimitBytes <= 0 {
+			continue
+		}
+		sq := bs.Quota
+		scopePath := scopeIndexPath(principal, sourceName)
+		configured := sq.Meter
+		if configured == "" {
+			configured = quota.MeterIndexScope
+		}
+		effective := quota.EffectiveMeter(configured, sourceName, scopePath)
+		delta := signedDelta(scopePath, effective)
+		if delta == 0 {
+			continue
+		}
+		used, _ := scopeUsageForMeter(effective, principal, sourceName, scopePath, sq.ID)
+		checks = append(checks, QuotaReserveCheck{
+			QuotaID: sq.ID, Kind: "scope", Meter: effective,
+			LimitBytes: sq.LimitBytes, UsedBytes: used, DeltaBytes: delta,
+		})
+	}
+
+	if shareHash != "" && shareLimit > 0 {
+		delta := itemLogical - overwriteLogical
+		if delta != 0 {
+			id := quota.ShareQuotaID(shareHash)
+			used, _ := GetQuotaCounterSnapshot(id)
+			checks = append(checks, QuotaReserveCheck{
+				QuotaID: id, Kind: "share", Meter: quota.MeterAccounted,
+				LimitBytes: shareLimit, UsedBytes: used, DeltaBytes: delta,
 			})
 		}
 	}

@@ -98,7 +98,8 @@ func ReserveChecks(sessionID string, checks []state.QuotaReserveCheck) error {
 }
 
 // CommitCopyMoveActual commits the post-execution measured bytes (net of overwrite
-// credit) instead of the reserved bytes (M9 re-measure).
+// credit) instead of the reserved bytes (M9 re-measure). Nets are signed: an item
+// that shrank below its replacement credit decreases the counter.
 func CommitCopyMoveActual(sessionID string, logicalActual, indexedActual int64) error {
 	return state.CommitQuotaActual(sessionID, logicalActual, indexedActual)
 }

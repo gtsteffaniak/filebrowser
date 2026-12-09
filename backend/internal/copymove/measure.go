@@ -18,13 +18,18 @@ var maxMeasureEntries = 100000
 // (indexing.FileDiskUsage: allocated blocks on Unix, or 4 KiB rounding on
 // Windows, or logical length when the index uses logical size). Empty
 // directories measure as zero. It fails closed when the walk errors or
-// exceeds maxMeasureEntries. (Same sizing rules as the WebDAV preflight
-// measurement this engine subsumes.)
+// exceeds maxMeasureEntries. Filesystem failures are normalized to quota
+// errors so absolute paths never leak into handler messages (public shares
+// surface admission errors verbatim — fix 9).
+//
+// useLogicalSize is the DESTINATION index's policy at admission: the
+// reserved indexed bytes must be sized the way the destination index will
+// account them, not by the source index's policy (fix 2).
 func measureItem(realPath string, isDir, useLogicalSize bool) (logical int64, indexed int64, err error) {
 	if !isDir {
 		st, statErr := os.Stat(realPath)
 		if statErr != nil {
-			return 0, 0, statErr
+			return 0, 0, quota.UsageUnknownError("file size unavailable for quota check")
 		}
 		return st.Size(), indexing.FileDiskUsage(st, realPath, useLogicalSize), nil
 	}
@@ -62,9 +67,13 @@ func measureItem(realPath string, isDir, useLogicalSize bool) (logical int64, in
 // indexed bytes for index meters. An absent destination credits zero. A
 // symlink leaf credits the index rollup value for both classes — removal
 // frees the link entry, not the target's bytes, and the index is what
-// accounted the entry. Measurement failure falls back to the rollup value
-// (never blocks admission on credit alone; the reservation still charges
-// the full item size minus whatever credit was proven).
+// accounted the entry.
+//
+// Measurement failure returns ZERO logical credit (fix 6): the index
+// rollup is block-rounded allocated bytes and must never stand in for
+// logical bytes on an accounted meter — that granted unearned credit when
+// the destination tree exceeded the measure bound. The rollup still
+// credits the INDEXED class, whose units it shares.
 func measureDestinationCredit(req *Request) (logical int64, indexed int64) {
 	st, err := os.Lstat(req.ToRealPath)
 	if err != nil {
@@ -76,7 +85,7 @@ func measureDestinationCredit(req *Request) (logical int64, indexed int64) {
 	}
 	l, i, mErr := measureItem(req.ToRealPath, st.IsDir(), useLogicalSizeFor(req.ToSourceName))
 	if mErr != nil {
-		return rollup, rollup
+		return 0, rollup
 	}
 	return l, i
 }

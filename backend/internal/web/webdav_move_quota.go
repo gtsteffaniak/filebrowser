@@ -220,7 +220,7 @@ func preflightWebDAVMove(w http.ResponseWriter, r *http.Request, ffs *filteredFi
 	}
 
 	destApplies := state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes)
-	debit := state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action)
+	debit := state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, ffs.source, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action)
 	if !destApplies && !debit {
 		return 0, nil
 	}

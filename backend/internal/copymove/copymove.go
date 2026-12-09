@@ -87,13 +87,26 @@ type Admission struct {
 	creditLogical int64
 	creditIndexed int64
 	// admittedLogical/admittedIndexed are the item sizes measured at
-	// admission, used as the Finalize fallback if re-measurement fails.
+	// admission. Finalize debits the source leg with admittedLogical (the
+	// size this move transferred, measured before execution) so a concurrent
+	// overwrite of the destination cannot corrupt the debit; destination
+	// charging still uses the post-execution re-measure (M9).
 	admittedLogical int64
 	admittedIndexed int64
 
 	// DebitSource is true when a successful move must free accounted usage
 	// on the source side (the item leaves an accounted quota root).
 	DebitSource bool
+	// debitApplied records that the source-leg debit has been applied, so a
+	// retried Finalize (after a failed re-measure) never debits twice.
+	debitApplied bool
+	// quotaCommitted records that the destination reservation has been
+	// committed at actuals, so a retried Finalize skips straight to the
+	// remaining legs instead of re-committing (the session is gone).
+	quotaCommitted bool
+	// rebuildApplied records that the no-reservation signed deltas have
+	// been applied, so a retried Finalize does not apply them twice.
+	rebuildApplied bool
 }
 
 
@@ -110,7 +123,7 @@ func Admit(req *Request) (*Admission, error) {
 	}
 
 	adm.DebitSource = req.Action != "copy" && state.CopyMoveNeedsSourceDebit(
-		req.Principal, req.FromSourceName, req.FromSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action,
+		req.Principal, req.FromSourceName, req.FromSourcePath, req.ToSourceName, req.FromIndexPath, req.ToIndexPath, req.Action,
 	)
 
 	applicable := state.HasApplicableQuotas(req.Principal, req.ToSourcePath, req.ToIndexPath, req.ShareHash, req.ShareLimitBytes)
@@ -124,16 +137,25 @@ func Admit(req *Request) (*Admission, error) {
 		adm.creditLogical, adm.creditIndexed = logical, indexed
 	}
 
-	// Source sizing: when a destination meter would gain bytes, measure the
-	// filesystem for exact per-meter sizes — the index rollup holds one
-	// block-rounded value and cannot stand in for logical bytes on accounted
-	// meters (this is the WebDAV preflight's sizing rule, now unified).
-	// Cross-source moves always need sizing (M3). When no meter gains bytes,
+	// Source sizing: when a destination meter would gain bytes, or when a
+	// source debit is due, measure the filesystem for exact sizes — the index
+	// rollup holds one block-rounded value and cannot stand in for logical
+	// bytes on accounted meters (this is the WebDAV preflight's sizing rule,
+	// now unified). Cross-source moves always need sizing (M3). The debit
+	// leg needs the admitted measure even when the destination charges
+	// nothing: Finalize debits that size, never a post-execution destination
+	// re-measure a concurrent overwrite could corrupt. When neither applies,
 	// the rollup (or zero) suffices because every delta nets to zero.
 	// Measurement failure fails closed.
+	//
+	// INDEXED sizing uses the DESTINATION index's policy: the reservation
+	// will be charged against the destination index meters, whose
+	// UseLogicalSize setting decides whether indexed bytes are logical or
+	// block-rounded. Measuring with the source's policy under-reserves an
+	// allocated-size destination index from a logical-size source.
 	var itemLogical, itemIndexed int64
-	if state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes) {
-		logical, indexed, err := measureItem(req.FromRealPath, req.IsSrcDir, useLogicalSizeFor(req.FromSourceName))
+	if adm.DebitSource || state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes) {
+		logical, indexed, err := measureItem(req.FromRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName))
 		if err != nil {
 			return nil, err
 		}
@@ -221,8 +243,13 @@ func Abort(adm *Admission) {
 // re-measure the destination and commit actuals (M9), apply deltas for
 // meters that held no reservation, free the source leg, relocate access
 // rules under both path representations (M10), and reconcile share rows.
-// The filesystem operation has already happened; failures here are logged
-// and returned, never treated as operation failures.
+// The filesystem operation has already happened; failures here are never
+// treated as operation failures.
+//
+// Finalize is RETRYABLE: if the destination re-measure or the actuals commit
+// fails, the reservation stays held, the error is returned, and a second
+// Finalize call performs only the outstanding legs (completed legs are
+// tracked on the Admission). Callers should retry once before logging.
 func Finalize(adm *Admission) error {
 	if adm == nil {
 		return nil
@@ -237,69 +264,93 @@ func Finalize(adm *Admission) error {
 
 	actualLogical, actualIndexed := adm.admittedLogical, adm.admittedIndexed
 	// Re-measure only when quota reconciliation can change: a held
-	// reservation, a due source debit, or a meter that gains bytes (the
-	// credit-netted admit whose item grew). In-root renames and quota-free
-	// operations never walk the tree.
-	needsMeasure := adm.Reserved || adm.DebitSource
+	// reservation, or a meter that gains bytes (the credit-netted admit
+	// whose item grew). In-root renames and quota-free operations never
+	// walk the tree. The source debit leg does NOT re-measure — it debits
+	// the admission measure (see below).
+	needsMeasure := adm.Reserved
 	if !needsMeasure && req.Principal != nil {
 		needsMeasure = state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes)
 	}
-	if needsMeasure {
-		if logical, indexed, err := measureItem(req.ToRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName)); err == nil {
-			actualLogical, actualIndexed = logical, indexed
+	measureErr := error(nil)
+	if needsMeasure && !adm.quotaCommitted {
+		logical, indexed, err := measureItem(req.ToRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName))
+		if err != nil {
+			measureErr = err
+			logger.Warningf("copymove finalize: destination re-measure failed, retaining reservation for retry: %v", err)
 		} else {
-			logger.Warningf("copymove finalize: re-measure failed for %s, committing admitted sizes: %v", req.ToRealPath, err)
+			actualLogical, actualIndexed = logical, indexed
 		}
 	}
 
+	// Signed nets: an item that shrank below its replacement credit must
+	// decrease the destination counter. Clamping here previously lost the
+	// negative adjustment (the counter kept the full credit).
 	netLogical := actualLogical - adm.creditLogical
-	if netLogical < 0 {
-		netLogical = 0
-	}
 	netIndexed := actualIndexed - adm.creditIndexed
-	if netIndexed < 0 {
-		netIndexed = 0
-	}
 
-	if req.Principal != nil {
+	if req.Principal != nil && measureErr == nil {
 		note(finalizeQuota(adm, netLogical, netIndexed))
 	}
 
-	// Source-leg debit with the re-measured (actual) size.
-	if adm.DebitSource {
-		note(state.ApplyCopyMoveSourceDebit(req.Principal, req.FromSourceName, req.FromSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, actualLogical))
+	// Source-leg debit with the admission-measured size: that is the size this
+	// move transferred, taken before execution, so a concurrent overwrite of
+	// the destination landing between execution and Finalize cannot corrupt it
+	// (the destination re-measure above is only for destination charging, M9).
+	if adm.DebitSource && !adm.debitApplied {
+		note(state.ApplyCopyMoveSourceDebit(req.Principal, req.FromSourceName, req.FromSourcePath, req.ToSourceName, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, adm.admittedLogical))
+		adm.debitApplied = true
 	}
 
 	if req.Action != "copy" {
 		note(relocateRules(req))
 		note(reconcileShares(req))
 	}
+	// A failed re-measure is the headline error: the reservation is retained
+	// (adm.Reserved stays true, quotaCommitted stays false) so the caller
+	// can retry Finalize once the transient failure clears. The debit and
+	// rule/share legs above are safe on retry via their applied flags.
+	if measureErr != nil && firstErr == nil {
+		firstErr = measureErr
+	}
 	return firstErr
 }
 
 // finalizeQuota commits actuals against the admission reservation and
-// applies deltas for applicable meters that held no reservation (the
-// credit-netted admit whose item grew during execution).
+// applies signed deltas for applicable meters that held no reservation (the
+// credit-netted admit whose item grew or shrank during execution). On commit
+// failure the reservation is RETAINED (adm.Reserved stays true) and the
+// rebuild legs are skipped, so a retried Finalize cannot double-apply.
 func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
 	req := &adm.Req
 	var firstErr error
 
-	if adm.Reserved {
+	if adm.Reserved && !adm.quotaCommitted {
 		if err := quota.CommitCopyMoveActual(req.SessionID, netLogical, netIndexed); err != nil {
 			logger.Warningf("copymove finalize: commit-actual failed, retrying: %v", err)
 			if retryErr := quota.CommitCopyMoveActual(req.SessionID, netLogical, netIndexed); retryErr != nil {
-				firstErr = retryErr
+				// Retain the reservation: CommitQuotaActual initializes all
+				// counters before mutating, so the session is intact and a
+				// later Finalize retry commits exactly once.
+				return retryErr
 			}
 		}
 		adm.Reserved = false
+		adm.quotaCommitted = true
 	}
 
-	// Meters with no admission reservation: rebuild checks from actuals and
-	// apply only the ones admission did not hold. In-root moves rebuild to
-	// nothing (the delta logic exempts them), so this cannot double-charge.
+	// Meters with no admission reservation: rebuild signed checks from
+	// actuals and apply only the ones admission did not hold. Signed, so a
+	// shrink below the credit decreases the counter. In-root moves rebuild
+	// to zero (the signed builder exempts them), so this cannot
+	// double-charge. Guarded by rebuildApplied: a retried Finalize after a
+	// later-leg failure must not apply these deltas a second time.
+	if adm.rebuildApplied {
+		return firstErr
+	}
 	actualLogical := netLogical + adm.creditLogical
 	actualIndexed := netIndexed + adm.creditIndexed
-	checks := state.BuildCopyMoveReserveChecks(
+	checks := state.BuildCopyMoveSignedChecks(
 		req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath,
 		req.FromIndexPath, req.ToIndexPath, req.Action,
 		actualLogical, actualIndexed, adm.creditLogical, adm.creditIndexed,
@@ -308,12 +359,7 @@ func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
 	accounted := map[string]int64{}
 	indexed := map[string]int64{}
 	for _, chk := range checks {
-		if chk.DeltaBytes <= 0 {
-			if _, held := adm.reservedDeltas[chk.QuotaID]; held {
-				// Reserved at admission but rebuild nets to <= 0 (item shrank
-				// below its credit); commit-actual already credited it back.
-				continue
-			}
+		if chk.DeltaBytes == 0 {
 			continue
 		}
 		if _, held := adm.reservedDeltas[chk.QuotaID]; held {
@@ -329,6 +375,9 @@ func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
 		firstErr = err
 	}
 	state.AddPendingIndexDeltas(indexed)
+	if firstErr == nil {
+		adm.rebuildApplied = true
+	}
 	return firstErr
 }
 
