@@ -231,3 +231,15 @@ func releaseWebDAVMoveAdmission(ffs *filteredFileSystem) {
 	releaseCopyMoveQuota(ffs.moveAdmission.ctx.SessionID)
 	ffs.moveAdmission = nil
 }
+
+// logicalMoveBytes returns the logical size of a file or directory tree before it moves.
+func logicalMoveBytes(realPath string, isDir bool) (int64, error) {
+	if isDir {
+		return measureDirectoryForMove(realPath)
+	}
+	st, err := os.Stat(realPath)
+	if err != nil {
+		return 0, err
+	}
+	return st.Size(), nil
+}

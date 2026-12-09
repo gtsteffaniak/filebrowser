@@ -804,6 +804,21 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		quotaReserved = true
 	}
 
+	// Moving out of an accounted quota root frees the usage it was charged. The item is measured
+	// before it moves, because the source no longer exists afterwards. Roots that still contain
+	// the destination keep their charge (ApplyCopyMoveSourceDebit skips them).
+	var moveOutBytes int64
+	debitSource := false
+	if quotaReserved && state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action) {
+		measured, measureErr := logicalMoveBytes(realSrc, isSrcDir)
+		if measureErr != nil {
+			releaseCopyMoveQuota(quotaCtx.SessionID)
+			return measureErr
+		}
+		moveOutBytes = measured
+		debitSource = true
+	}
+
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
 		if quotaReserved {
 			releaseCopyMoveQuota(quotaCtx.SessionID)
@@ -816,6 +831,11 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 			if retryErr := state.ForceCommitSessionQuota(quotaCtx.SessionID, 0); retryErr != nil {
 				logger.Warningf("quota commit after webdav move failed: %v", retryErr)
 			}
+		}
+	}
+	if debitSource {
+		if debitErr := state.ApplyCopyMoveSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, moveOutBytes); debitErr != nil {
+			logger.Warningf("quota source debit after webdav move failed: %v", debitErr)
 		}
 	}
 	ffs.updateAccessRulesAfterRename(fromRulePath, newPath, isSrcDir)
