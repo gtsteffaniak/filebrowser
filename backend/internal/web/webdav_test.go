@@ -1813,3 +1813,21 @@ func TestWebDAV_MoveOverwriteSourceMeasureFailurePreservesDestination(t *testing
 	}
 	_ = box
 }
+
+// A destination outside the WebDAV prefix must be refused before the library can delete an existing
+// file through a trimmed path. Here "/dav/Downloadslimited/keep.bin" trims to "limited/keep.bin".
+func TestWebDAV_MoveDestinationOutsidePrefixRefusedBeforeOverwrite(t *testing.T) {
+	sourcePath, user, _ := setupOverwriteQuotaTest(t)
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloadslimited/keep.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/large.bin", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	})
+	if code != http.StatusBadGateway {
+		t.Fatalf("destination outside prefix: code=%d want 502", code)
+	}
+	got, err := os.ReadFile(filepath.Join(sourcePath, "limited", "keep.bin"))
+	if err != nil || string(got) != "dest" {
+		t.Fatalf("existing file was deleted or changed: err=%v got=%q", err, got)
+	}
+}

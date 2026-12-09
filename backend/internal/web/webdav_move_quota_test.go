@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 )
 
 func TestMeasureMoveItem_LogicalAndIndexedSizesDiffer(t *testing.T) {
@@ -22,9 +24,18 @@ func TestMeasureMoveItem_LogicalAndIndexedSizesDiffer(t *testing.T) {
 	if logical != 100 {
 		t.Fatalf("logical=%d want 100", logical)
 	}
-	// Disk-size indexing rounds each one-byte file up to a 4 KiB block.
-	if indexed != 100*4096 {
-		t.Fatalf("indexed=%d want %d", indexed, 100*4096)
+	// The index charges each file by its own rule (allocated blocks on Unix, 4 KiB rounding on
+	// Windows), so the expectation is the per-file sum rather than a fixed block size.
+	var wantIndexed int64
+	for i := 0; i < 100; i++ {
+		fi, statErr := os.Stat(filepath.Join(dir, fmt.Sprintf("f%03d", i)))
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		wantIndexed += indexing.FileDiskUsage(fi, filepath.Join(dir, fmt.Sprintf("f%03d", i)), false)
+	}
+	if indexed != wantIndexed {
+		t.Fatalf("indexed=%d want %d", indexed, wantIndexed)
 	}
 	logical, indexed, err = measureMoveItem(dir, true, true)
 	if err != nil || logical != 100 || indexed != 100 {

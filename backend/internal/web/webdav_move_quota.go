@@ -116,22 +116,18 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 		0,
 		newQuotaSessionID(),
 	)
-	// Admission uses filesystem sizes, not index rollups, whenever a destination quota applies:
-	// - a file is always measured (a stat), since its index size can be stale;
-	// - a directory is measured when its rollup is missing or zero (MKCOL, or a scan that predates
-	//   later writes). A genuinely empty directory measures zero and stays movable.
-	// The directory walk is bounded by maxMoveMeasureEntries.
+	// When a destination quota applies, admission uses filesystem measurements rather than index
+	// rollups. A rollup holds one value, so it cannot give both the logical bytes an accounted quota
+	// charges and the indexed bytes an index meter charges. It can also be missing, zero or stale
+	// (MKCOL, or a scan that predates later writes). A directory walk is bounded by maxMoveMeasureEntries.
 	if state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
-		rollup, hasRollup := state.IndexedPathBytes(ffs.source, fromIndexPath, isSrcDir)
-		if !isSrcDir || !hasRollup || rollup == 0 {
-			logical, indexed, measureErr := measureMoveItem(realSrc, isSrcDir, srcIdx.Config.UseLogicalSize)
-			if measureErr != nil {
-				return quota.CopyMoveContext{}, "", measureErr
-			}
-			quotaCtx.ItemLogical = logical
-			quotaCtx.ItemIndexed = indexed
-			quotaCtx.HasItemSizes = true
+		logical, indexed, measureErr := measureMoveItem(realSrc, isSrcDir, srcIdx.Config.UseLogicalSize)
+		if measureErr != nil {
+			return quota.CopyMoveContext{}, "", measureErr
 		}
+		quotaCtx.ItemLogical = logical
+		quotaCtx.ItemIndexed = indexed
+		quotaCtx.HasItemSizes = true
 	}
 	return quotaCtx, realSrc, nil
 }
@@ -191,9 +187,15 @@ func (ffs *filteredFileSystem) sourceUsesLogicalSize() bool {
 // measurement happens before the library deletes an overwritten destination. A non-zero status means
 // the response is handled; a zero status lets the library continue.
 func preflightWebDAVMove(w http.ResponseWriter, r *http.Request, ffs *filteredFileSystem, requestPath, prefix string) (int, error) {
+	if r.Header.Get("Destination") == "" {
+		// No destination: let the library answer with its own 400.
+		return 0, nil
+	}
 	newPath, ok := webdavDestinationRequestPath(r, prefix)
 	if !ok {
-		return 0, nil
+		// A destination outside the prefix would be trimmed by the library into a different path, and
+		// with Overwrite: T it could delete an existing file before any admission. Refuse it here.
+		return http.StatusBadGateway, errors.New("destination is outside the WebDAV prefix")
 	}
 	oldPath := path.Clean("/" + strings.TrimPrefix(requestPath, "/"))
 	// A missing or inaccessible source is reported by the library itself (404/403) before it
