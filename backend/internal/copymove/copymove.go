@@ -54,9 +54,16 @@ type Request struct {
 	FromSourcePath string
 	ToSourcePath   string
 
-	// FromIndexPath/ToIndexPath are the lexical scoped index paths.
+	// FromIndexPath/ToIndexPath are the index paths quota accounting uses.
 	FromIndexPath string
 	ToIndexPath   string
+	// FromLexicalIndexPath/ToLexicalIndexPath are the scoped index paths as
+	// the caller named them. They default to the index paths above; WebDAV
+	// resolves quota paths through the filesystem while access rules are
+	// stored under the lexical paths the user asked for, so both axes must
+	// be checked/relocated when they differ.
+	FromLexicalIndexPath string
+	ToLexicalIndexPath   string
 	// FromRealPath/ToRealPath are the resolved real filesystem paths.
 	FromRealPath string
 	ToRealPath   string
@@ -119,6 +126,14 @@ type Admission struct {
 	// rebuildApplied records that the no-reservation signed deltas have
 	// been applied, so a retried Finalize does not apply them twice.
 	rebuildApplied bool
+
+	// DestRequestPath and DestIndexPath identify the destination this
+	// admission owns, for executors that delete an overwritten destination
+	// before moving/copying (the WebDAV library's RemoveAll + Rename). The
+	// adapter keys its delete-accounting skip on these paths only, so the
+	// destination bytes credited at admission are not subtracted twice.
+	DestRequestPath string
+	DestIndexPath   string
 }
 
 // Admit runs the full admission policy for req: descendant matrix first (a
@@ -152,12 +167,15 @@ func Admit(req *Request) (*Admission, error) {
 	// source debit is due, measure the filesystem for exact sizes — the index
 	// rollup holds one block-rounded value and cannot stand in for logical
 	// bytes on accounted meters (this is the WebDAV preflight's sizing rule,
-	// now unified). Cross-source moves always need sizing (M3). The debit
-	// leg needs the admitted measure even when the destination charges
-	// nothing: Finalize debits that size, never a post-execution destination
-	// re-measure a concurrent overwrite could corrupt. When neither applies,
-	// the rollup (or zero) suffices because every delta nets to zero.
-	// Measurement failure fails closed.
+	// now unified). The source measure also fails closed here: admission
+	// refusing before any destination is deleted is what keeps an
+	// unmeasurable source leg from losing an overwritten destination.
+	// Cross-source moves always need sizing (M3). The debit leg needs the
+	// admitted measure even when the destination charges nothing: Finalize
+	// debits that size, never a post-execution destination re-measure a
+	// concurrent overwrite could corrupt. When neither applies, the rollup
+	// (or zero) suffices because every delta nets to zero. Measurement
+	// failure fails closed.
 	//
 	// INDEXED sizing uses the DESTINATION index's policy: the reservation
 	// will be charged against the destination index meters, whose
@@ -201,6 +219,11 @@ func Admit(req *Request) (*Admission, error) {
 //   - move/rename: denied-for-user on source always (M7); any-rules-exist on
 //     source cross-source only (rules cannot follow); denied-for-user on
 //     destination when the destination exists (M6).
+//
+// The lexical path is the scoped index path as the caller named it; the
+// index path is the resolved one. When the caller did not set lexical paths
+// (REST), DescendantDeniedForUser derives the resolved path from the real
+// path itself, so the lexical argument is the index path.
 func checkDescendants(req *Request) error {
 	srcIdx := indexing.GetIndex(req.FromSourceName)
 	dstIdx := indexing.GetIndex(req.ToSourceName)
@@ -208,27 +231,36 @@ func checkDescendants(req *Request) error {
 		return ErrDescendantDenied
 	}
 
+	fromLexical := req.FromLexicalIndexPath
+	if fromLexical == "" {
+		fromLexical = req.FromIndexPath
+	}
+	toLexical := req.ToLexicalIndexPath
+	if toLexical == "" {
+		toLexical = req.ToIndexPath
+	}
+
 	if req.Action == "copy" {
-		if state.DescendantDeniedForUser(req.FromSourcePath, srcIdx, req.FromIndexPath, req.FromRealPath, req.IsSrcDir, req.PermUsername) {
+		if state.DescendantDeniedForUser(req.FromSourcePath, srcIdx, fromLexical, req.FromRealPath, req.IsSrcDir, req.PermUsername) {
 			return ErrDescendantDenied
 		}
-		if state.DescendantDeniedForUser(req.ToSourcePath, dstIdx, req.ToIndexPath, req.ToRealPath, req.IsSrcDir, req.PermUsername) {
+		if state.DescendantDeniedForUser(req.ToSourcePath, dstIdx, toLexical, req.ToRealPath, req.IsSrcDir, req.PermUsername) {
 			return ErrDescendantDenied
 		}
 		return nil
 	}
 
 	// move / rename
-	if state.DescendantDeniedForUser(req.FromSourcePath, srcIdx, req.FromIndexPath, req.FromRealPath, req.IsSrcDir, req.PermUsername) {
+	if state.DescendantDeniedForUser(req.FromSourcePath, srcIdx, fromLexical, req.FromRealPath, req.IsSrcDir, req.PermUsername) {
 		return ErrDescendantDenied
 	}
 	if req.FromSourceName != req.ToSourceName {
-		if state.DescendantRulesUnderFolder(req.FromSourcePath, srcIdx, req.FromIndexPath, req.FromRealPath, req.IsSrcDir) {
+		if state.DescendantRulesUnderFolder(req.FromSourcePath, srcIdx, fromLexical, req.FromRealPath, req.IsSrcDir) {
 			return ErrDescendantDenied
 		}
 	}
 	if destinationExists(req.ToRealPath) {
-		if state.DescendantDeniedForUser(req.ToSourcePath, dstIdx, req.ToIndexPath, req.ToRealPath, req.IsSrcDir, req.PermUsername) {
+		if state.DescendantDeniedForUser(req.ToSourcePath, dstIdx, toLexical, req.ToRealPath, req.IsSrcDir, req.PermUsername) {
 			return ErrDescendantDenied
 		}
 	}
@@ -422,8 +454,16 @@ func relocateRules(req *Request) error {
 	if srcIdx == nil || dstIdx == nil {
 		return nil
 	}
-	lexicalOld := utils.IndexPathFromNormalized(req.FromIndexPath, req.IsSrcDir)
-	lexicalNew := utils.IndexPathFromNormalized(req.ToIndexPath, req.IsSrcDir)
+	fromLexical := req.FromLexicalIndexPath
+	if fromLexical == "" {
+		fromLexical = req.FromIndexPath
+	}
+	toLexical := req.ToLexicalIndexPath
+	if toLexical == "" {
+		toLexical = req.ToIndexPath
+	}
+	lexicalOld := utils.IndexPathFromNormalized(fromLexical, req.IsSrcDir)
+	lexicalNew := utils.IndexPathFromNormalized(toLexical, req.IsSrcDir)
 	resolvedOld := srcIdx.MakeIndexPath(req.FromRealPath, req.IsSrcDir)
 	resolvedNew := dstIdx.MakeIndexPath(req.ToRealPath, req.IsSrcDir)
 
