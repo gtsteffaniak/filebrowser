@@ -71,18 +71,19 @@ func textPreviewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 // @Param path query string true "File path within the share to preview"
 // @Success 200 {object} preview.TextPreviewResult "Text preview content"
 // @Failure 403 {object} map[string]string "Share unavailable or access denied"
-// @Failure 404 {object} map[string]string "File not found"
+// @Failure 404 {object} map[string]string "File not found, or share is an upload share"
 // @Failure 415 {object} map[string]string "File type is not supported for text preview, or the file is binary"
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Failure 403 {object} map[string]string "Share unavailable, access denied, or the file viewer is disabled for this share"
-// @Failure 501 {object} map[string]string "Previews disabled globally, for this share, or for upload shares"
+// @Failure 501 {object} map[string]string "Previews disabled globally or for this share"
 // @Router /public/api/resources/preview/text [get]
 func publicTextPreviewHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	// Checked first so an upload share answers the same whether previews are enabled or not.
+	if d.Share.ShareType == "upload" {
+		return uploadShareReadNotFound()
+	}
 	if settings.Config.Server.DisablePreviews || d.Share.DisableThumbnails {
 		return http.StatusNotImplemented, fmt.Errorf("preview is disabled")
-	}
-	if d.Share.ShareType == "upload" {
-		return http.StatusNotImplemented, fmt.Errorf("preview is disabled for upload shares")
 	}
 	// A text preview shows file content, so it counts as viewing. Apply the same rules the
 	// share middleware uses to clear content: disabled file viewer, or download limit reached.

@@ -1,5 +1,5 @@
 <template>
-  <div class="text-preview" :class="{ 'text-preview--dark': isDark }" aria-hidden="true">
+  <div class="text-preview" :class="{ 'text-preview--dark': isDark, 'text-preview--fade': fade }" aria-hidden="true">
     <span v-if="status === 'loading'" class="material-symbols text-preview-placeholder">{{ PLACEHOLDER_ICON }}</span>
     <div v-else-if="status === 'ready' && csvTable" class="text-preview-body text-preview-table-wrap">
       <table class="text-preview-table">
@@ -42,14 +42,19 @@ import {
   type TextPreviewPayload,
 } from "@/utils/textPreviewRender.ts";
 
-const props = defineProps<{
-  /** Text preview API URL (see getTextPreviewURL / getTextPreviewURLPublic). */
-  url: string;
-  /** Modified time, used with the URL as the cache key. */
-  modified?: string | null;
-  /** Lowercase extension without the dot; derived from the URL when omitted. */
-  language?: string | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** Text preview API URL (see getTextPreviewURL / getTextPreviewURLPublic). */
+    url: string;
+    /** Modified time, used with the URL as the cache key. */
+    modified?: string | null;
+    /** Lowercase extension without the dot; derived from the URL when omitted. */
+    language?: string | null;
+    /** Fade the lower third out (large gallery tiles only; listing tiles and the hover popup stay fully legible). */
+    fade?: boolean;
+  }>(),
+  { fade: false },
+);
 
 const emit = defineEmits<(e: "load-error") => void>();
 
@@ -258,6 +263,15 @@ onBeforeUnmount(() => {
 .text-preview-plain {
   font-family: SFMono-Regular, Monaco, Inconsolata, "Liberation Mono", "Courier New", monospace;
   white-space: pre-wrap;
+}
+
+/* Large gallery tiles only (see the fade prop): fade the lower third to
+   transparent so clipped text dims out instead of cutting off abruptly.
+   Masking (vs a scrim) also works in dark tiles, where a black gradient
+   would look wrong on the dark background. */
+.text-preview--fade .text-preview-body {
+  mask-image: linear-gradient(to bottom, black 66%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 66%, transparent 100%);
 }
 
 /* CSV/TSV table: small text, cells never wrap, the tile clips the overflow */

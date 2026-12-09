@@ -62,6 +62,9 @@ type filteredFileSystem struct {
 	skipRenameActivityFrom string
 	// Cache FileInfoFaster results per path to avoid redundant calls within the same request
 	fileInfoCache map[string]*iteminfo.ExtendedFileInfo
+	// moveAdmission is the destination quota reservation taken by preflightWebDAVMove before the
+	// library deletes an overwritten destination. Rename consumes it.
+	moveAdmission *webdavMoveAdmission
 }
 
 // getFileInfo retrieves file information with caching and access control
@@ -210,6 +213,64 @@ func (ffs *filteredFileSystem) checkAccess(requestPath string) error {
 	// The caller will handle whether the operation is appropriate
 	logger.Debugf("checkAccess: path check returned: %v (may be acceptable for new items)", err)
 	return nil
+}
+
+func (ffs *filteredFileSystem) checkDescendantAccessForRemove(requestPath string) error {
+	idx := indexing.GetIndex(ffs.source)
+	if idx == nil {
+		return nil
+	}
+	userScope, err := ffs.user.GetScopeForSourceName(ffs.source)
+	if err != nil {
+		return err
+	}
+	fullIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(requestPath, "/"))
+	isDir := false
+	if info, statErr := ffs.fs.Stat(context.Background(), requestPath); statErr == nil {
+		isDir = info.IsDir()
+	}
+	requested := utils.IndexPathFromNormalized(fullIndexPath, isDir).AsDirectory()
+	if state.DescendantDenied(idx.Path, requested, ffs.user.Username) {
+		return errDescendantAccessDenied
+	}
+	realPath, err := idx.GetRealPathForRemoval(userScope, fullIndexPath)
+	if err != nil {
+		if errors.Is(err, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return err
+	}
+	resolved := idx.MakeIndexPath(realPath, isDir).AsDirectory()
+	if resolved.String() != requested.String() && state.DescendantDenied(idx.Path, resolved, ffs.user.Username) {
+		return errDescendantAccessDenied
+	}
+	return nil
+}
+
+func (ffs *filteredFileSystem) updateAccessRulesAfterRename(fromIndexPath utils.IndexPath, newPath string, isDir bool) {
+	idx := indexing.GetIndex(ffs.source)
+	if idx == nil {
+		return
+	}
+	userScope, err := ffs.user.GetScopeForSourceName(ffs.source)
+	if err != nil {
+		logger.Warningf("webdav rename: scope lookup failed: %v", err)
+		return
+	}
+	newScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+	newReal, realErr := idx.GetRealPathForRemoval(userScope, newScoped)
+	if realErr != nil {
+		logger.Warningf("webdav rename: destination real path lookup failed: %v", realErr)
+		return
+	}
+	toIndexPath := idx.MakeIndexPath(newReal, isDir)
+	if _, updateErr := state.UpdateAccessRulesOnMove(
+		idx.Path,
+		fromIndexPath,
+		toIndexPath,
+	); updateErr != nil {
+		logger.Warningf("webdav rename: access rule update failed: %v", updateErr)
+	}
 }
 
 // checkScopePath verifies that a WebDAV request path cannot traverse a symlink
@@ -609,6 +670,9 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 		logger.Debugf("RemoveAll: access denied for %s: %v", requestPath, err)
 		return err
 	}
+	if err := ffs.checkDescendantAccessForRemove(requestPath); err != nil {
+		return err
+	}
 	if err := ffs.checkScopePath(requestPath, true); err != nil {
 		logger.Debugf("RemoveAll: scope check denied for %s: %v", requestPath, err)
 		return err
@@ -688,9 +752,94 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		return err
 	}
 
+	skipCopyMoveQuota := ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom
+
+	srcIdx := indexing.GetIndex(ffs.source)
+	if srcIdx == nil {
+		return fmt.Errorf("source not found")
+	}
+	userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
+	if scopeErr != nil {
+		return scopeErr
+	}
+	fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+	realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
+	if srcErr != nil {
+		if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return srcErr
+	}
+	isSrcDir := false
+	if st, statErr := os.Lstat(realSrc); statErr == nil {
+		isSrcDir = st.IsDir()
+	}
+	fromRulePath := srcIdx.MakeIndexPath(realSrc, isSrcDir)
+
+	// Preflight admits the destination reservation and measures the source before the library
+	// deletes an overwritten destination. Reuse that decision here. Only when no admission exists
+	// does Rename decide on its own.
+	var quotaCtx quota.CopyMoveContext
+	quotaReserved := false
+	debitSource := false
+	var moveOutBytes int64
+	if adm := ffs.takeWebDAVMoveAdmission(oldPath, newPath); adm != nil {
+		quotaCtx = adm.ctx
+		quotaReserved = adm.reserved
+		debitSource = adm.debitSource
+		moveOutBytes = adm.moveOutBytes
+	} else if !skipCopyMoveQuota {
+		var prepErr error
+		quotaCtx, _, prepErr = ffs.prepareMoveQuotaContext(oldPath, newPath)
+		if prepErr != nil {
+			if _, ok := quota.AsError(prepErr); ok {
+				return prepErr
+			}
+			if errors.Is(prepErr, commonerrors.ErrPathEscapesScope) || errors.Is(prepErr, os.ErrPermission) {
+				return os.ErrPermission
+			}
+			return prepErr
+		}
+		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
+			if _, ok := quota.AsError(quotaErr); ok {
+				return quotaErr
+			}
+			return os.ErrPermission
+		}
+		quotaReserved = true
+		// Fallback only: the destination may already be deleted by now, so a failure here is returned
+		// before the rename and releases the reservation.
+		if state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, ffs.source, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action) {
+			measured, measureErr := ffs.measureMoveSourceBytes(realSrc, isSrcDir)
+			if measureErr != nil {
+				releaseCopyMoveQuota(quotaCtx.SessionID)
+				return measureErr
+			}
+			moveOutBytes = measured
+			debitSource = true
+		}
+	}
+
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
+		if quotaReserved {
+			releaseCopyMoveQuota(quotaCtx.SessionID)
+		}
 		return err
 	}
+	if quotaReserved {
+		if commitErr := commitCopyMoveQuota(quotaCtx.SessionID); commitErr != nil {
+			logger.Warningf("quota commit after webdav move failed, retrying: %v", commitErr)
+			if retryErr := state.ForceCommitSessionQuota(quotaCtx.SessionID, 0); retryErr != nil {
+				logger.Warningf("quota commit after webdav move failed: %v", retryErr)
+			}
+		}
+	}
+	if debitSource {
+		if debitErr := state.ApplyCopyMoveSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, ffs.source, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, moveOutBytes); debitErr != nil {
+			logger.Warningf("quota source debit after webdav move failed: %v", debitErr)
+		}
+	}
+	ffs.updateAccessRulesAfterRename(fromRulePath, newPath, isSrcDir)
 	if ffs.skipRenameActivityFrom != "" && oldPath == ffs.skipRenameActivityFrom {
 		return nil
 	}
@@ -831,6 +980,12 @@ func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 			}
 			return 0, nil
 		}
+		// Admit the destination quota before the library can delete an overwritten destination.
+		if status, err := preflightWebDAVMove(w, r, filteredFS, requestPath, prefix); status != 0 {
+			return status, err
+		}
+		// Releases the preflight reservation if the library returns without calling Rename.
+		defer releaseWebDAVMoveAdmission(filteredFS)
 	}
 	if r.Method == "COPY" {
 		srcRealPath := filepath.Join(scopePath, requestPath)

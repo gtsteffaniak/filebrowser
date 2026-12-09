@@ -34,6 +34,30 @@ func vodJobRunning(p *producer) bool {
 	return p != nil && p.job != nil && p.job.Running()
 }
 
+// vodCopyCSVRequired limits the current job's live CSV readiness check to
+// segments that job can write. Completed segments outside its range belong
+// to previous jobs and are not listed in this CSV.
+func vodCopyCSVRequired(p *producer, index int) bool {
+	if p == nil {
+		return false
+	}
+	if p.jobStarting || p.vodRestartIndex >= 0 {
+		return true
+	}
+	if !vodJobRunning(p) {
+		return false
+	}
+	if bounds, ok := p.job.(interface {
+		StartIndex() int
+		StopIndex() int
+	}); ok {
+		start, stop := bounds.StartIndex(), bounds.StopIndex()
+		return index >= start && (stop <= start || index < stop)
+	}
+	// An engine without job bounds cannot safely exempt any segment.
+	return true
+}
+
 // vodJobView snapshots the producer for DecideHLSVODSegmentAction.
 // EncodeHead mirrors go-ffmpeg's session: the first not-yet-ready index at or
 // after the job start.
@@ -73,13 +97,20 @@ func (m *Manager) openVODSegment(ctx context.Context, sess *playbackSession, job
 		// Snapshot under the lock: the producer goroutine refreshes encodeHead
 		// and swaps job while a request is in flight.
 		view := vodJobView(p)
-		m.mu.Unlock()
+		launchingCopy := explicitCopy && p != nil && p.jobStarting
 		var f *os.File
 		var ready bool
 		var err error
 		if explicitCopy {
-			f, ready, err = ffmpeg.HLSVODOpenReadyExplicitCopySegment(jobDir, segIndex, view.Running)
+			// Don't trust a previous job's CSV while a new job is installing.
+			// Hold m.mu across the range check and open so a new launch can't
+			// change which job owns this index between the two operations.
+			if !launchingCopy {
+				f, ready, err = ffmpeg.HLSVODOpenReadyExplicitCopySegment(jobDir, segIndex, vodCopyCSVRequired(p, segIndex))
+			}
+			m.mu.Unlock()
 		} else {
+			m.mu.Unlock()
 			f, ready, err = ffmpeg.HLSVODOpenReadySegment(segPath)
 		}
 		if err != nil {
@@ -108,6 +139,9 @@ func (m *Manager) openVODSegment(ctx context.Context, sess *playbackSession, job
 		}
 
 		action := ffmpeg.DecideHLSVODSegmentAction(cfg, view, segIndex, false)
+		if launchingCopy {
+			action = ffmpeg.HLSVODActionWait
+		}
 		if action == ffmpeg.HLSVODActionRestart {
 			// Producers leave m.producers once their job finishes or fails, so
 			// nil means no producer can reposition; seek-back before the
@@ -155,6 +189,15 @@ func (m *Manager) signalVODRestart(sess *playbackSession, p *producer, segIndex 
 	if ffmpeg.DecideHLSVODSegmentAction(vodDecisionConfig(sess.plan), vodJobView(p), segIndex, false) != ffmpeg.HLSVODActionRestart {
 		return
 	}
+	if planUsesExplicitCopy(sess.plan) {
+		if p.jobStarting {
+			return
+		}
+		// The requested fragment may have become ready since the poll.
+		if ready, err := ffmpeg.HLSVODExplicitCopySegmentReady(sess.jobDir, segIndex, vodCopyCSVRequired(p, segIndex)); err == nil && ready {
+			return
+		}
+	}
 	if m.vodRestartBlockedLocked(sess, p) {
 		return
 	}
@@ -180,13 +223,12 @@ func (m *Manager) refreshVODEncodeHead(p *producer, jobDir string, plan hlsPlan)
 	if p.encodeHead > head {
 		head = p.encodeHead
 	}
-	jobRunning := vodJobRunning(p)
 	explicitCopy := planUsesExplicitCopy(plan)
 	for head < plan.vodList.Count() {
 		var ready bool
 		var err error
 		if explicitCopy {
-			ready, err = ffmpeg.HLSVODExplicitCopySegmentReady(jobDir, head, jobRunning)
+			ready, err = ffmpeg.HLSVODExplicitCopySegmentReady(jobDir, head, vodCopyCSVRequired(p, head))
 		} else {
 			ready, err = ffmpeg.HLSVODSegmentReady(ffmpeg.HLSVODSegmentPath(jobDir, head))
 		}

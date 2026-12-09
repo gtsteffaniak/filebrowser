@@ -61,11 +61,20 @@ export function useListingLayout(options: { container?: Ref<HTMLElement | null> 
         styles["--item-height"] = `${Math.round(baseSize * 1.2)}px`;
       }
     } else if (viewMode === "list" || viewMode === "compact") {
-      const baseHeight = viewMode === "compact"
+      const isCompact = viewMode === "compact";
+      const baseHeight = isCompact
         ? 40 + (size * 2)  // 42px to 58px
         : 50 + (size * 3); // 53px to 77px
-      const iconSize = (2 + (size * 0.12)).toFixed(2); // 2.12em to 3.08em
-      const iconFontSize = (1.5 + (size * 0.12)).toFixed(2); // 1.62em to 2.58em
+      // Compact rows are shorter, so scale their icon down proportionally
+      // instead of reusing list's size. The glyph font-size must stay well
+      // below the box size: Material Symbols glyphs carry wide transparent
+      // side bearings, so at ~1.35em the folder artwork clips on all sides.
+      const iconSize = isCompact
+        ? (1.35 + (size * 0.1)).toFixed(2) // 1.45em to 2.25em
+        : (2 + (size * 0.12)).toFixed(2); // 2.12em to 3.08em
+      const iconFontSize = isCompact
+        ? (0.75 + (size * 0.08)).toFixed(2) // 0.83em to 1.47em
+        : (1.5 + (size * 0.12)).toFixed(2); // 1.62em to 2.58em
 
       styles["--item-width"] = `calc(${(100 / numColumns.value).toFixed(2)}% - 1em)`;
       styles["--item-height"] = `${baseHeight}px`;
