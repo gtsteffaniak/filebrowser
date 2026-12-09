@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-# GPU image (filebrowser-gpu) for linux/amd64 only.
+# GPU image (published as gtstef/filebrowser:<version>-gpu) for linux/amd64 only.
 # Final base is gtstef/ffmpeg-gpu:<ver> (Debian trixie-slim runtime). That image already
 # ships ffmpeg/ffprobe in /usr/local/bin, the GPU userspace (VA-API, Vulkan, OpenCL, VPL),
 # and the codec shared libraries. This file only adds the filebrowser layer.

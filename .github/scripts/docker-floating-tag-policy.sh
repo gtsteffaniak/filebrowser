@@ -2,7 +2,8 @@
 set -euo pipefail
 
 IMAGE_REPO="${IMAGE_REPO:-gtstef/filebrowser}"
-SLIM_SUFFIX="${SLIM_SUFFIX:-}"
+# Variant suffix appended to floating tags (e.g. -slim, -gpu); SLIM_SUFFIX kept as fallback.
+VARIANT_SUFFIX="${VARIANT_SUFFIX:-${SLIM_SUFFIX:-}}"
 
 if [[ -z "${GITHUB_OUTPUT:-}" ]]; then
   echo "GITHUB_OUTPUT is not set" >&2
@@ -77,8 +78,8 @@ case "$suffix" in
     ;;
 esac
 
-track_tag="${track}${SLIM_SUFFIX}"
-major_tag="${major}-${track}${SLIM_SUFFIX}"
+track_tag="${track}${VARIANT_SUFFIX}"
+major_tag="${major}-${track}${VARIANT_SUFFIX}"
 
 incumbent_track="$(registry_version "$track_tag")"
 incumbent_major="$(registry_version "$major_tag")"
@@ -93,7 +94,7 @@ if semver_allows_update "$new_version" "$incumbent_major"; then
   update_major=true
 fi
 
-echo "Floating tag policy (${SLIM_SUFFIX:-full} image):"
+echo "Floating tag policy (${VARIANT_SUFFIX:-full} image):"
 echo "  New version: ${new_version}"
 echo "  Track tag: ${track_tag} (incumbent: ${incumbent_track:-<none>}) -> update_track=${update_track}"
 echo "  Major tag: ${major_tag} (incumbent: ${incumbent_major:-<none>}) -> update_major=${update_major}"
