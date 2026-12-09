@@ -306,15 +306,15 @@ func TestResourcePatch_MoveRenameViaAlias_RelocatesRulesToVersionedLexicalDest(t
 		t.Fatal(handlerErr)
 	}
 	var resp MoveCopyResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err = json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
 	if len(resp.Failed) != 0 || len(resp.Succeeded) != 1 {
 		t.Fatalf("status=%d failed=%+v succeeded=%+v", status, resp.Failed, resp.Succeeded)
 	}
 	// The moved tree landed at the versioned real path.
-	if _, err := os.Stat(filepath.Join(real, "item(1)", "inner", "data.txt")); err != nil {
-		t.Fatalf("expected moved tree at versioned destination: %v", err)
+	if _, statErr := os.Stat(filepath.Join(real, "item(1)", "inner", "data.txt")); statErr != nil {
+		t.Fatalf("expected moved tree at versioned destination: %v", statErr)
 	}
 	// ...and the lexically-stored deny relocated under the VERSIONED
 	// lexical path, while the unversioned sibling gained no rule.

@@ -83,7 +83,11 @@ func TestCommitQuotaActual_CounterPreInitAtomicity(t *testing.T) {
 	if _, err := Initialize(dbPath); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { Close() })
+	t.Cleanup(func() {
+		if err := Close(); err != nil {
+			t.Errorf("close state: %v", err)
+		}
+	})
 
 	goodID := "folder-good"
 	goneID := "folder-gone"

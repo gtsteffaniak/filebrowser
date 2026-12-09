@@ -370,7 +370,7 @@ func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
 			indexed[chk.QuotaID] = chk.DeltaBytes
 		}
 	}
-	if err := state.ApplyQuotaCounterDeltas(accounted); err != nil && firstErr == nil {
+	if err := state.ApplyQuotaCounterDeltas(accounted); err != nil {
 		firstErr = err
 	}
 	state.AddPendingIndexDeltas(indexed)

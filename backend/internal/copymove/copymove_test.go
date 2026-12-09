@@ -144,11 +144,11 @@ func TestAdmit_TightQuotaOverwriteAdmitted(t *testing.T) {
 	writeSrcDir(t, root, 100)
 	// Existing destination tree of the same size, already counted.
 	dstDir := filepath.Join(root, "dst", "srcdir")
-	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
-	if err := state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -241,15 +241,15 @@ func TestAdmit_IndexedSizingUsesDestinationPolicy(t *testing.T) {
 		ToRealPath:   filepath.Join(dstRoot, "tiny.bin"),
 		IsSrcDir:     false, SessionID: "dest-policy-session",
 	}
-	if _, err := Admit(req); err == nil {
+	if _, admitErr := Admit(req); admitErr == nil {
 		t.Fatal("1-byte logical source into allocated-size destination must refuse against a 2000-byte indexed limit (4096 allocated)")
 	}
 	// With a limit above the allocated size the copy is admitted and reserves
 	// the destination-policy indexed bytes.
-	if err := state.DeleteFolderQuota(fq.ID); err != nil {
+	if err = state.DeleteFolderQuota(fq.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := state.CreateFolderQuota(dstRoot, "/", principal.ID, 100000, quotadb.MeterIndexSize); err != nil {
+	if _, err = state.CreateFolderQuota(dstRoot, "/", principal.ID, 100000, quotadb.MeterIndexSize); err != nil {
 		t.Fatal(err)
 	}
 	adm, err := Admit(req)
@@ -279,11 +279,11 @@ func TestFinalize_DebitUsesAdmittedSizeNotPostExecutionOverwrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	box := filepath.Join(root, "box")
-	if err := os.MkdirAll(box, 0o755); err != nil {
+	if err = os.MkdirAll(box, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeSized(t, filepath.Join(box, "file.bin"), 100)
-	if err := state.ApplyQuotaCounterDeltas(map[string]int64{boxQ.ID: 100}); err != nil {
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{boxQ.ID: 100}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -383,11 +383,11 @@ func TestFinalize_ShrinkBelowCreditReservedVariant(t *testing.T) {
 	}
 	writeSrcDir(t, root, 150)
 	dstDir := filepath.Join(root, "dst", "srcdir")
-	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
-	if err := state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -426,11 +426,11 @@ func TestFinalize_ShrinkBelowCreditNoReservationVariant(t *testing.T) {
 	}
 	writeSrcDir(t, root, 100)
 	dstDir := filepath.Join(root, "dst", "srcdir")
-	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeSized(t, filepath.Join(dstDir, "payload.bin"), 100)
-	if err := state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
+	if err = state.ApplyQuotaCounterDeltas(map[string]int64{fq.ID: 100}); err != nil {
 		t.Fatal(err)
 	}
 
