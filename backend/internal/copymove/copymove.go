@@ -124,20 +124,22 @@ func Admit(req *Request) (*Admission, error) {
 		adm.creditLogical, adm.creditIndexed = logical, indexed
 	}
 
-	// Source sizing: index rollup when it exists; filesystem measurement when
-	// a destination charge needs sizes the rollup cannot give (M3: cross-source
-	// moves always need sizing). Measurement failure fails closed.
-	itemLogical, ok := state.IndexedPathBytes(req.FromSourceName, req.FromIndexPath, req.IsSrcDir)
-	itemIndexed := itemLogical
-	if !ok && state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes) {
+	// Source sizing: when a destination meter would gain bytes, measure the
+	// filesystem for exact per-meter sizes — the index rollup holds one
+	// block-rounded value and cannot stand in for logical bytes on accounted
+	// meters (this is the WebDAV preflight's sizing rule, now unified).
+	// Cross-source moves always need sizing (M3). When no meter gains bytes,
+	// the rollup (or zero) suffices because every delta nets to zero.
+	// Measurement failure fails closed.
+	var itemLogical, itemIndexed int64
+	if state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes) {
 		logical, indexed, err := measureItem(req.FromRealPath, req.IsSrcDir, useLogicalSizeFor(req.FromSourceName))
 		if err != nil {
 			return nil, err
 		}
-		itemLogical, itemIndexed, ok = logical, indexed, true
-	}
-	if !ok {
-		itemLogical, itemIndexed = 0, 0
+		itemLogical, itemIndexed = logical, indexed
+	} else if rollup, ok := state.IndexedPathBytes(req.FromSourceName, req.FromIndexPath, req.IsSrcDir); ok {
+		itemLogical, itemIndexed = rollup, rollup
 	}
 	adm.admittedLogical, adm.admittedIndexed = itemLogical, itemIndexed
 
@@ -234,15 +236,21 @@ func Finalize(adm *Admission) error {
 	}
 
 	actualLogical, actualIndexed := adm.admittedLogical, adm.admittedIndexed
-	measured := false
-	if req.Principal != nil && (adm.Reserved || adm.DebitSource || state.HasApplicableQuotas(req.Principal, req.ToSourcePath, req.ToIndexPath, req.ShareHash, req.ShareLimitBytes)) {
+	// Re-measure only when quota reconciliation can change: a held
+	// reservation, a due source debit, or a meter that gains bytes (the
+	// credit-netted admit whose item grew). In-root renames and quota-free
+	// operations never walk the tree.
+	needsMeasure := adm.Reserved || adm.DebitSource
+	if !needsMeasure && req.Principal != nil {
+		needsMeasure = state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes)
+	}
+	if needsMeasure {
 		if logical, indexed, err := measureItem(req.ToRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName)); err == nil {
-			actualLogical, actualIndexed, measured = logical, indexed, true
+			actualLogical, actualIndexed = logical, indexed
 		} else {
 			logger.Warningf("copymove finalize: re-measure failed for %s, committing admitted sizes: %v", req.ToRealPath, err)
 		}
 	}
-	_ = measured
 
 	netLogical := actualLogical - adm.creditLogical
 	if netLogical < 0 {
