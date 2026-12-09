@@ -3,10 +3,12 @@ package web
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	commonerrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
@@ -97,7 +99,7 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 	// Overwrite credit is deliberately zero: the destination is still counted while the
 	// reservation is held, and the library's RemoveAll later releases it through the normal
 	// delete accounting. This never over-admits and never leaves counters wrong if Rename fails.
-	return copyMoveQuotaContext(
+	quotaCtx := copyMoveQuotaContext(
 		&Context{User: ffs.user},
 		"move",
 		ffs.source,
@@ -109,7 +111,55 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 		isSrcDir,
 		0,
 		newQuotaSessionID(),
-	), nil
+	)
+	// The index has no rollup for a directory created moments ago (MKCOL, then MOVE). Measure it
+	// from the filesystem, but only when a quota applies and only for a bounded number of files.
+	if isSrcDir && state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
+		if _, hasRollup := state.IndexedPathBytes(ffs.source, fromIndexPath, true); !hasRollup {
+			measured, walkErr := measureDirectoryForMove(realSrc)
+			if walkErr != nil {
+				return quota.CopyMoveContext{}, walkErr
+			}
+			quotaCtx.ItemBytes = measured
+			quotaCtx.HasItemBytes = true
+		}
+	}
+	return quotaCtx, nil
+}
+
+// maxMoveMeasureEntries bounds the filesystem walk used to size a directory without a rollup.
+const maxMoveMeasureEntries = 100000
+
+// measureDirectoryForMove sums file sizes under realDir. It fails closed when the walk errors
+// or exceeds maxMoveMeasureEntries, so quota admission never guesses.
+func measureDirectoryForMove(realDir string) (int64, error) {
+	var total int64
+	entries := 0
+	err := filepath.WalkDir(realDir, func(_ string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() {
+			return nil
+		}
+		entries++
+		if entries > maxMoveMeasureEntries {
+			return quota.UsageUnknownError("directory too large to measure for quota check")
+		}
+		info, infoErr := d.Info()
+		if infoErr != nil {
+			return infoErr
+		}
+		total += info.Size()
+		return nil
+	})
+	if err != nil {
+		if _, ok := quota.AsError(err); ok {
+			return 0, err
+		}
+		return 0, quota.UsageUnknownError("directory size unavailable for quota check")
+	}
+	return total, nil
 }
 
 // preflightWebDAVMove reserves destination quota before the WebDAV library starts the MOVE.
@@ -135,6 +185,9 @@ func preflightWebDAVMove(w http.ResponseWriter, r *http.Request, ffs *filteredFi
 	}
 	quotaCtx, err := ffs.prepareMoveQuotaContext(oldPath, newPath)
 	if err != nil {
+		if _, ok := quota.AsError(err); ok {
+			return renderQuotaError(w, r, err)
+		}
 		return ErrToStatus(err), err
 	}
 	if !state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {

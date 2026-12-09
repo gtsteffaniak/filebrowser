@@ -1663,3 +1663,32 @@ func TestWebDAV_MoveOverwriteWithinQuotaReplacesDestination(t *testing.T) {
 		t.Fatalf("limited quota usage=%d want 1024", used)
 	}
 }
+
+// A directory created moments ago has no index rollup yet. Moving it into a quota that it fits
+// must succeed, using the measured (zero-byte) size rather than refusing with 507.
+func TestWebDAV_MoveEmptyDirectoryWithoutRollupWithinQuota(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(sourcePath, "limited"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.CreateFolderQuota(sourcePath, "/limited", user.ID, 12*1024, databasequota.MeterAccounted); err != nil {
+		t.Fatal(err)
+	}
+	if code := doDownloadsWebDAV(t, &user, "MKCOL", "/limited/a", nil, nil); code != http.StatusCreated {
+		t.Fatalf("MKCOL: code=%d", code)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/b"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/limited/a", nil, map[string]string{
+		"Destination": destHeader,
+	})
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("empty directory rename within quota: code=%d want 201", code)
+	}
+	if _, err := os.Stat(filepath.Join(sourcePath, "limited", "b")); err != nil {
+		t.Fatalf("moved directory missing: %v", err)
+	}
+}

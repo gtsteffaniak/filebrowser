@@ -20,11 +20,18 @@ type CopyMoveContext struct {
 	ShareHash       string
 	ShareLimitBytes int64
 	SessionID       string
+	// ItemBytes is a measured size for the moved item, used when the index has no rollup
+	// (for example a directory created moments ago). It is only consulted when HasItemBytes is set.
+	ItemBytes    int64
+	HasItemBytes bool
 }
 
 // ReserveCopyMove reserves quota before a copy/move/rename.
 func ReserveCopyMove(ctx CopyMoveContext) error {
-	itemSize, ok := state.IndexedPathBytes(ctx.FromSourceName, ctx.FromIndexPath, ctx.IsSrcDir)
+	itemSize, ok := ctx.ItemBytes, ctx.HasItemBytes
+	if !ok {
+		itemSize, ok = state.IndexedPathBytes(ctx.FromSourceName, ctx.FromIndexPath, ctx.IsSrcDir)
+	}
 	if !ok {
 		if state.HasApplicableQuotas(ctx.Principal, ctx.ToSourcePath, ctx.ToIndexPath, ctx.ShareHash, ctx.ShareLimitBytes) {
 			return newError(CodeUsageUnknown, "", "", 0, 0, 0, "indexed size unavailable for quota check")
@@ -69,4 +76,9 @@ func OverwriteBytesAtPath(sourceName, indexPath string, isDir bool) int64 {
 		return 0
 	}
 	return size
+}
+
+// UsageUnknownError reports that a copy/move size could not be determined for quota admission.
+func UsageUnknownError(message string) error {
+	return newError(CodeUsageUnknown, "", "", 0, 0, 0, message)
 }

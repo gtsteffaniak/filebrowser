@@ -787,6 +787,9 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		var prepErr error
 		quotaCtx, prepErr = ffs.prepareMoveQuotaContext(oldPath, newPath)
 		if prepErr != nil {
+			if _, ok := quota.AsError(prepErr); ok {
+				return prepErr
+			}
 			if errors.Is(prepErr, commonerrors.ErrPathEscapesScope) || errors.Is(prepErr, os.ErrPermission) {
 				return os.ErrPermission
 			}
