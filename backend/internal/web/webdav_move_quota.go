@@ -116,11 +116,11 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 		0,
 		newQuotaSessionID(),
 	)
-	// When a destination quota applies, admission uses filesystem measurements rather than index
-	// rollups. A rollup holds one value, so it cannot give both the logical bytes an accounted quota
-	// charges and the indexed bytes an index meter charges. It can also be missing, zero or stale
-	// (MKCOL, or a scan that predates later writes). A directory walk is bounded by maxMoveMeasureEntries.
-	if state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
+	// When a destination quota would gain bytes, admission uses filesystem measurements rather than
+	// index rollups. In-root renames skip the walk (CopyMoveNeedsDestinationCharge). Otherwise a
+	// rollup holds one value, so it cannot give both logical and indexed charges; it can also be
+	// missing or stale. Walks are bounded by maxMoveMeasureEntries.
+	if state.CopyMoveNeedsDestinationCharge(quotaCtx.Principal, ffs.source, quotaCtx.ToSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes, quotaCtx.OverwriteBytes) {
 		logical, indexed, measureErr := measureMoveItem(realSrc, isSrcDir, srcIdx.Config.UseLogicalSize)
 		if measureErr != nil {
 			return quota.CopyMoveContext{}, "", measureErr

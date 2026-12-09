@@ -37,10 +37,24 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 		itemIndexed = itemLogical
 	}
 	if !ok {
-		if state.HasApplicableQuotas(ctx.Principal, ctx.ToSourcePath, ctx.ToIndexPath, ctx.ShareHash, ctx.ShareLimitBytes) {
+		needsCharge := state.CopyMoveNeedsDestinationCharge(
+			ctx.Principal,
+			ctx.ToSourceName,
+			ctx.ToSourcePath,
+			ctx.FromIndexPath,
+			ctx.ToIndexPath,
+			ctx.Action,
+			ctx.ShareHash,
+			ctx.ShareLimitBytes,
+			ctx.OverwriteBytes,
+		)
+		if !needsCharge {
+			itemLogical, itemIndexed = 0, 0
+		} else if state.HasApplicableQuotas(ctx.Principal, ctx.ToSourcePath, ctx.ToIndexPath, ctx.ShareHash, ctx.ShareLimitBytes) {
 			return newError(CodeUsageUnknown, "", "", 0, 0, 0, "indexed size unavailable for quota check")
+		} else {
+			return nil
 		}
-		return nil
 	}
 	checks := state.BuildCopyMoveReserveChecks(
 		ctx.Principal,

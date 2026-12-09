@@ -1733,6 +1733,50 @@ func TestWebDAV_MoveWithinSourceFolderQuotaKeepsUsage(t *testing.T) {
 	}
 }
 
+// Renaming within one accounted folder quota must not walk the tree for destination admission;
+// otherwise moves hit maxMoveMeasureEntries and fail even though the quota delta is zero.
+func TestWebDAV_MoveHugeDirectoryWithinQuotaRootSucceeds(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hugeDir := filepath.Join(sourcePath, "box", "huge")
+	if mkErr := os.MkdirAll(hugeDir, 0755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+	const fileCount = maxMoveMeasureEntries + 1
+	for i := 0; i < fileCount; i++ {
+		name := filepath.Join(hugeDir, fmt.Sprintf("f%06d", i))
+		if writeErr := os.WriteFile(name, []byte("x"), 0644); writeErr != nil {
+			t.Fatal(writeErr)
+		}
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	box, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 500<<20, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/box/huge", "", fileCount); err != nil {
+		t.Fatal(err)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/box/huge-renamed"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/box/huge", nil, map[string]string{
+		"Destination": destHeader,
+	})
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("in-quota rename of huge directory: code=%d", code)
+	}
+	if _, statErr := os.Stat(filepath.Join(sourcePath, "box", "huge-renamed", "f000000")); statErr != nil {
+		t.Fatalf("renamed tree missing: %v", statErr)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(box.ID); used != fileCount {
+		t.Fatalf("quota usage after rename=%d want %d", used, fileCount)
+	}
+}
+
 // A directory created moments ago has no index rollup yet. Moving it into a quota that it fits
 // must succeed, using the measured (zero-byte) size rather than refusing with 507.
 func TestWebDAV_MoveEmptyDirectoryWithoutRollupWithinQuota(t *testing.T) {

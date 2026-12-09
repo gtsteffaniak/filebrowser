@@ -78,3 +78,15 @@ func TestMeasureMoveItem_SparseFileChargedByAllocation(t *testing.T) {
 		t.Skipf("filesystem allocates sparse files fully (indexed=%d); nothing to distinguish", indexed)
 	}
 }
+
+func TestMeasureMoveItem_ExceedsEntryBoundFails(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < maxMoveMeasureEntries+1; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%06d", i)), []byte("x"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := measureMoveItem(dir, true, false); err == nil {
+		t.Fatal("expected error when directory exceeds maxMoveMeasureEntries")
+	}
+}
