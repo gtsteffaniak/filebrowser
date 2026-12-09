@@ -367,6 +367,27 @@ func TestQuotaReleaseCannotRaceANewAcquisition(t *testing.T) {
 	}
 }
 
+func TestQuotaKeptWhileACancelledChunkOutlivesTheTTL(t *testing.T) {
+	var reg uploadSessionRegistry
+	if err := reg.acquire("/q", "a"); err != nil {
+		t.Fatal(err)
+	}
+	reg.cancel("/q", "a")
+	reg.expireForTest("/q")
+	released := false
+	reg.releaseQuotaIfIdle("a", func(string) { released = true })
+	if released {
+		t.Fatal("quota released while a cancelled chunk is still running past the TTL")
+	}
+	if !reg.finish("/q", "a") {
+		t.Fatal("the last chunk of a cancelled path should own the cleanup")
+	}
+	reg.releaseQuotaIfIdle("a", func(string) { released = true })
+	if !released {
+		t.Fatal("quota not released once no path holds the session")
+	}
+}
+
 func TestCancelDropsExpiredPairsAtMostOncePerMinute(t *testing.T) {
 	var reg uploadSessionRegistry
 	cancel := func(path string) {

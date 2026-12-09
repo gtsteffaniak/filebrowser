@@ -126,12 +126,16 @@ func (r *uploadSessionRegistry) finish(realPath, sessionID string) bool {
 
 // releaseQuotaIfIdle calls release for the session when no path holds it any more. The check and the
 // release run under the registry lock, so acquire cannot hand the session to another path in between
-// and have the reservation it is about to make released.
+// and have the reservation it is about to make released. A cancelled path with a chunk still running
+// holds the session whatever its age, because acquire keeps that path claimed the same way.
 func (r *uploadSessionRegistry) releaseQuotaIfIdle(sessionID string, release func(string)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, active := range r.sessions {
-		if active.id == sessionID && time.Since(active.lastSeen) <= uploadSessionTTL {
+		if active.id != sessionID {
+			continue
+		}
+		if (active.cancelled && active.running > 0) || time.Since(active.lastSeen) <= uploadSessionTTL {
 			return
 		}
 	}
