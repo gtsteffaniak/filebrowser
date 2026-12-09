@@ -2,7 +2,7 @@
   <div class="media-player">
     <media-i18n :lang="mediaLang">
     <!-- @vue-ignore -->
-    <audio-player ref="playerElement" class="audio-player-element" default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2">
+    <audio-player ref="playerElement" class="audio-player-element">
     <AudioSkin
       class="audio-player-container audio-player-container--gestures"
       :class="{ 'audio-player-container--lyrics-open': mobileLyricsActive }"
@@ -19,7 +19,7 @@
           :loop="loop"
           @playback-mode="setPlaybackMode"
           @loop="setLoop"
-          @speed="onSpeed"
+          @open-speed="showPlaybackSpeedPrompt"
         />
       </template>
       <!-- Desktop panel button, will auto‑hide only when panel is closed -->
@@ -130,6 +130,7 @@ import {
   writeDesktopPanelOpen,
   writeMobileLyricsOpen,
 } from "@/composables/player/playerStorage.ts";
+import { bindPlaybackSpeed, showPlaybackSpeedPrompt } from "@/composables/player/usePlaybackSpeed.ts";
 import { createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { useAudioVisualizer } from "@/composables/player/useAudioVisualizer.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
@@ -280,9 +281,6 @@ const swipe = useSwipeNavigationGestures({
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
 const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastCount, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
 
-function onSpeed(rate: number): void {
-  showPlayerToast({ icon: "speed", message: `${rate}x` });
-}
 const {
   lifecycle,
   createPlayer,
@@ -318,6 +316,8 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
 });
 
 // --- Mount / teardown ---
+let unbindPlaybackSpeed: (() => void) | undefined;
+
 function setupPlayerEvents(): void {
   if (!player.value) return;
   setupSharedEvents();
@@ -328,6 +328,16 @@ function setupPlayerEvents(): void {
   );
   syncPlaybackPreferences();
   subscribeStore(syncPlaybackPreferences);
+  unbindPlaybackSpeed?.();
+  const speedBinding = bindPlaybackSpeed(
+    player.value,
+    getActiveMediaElement,
+    () => gestures.longPressTriggered.value,
+    (rate) => showPlayerToast({ icon: "speed", message: `${rate}x` }),
+  );
+  unbindPlaybackSpeed = speedBinding.unbind;
+  speedBinding.sync();
+  subscribeStore(speedBinding.sync);
   setupVolumeSliderFeedback();
   setupNavChromePeek();
   setupSwipeGestures();
@@ -452,6 +462,7 @@ onBeforeUnmount(() => {
   try {
     destroy();
   } finally {
+    unbindPlaybackSpeed?.();
     cleanupAudioVisualizer({ close: true });
     clearMediaSession();
     detachKeyboard();

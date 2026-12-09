@@ -10,6 +10,8 @@ export interface MessageParams {
   "messages.pathReassignFailed": never;
   "messages.incompleteResultsDetails": "max";
   "messages.noCreateOptions": never;
+  "general.decrease": never;
+  "general.increase": never;
   "general.show": never;
   "general.hide": never;
   "general.import": never;
@@ -283,6 +285,8 @@ export interface MessageParams {
   "help.media.mute": never;
   "help.media.loop": never;
   "help.media.playbackQueue": never;
+  "help.media.playbackSpeed": never;
+  "help.media.playbackSpeedStep": never;
   "help.media.switchTabs": never;
   "help.media.playbackModes": never;
   "help.media.fullscreen": never;
@@ -969,6 +973,14 @@ export interface MessageParams {
   "player.transcodeUnsupportedFormat": never;
   "player.transcodeUserLimitReached": never;
   "player.transcodeSystemLimitReached": "limit";
+  "player.playbackSpeed.title": never;
+  "player.playbackSpeed.speed": never;
+  "player.playbackSpeed.speedValue": "value";
+  "player.playbackSpeed.pitch": never;
+  "player.playbackSpeed.changePitch": never;
+  "player.playbackSpeed.changePitchDescription": never;
+  "player.playbackSpeed.manualPitch": never;
+  "player.playbackSpeed.manualPitchDescription": never;
   "player.visualizer.title": never;
   "player.visualizer.settings": never;
   "player.visualizer.barCount": never;

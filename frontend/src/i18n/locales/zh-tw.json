@@ -9,6 +9,8 @@
     "noCreateOptions": "沒有建立選項"
   },
   "general": {
+    "decrease": "減小",
+    "increase": "增大",
     "show": "顯示",
     "hide": "隱藏",
     "import": "匯入",
@@ -293,6 +295,8 @@
       "mute": "靜音/取消靜音",
       "loop": "在循環模式和單次模式之間切換",
       "playbackQueue": "在音訊檔案中開啟播放佇列或面板",
+      "playbackSpeed": "開啟播放速度視窗",
+      "playbackSpeedStep": "減小或增大播放速度",
       "switchTabs": "在音訊檔案的面板中切換標籤",
       "playbackModes": "切換播放模式（不包括循環和單次）",
       "fullscreen": "影片全螢幕模式切換",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "您的瀏覽器不支援此影片格式。",
     "transcodeUserLimitReached": "已達到轉碼限制。您目前已有一個正在進行的轉碼作業：",
     "transcodeSystemLimitReached": "已達到伺服器轉碼限制（{limit} 個同時處理）。請待一個工作階段結束後再試一次。",
+    "playbackSpeed": {
+      "title": "播放速度",
+      "speed": "速度",
+      "speedValue": "{value}x",
+      "pitch": "音調",
+      "changePitch": "變更音調",
+      "changePitchDescription": "關閉時依瀏覽器預設行為播放，開啟時音調會跟隨速度變化",
+      "manualPitch": "手動音調",
+      "manualPitchDescription": "獨立於速度調整音調"
+    },
     "visualizer": {
       "title": "視覺化工具",
       "settings": "視覺化工具設定",

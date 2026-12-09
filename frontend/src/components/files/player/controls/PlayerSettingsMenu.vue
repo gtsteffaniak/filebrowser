@@ -23,12 +23,11 @@
           <media-icon family="neutral" name="chevron" class="media-menu-forward-chevron"></media-icon>
         </span>
       </media-menu-item>
-      <media-menu-item commandfor="player-menu-speed" class="media-menu-trigger-item">
+      <media-menu-item class="media-menu-trigger-item" data-testid="player-menu-speed" @click="emit('openSpeed')">
         <media-icon family="neutral" name="speed" class="media-menu-trigger-item-icon"></media-icon>
-        <!-- i18n-ignore -->
-        <media-text token="menu.speed">Speed</media-text>
+        <span>{{ t("player.playbackSpeed.speed") }}</span>
         <span class="media-menu-hint">
-          <span data-part="value" class="media-menu-hint-label"></span>
+          <span class="media-menu-hint-label">{{ speedLabel }}</span>
           <media-icon family="neutral" name="chevron" class="media-menu-forward-chevron"></media-icon>
         </span>
       </media-menu-item>
@@ -101,20 +100,6 @@
           </media-menu-item-indicator>
         </media-menu-radio-item>
       </media-menu-radio-group>
-    </media-menu-content>
-
-    <media-menu-content id="player-menu-speed" class="media-menu-content">
-      <media-menu-item class="media-menu-back-item">
-        <media-icon family="neutral" name="chevron" class="media-menu-back-chevron"></media-icon>
-        <!-- i18n-ignore -->
-        <media-text token="menu.speed">Speed</media-text>
-      </media-menu-item>
-      <media-menu-separator class="media-menu-separator"></media-menu-separator>
-      <media-playback-rate-radio-group
-        v-radio-item-template="false"
-        class="media-menu-radio-group"
-        @value-change="onRadioChange($event, onSpeed)"
-      ></media-playback-rate-radio-group>
     </media-menu-content>
 
     <media-menu-content id="player-menu-playback" class="media-menu-content">
@@ -203,6 +188,7 @@ import { computed, type Directive } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { getCaptionSizeLabel } from "@/composables/player/useCaptionSize.ts";
 import { CAPTION_SIZE_IDS, type CaptionSize, isCaptionSize } from "@/composables/player/playerStorage.ts";
+import { playbackSpeed } from "@/composables/player/usePlaybackSpeed.ts";
 import { getLoopLabel, getModeLabel } from "@/player/playback/playbackQueue.ts";
 import type { PlaybackLoop, PlaybackMode } from "@/types/media.ts";
 
@@ -226,13 +212,14 @@ const props = withDefaults(
 const emit = defineEmits<{
   captions: [value: string];
   captionSize: [value: CaptionSize];
-  speed: [rate: number];
+  openSpeed: [];
   playbackMode: [value: PlaybackMode];
   loop: [value: PlaybackLoop];
   transcodeMode: [value: string];
 }>();
 
 const { t } = useI18n();
+const speedLabel = computed(() => t("player.playbackSpeed.speedValue", { value: String(Number(playbackSpeed.speed.toFixed(2))) }));
 
 /** Fills each generated caption item's language badge from its `<track data-badge>` */
 function fillCaptionLanguages(group: HTMLElement): void {
@@ -289,11 +276,6 @@ function onRadioChange(event: Event, apply: (value: string) => void): void {
 
 function onCaptions(value: string): void {
   emit("captions", value);
-}
-
-function onSpeed(value: string): void {
-  const rate = Number(value);
-  if (Number.isFinite(rate)) emit("speed", rate);
 }
 
 function onCaptionSize(value: string): void {

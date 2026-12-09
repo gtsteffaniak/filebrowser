@@ -9,6 +9,8 @@
     "noCreateOptions": "Nenhuma opção de criação está disponível"
   },
   "general": {
+    "decrease": "Diminuir",
+    "increase": "Aumentar",
     "show": "Mostrar",
     "hide": "Ocultar",
     "import": "Importar",
@@ -293,6 +295,8 @@
       "mute": "Silenciar/Ativar som",
       "loop": "Alternar entre modo repetição e modo único",
       "playbackQueue": "Abrir fila de reprodução ou o painel em arquivos de áudio",
+      "playbackSpeed": "Abrir a janela de velocidade de reprodução",
+      "playbackSpeedStep": "Diminuir ou aumentar a velocidade de reprodução",
       "switchTabs": "Alternar abas no painel em arquivos de áudio",
       "playbackModes": "Alternar entre modos de reprodução (exceto repetição e único)",
       "fullscreen": "Alternar modo de tela cheia em vídeos",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Este formato de vídeo não é compatível com o seu navegador.",
     "transcodeUserLimitReached": "Limite de transcodificação atingido. Você já tem uma sessão de transcodificação ativa:",
     "transcodeSystemLimitReached": "Limite de transcodificação do servidor atingido ({limit} simultâneas). Tente novamente quando uma sessão for encerrada.",
+    "playbackSpeed": {
+      "title": "Velocidade de reprodução",
+      "speed": "Velocidade",
+      "speedValue": "{value}x",
+      "pitch": "Tom",
+      "changePitch": "Alterar tom",
+      "changePitchDescription": "Desativado reproduz com o comportamento padrão do navegador; ativado faz o tom seguir a velocidade",
+      "manualPitch": "Tom manual",
+      "manualPitchDescription": "Deslocar o tom independentemente da velocidade"
+    },
     "visualizer": {
       "title": "Visualizador",
       "settings": "Configurações do visualizador",

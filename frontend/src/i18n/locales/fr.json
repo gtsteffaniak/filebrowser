@@ -9,6 +9,8 @@
     "noCreateOptions": "Aucune option de création n'est disponible"
   },
   "general": {
+    "decrease": "Diminuer",
+    "increase": "Augmenter",
     "show": "Afficher",
     "hide": "Masquer",
     "import": "Importer",
@@ -293,6 +295,8 @@
       "mute": "Activer/Désactiver le son",
       "loop": "Basculer entre mode répétition et mode unique",
       "playbackQueue": "Ouvrir la file de lecture ou le panneau dans les fichiers audio",
+      "playbackSpeed": "Ouvrir la fenêtre de vitesse de lecture",
+      "playbackSpeedStep": "Diminuer ou augmenter la vitesse de lecture",
       "switchTabs": "Changer d'onglet dans le panneau des fichiers audio",
       "playbackModes": "Basculer entre les modes de lecture (hors répétition et unique)",
       "fullscreen": "Basculer en plein écran pour les vidéos",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Ce format vidéo n'est pas pris en charge par votre navigateur.",
     "transcodeUserLimitReached": "Limite de transcodage atteinte. Vous avez déjà une session de transcodage en cours :",
     "transcodeSystemLimitReached": "Limite de transcodage du serveur atteinte ({limit} s simultanées). Veuillez réessayer à la fin d'une session.",
+    "playbackSpeed": {
+      "title": "Vitesse de lecture",
+      "speed": "Vitesse",
+      "speedValue": "{value}x",
+      "pitch": "Tonalité",
+      "changePitch": "Modifier la tonalité",
+      "changePitchDescription": "Désactivé : lecture avec le comportement par défaut du navigateur ; activé : la tonalité suit la vitesse",
+      "manualPitch": "Tonalité manuelle",
+      "manualPitchDescription": "Décaler la tonalité indépendamment de la vitesse"
+    },
     "visualizer": {
       "title": "Visualiseur",
       "settings": "Paramètres du visualiseur",

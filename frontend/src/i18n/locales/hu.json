@@ -9,6 +9,8 @@
     "noCreateOptions": "Nincs lehetőség létrehozására"
   },
   "general": {
+    "decrease": "Csökkentés",
+    "increase": "Növelés",
     "show": "Mutat",
     "hide": "Elrejt",
     "import": "Importálás",
@@ -293,6 +295,8 @@
       "mute": "Némítás/Behangzás",
       "loop": "Váltás ismétlés és egyszeri mód között",
       "playbackQueue": "Lejátszási sor vagy a panel megnyitása audio fájlokban",
+      "playbackSpeed": "Lejátszási sebesség ablak megnyitása",
+      "playbackSpeedStep": "Lejátszási sebesség csökkentése vagy növelése",
       "switchTabs": "Lapok váltása a panelen audio fájloknál",
       "playbackModes": "Váltás lejátszási módok között (az ismétlés és egyszeri kivételével)",
       "fullscreen": "Teljes képernyős mód váltása videóknál",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "A böngésződ nem támogatja ezt a videóformátumot.",
     "transcodeUserLimitReached": "Elérte a transzkódolási korlátot. Már van egy aktív transzkódolási munkamenete:",
     "transcodeSystemLimitReached": "Elérte a szerver átkódolási korlátját ({limit} párhuzamos folyamat). Kérjük, próbálja meg újra, miután egy munkamenet befejeződött.",
+    "playbackSpeed": {
+      "title": "Lejátszási sebesség",
+      "speed": "Sebesség",
+      "speedValue": "{value}x",
+      "pitch": "Hangmagasság",
+      "changePitch": "Hangmagasság módosítása",
+      "changePitchDescription": "Kikapcsolva a böngésző alapértelmezett viselkedésével játszik le; bekapcsolva a hangmagasság követi a sebességet",
+      "manualPitch": "Kézi hangmagasság",
+      "manualPitchDescription": "A hangmagasság módosítása a sebességtől függetlenül"
+    },
     "visualizer": {
       "title": "Vizualizátor",
       "settings": "Vizualizátor beállításai",

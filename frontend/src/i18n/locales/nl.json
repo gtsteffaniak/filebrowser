@@ -9,6 +9,8 @@
     "noCreateOptions": "Er zijn geen opties beschikbaar"
   },
   "general": {
+    "decrease": "Verlagen",
+    "increase": "Verhogen",
     "show": "Tonen",
     "hide": "Verbergen",
     "import": "Importeren",
@@ -293,6 +295,8 @@
       "mute": "Geluid dempen/inschakelen",
       "loop": "Schakel tussen herhalen en enkelvoudige modus",
       "playbackQueue": "Afspeellijst of het paneel openen in audiobestanden",
+      "playbackSpeed": "Afspeelsnelheidsvenster openen",
+      "playbackSpeedStep": "Afspeelsnelheid verlagen of verhogen",
       "switchTabs": "Tabbladen in het paneel bij audiobestanden wisselen",
       "playbackModes": "Schakel tussen afspeelmodi (behalve herhalen en enkelvoudig)",
       "fullscreen": "Volledig scherm modus voor video's",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Dit videoformaat wordt niet ondersteund door je browser.",
     "transcodeUserLimitReached": "De limiet voor transcoderen is bereikt. Je hebt al een actieve transcodersessie:",
     "transcodeSystemLimitReached": "De limiet voor transcodering op de server is bereikt ({limit} gelijktijdig). Probeer het opnieuw zodra een sessie is beëindigd.",
+    "playbackSpeed": {
+      "title": "Afspeelsnelheid",
+      "speed": "Snelheid",
+      "speedValue": "{value}x",
+      "pitch": "Toonhoogte",
+      "changePitch": "Toonhoogte wijzigen",
+      "changePitchDescription": "Uit speelt af met het standaardgedrag van de browser, aan laat de toonhoogte de snelheid volgen",
+      "manualPitch": "Handmatige toonhoogte",
+      "manualPitchDescription": "Verschuif de toonhoogte onafhankelijk van de snelheid"
+    },
     "visualizer": {
       "title": "Visualisator",
       "settings": "Visualisator-instellingen",

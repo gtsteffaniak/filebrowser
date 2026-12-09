@@ -9,6 +9,8 @@
     "noCreateOptions": "Nie sú k dispozícii žiadne možnosti vytvárania"
   },
   "general": {
+    "decrease": "Znížiť",
+    "increase": "Zvýšiť",
     "show": "Zobraziť",
     "hide": "Skryť",
     "import": "Importovať",
@@ -293,6 +295,8 @@
       "mute": "Stlmiť/Zapnúť zvuk",
       "loop": "Prepnúť medzi slučkou a jednotlivým režimom",
       "playbackQueue": "Otvoriť front prehrávania alebo panel v audio súboroch",
+      "playbackSpeed": "Otvoriť okno rýchlosti prehrávania",
+      "playbackSpeedStep": "Znížiť alebo zvýšiť rýchlosť prehrávania",
       "switchTabs": "Prepnúť karty v paneli pri audio súboroch",
       "playbackModes": "Prepnúť režimy prehrávania (okrem slučky a jednotlivého)",
       "fullscreen": "Prepnúť režim celej obrazovky vo videách",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Váš prehliadač nepodporuje tento formát videa.",
     "transcodeUserLimitReached": "Bol dosiahnutý limit prekódovania. Už máte aktívnu reláciu prekódovania:",
     "transcodeSystemLimitReached": "Bol dosiahnutý limit prekódovania na serveri ({limit} súbežných operácií). Skúste to znova po ukončení relácie.",
+    "playbackSpeed": {
+      "title": "Rýchlosť prehrávania",
+      "speed": "Rýchlosť",
+      "speedValue": "{value}x",
+      "pitch": "Výška tónu",
+      "changePitch": "Zmeniť výšku tónu",
+      "changePitchDescription": "Vypnuté prehráva s predvoleným správaním prehliadača; zapnuté prispôsobí výšku tónu rýchlosti",
+      "manualPitch": "Ručná výška tónu",
+      "manualPitchDescription": "Posunúť výšku tónu nezávisle od rýchlosti"
+    },
     "visualizer": {
       "title": "Vizualizér",
       "settings": "Nastavenia vizualizéra",

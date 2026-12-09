@@ -9,6 +9,8 @@
     "noCreateOptions": "没有创建选项"
   },
   "general": {
+    "decrease": "减小",
+    "increase": "增大",
     "show": "显示",
     "hide": "隐藏",
     "import": "导入",
@@ -293,6 +295,8 @@
       "mute": "静音/取消静音",
       "loop": "在循环模式和单次模式之间切换",
       "playbackQueue": "在音频文件中打开播放队列或面板",
+      "playbackSpeed": "打开播放速度窗口",
+      "playbackSpeedStep": "减小或增大播放速度",
       "switchTabs": "在音频文件的面板中切换选项卡",
       "playbackModes": "切换播放模式（不包括循环和单次）",
       "fullscreen": "视频全屏模式切换",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "您的浏览器不支持此视频格式。",
     "transcodeUserLimitReached": "已达到转码限制。您已有正在进行的转码会话：",
     "transcodeSystemLimitReached": "已达到服务器转码限制（{limit} 并发）。请待一个会话结束后再试。",
+    "playbackSpeed": {
+      "title": "播放速度",
+      "speed": "速度",
+      "speedValue": "{value}x",
+      "pitch": "音调",
+      "changePitch": "更改音调",
+      "changePitchDescription": "关闭时使用浏览器默认行为播放，开启时音调会跟随速度变化",
+      "manualPitch": "手动音调",
+      "manualPitchDescription": "独立于速度调整音调"
+    },
     "visualizer": {
       "title": "可视化工具",
       "settings": "可视化工具设置",

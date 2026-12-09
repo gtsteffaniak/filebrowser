@@ -43,7 +43,6 @@
         ref="playerElement"
         class="video-player-element"
         :content-title="contentTitle"
-        default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2"
       >
         <VideoSkin :artist="artist" :artwork="artworkUrl">
           <template #indicators>
@@ -51,6 +50,24 @@
           </template>
           <template #time-slider>
             <PlayerTimeSlider ref="timeSlider" :store="player" variant="video" :time-label="!scrubPreviewEnabled" />
+          </template>
+          <template #speed>
+            <button
+              type="button"
+              id="video-speed-trigger"
+              class="media-button video-queue-button"
+              aria-keyshortcuts="S"
+              :aria-label="t('player.playbackSpeed.title')"
+              @click="showPlaybackSpeedPrompt"
+            >
+              <media-icon family="neutral" name="speed" class="media-button-icon"></media-icon>
+              <span v-if="speedChanged" class="video-speed-label">{{ speedLabel }}</span>
+            </button>
+            <media-tooltip trigger="video-speed-trigger" side="bottom" class="media-popup media-popup-safe-area media-popup-transition media-popup-surface media-tooltip">
+              <media-tooltip-label>{{ t('player.playbackSpeed.title') }}</media-tooltip-label>
+              <!-- i18n-ignore -->
+              <media-tooltip-shortcut class="media-tooltip-shortcut">S</media-tooltip-shortcut>
+            </media-tooltip>
           </template>
           <template #queue>
             <button
@@ -79,7 +96,7 @@
               :transcode="transcodeMenu"
               @captions="onCaptions"
               @caption-size="onCaptionSize"
-              @speed="onSpeed"
+              @open-speed="showPlaybackSpeedPrompt"
               @playback-mode="setPlaybackMode"
               @loop="setLoop"
               @transcode-mode="onTranscodeModeSelect"
@@ -145,6 +162,8 @@ import { removeExtension } from "@/utils/files/files.js";
 import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
 import { getCaptionSizeLabel, useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
+import { closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
+import { bindPlaybackSpeed, playbackSpeed, showPlaybackSpeedPrompt } from "@/composables/player/usePlaybackSpeed.ts";
 import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
 import { useFullscreenState } from "@/composables/player/useFullscreenState.ts";
@@ -239,6 +258,8 @@ let videoLoadingCleanup: VideoLoadingIndicator | null = null;
 
 // --- Derived state ---
 const hasSubtitles = computed(() => props.subtitlesList.length > 0);
+const speedLabel = computed(() => t("player.playbackSpeed.speedValue", { value: String(Number(playbackSpeed.speed.toFixed(2))) }));
+const speedChanged = computed(() => Number(playbackSpeed.speed.toFixed(2)) !== 1);
 const fileName = computed(() => (props.req.name ? props.req.name.replace(/\.[^/.]+$/, "") : ""));
 const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbeddedArtwork({
   getMetadata: () => props.req.metadata,
@@ -407,10 +428,6 @@ function onCaptions(value: string): void {
       ? { icon: "closed_caption", message: track.label || track.language }
       : { icon: "closed_caption_disabled", message: t("general.off", { suffix: "" }) },
   );
-}
-
-function onSpeed(rate: number): void {
-  showPlayerToast({ icon: "speed", message: `${rate}x` });
 }
 
 // --- Transcode offer (shown instead of the player when native playback is not possible) ---
@@ -813,6 +830,8 @@ function setupVideoLoadingIndicator(): void {
   });
 }
 
+let unbindPlaybackSpeed: (() => void) | undefined;
+
 function setupPlayerEvents(): void {
   if (!player.value) return;
   const syncTranscode = (paused: boolean) =>
@@ -846,6 +865,16 @@ function setupPlayerEvents(): void {
   );
   syncPlaybackPreferences();
   subscribeStore(syncPlaybackPreferences);
+  unbindPlaybackSpeed?.();
+  const speedBinding = bindPlaybackSpeed(
+    player.value,
+    getActiveMediaElement,
+    () => gestures.longPressTriggered.value,
+    (rate) => showPlayerToast({ icon: "speed", message: `${rate}x` }),
+  );
+  unbindPlaybackSpeed = speedBinding.unbind;
+  speedBinding.sync();
+  subscribeStore(speedBinding.sync);
   captionPreference = createCaptionPreferenceSync(player.value);
   captionPreference.sync();
   subscribeStore(captionPreference.sync);
@@ -883,9 +912,12 @@ onBeforeUnmount(() => {
   lifecycle.unmounted = true;
   clearDismissAnimTimers();
   disarmResumeOnNextGesture();
+  const mountedMedia = getActiveMediaElement();
   try {
     destroy();
   } finally {
+    unbindPlaybackSpeed?.();
+    closeMediaAudioGraph(mountedMedia);
     clearMediaSession();
     detachKeyboard();
     window.removeEventListener("pagehide", onPageHide);
@@ -910,6 +942,20 @@ defineExpose({ destroy });
 .video-queue-button .material-symbols {
   font-size: calc(var(--media-spacing) * 6);
   filter: drop-shadow(0 1px 0 var(--media-shadow-current-color));
+}
+
+.video-speed-label {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+  font-size: 0.55rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 0 3px rgb(0 0 0 / 90%), 0 0 6px rgb(0 0 0 / 60%);
+  pointer-events: none;
 }
 
 .video-queue-badge {

@@ -9,6 +9,8 @@
     "noCreateOptions": "Oluşturma seçeneği mevcut değil"
   },
   "general": {
+    "decrease": "Azalt",
+    "increase": "Artır",
     "show": "Göster",
     "hide": "Gizle",
     "import": "İçe Aktar",
@@ -293,6 +295,8 @@
       "mute": "Sesi kapat/aç",
       "loop": "Döngü ve tek mod arasında geçiş yap",
       "playbackQueue": "Ses dosyalarında oynatma kuyruğunu veya paneli aç",
+      "playbackSpeed": "Oynatma hızı penceresini aç",
+      "playbackSpeedStep": "Oynatma hızını azalt veya artır",
       "switchTabs": "Ses dosyalarında paneldeki sekmeleri değiştir",
       "playbackModes": "Oynatma modları arasında geçiş yap (döngü ve tek mod hariç)",
       "fullscreen": "Videolarda tam ekran moduna geç",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "Tarayıcınız bu video formatını desteklemiyor.",
     "transcodeUserLimitReached": "Kod dönüştürme sınırına ulaşıldı. Halihazırda etkin bir kod dönüştürme oturumunuz var:",
     "transcodeSystemLimitReached": "Sunucu kod dönüştürme sınırına ulaşıldı ({limit} eşzamanlı işlem). Bir oturum sona erdiğinde lütfen tekrar deneyin.",
+    "playbackSpeed": {
+      "title": "Oynatma hızı",
+      "speed": "Hız",
+      "speedValue": "{value}x",
+      "pitch": "Perde",
+      "changePitch": "Perdeyi değiştir",
+      "changePitchDescription": "Kapalıyken tarayıcının varsayılan davranışıyla oynatılır; açıkken perde hızı takip eder",
+      "manualPitch": "Manuel perde",
+      "manualPitchDescription": "Perdeyi hızdan bağımsız olarak kaydır"
+    },
     "visualizer": {
       "title": "Görselleştirici",
       "settings": "Görselleştirici ayarları",

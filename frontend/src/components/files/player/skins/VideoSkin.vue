@@ -42,6 +42,7 @@
 <media-controls-backdrop class="video-controls-backdrop video-controls-compact-backdrop">
 </media-controls-backdrop>
 <media-controls-group class="video-controls-queue">
+<slot name="speed" />
 <slot name="queue" />
 </media-controls-group>
 <media-controls-content class="video-controls video-controls-content video-controls-wrap">
@@ -199,10 +200,6 @@
 </media-hotkey>
 <media-hotkey keys="End" action="seekToPercent" :value="100">
 </media-hotkey>
-<media-hotkey keys="&gt;" action="speedUp">
-</media-hotkey>
-<media-hotkey keys="&lt;" action="speedDown">
-</media-hotkey>
 <media-hotkey keys="f" action="toggleFullscreen">
 </media-hotkey>
 <media-hotkey keys="c" action="toggleSubtitles">
@@ -312,6 +309,7 @@ registerIcons("neutral", {
 defineSlots<{
   default?(): VNode[];
   settings?(): VNode[];
+  speed?(): VNode[];
   queue?(): VNode[];
   indicators?(): VNode[];
   "time-slider"?(): VNode[];
@@ -1185,12 +1183,6 @@ defineSlots<{
     opacity: 1;
   }
 
-  :where(.media-skin[data-theme="neutral"]) .media-time-slider[data-playing] {
-    transition-property: --media-slider-buffer;
-    transition-duration: 0.15s;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
   :where(.media-skin[data-theme="neutral"]) .media-time-slider-chapter {
     --media-chapter-inset-end: 0.5;
     --media-chapter-inset-start: 0.5;
@@ -1905,6 +1897,9 @@ defineSlots<{
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-controls-queue {
     z-index: 3;
+    display: flex;
+    flex-direction: row;
+    gap: var(--media-spacing);
     inset-block-start: calc(var(--media-spacing) * 2);
     inset-inline-end: calc(var(--media-spacing) * 2);
     transition-property: filter, opacity, translate;
@@ -1946,7 +1941,7 @@ defineSlots<{
 
   .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-title,
   .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-artist {
-    padding-inline-end: calc(var(--media-spacing) * 14);
+    padding-inline-end: calc(var(--media-spacing) * 25);
   }
 
   :where(.media-skin[data-theme="neutral"][data-preset="video"])

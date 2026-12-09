@@ -9,6 +9,8 @@
     "noCreateOptions": "אין אפשרויות יצירה זמינות"
   },
   "general": {
+    "decrease": "הקטן",
+    "increase": "הגדל",
     "show": "הצג",
     "hide": "הסתר",
     "import": "ייבוא",
@@ -293,6 +295,8 @@
       "mute": "השתק/בטל השתקת שמע",
       "loop": "החלף בין מצב לולאה למצב יחיד",
       "playbackQueue": "פתח תור ניגון או את הלוח בקבצי שמע",
+      "playbackSpeed": "פתח חלון מהירות ניגון",
+      "playbackSpeedStep": "הקטן או הגדל את מהירות הניגון",
       "switchTabs": "החלף כרטיסיות בלוח בקבצי שמע",
       "playbackModes": "החלף בין מצבי נגינה (למעט לולאה ויחיד)",
       "fullscreen": "החלף מצב מסך מלא בסרטונים",
@@ -1036,6 +1040,16 @@
     "transcodeUnsupportedFormat": "פורמט הווידאו הזה אינו נתמך על ידי הדפדפן שלך.",
     "transcodeUserLimitReached": "הגענו למגבלת ההמרה. כבר יש לך תהליך המרה פעיל:",
     "transcodeSystemLimitReached": "הוגעה למגבלת ההמרה של השרת ({limit} במקביל). נסה שוב לאחר סיום הפעלה.",
+    "playbackSpeed": {
+      "title": "מהירות ניגון",
+      "speed": "מהירות",
+      "speedValue": "{value}x",
+      "pitch": "גובה צליל",
+      "changePitch": "שנה גובה צליל",
+      "changePitchDescription": "כבוי מנגן לפי התנהגות ברירת המחדל של הדפדפן, פועל גורם לגובה הצליל לעקוב אחר המהירות",
+      "manualPitch": "גובה צליל ידני",
+      "manualPitchDescription": "שנה את גובה הצליל באופן עצמאי מהמהירות"
+    },
     "visualizer": {
       "title": "מציג חזותי",
       "settings": "הגדרות מציג חזותי",
