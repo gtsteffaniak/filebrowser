@@ -875,9 +875,52 @@ func withTimeout(timeout time.Duration, fn handleFunc) http.HandlerFunc {
 	return wrapHandler(withTimeoutHelper(timeout, fn))
 }
 
+// headAllowedRouteSuffixes are the only routes whose handlers intentionally
+// implement HEAD: the archive download probe (frontend checks MaxArchiveSize
+// before spooling) and the media stream header branch. stdlib ServeMux answers
+// HEAD on every "GET ..." pattern, so without this guard a HEAD on any other
+// GET route reaches a handler that never opted into HEAD semantics — for
+// public shares that leaked an existence oracle (GHSA-fxmc-p684-h63x, M4).
+// WebDAV is method-less mount pattern and is intentionally not matched here:
+// its HEAD handling stays with webDAVMethodPermission downstream.
+var headAllowedRouteSuffixes = []string{"/resources/download", "/media/stream"}
+
+func isHEADAllowedRoute(path string) bool {
+	p := strings.TrimSuffix(path, "/")
+	// WebDAV mounts (method-less patterns, see configureHTTPRouter) are
+	// served by the WebDAV permission layer, which handles HEAD itself; the
+	// guard must not 405 them. Match the dav segment under the configured
+	// base URL so non-root deployments exempt the right prefix.
+	rel := strings.TrimPrefix(p, settings.Config.Http.BaseURL)
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "dav" || strings.HasPrefix(rel, "dav/") {
+		return true
+	}
+	for _, suffix := range headAllowedRouteSuffixes {
+		if strings.HasSuffix(p, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// headGuardMiddleware rejects HEAD on every route except the allow-listed
+// ones above. It installs outermost (before LoggingMiddleware) so no handler,
+// share gate, or mux pattern can be reached by an implicit HEAD.
+func headGuardMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && !isHEADAllowedRoute(r.URL.Path) {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func muxWithMiddleware(mux *http.ServeMux) *http.ServeMux {
 	wrappedMux := http.NewServeMux()
-	wrappedMux.Handle("/", LoggingMiddleware(mux))
+	wrappedMux.Handle("/", headGuardMiddleware(LoggingMiddleware(mux)))
 	return wrappedMux
 }
 func LoggingMiddleware(next http.Handler) http.Handler {
