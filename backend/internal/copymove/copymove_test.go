@@ -544,7 +544,7 @@ func TestFinalize_EscalatedBoundSettlesMergedTree(t *testing.T) {
 	writeSrcDir(t, root, 100)
 	// Pre-existing destination tree with 3 files (merge target).
 	dstDir := filepath.Join(root, "dst", "srcdir")
-	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+	if err = os.MkdirAll(dstDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for i, name := range []string{"x.bin", "y.bin", "z.bin"} {
