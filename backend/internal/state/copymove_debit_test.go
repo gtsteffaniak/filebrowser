@@ -105,3 +105,101 @@ func seedCounter(t *testing.T, id string, used int64) {
 		quotasMux.Unlock()
 	})
 }
+
+// Round 2 (#10): an in-root move overwriting a counted destination releases
+// the replaced bytes. /box accounts 40 (source) + 100 (destination); moving
+// the 40-byte source over the destination leaves 40 on disk, so the signed
+// delta for the /box quota must be -100, not the old exempt 0 (which left
+// the counter at 140 forever). A fresh in-root destination (credit 0) still
+// nets to zero.
+func TestBuildCopyMoveSignedChecks_InRootOverwriteReleasesCredit(t *testing.T) {
+	oldFolders, oldSources := folderQuotasByID, folderQuotasBySource
+	folderQuotasByID = make(map[string]*quota.FolderQuota)
+	folderQuotasBySource = make(map[string][]string)
+	t.Cleanup(func() {
+		folderQuotasByID, folderQuotasBySource = oldFolders, oldSources
+	})
+
+	const sourcePath = "/data-a"
+	storeFolderQuota(quota.FolderQuota{
+		ID:         "box",
+		Source:     sourcePath,
+		Path:       "/box",
+		LimitBytes: 1 << 20,
+		Meter:      quota.MeterAccounted,
+		UserID:     42,
+	})
+	principal := &users.User{ID: 42}
+	seedCounter(t, "box", 140)
+
+	// Overwrite: item 40, credit 100 -> delta -100.
+	checks := BuildCopyMoveSignedChecks(principal, "a", "a", sourcePath, "/box/src.bin", "/box/dst.bin", "move", 40, 40, 100, 100, "", 0)
+	var found *QuotaReserveCheck
+	for i := range checks {
+		if checks[i].QuotaID == "box" {
+			found = &checks[i]
+		}
+	}
+	if found == nil {
+		t.Fatal("expected a signed check for /box on in-root overwrite (got none — credit swallowed)")
+	}
+	if found.DeltaBytes != -100 {
+		t.Fatalf("delta=%d want -100 (release replaced bytes; counter 140 -> 40)", found.DeltaBytes)
+	}
+	if err := ApplyQuotaCounterDeltas(map[string]int64{"box": found.DeltaBytes}); err != nil {
+		t.Fatal(err)
+	}
+	if used, _ := GetQuotaCounterSnapshot("box"); used != 40 {
+		t.Fatalf("used=%d want 40 after in-root overwrite release", used)
+	}
+
+	// Fresh destination in-root: credit 0 -> no check, counter unchanged.
+	checks = BuildCopyMoveSignedChecks(principal, "a", "a", sourcePath, "/box/src.bin", "/box/new.bin", "move", 40, 40, 0, 0, "", 0)
+	for _, chk := range checks {
+		if chk.QuotaID == "box" {
+			t.Fatalf("fresh in-root move must emit no /box check, got delta=%d", chk.DeltaBytes)
+		}
+	}
+}
+
+// Round 2 (#4/#8): the source debit pre-initializes ALL its counters before
+// applying any debit. With sqlDb unavailable for a missing counter, the
+// first folder counter must stay untouched so a Finalize retry debits once.
+func TestApplyCopyMoveSourceDebit_PreInitAtomicity(t *testing.T) {
+	oldFolders, oldSources := folderQuotasByID, folderQuotasBySource
+	folderQuotasByID = make(map[string]*quota.FolderQuota)
+	folderQuotasBySource = make(map[string][]string)
+	t.Cleanup(func() {
+		folderQuotasByID, folderQuotasBySource = oldFolders, oldSources
+	})
+
+	const sourcePath = "/data-a"
+	storeFolderQuota(quota.FolderQuota{
+		ID:         "box-good",
+		Source:     sourcePath,
+		Path:       "/box",
+		LimitBytes: 1 << 20,
+		Meter:      quota.MeterAccounted,
+		UserID:     42,
+	})
+	storeFolderQuota(quota.FolderQuota{
+		ID:         "box-gone",
+		Source:     sourcePath,
+		Path:       "/box",
+		LimitBytes: 1 << 20,
+		Meter:      quota.MeterAccounted,
+		UserID:     42,
+	})
+	principal := &users.User{ID: 42}
+	seedCounter(t, "box-good", 500)
+	// "box-gone" deliberately has no in-memory counter and no sqlDb in this
+	// test binary state, so its ensure fails.
+
+	err := ApplyCopyMoveSourceDebit(principal, "a", sourcePath, "b", "/box/a", "/other/b", "move", "", 200)
+	if err == nil {
+		t.Fatal("expected ensure failure for the missing counter")
+	}
+	if used, _ := GetQuotaCounterSnapshot("box-good"); used != 500 {
+		t.Fatalf("box-good mutated despite abort: used=%d want 500 (debit must be atomic on init failure)", used)
+	}
+}

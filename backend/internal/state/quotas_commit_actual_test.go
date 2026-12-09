@@ -42,8 +42,8 @@ func TestCommitQuotaActual(t *testing.T) {
 	if got := quotaCounters[accountedID].ReservedBytes; got != 0 {
 		t.Fatalf("accounted reserved=%d want 0 after commit", got)
 	}
-	if got := pendingIndexDelta[indexID]; got != 140 {
-		t.Fatalf("index pending delta=%d want 140", got)
+	if entry := pendingIndexDelta[indexID]; entry == nil || entry.delta != 140 {
+		t.Fatalf("index pending delta=%v want entry with delta 140", entry)
 	}
 	if _, held := reservationsBySession["s1"]; held {
 		t.Fatal("reservation should be released after commit-actual")
@@ -150,7 +150,93 @@ func TestApplyQuotaDeltas(t *testing.T) {
 	}
 
 	AddPendingIndexDeltas(map[string]int64{"idx": 42})
-	if got := pendingIndexDelta["idx"]; got != 42 {
-		t.Fatalf("pending=%d want 42", got)
+	if entry := pendingIndexDelta["idx"]; entry == nil || entry.delta != 42 {
+		t.Fatalf("pending=%v want entry with delta 42", entry)
+	}
+}
+
+// Round 2 (#8): ApplyQuotaCounterDeltas pre-initializes every counter
+// before applying any delta. When recreating a deleted counter fails, NO
+// counter in the batch may change, so the engine's retry re-sends the full
+// batch without double-applying the counters visited first.
+func TestApplyQuotaCounterDeltas_PreInitAtomicity(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "batch-atomic.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := Close(); err != nil {
+			t.Errorf("close state: %v", err)
+		}
+	})
+
+	goodID, goneID := "batch-good", "batch-gone"
+	if err := sqlDb.EnsureQuotaCounter(goodID); err != nil {
+		t.Fatal(err)
+	}
+	quotasMux.Lock()
+	quotaCounters[goodID] = &quotaCounterMem{UsedBytes: 100}
+	quotasMux.Unlock()
+
+	// Break the store so recreating the deleted counter fails.
+	if err := sqlDb.Close(); err != nil {
+		t.Fatal(err)
+	}
+	batch := map[string]int64{goodID: 50, goneID: 50}
+	if err := ApplyQuotaCounterDeltas(batch); err == nil {
+		t.Fatal("expected ensure failure for the deleted counter")
+	}
+	quotasMux.RLock()
+	used := quotaCounters[goodID].UsedBytes
+	quotasMux.RUnlock()
+	if used != 100 {
+		t.Fatalf("good counter mutated despite abort: used=%d want 100 (batch must be all-or-nothing on init failure)", used)
+	}
+}
+
+// Round 2 (#9): a pending index overlay retires once the rollup moves past
+// its baseline — the counted-100-replaced-by-40 case must read 40 after the
+// refresh absorbs it, never rollup+delta = -20, and never double-count.
+func TestPendingIndexDelta_RetiresWhenRollupAbsorbsIt(t *testing.T) {
+	oldReservations, oldCounters, oldPending := reservationsBySession, quotaCounters, pendingIndexDelta
+	initQuotaMaps()
+	t.Cleanup(func() {
+		quotasMux.Lock()
+		reservationsBySession, quotaCounters, pendingIndexDelta = oldReservations, oldCounters, oldPending
+		quotasMux.Unlock()
+	})
+
+	const id = "ovl"
+	// Replacement: counted 100 -> on-disk 40. Finalize posts -60 overlay.
+	AddPendingIndexDeltas(map[string]int64{id: -60})
+
+	// Before any refresh: snapshot against rollup 100 applies the overlay.
+	if got := resolvePendingIndexDelta(id, 100); got != -60 {
+		t.Fatalf("pre-refresh resolve=%d want -60 (overlay applied)", got)
+	}
+	// First read baselined the entry at 100. Refresh lands: rollup now 40.
+	// The overlay must retire — rollup alone reports 40.
+	if got := resolvePendingIndexDelta(id, 40); got != 0 {
+		t.Fatalf("post-refresh resolve=%d want 0 (overlay retired, rollup already includes it)", got)
+	}
+	quotasMux.RLock()
+	_, held := pendingIndexDelta[id]
+	quotasMux.RUnlock()
+	if held {
+		t.Fatal("overlay entry must be deleted after retirement")
+	}
+	// A second replacement posts a fresh overlay against the new baseline.
+	AddPendingIndexDeltas(map[string]int64{id: -10})
+	if got := resolvePendingIndexDelta(id, 40); got != -10 {
+		t.Fatalf("fresh overlay resolve=%d want -10", got)
+	}
+	if got := resolvePendingIndexDelta(id, 30); got != 0 {
+		t.Fatalf("second retirement resolve=%d want 0", got)
+	}
+	// Accumulating before first read: deltas sum, baseline stamps on read.
+	AddPendingIndexDeltas(map[string]int64{id: 5})
+	AddPendingIndexDeltas(map[string]int64{id: 7})
+	if got := resolvePendingIndexDelta(id, 30); got != 12 {
+		t.Fatalf("accumulated resolve=%d want 12", got)
 	}
 }

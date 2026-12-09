@@ -465,21 +465,28 @@ func UpdateSharesForMovedResource(oldSource, oldPath, newSource, newPath string)
 			continue
 		}
 
-		removeShareFromPathIndexLocked(l.SourcePath, l.Path, l.Hash)
-
+		// Persist first, publish second: build the updated row on a copy and
+		// save it before touching the live entry or its path index. If the
+		// save fails, the in-memory share stays at the old path and a
+		// retried Finalize finds and re-attempts it; already-saved shares in
+		// this loop no longer match the old prefix and are skipped.
+		updated := *l
 		shareWasDir := strings.HasSuffix(l.Path, "/")
-		l.SourcePath = newSource
+		updated.SourcePath = newSource
 		suffix := strings.TrimPrefix(norm, oldPath)
-		l.Path = strings.TrimSuffix(newPath+suffix, "/")
+		updated.Path = strings.TrimSuffix(newPath+suffix, "/")
 		if shareWasDir {
-			l.Path = utils.AddTrailingSlashIfNotExists(l.Path)
+			updated.Path = utils.AddTrailingSlashIfNotExists(updated.Path)
 		}
 
-		if err := sqlDb.SaveShare(l); err != nil {
+		if err := sqlDb.SaveShare(&updated); err != nil {
 			logger.Error("failed to save updated share after resource move", "hash", l.Hash, "error", err)
 			return updatedHashes, err
 		}
 
+		removeShareFromPathIndexLocked(l.SourcePath, l.Path, l.Hash)
+		l.SourcePath = updated.SourcePath
+		l.Path = updated.Path
 		appendShareToPathIndexLocked(l.SourcePath, l.Path, l.Hash)
 		updatedHashes = append(updatedHashes, l.Hash)
 	}

@@ -1,31 +1,48 @@
 package copymove
 
 import (
-	"io/fs"
 	"os"
-	"path/filepath"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 )
 
-// maxMeasureEntries bounds filesystem walks used to size an item. It is a
-// variable so tests can lower it instead of creating more than 100000 files.
+// maxMeasureEntries bounds filesystem walks used to size an item at
+// admission. It is a variable so tests can lower it instead of creating
+// more than 100000 files.
 var maxMeasureEntries = 100000
 
+// maxFinalizeMeasureEntries bounds the post-execution destination
+// re-measure in Finalize. It is deliberately higher than the admission
+// bound: a copy can merge two individually admissible trees into a
+// destination larger than either leg, and Finalize must still be able to
+// settle it rather than retaining the reservation forever. Trees above
+// even this bound retain the reservation until restart/prune — accepted
+// residual, documented at the Finalize commit site; there is no
+// background reconciler and no re-walk loop.
+var maxFinalizeMeasureEntries = 10 * maxMeasureEntries
+
+// indexDirMinBytes mirrors the indexer's per-directory minimum indexed
+// size in disk-usage mode (processDirectoryItem applies a 4096-byte floor
+// to every directory's recursive indexed size in pkg/indexing).
+const indexDirMinBytes = 4096
+
 // measureItem returns the logical and indexed size of a file or directory
-// tree. Logical is the byte sum. Indexed is what the index charges per file
-// (indexing.FileDiskUsage: allocated blocks on Unix, or 4 KiB rounding on
-// Windows, or logical length when the index uses logical size). Empty
-// directories measure as zero. It fails closed when the walk errors or
-// exceeds maxMeasureEntries. Filesystem failures are normalized to quota
-// errors so absolute paths never leak into handler messages (public shares
-// surface admission errors verbatim — fix 9).
+// tree, failing closed when the walk errors or exceeds limit entries
+// (files and directories both count). Logical is the byte sum of files.
+// Indexed mirrors what the index will charge: files via
+// indexing.FileDiskUsage, and each directory contributes the sum of its
+// children's indexed sizes with a 4096-byte minimum when the destination
+// index uses allocated (non-logical) sizing — an empty directory tree
+// therefore measures non-zero in disk mode, matching the rollup quota
+// reads. Filesystem failures are normalized to quota errors so absolute
+// paths never leak into handler messages (public shares surface admission
+// errors verbatim — fix 9).
 //
 // useLogicalSize is the DESTINATION index's policy at admission: the
 // reserved indexed bytes must be sized the way the destination index will
 // account them, not by the source index's policy (fix 2).
-func measureItem(realPath string, isDir, useLogicalSize bool) (logical int64, indexed int64, err error) {
+func measureItem(realPath string, isDir, useLogicalSize bool, limit int) (logical int64, indexed int64, err error) {
 	if !isDir {
 		st, statErr := os.Stat(realPath)
 		if statErr != nil {
@@ -33,31 +50,55 @@ func measureItem(realPath string, isDir, useLogicalSize bool) (logical int64, in
 		}
 		return st.Size(), indexing.FileDiskUsage(st, realPath, useLogicalSize), nil
 	}
+
 	entries := 0
-	err = filepath.WalkDir(realPath, func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
+	type dirFrame struct {
+		path    string
+		entries []os.DirEntry
+		child   int // next entry to process
+		indexed int64
+	}
+	stack := []*dirFrame{{path: realPath}}
+	for len(stack) > 0 {
+		top := stack[len(stack)-1]
+		if top.entries == nil {
+			ents, readErr := os.ReadDir(top.path)
+			if readErr != nil {
+				return 0, 0, quota.UsageUnknownError("directory size unavailable for quota check")
+			}
+			top.entries = ents
 		}
-		if d.IsDir() {
-			return nil
+		if top.child >= len(top.entries) {
+			// Directory complete: apply the index's minimum, fold into parent.
+			size := top.indexed
+			if !useLogicalSize && size < indexDirMinBytes {
+				size = indexDirMinBytes
+			}
+			stack = stack[:len(stack)-1]
+			if len(stack) > 0 {
+				stack[len(stack)-1].indexed += size
+			} else {
+				indexed = size
+			}
+			continue
 		}
+		entry := top.entries[top.child]
+		top.child++
 		entries++
-		if entries > maxMeasureEntries {
-			return quota.UsageUnknownError("directory too large to measure for quota check")
+		if entries > limit {
+			return 0, 0, quota.UsageUnknownError("directory too large to measure for quota check")
 		}
-		info, infoErr := d.Info()
+		entryPath := top.path + string(os.PathSeparator) + entry.Name()
+		if entry.IsDir() {
+			stack = append(stack, &dirFrame{path: entryPath})
+			continue
+		}
+		info, infoErr := entry.Info()
 		if infoErr != nil {
-			return infoErr
+			return 0, 0, quota.UsageUnknownError("directory size unavailable for quota check")
 		}
 		logical += info.Size()
-		indexed += indexing.FileDiskUsage(info, p, useLogicalSize)
-		return nil
-	})
-	if err != nil {
-		if _, ok := quota.AsError(err); ok {
-			return 0, 0, err
-		}
-		return 0, 0, quota.UsageUnknownError("directory size unavailable for quota check")
+		top.indexed += indexing.FileDiskUsage(info, entryPath, useLogicalSize)
 	}
 	return logical, indexed, nil
 }
@@ -83,7 +124,7 @@ func measureDestinationCredit(req *Request) (logical int64, indexed int64) {
 	if st.Mode()&os.ModeSymlink != 0 {
 		return rollup, rollup
 	}
-	l, i, mErr := measureItem(req.ToRealPath, st.IsDir(), useLogicalSizeFor(req.ToSourceName))
+	l, i, mErr := measureItem(req.ToRealPath, st.IsDir(), useLogicalSizeFor(req.ToSourceName), maxMeasureEntries)
 	if mErr != nil {
 		return 0, rollup
 	}

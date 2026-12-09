@@ -86,18 +86,32 @@ func ApplyCopyMoveSourceDebit(principal *users.User, fromSourceName, fromSourceP
 	if len(deltas) == 0 && !scopeDebit {
 		return nil
 	}
+	var scopeIDs []string
+	if scopeDebit {
+		scopeIDs = accountedScopeQuotaIDs(principal, fromSourceName, fromSourcePath)
+	}
 	quotasMux.Lock()
 	defer quotasMux.Unlock()
+	// Pre-initialize every counter before applying any debit: a failed init
+	// leaves all counters untouched, so a Finalize retry debits exactly once.
+	for id := range deltas {
+		if err := ensureQuotaCounterMemLocked(id); err != nil {
+			return err
+		}
+	}
+	for _, id := range scopeIDs {
+		if err := ensureQuotaCounterMemLocked(id); err != nil {
+			return err
+		}
+	}
 	for id, delta := range deltas {
 		if err := applyCounterDeltaLocked(id, delta); err != nil {
 			return err
 		}
 	}
-	if scopeDebit {
-		for _, id := range accountedScopeQuotaIDs(principal, fromSourceName, fromSourcePath) {
-			if err := applyCounterDeltaLocked(id, -logicalSize); err != nil {
-				return err
-			}
+	for _, id := range scopeIDs {
+		if err := applyCounterDeltaLocked(id, -logicalSize); err != nil {
+			return err
 		}
 	}
 	signalQuotaFlush()

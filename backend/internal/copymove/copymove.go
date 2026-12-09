@@ -1,5 +1,7 @@
 // Package copymove is the unified copy/move/rename admission and finalization
-// engine shared by the REST resource handler and WebDAV. It owns, in one place:
+// engine. The REST resource handler is the current adapter; the WebDAV
+// legacy quota path migrates onto this engine as a follow-up (PR-3b). It
+// owns, in one place:
 //
 //   - the recursive-operation descendant matrix (source/destination ×
 //     lexical/resolved access-rule checks),
@@ -94,6 +96,16 @@ type Admission struct {
 	admittedLogical int64
 	admittedIndexed int64
 
+	// measuredLogical/measuredIndexed cache the destination re-measure from
+	// the first Finalize attempt that succeeded in measuring. A retry after
+	// a partial quota failure (commit succeeded, rebuild failed) must reuse
+	// these actuals: rebuilding from the admitted sizes would silently drop
+	// a growth adjustment and return success. hasMeasured is false until a
+	// re-measure succeeds; measure failures are never cached.
+	measuredLogical int64
+	measuredIndexed int64
+	hasMeasured     bool
+
 	// DebitSource is true when a successful move must free accounted usage
 	// on the source side (the item leaves an accounted quota root).
 	DebitSource bool
@@ -154,7 +166,7 @@ func Admit(req *Request) (*Admission, error) {
 	// allocated-size destination index from a logical-size source.
 	var itemLogical, itemIndexed int64
 	if adm.DebitSource || state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes) {
-		logical, indexed, err := measureItem(req.FromRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName))
+		logical, indexed, err := measureItem(req.FromRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName), maxMeasureEntries)
 		if err != nil {
 			return nil, err
 		}
@@ -262,6 +274,9 @@ func Finalize(adm *Admission) error {
 	}
 
 	actualLogical, actualIndexed := adm.admittedLogical, adm.admittedIndexed
+	if adm.hasMeasured {
+		actualLogical, actualIndexed = adm.measuredLogical, adm.measuredIndexed
+	}
 	// Re-measure only when quota reconciliation can change: a held
 	// reservation, or a meter that gains bytes (the credit-netted admit
 	// whose item grew). In-root renames and quota-free operations never
@@ -272,19 +287,30 @@ func Finalize(adm *Admission) error {
 		needsMeasure = state.CopyMoveNeedsDestinationCharge(req.Principal, req.FromSourceName, req.ToSourceName, req.ToSourcePath, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, req.ShareLimitBytes)
 	}
 	measureErr := error(nil)
-	if needsMeasure && !adm.quotaCommitted {
-		logical, indexed, err := measureItem(req.ToRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName))
+	if needsMeasure && !adm.quotaCommitted && !adm.hasMeasured {
+		logical, indexed, err := measureItem(req.ToRealPath, req.IsSrcDir, useLogicalSizeFor(req.ToSourceName), maxFinalizeMeasureEntries)
 		if err != nil {
 			measureErr = err
 			logger.Warningf("copymove finalize: destination re-measure failed, retaining reservation for retry: %v", err)
 		} else {
 			actualLogical, actualIndexed = logical, indexed
+			// Cache before finalizeQuota runs: if the commit succeeds but a
+			// later leg fails, the retry reuses these actuals instead of
+			// rebuilding from admitted sizes (which would lose growth).
+			adm.measuredLogical, adm.measuredIndexed, adm.hasMeasured = logical, indexed, true
 		}
 	}
 
 	// Signed nets: an item that shrank below its replacement credit must
 	// decrease the destination counter. Clamping here previously lost the
 	// negative adjustment (the counter kept the full credit).
+	//
+	// Known limitation (accepted): two concurrent operations targeting the
+	// same destination from separate requests can each commit their own
+	// measured actuals, so the accounted counter may drift from the
+	// destination's true size. It fails closed (overcounts). We deliberately
+	// do not serialize operations or loop re-measuring to chase an exact
+	// counter under concurrent mutation.
 	netLogical := actualLogical - adm.creditLogical
 	netIndexed := actualIndexed - adm.creditIndexed
 
@@ -297,8 +323,11 @@ func Finalize(adm *Admission) error {
 	// the destination landing between execution and Finalize cannot corrupt it
 	// (the destination re-measure above is only for destination charging, M9).
 	if adm.DebitSource && !adm.debitApplied {
-		note(state.ApplyCopyMoveSourceDebit(req.Principal, req.FromSourceName, req.FromSourcePath, req.ToSourceName, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, adm.admittedLogical))
-		adm.debitApplied = true
+		if err := state.ApplyCopyMoveSourceDebit(req.Principal, req.FromSourceName, req.FromSourcePath, req.ToSourceName, req.FromIndexPath, req.ToIndexPath, req.Action, req.ShareHash, adm.admittedLogical); err != nil {
+			note(err)
+		} else {
+			adm.debitApplied = true
+		}
 	}
 
 	if req.Action != "copy" {
@@ -371,12 +400,12 @@ func finalizeQuota(adm *Admission, netLogical, netIndexed int64) error {
 		}
 	}
 	if err := state.ApplyQuotaCounterDeltas(accounted); err != nil {
-		firstErr = err
+		// Do not touch the index overlay: rebuildApplied stays false, and
+		// applying the index batch here would double-add it on retry.
+		return err
 	}
 	state.AddPendingIndexDeltas(indexed)
-	if firstErr == nil {
-		adm.rebuildApplied = true
-	}
+	adm.rebuildApplied = true
 	return firstErr
 }
 

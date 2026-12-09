@@ -340,8 +340,9 @@ func TestFinalize_RetainsReservationOnMeasureFailureThenRetries(t *testing.T) {
 	}
 
 	oldBound := maxMeasureEntries
-	maxMeasureEntries = 0
-	t.Cleanup(func() { maxMeasureEntries = oldBound })
+	oldFinalizeBound := maxFinalizeMeasureEntries
+	maxFinalizeMeasureEntries = 0
+	t.Cleanup(func() { maxMeasureEntries = oldBound; maxFinalizeMeasureEntries = oldFinalizeBound })
 
 	if err := os.Rename(filepath.Join(root, "srcdir"), filepath.Join(root, "dst", "srcdir")); err != nil {
 		t.Fatal(err)
@@ -357,7 +358,7 @@ func TestFinalize_RetainsReservationOnMeasureFailureThenRetries(t *testing.T) {
 	}
 
 	// Transient failure clears; the retried Finalize commits actuals once.
-	maxMeasureEntries = oldBound
+	maxFinalizeMeasureEntries = oldFinalizeBound
 	if err := Finalize(adm); err != nil {
 		t.Fatalf("retried finalize: %v", err)
 	}
@@ -493,10 +494,141 @@ func TestMeasureDestinationCredit_ZeroLogicalOnBoundExceeded(t *testing.T) {
 	}
 }
 
+// Round 2 (#7): measureItem's indexed size mirrors the indexer's recursive
+// sizing in disk-usage mode — every directory contributes max(4096, Σ
+// children), so a tree of empty directories measures non-zero. In logical
+// mode directories contribute zero.
+func TestMeasureItem_DirectoryMinimumMirrorsIndex(t *testing.T) {
+	root := t.TempDir()
+	// root/{a,b}/{c.bin, sub/deep.bin} -- 3 dirs (a, b, sub) + 2 files.
+	for _, d := range []string{"a", "b", "a/sub"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSized(t, filepath.Join(root, "a", "c.bin"), 1)
+	writeSized(t, filepath.Join(root, "a", "sub", "deep.bin"), 1)
+
+	// Disk mode: each 1-byte file rounds to 4096. root/a/sub = max(4096, 4096);
+	// root/a = 4096 (file) + 4096 (sub); root/b = 4096 (empty floor);
+	// root = a + b = 4096+4096 + 4096 = 12288.
+	_, indexed, err := measureItem(root, true, false, maxMeasureEntries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if indexed != 12288 {
+		t.Fatalf("disk-mode indexed=%d want 12288 (per-dir 4096 minimums mirrored)", indexed)
+	}
+
+	// Logical mode: files only.
+	logical, indexedLogical, err := measureItem(root, true, true, maxMeasureEntries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if logical != 2 || indexedLogical != 2 {
+		t.Fatalf("logical-mode logical=%d indexed=%d want 2/2 (dirs contribute zero)", logical, indexedLogical)
+	}
+}
+
+// Round 2 (#3): Finalize measures above the admission bound. A destination
+// tree between maxMeasureEntries and maxFinalizeMeasureEntries settles on
+// the first Finalize instead of retaining the reservation. (Bounds are
+// lowered per existing test pattern; the point is the finalize ceiling is
+// higher than the admit ceiling.)
+func TestFinalize_EscalatedBoundSettlesMergedTree(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 1000000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+	// Pre-existing destination tree with 3 files (merge target).
+	dstDir := filepath.Join(root, "dst", "srcdir")
+	if err := os.MkdirAll(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"x.bin", "y.bin", "z.bin"} {
+		writeSized(t, filepath.Join(dstDir, name), 10*(i+1))
+	}
+
+	adm, err := Admit(baseRequest(root, principal, "escalated-session"))
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if !adm.Reserved {
+		t.Fatal("expected reservation")
+	}
+
+	// Merge: the moved tree lands alongside the pre-existing files. The
+	// merged tree has 5 entries (4 files + payload) — above the lowered
+	// admit bound of 2, below the escalated finalize bound.
+	oldAdmit, oldFinalize := maxMeasureEntries, maxFinalizeMeasureEntries
+	maxMeasureEntries = 2
+	maxFinalizeMeasureEntries = 100
+	t.Cleanup(func() { maxMeasureEntries, maxFinalizeMeasureEntries = oldAdmit, oldFinalize })
+
+	if err := os.Rename(filepath.Join(root, "srcdir", "payload.bin"), filepath.Join(dstDir, "payload.bin")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("finalize with merged tree must settle under the escalated bound: %v", err)
+	}
+	if used, reserved := state.GetQuotaCounterSnapshot(fq.ID); reserved != 0 {
+		t.Fatalf("reserved=%d want 0 after settle (used=%d)", reserved, used)
+	}
+}
+
+// Round 2 (#2): after a successful re-measure, Finalize caches the actuals
+// on the Admission. A retry that reaches the rebuild leg (commit already
+// done) must reuse the cached measure — not fall back to admitted sizes,
+// and not re-walk a since-mutated destination.
+func TestFinalize_RetryReusesCachedMeasure(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	fq, err := state.CreateFolderQuota(root, "/dst", principal.ID, 100000, quotadb.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSrcDir(t, root, 100)
+
+	adm, err := Admit(baseRequest(root, principal, "retry-cache-session"))
+	if err != nil {
+		t.Fatalf("admit: %v", err)
+	}
+	if !adm.Reserved {
+		t.Fatal("expected a reservation")
+	}
+
+	// Item grows to 150 during execution; move executes; first Finalize
+	// measures (and caches) 150, commits actuals.
+	writeSized(t, filepath.Join(root, "srcdir", "payload.bin"), 150)
+	if err := os.Rename(filepath.Join(root, "srcdir"), filepath.Join(root, "dst", "srcdir")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("first finalize: %v", err)
+	}
+	if !adm.hasMeasured || adm.measuredLogical != 150 {
+		t.Fatalf("cache: hasMeasured=%v measuredLogical=%d want true/150", adm.hasMeasured, adm.measuredLogical)
+	}
+
+	// Simulate the partial-failure window the cache exists for: commit done,
+	// rebuild not applied, destination mutated to a different size. The
+	// retry must reuse the cached 150-based nets, never re-measure the 999
+	// now on disk and never fall back to the admitted 100.
+	adm.rebuildApplied = false
+	writeSized(t, filepath.Join(root, "dst", "srcdir", "payload.bin"), 999)
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("retry finalize: %v", err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(fq.ID); used != 150 {
+		t.Fatalf("used=%d want 150 (cached measure reused on retry, exactly once)", used)
+	}
+}
+
 // Fix 9: a missing-source measure failure is a quota error whose text leaks
 // no filesystem path (share admission surfaces it verbatim).
 func TestMeasureItem_MissingFileErrorHasNoPath(t *testing.T) {
-	_, _, err := measureItem(filepath.Join(t.TempDir(), "secret", "missing.bin"), false, true)
+	_, _, err := measureItem(filepath.Join(t.TempDir(), "secret", "missing.bin"), false, true, maxMeasureEntries)
 	if err == nil {
 		t.Fatal("expected error")
 	}
