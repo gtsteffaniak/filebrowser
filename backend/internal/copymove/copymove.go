@@ -109,7 +109,6 @@ type Admission struct {
 	rebuildApplied bool
 }
 
-
 // Admit runs the full admission policy for req: descendant matrix first (a
 // refusal must not reserve quota or measure anything), then quota sizing and
 // reservation with per-meter overwrite credit.
