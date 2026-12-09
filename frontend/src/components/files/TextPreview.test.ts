@@ -34,7 +34,7 @@ async function flush() {
   await nextTick();
 }
 
-function mount(props: { url: string; modified?: string | null; language?: string | null }) {
+function mount(props: { url: string; modified?: string | null; language?: string | null; fade?: boolean }) {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const app = createApp({ render: () => h(TextPreview, props) });
@@ -57,6 +57,19 @@ describe("TextPreview rendering", () => {
     expect(el.querySelector(".text-preview-html")?.textContent).toContain("hello world");
     expect(el.querySelector(".text-preview-fade")).toBeNull();
     app.unmount();
+  });
+
+  it("fades the lower third only when the fade prop is set", async () => {
+    stubFetch(payload({ content: "line one\nline two" }));
+    const faded = mount({ url: "/api/resources/preview/text?path=%2Fa.txt", modified: "1", fade: true });
+    await flush();
+    expect(faded.el.querySelector(".text-preview--fade")).not.toBeNull();
+    faded.app.unmount();
+
+    const plain = mount({ url: "/api/resources/preview/text?path=%2Fb.txt", modified: "1" });
+    await flush();
+    expect(plain.el.querySelector(".text-preview--fade")).toBeNull();
+    plain.app.unmount();
   });
 
   it("uses the language prop to pick the CSV delimiter", async () => {
