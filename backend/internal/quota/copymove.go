@@ -39,6 +39,7 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 	if !ok {
 		needsCharge := state.CopyMoveNeedsDestinationCharge(
 			ctx.Principal,
+			ctx.FromSourceName,
 			ctx.ToSourceName,
 			ctx.ToSourcePath,
 			ctx.FromIndexPath,
@@ -57,6 +58,7 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 	}
 	checks := state.BuildCopyMoveReserveChecks(
 		ctx.Principal,
+		ctx.FromSourceName,
 		ctx.ToSourceName,
 		ctx.ToSourcePath,
 		ctx.FromIndexPath,

@@ -120,7 +120,7 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 	// index rollups. In-root renames skip the walk (CopyMoveNeedsDestinationCharge). Otherwise a
 	// rollup holds one value, so it cannot give both logical and indexed charges; it can also be
 	// missing or stale. Walks are bounded by maxMoveMeasureEntries.
-	if state.CopyMoveNeedsDestinationCharge(quotaCtx.Principal, ffs.source, quotaCtx.ToSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
+	if state.CopyMoveNeedsDestinationCharge(quotaCtx.Principal, quotaCtx.FromSourceName, ffs.source, quotaCtx.ToSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
 		logical, indexed, measureErr := measureMoveItem(realSrc, isSrcDir, srcIdx.Config.UseLogicalSize)
 		if measureErr != nil {
 			return quota.CopyMoveContext{}, "", measureErr
