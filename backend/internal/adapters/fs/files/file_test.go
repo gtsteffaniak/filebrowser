@@ -265,13 +265,84 @@ func TestWriteFileFailureCleanup(t *testing.T) {
 	}
 }
 
+// pausingReader sends some data, signals started, waits for resume and then fails.
+type pausingReader struct {
+	sent    bool
+	started chan struct{}
+	resume  chan struct{}
+}
+
+func (r *pausingReader) Read(p []byte) (int, error) {
+	if !r.sent {
+		r.sent = true
+		return copy(p, "partial"), nil
+	}
+	close(r.started)
+	<-r.resume
+	return 0, syscall.ENOSPC
+}
+
+// A destination published by another upload (temp file renamed into place) while
+// a direct write to the same new path is running must survive that write failing.
+func TestWriteContentsFailureKeepsConcurrentlyPublishedFile(t *testing.T) {
+	fileutils.SetFsPermissions(0o644, 0o755)
+	root := t.TempDir()
+	dest := filepath.Join(root, "new.bin")
+	r := &pausingReader{started: make(chan struct{}), resume: make(chan struct{})}
+	errCh := make(chan error, 1)
+	go func() { errCh <- writeContents(dest, "/new.bin", r) }()
+
+	select {
+	case <-r.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("direct write never started")
+	}
+	staged := filepath.Join(root, "chunked.uploading.tmp")
+	if err := os.WriteFile(staged, []byte("published"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := fileutils.MoveFile(staged, dest); err != nil {
+		t.Fatal(err)
+	}
+	close(r.resume)
+
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, syscall.ENOSPC) {
+			t.Fatalf("expected ENOSPC, got: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("direct write never returned")
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatalf("published file was removed by the failed write: %v", err)
+	}
+	if string(got) != "published" {
+		t.Fatalf("published file content = %q, want %q", got, "published")
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		names := make([]string, 0, len(entries))
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Fatalf("temp files left behind: %v", names)
+	}
+}
+
 func TestLockWritePathSerializesSamePath(t *testing.T) {
 	unlock := lockWritePath("/same/path")
 	acquired := make(chan struct{})
+	released := make(chan struct{})
 	go func() {
 		release := lockWritePath("/same/path")
 		close(acquired)
 		release()
+		close(released)
 	}()
 	select {
 	case <-acquired:
@@ -285,6 +356,11 @@ func TestLockWritePathSerializesSamePath(t *testing.T) {
 	case <-acquired:
 	case <-time.After(time.Second):
 		t.Fatal("second writer never acquired the lock")
+	}
+	select {
+	case <-released:
+	case <-time.After(time.Second):
+		t.Fatal("second writer never released the lock")
 	}
 	writeLocksMu.Lock()
 	n := len(writeLocks)

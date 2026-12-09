@@ -1208,50 +1208,59 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 }
 
 // writeContents writes in to realPath while holding the per-path write lock.
-// If the write fails and the file did not exist before, the partial file is removed.
+// A new file is written to a temp file next to realPath and renamed into place only
+// after the write succeeds, so a failed write removes nothing but its own temp file
+// and can never delete a destination another writer published in the meantime.
 func writeContents(realPath, path string, in io.Reader) error {
 	unlock := lockWritePath(realPath)
 	defer unlock()
-	applyDefaultFilePerm := false
+	isNew := false
 	stat, err := os.Stat(realPath)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("stat file: %w", err)
 		}
-		applyDefaultFilePerm = true
+		isNew = true
 	} else if stat.IsDir() {
 		return fmt.Errorf("%w: %q", errors.ErrIsDirectory, path)
 	}
 
-	// Open the file for writing (create if it doesn't exist, truncate if it does)
-	// For new files: permissions are set to fileutils.PermFile (subject to umask, then Chmod bypasses umask)
-	// For existing regular files: do not Chmod so saves preserve mode and special bits
-	file, err := os.OpenFile(realPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, fileutils.PermFile)
-	if err != nil {
+	if !isNew {
+		// Existing regular file: truncate and write in place without Chmod so saves
+		// preserve mode, owner, special bits and hard links. It is never removed.
+		file, err := os.OpenFile(realPath, os.O_RDWR|os.O_TRUNC, fileutils.PermFile)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(file, in)
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
 		return err
 	}
 
-	// Copy the contents from the reader to the file
+	file, err := os.CreateTemp(filepath.Dir(realPath), "."+filepath.Base(realPath)+".*.uploading.tmp")
+	if err != nil {
+		return err
+	}
+	tmpPath := file.Name()
 	_, err = io.Copy(file, in)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
+	if err == nil {
+		// Chmod bypasses umask so new files get fileutils.PermFile.
+		if chmodErr := os.Chmod(tmpPath, fileutils.PermFile); chmodErr != nil {
+			logger.Debugf("Could not set file permissions for %s (this may be expected in restricted environments): %v", tmpPath, chmodErr)
+		}
+		err = os.Rename(tmpPath, realPath)
+	}
 	if err != nil {
-		// Do not leave an incomplete new file behind (e.g. on ENOSPC).
-		// Existing files are never removed here.
-		if applyDefaultFilePerm {
-			if rmErr := os.Remove(realPath); rmErr != nil {
-				logger.Debugf("Could not remove incomplete file %s: %v", realPath, rmErr)
-			}
+		// Do not leave an incomplete file behind (e.g. on ENOSPC).
+		if rmErr := os.Remove(tmpPath); rmErr != nil && !os.IsNotExist(rmErr) {
+			logger.Debugf("Could not remove incomplete file %s: %v", tmpPath, rmErr)
 		}
 		return err
-	}
-
-	if applyDefaultFilePerm {
-		err = os.Chmod(realPath, fileutils.PermFile)
-		if err != nil {
-			logger.Debugf("Could not set file permissions for %s (this may be expected in restricted environments): %v", realPath, err)
-		}
 	}
 	return nil
 }
