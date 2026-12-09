@@ -15,6 +15,9 @@ All notable changes to this project will be documented in this file. For commit 
  - [Moderate] Search, the size viewer and the duplicate finder now require view permission on the source (GHSA-jrch-7jmm-qhr3) reporter @joostgrunwald
  - [Moderate] Public shares are disabled when expired (including kept-after-expiration), when the owner cannot be resolved, lacks share permission, or no longer has access to the shared path; owners and admins can still manage them (GHSA-4xvx-22j8-h768) reporter @joostgrunwald
 
+ **Notes**:
+ - [docker] GPU image is now published as `filebrowser:<version>-gpu` tags on Docker Hub and GHCR (e.g. `gtstef/filebrowser:2.2.1-gpu`, amd64 only, hardware-accelerated ffmpeg), like the slim image, instead of the separate `filebrowser-gpu` repository.
+
 ## v2.2.0
 
  **New Features**:
