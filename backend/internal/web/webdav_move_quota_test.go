@@ -1,0 +1,39 @@
+package web
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestMeasureMoveItem_LogicalAndIndexedSizesDiffer(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < 100; i++ {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%03d", i)), []byte("x"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	logical, indexed, err := measureMoveItem(dir, true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if logical != 100 {
+		t.Fatalf("logical=%d want 100", logical)
+	}
+	// Disk-size indexing rounds each one-byte file up to a 4 KiB block.
+	if indexed != 100*4096 {
+		t.Fatalf("indexed=%d want %d", indexed, 100*4096)
+	}
+	logical, indexed, err = measureMoveItem(dir, true, true)
+	if err != nil || logical != 100 || indexed != 100 {
+		t.Fatalf("logical-size index: logical=%d indexed=%d err=%v", logical, indexed, err)
+	}
+}
+
+func TestMeasureMoveItem_EmptyDirectoryIsZero(t *testing.T) {
+	logical, indexed, err := measureMoveItem(t.TempDir(), true, false)
+	if err != nil || logical != 0 || indexed != 0 {
+		t.Fatalf("empty dir: logical=%d indexed=%d err=%v", logical, indexed, err)
+	}
+}

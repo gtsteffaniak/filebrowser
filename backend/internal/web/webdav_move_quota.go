@@ -19,15 +19,19 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
-// webdavMoveAdmission holds a destination quota reservation taken before the WebDAV
-// library runs. The library deletes an existing destination (RemoveAll) before it calls
-// Rename, so the check has to happen first: otherwise a refused overwrite has already
-// destroyed the destination. Rename commits the reservation on success; any path that
-// returns without calling Rename releases it via releaseWebDAVMoveAdmission.
+// webdavMoveAdmission is everything a WebDAV MOVE needs from quota, decided before the WebDAV
+// library starts. The library deletes an existing destination (RemoveAll) before it calls Rename,
+// so the destination reservation and the source measurement must both happen here: once the
+// destination is gone, a refusal or a failed measurement would lose data.
 type webdavMoveAdmission struct {
-	ctx     quota.CopyMoveContext
-	oldPath string
-	newPath string
+	ctx      quota.CopyMoveContext
+	reserved bool // a destination reservation is held for ctx.SessionID
+	// debitSource is set when the move leaves an accounted quota root. moveOutBytes is the logical
+	// size measured before the move.
+	debitSource  bool
+	moveOutBytes int64
+	oldPath      string
+	newPath      string
 }
 
 // webdavDestinationRequestPath extracts the WebDAV-relative destination path from the
@@ -53,25 +57,25 @@ func webdavDestinationRequestPath(r *http.Request, prefix string) (string, bool)
 }
 
 // prepareMoveQuotaContext builds the copy/move quota context for a WebDAV move between two
-// WebDAV-relative paths. It is the same computation Rename always used, factored out so the
-// preflight and Rename agree on the accounting inputs.
-func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) (quota.CopyMoveContext, error) {
+// WebDAV-relative paths. It also returns the real source path. The preflight and the Rename
+// fallback both use it.
+func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) (quota.CopyMoveContext, string, error) {
 	srcIdx := indexing.GetIndex(ffs.source)
 	if srcIdx == nil {
-		return quota.CopyMoveContext{}, fmt.Errorf("source not found")
+		return quota.CopyMoveContext{}, "", fmt.Errorf("source not found")
 	}
 	userScope, scopeErr := ffs.user.GetScopeForSourceName(ffs.source)
 	if scopeErr != nil {
-		return quota.CopyMoveContext{}, scopeErr
+		return quota.CopyMoveContext{}, "", scopeErr
 	}
 	fromScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
 	toScoped := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
 	realSrc, srcErr := srcIdx.GetRealPathForRemoval(userScope, fromScoped)
 	if srcErr != nil {
 		if errors.Is(srcErr, commonerrors.ErrPathEscapesScope) {
-			return quota.CopyMoveContext{}, os.ErrPermission
+			return quota.CopyMoveContext{}, "", os.ErrPermission
 		}
-		return quota.CopyMoveContext{}, srcErr
+		return quota.CopyMoveContext{}, "", srcErr
 	}
 	isSrcDir := false
 	if st, statErr := os.Lstat(realSrc); statErr == nil {
@@ -80,9 +84,9 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 	realDst, dstErr := srcIdx.GetRealPathForRemoval(userScope, toScoped)
 	if dstErr != nil {
 		if errors.Is(dstErr, commonerrors.ErrPathEscapesScope) {
-			return quota.CopyMoveContext{}, os.ErrPermission
+			return quota.CopyMoveContext{}, "", os.ErrPermission
 		}
-		return quota.CopyMoveContext{}, dstErr
+		return quota.CopyMoveContext{}, "", dstErr
 	}
 	dstIsDir := isSrcDir
 	if st, statErr := os.Stat(realDst); statErr == nil {
@@ -113,29 +117,38 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 		newQuotaSessionID(),
 	)
 	// The index has no rollup for a directory created moments ago (MKCOL, then MOVE). Measure it
-	// from the filesystem, but only when a quota applies and only for a bounded number of files.
+	// from the filesystem, but only when a destination quota applies and only for a bounded number of files.
 	if isSrcDir && state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
 		if _, hasRollup := state.IndexedPathBytes(ffs.source, fromIndexPath, true); !hasRollup {
-			measured, walkErr := measureDirectoryForMove(realSrc)
+			logical, indexed, walkErr := measureMoveItem(realSrc, true, srcIdx.Config.UseLogicalSize)
 			if walkErr != nil {
-				return quota.CopyMoveContext{}, walkErr
+				return quota.CopyMoveContext{}, "", walkErr
 			}
-			quotaCtx.ItemBytes = measured
-			quotaCtx.HasItemBytes = true
+			quotaCtx.ItemLogical = logical
+			quotaCtx.ItemIndexed = indexed
+			quotaCtx.HasItemSizes = true
 		}
 	}
-	return quotaCtx, nil
+	return quotaCtx, realSrc, nil
 }
 
-// maxMoveMeasureEntries bounds the filesystem walk used to size a directory without a rollup.
+// maxMoveMeasureEntries bounds the filesystem walk used to size a directory.
 const maxMoveMeasureEntries = 100000
 
-// measureDirectoryForMove sums file sizes under realDir. It fails closed when the walk errors
-// or exceeds maxMoveMeasureEntries, so quota admission never guesses.
-func measureDirectoryForMove(realDir string) (int64, error) {
-	var total int64
+// measureMoveItem returns the logical and indexed size of a file or directory tree. Logical is the
+// byte sum. Indexed follows the index's own rule: per-file rounding up to 4 KiB, or logical when the
+// index is configured for logical size. Empty directories measure as zero.
+// It fails closed when the walk errors or exceeds maxMoveMeasureEntries.
+func measureMoveItem(realPath string, isDir, useLogicalSize bool) (logical int64, indexed int64, err error) {
+	if !isDir {
+		st, statErr := os.Stat(realPath)
+		if statErr != nil {
+			return 0, 0, statErr
+		}
+		return st.Size(), indexedFileBytes(st.Size(), useLogicalSize), nil
+	}
 	entries := 0
-	err := filepath.WalkDir(realDir, func(_ string, d fs.DirEntry, walkErr error) error {
+	err = filepath.WalkDir(realPath, func(_ string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
@@ -150,21 +163,37 @@ func measureDirectoryForMove(realDir string) (int64, error) {
 		if infoErr != nil {
 			return infoErr
 		}
-		total += info.Size()
+		logical += info.Size()
+		indexed += indexedFileBytes(info.Size(), useLogicalSize)
 		return nil
 	})
 	if err != nil {
 		if _, ok := quota.AsError(err); ok {
-			return 0, err
+			return 0, 0, err
 		}
-		return 0, quota.UsageUnknownError("directory size unavailable for quota check")
+		return 0, 0, quota.UsageUnknownError("directory size unavailable for quota check")
 	}
-	return total, nil
+	return logical, indexed, nil
 }
 
-// preflightWebDAVMove reserves destination quota before the WebDAV library starts the MOVE.
-// It returns a non-zero status only when the response has been fully handled (quota refused
-// or a fail-closed error). A zero status means the library should continue.
+// indexedFileBytes mirrors the index's per-file disk usage: zero stays zero, otherwise round up to 4 KiB.
+func indexedFileBytes(size int64, useLogicalSize bool) int64 {
+	if useLogicalSize || size == 0 {
+		return size
+	}
+	return ((size + 4095) / 4096) * 4096
+}
+
+// sourceUsesLogicalSize reports whether the source index sizes files by logical length.
+func (ffs *filteredFileSystem) sourceUsesLogicalSize() bool {
+	idx := indexing.GetIndex(ffs.source)
+	return idx == nil || idx.Config.UseLogicalSize
+}
+
+// preflightWebDAVMove runs before the WebDAV library starts a MOVE. It decides admission for the
+// destination quota and measures the source for any source-folder debit, so a refusal or a failed
+// measurement happens before the library deletes an overwritten destination. A non-zero status means
+// the response is handled; a zero status lets the library continue.
 func preflightWebDAVMove(w http.ResponseWriter, r *http.Request, ffs *filteredFileSystem, requestPath, prefix string) (int, error) {
 	newPath, ok := webdavDestinationRequestPath(r, prefix)
 	if !ok {
@@ -183,32 +212,48 @@ func preflightWebDAVMove(w http.ResponseWriter, r *http.Request, ffs *filteredFi
 			return 0, nil
 		}
 	}
-	quotaCtx, err := ffs.prepareMoveQuotaContext(oldPath, newPath)
+	quotaCtx, realSrc, err := ffs.prepareMoveQuotaContext(oldPath, newPath)
 	if err != nil {
 		if _, ok := quota.AsError(err); ok {
 			return renderQuotaError(w, r, err)
 		}
 		return ErrToStatus(err), err
 	}
-	if !state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
+
+	destApplies := state.HasApplicableQuotas(quotaCtx.Principal, quotaCtx.ToSourcePath, quotaCtx.ToIndexPath, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes)
+	debit := state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action)
+	if !destApplies && !debit {
 		return 0, nil
 	}
-	if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
-		if _, ok := quota.AsError(quotaErr); ok {
-			return renderQuotaError(w, r, quotaErr)
+
+	adm := &webdavMoveAdmission{ctx: quotaCtx, oldPath: oldPath, newPath: newPath}
+	// Measure before reserving: if this fails, nothing is reserved and nothing is deleted yet.
+	if debit {
+		logical, _, measureErr := measureMoveItem(realSrc, quotaCtx.IsSrcDir, ffs.sourceUsesLogicalSize())
+		if measureErr != nil {
+			if _, ok := quota.AsError(measureErr); ok {
+				return renderQuotaError(w, r, measureErr)
+			}
+			return ErrToStatus(measureErr), measureErr
 		}
-		return http.StatusForbidden, os.ErrPermission
+		adm.debitSource = true
+		adm.moveOutBytes = logical
 	}
-	ffs.moveAdmission = &webdavMoveAdmission{
-		ctx:     quotaCtx,
-		oldPath: oldPath,
-		newPath: newPath,
+	if destApplies {
+		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
+			if _, ok := quota.AsError(quotaErr); ok {
+				return renderQuotaError(w, r, quotaErr)
+			}
+			return http.StatusForbidden, os.ErrPermission
+		}
+		adm.reserved = true
 	}
+	ffs.moveAdmission = adm
 	return 0, nil
 }
 
-// takeWebDAVMoveAdmission hands the preflight reservation to Rename. It always clears the
-// field, and releases the reservation if it was taken for different paths than Rename sees.
+// takeWebDAVMoveAdmission hands the preflight admission to Rename. It always clears the field, and
+// releases the reservation if it was taken for different paths than Rename sees.
 func (ffs *filteredFileSystem) takeWebDAVMoveAdmission(oldPath, newPath string) *webdavMoveAdmission {
 	adm := ffs.moveAdmission
 	ffs.moveAdmission = nil
@@ -216,30 +261,31 @@ func (ffs *filteredFileSystem) takeWebDAVMoveAdmission(oldPath, newPath string) 
 		return nil
 	}
 	if adm.oldPath != path.Clean(oldPath) || adm.newPath != path.Clean(newPath) {
-		releaseCopyMoveQuota(adm.ctx.SessionID)
+		releaseWebDAVAdmissionReservation(adm)
 		return nil
 	}
 	return adm
 }
 
-// releaseWebDAVMoveAdmission releases a preflight reservation that Rename never consumed.
+// releaseWebDAVMoveAdmission releases a preflight admission that Rename never consumed.
 // It is deferred by the MOVE handler, so it runs on every exit path.
 func releaseWebDAVMoveAdmission(ffs *filteredFileSystem) {
 	if ffs.moveAdmission == nil {
 		return
 	}
-	releaseCopyMoveQuota(ffs.moveAdmission.ctx.SessionID)
+	releaseWebDAVAdmissionReservation(ffs.moveAdmission)
 	ffs.moveAdmission = nil
 }
 
-// logicalMoveBytes returns the logical size of a file or directory tree before it moves.
-func logicalMoveBytes(realPath string, isDir bool) (int64, error) {
-	if isDir {
-		return measureDirectoryForMove(realPath)
+func releaseWebDAVAdmissionReservation(adm *webdavMoveAdmission) {
+	if adm.reserved {
+		releaseCopyMoveQuota(adm.ctx.SessionID)
 	}
-	st, err := os.Stat(realPath)
-	if err != nil {
-		return 0, err
-	}
-	return st.Size(), nil
+}
+
+// measureMoveSourceBytes returns the logical size of the source before it moves. It is used by the
+// Rename fallback, which runs only when preflight did not measure the source.
+func (ffs *filteredFileSystem) measureMoveSourceBytes(realSrc string, isDir bool) (int64, error) {
+	logical, _, err := measureMoveItem(realSrc, isDir, ffs.sourceUsesLogicalSize())
+	return logical, err
 }

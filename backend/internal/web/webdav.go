@@ -776,16 +776,21 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 	}
 	fromRulePath := srcIdx.MakeIndexPath(realSrc, isSrcDir)
 
-	// The destination reservation normally comes from preflightWebDAVMove, which ran before the
-	// library deleted an overwritten destination. Reuse it here; otherwise reserve now.
+	// Preflight admits the destination reservation and measures the source before the library
+	// deletes an overwritten destination. Reuse that decision here. Only when no admission exists
+	// does Rename decide on its own.
 	var quotaCtx quota.CopyMoveContext
 	quotaReserved := false
+	debitSource := false
+	var moveOutBytes int64
 	if adm := ffs.takeWebDAVMoveAdmission(oldPath, newPath); adm != nil {
 		quotaCtx = adm.ctx
-		quotaReserved = true
+		quotaReserved = adm.reserved
+		debitSource = adm.debitSource
+		moveOutBytes = adm.moveOutBytes
 	} else if !skipCopyMoveQuota {
 		var prepErr error
-		quotaCtx, prepErr = ffs.prepareMoveQuotaContext(oldPath, newPath)
+		quotaCtx, _, prepErr = ffs.prepareMoveQuotaContext(oldPath, newPath)
 		if prepErr != nil {
 			if _, ok := quota.AsError(prepErr); ok {
 				return prepErr
@@ -802,21 +807,17 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 			return os.ErrPermission
 		}
 		quotaReserved = true
-	}
-
-	// Moving out of an accounted quota root frees the usage it was charged. The item is measured
-	// before it moves, because the source no longer exists afterwards. Roots that still contain
-	// the destination keep their charge (ApplyCopyMoveSourceDebit skips them).
-	var moveOutBytes int64
-	debitSource := false
-	if quotaReserved && state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action) {
-		measured, measureErr := logicalMoveBytes(realSrc, isSrcDir)
-		if measureErr != nil {
-			releaseCopyMoveQuota(quotaCtx.SessionID)
-			return measureErr
+		// Fallback only: the destination may already be deleted by now, so a failure here is returned
+		// before the rename and releases the reservation.
+		if state.CopyMoveNeedsSourceDebit(ffs.user, ffs.source, quotaCtx.FromSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action) {
+			measured, measureErr := ffs.measureMoveSourceBytes(realSrc, isSrcDir)
+			if measureErr != nil {
+				releaseCopyMoveQuota(quotaCtx.SessionID)
+				return measureErr
+			}
+			moveOutBytes = measured
+			debitSource = true
 		}
-		moveOutBytes = measured
-		debitSource = true
 	}
 
 	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {

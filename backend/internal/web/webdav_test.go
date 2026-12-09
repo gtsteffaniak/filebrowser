@@ -1760,3 +1760,51 @@ func TestWebDAV_MoveEmptyDirectoryWithoutRollupWithinQuota(t *testing.T) {
 		t.Fatalf("moved directory missing: %v", err)
 	}
 }
+
+// If the source cannot be measured for a source-folder debit, the MOVE must be refused before the
+// library deletes an overwritten destination. The destination must survive.
+func TestWebDAV_MoveOverwriteSourceMeasureFailurePreservesDestination(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"box/locked", "outside"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "box", "locked", "a.bin"), []byte("a"), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "outside", "keep.bin"), []byte("dest"), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	box, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 50*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Make the subdirectory unreadable after indexing, so the source walk fails.
+	locked := filepath.Join(sourcePath, "box", "locked")
+	if chErr := os.Chmod(locked, 0); chErr != nil {
+		t.Fatal(chErr)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0755) })
+
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/outside/keep.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/box", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	})
+	if code == http.StatusCreated || code == http.StatusNoContent {
+		t.Fatalf("MOVE with unmeasurable source succeeded: code=%d", code)
+	}
+	got, err := os.ReadFile(filepath.Join(sourcePath, "outside", "keep.bin"))
+	if err != nil || string(got) != "dest" {
+		t.Fatalf("destination lost: err=%v got=%q", err, got)
+	}
+	_ = box
+}

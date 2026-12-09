@@ -20,17 +20,21 @@ type CopyMoveContext struct {
 	ShareHash       string
 	ShareLimitBytes int64
 	SessionID       string
-	// ItemBytes is a measured size for the moved item, used when the index has no rollup
-	// (for example a directory created moments ago). It is only consulted when HasItemBytes is set.
-	ItemBytes    int64
-	HasItemBytes bool
+	// ItemLogical and ItemIndexed are measured sizes for the moved item, used when the index has no
+	// rollup (for example a directory created moments ago). Each quota charges the one its meter uses.
+	// They are only consulted when HasItemSizes is set.
+	ItemLogical  int64
+	ItemIndexed  int64
+	HasItemSizes bool
 }
 
 // ReserveCopyMove reserves quota before a copy/move/rename.
 func ReserveCopyMove(ctx CopyMoveContext) error {
-	itemSize, ok := ctx.ItemBytes, ctx.HasItemBytes
+	itemLogical, itemIndexed, ok := ctx.ItemLogical, ctx.ItemIndexed, ctx.HasItemSizes
 	if !ok {
-		itemSize, ok = state.IndexedPathBytes(ctx.FromSourceName, ctx.FromIndexPath, ctx.IsSrcDir)
+		// The index rollup has one size for every meter, so it stands in for both estimates.
+		itemLogical, ok = state.IndexedPathBytes(ctx.FromSourceName, ctx.FromIndexPath, ctx.IsSrcDir)
+		itemIndexed = itemLogical
 	}
 	if !ok {
 		if state.HasApplicableQuotas(ctx.Principal, ctx.ToSourcePath, ctx.ToIndexPath, ctx.ShareHash, ctx.ShareLimitBytes) {
@@ -45,7 +49,8 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 		ctx.FromIndexPath,
 		ctx.ToIndexPath,
 		ctx.Action,
-		itemSize,
+		itemLogical,
+		itemIndexed,
 		ctx.OverwriteBytes,
 		ctx.ShareHash,
 		ctx.ShareLimitBytes,
