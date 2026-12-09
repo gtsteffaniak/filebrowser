@@ -992,17 +992,27 @@ func copyMoveItemDelta(action, fromIndexPath string, quotaRoot string, itemSize,
 }
 
 // BuildCopyMoveReserveChecks builds reserve checks for copy/move into toIndexPath.
-func BuildCopyMoveReserveChecks(principal *users.User, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemSize, overwrite int64, shareHash string, shareLimit int64) []QuotaReserveCheck {
+// copyMoveChargeBytes picks the size a meter charges: logical bytes for accounted quotas, indexed bytes for index meters.
+func copyMoveChargeBytes(meter string, logicalSize, indexedSize int64) int64 {
+	if meter == quota.MeterAccounted || !quota.IsIndexMeter(meter) {
+		return logicalSize
+	}
+	return indexedSize
+}
+
+// BuildCopyMoveReserveChecks builds reserve checks for copy/move into toIndexPath. itemLogical and
+// itemIndexed are the two size estimates; each quota charges the one its effective meter uses.
+func BuildCopyMoveReserveChecks(principal *users.User, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemLogical, itemIndexed, overwrite int64, shareHash string, shareLimit int64) []QuotaReserveCheck {
 	principalID := principal.ID
 	checks := []QuotaReserveCheck{}
 
 	for _, fq := range ApplicableFolderQuotas(sourcePath, toIndexPath, principalID) {
+		effective := quota.EffectiveMeter(configuredFolderMeter(fq), sourceName, fq.Path)
+		itemSize := copyMoveChargeBytes(effective, itemLogical, itemIndexed)
 		delta := copyMoveItemDelta(action, fromIndexPath, fq.Path, itemSize, overwrite)
 		if delta <= 0 {
 			continue
 		}
-		configured := configuredFolderMeter(fq)
-		effective := quota.EffectiveMeter(configured, sourceName, fq.Path)
 		used, _ := folderUsageForMeter(effective, sourceName, fq.Path, fq.ID)
 		checks = append(checks, QuotaReserveCheck{
 			QuotaID:    fq.ID,
@@ -1020,15 +1030,16 @@ func BuildCopyMoveReserveChecks(principal *users.User, sourceName, sourcePath, f
 		}
 		sq := bs.Quota
 		scopePath := scopeIndexPath(principal, sourceName)
-		delta := copyMoveItemDelta(action, fromIndexPath, scopePath, itemSize, overwrite)
-		if delta <= 0 {
-			continue
-		}
 		configured := sq.Meter
 		if configured == "" {
 			configured = quota.MeterIndexScope
 		}
 		effective := quota.EffectiveMeter(configured, sourceName, scopePath)
+		itemSize := copyMoveChargeBytes(effective, itemLogical, itemIndexed)
+		delta := copyMoveItemDelta(action, fromIndexPath, scopePath, itemSize, overwrite)
+		if delta <= 0 {
+			continue
+		}
 		used, _ := scopeUsageForMeter(effective, principal, sourceName, scopePath, sq.ID)
 		checks = append(checks, QuotaReserveCheck{
 			QuotaID:    sq.ID,
@@ -1041,9 +1052,10 @@ func BuildCopyMoveReserveChecks(principal *users.User, sourceName, sourcePath, f
 	}
 
 	if shareHash != "" && shareLimit > 0 {
-		delta := itemSize
+		// Shares are always accounted, so they charge logical bytes.
+		delta := itemLogical
 		if overwrite > 0 {
-			delta = itemSize - overwrite
+			delta = itemLogical - overwrite
 		}
 		if delta > 0 {
 			id := quota.ShareQuotaID(shareHash)

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -1302,8 +1303,9 @@ func doDownloadsWebDAV(t *testing.T, user *users.User, method, path string, body
 	if status != 0 && status != http.StatusOK && (w.Code == 0 || w.Code == http.StatusOK) {
 		w.Code = status
 	}
-	if status >= 400 && err == nil {
-		t.Fatalf("%s %s: status %d without an error", method, path, status)
+	// Quota refusals are rendered as a JSON body with a nil error, so only a status with no body is a bug.
+	if status >= 400 && err == nil && w.Body.Len() == 0 {
+		t.Fatalf("%s %s: status %d without an error or body", method, path, status)
 	}
 	return w.Code
 }
@@ -1338,8 +1340,8 @@ func TestWebDAV_MoveRespectsDestinationQuota(t *testing.T) {
 	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/large.bin", nil, map[string]string{
 		"Destination": destHeader,
 	})
-	if code < 400 {
-		t.Fatalf("MOVE over destination quota: code=%d, want failure", code)
+	if code != http.StatusInsufficientStorage {
+		t.Fatalf("MOVE over destination quota: code=%d, want 507", code)
 	}
 	if _, err := os.Stat(filepath.Join(sourcePath, "outside", "large.bin")); err != nil {
 		t.Fatalf("source file missing after rejected move: %v", err)
@@ -1466,8 +1468,8 @@ func TestWebDAV_MoveQuota_SourceRootPrefixInChildName(t *testing.T) {
 	code := doDownloadsWebDAV(t, &user, "MOVE", "/srv-backups/large.bin", nil, map[string]string{
 		"Destination": destHeader,
 	})
-	if code < 400 {
-		t.Fatalf("MOVE over destination quota with prefix root name: code=%d, want failure", code)
+	if code != http.StatusInsufficientStorage {
+		t.Fatalf("MOVE over destination quota with prefix root name: code=%d, want 507", code)
 	}
 	if _, err := os.Stat(realFile); err != nil {
 		t.Fatalf("source file missing after rejected move: %v", err)
@@ -1562,5 +1564,315 @@ func TestWebDAV_RenameRelocatesDescendantRules(t *testing.T) {
 	}
 	if _, err := os.Stat(newDir); err != nil {
 		t.Fatalf("moved folder missing: %v", err)
+	}
+}
+
+// setupOverwriteQuotaTest creates a 4-byte destination inside a 12 KiB accounted folder quota
+// and an 18 KiB source outside it. Callers choose the MOVE headers.
+func setupOverwriteQuotaTest(t *testing.T) (sourcePath string, user users.User, limitedQuotaID string) {
+	t.Helper()
+	sourcePath = setupDeleteQuotaTest(t)
+	u, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"limited", "outside"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "limited", "keep.bin"), []byte("dest"), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "outside", "large.bin"), []byte(strings.Repeat("x", 18*1024)), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	limited, err := state.CreateFolderQuota(sourcePath, "/limited", u.ID, 12*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applyErr := state.ApplyAccountedUsageDelta(&u, "Downloads", sourcePath, "/limited/keep.bin", "", 4); applyErr != nil {
+		t.Fatal(applyErr)
+	}
+	return sourcePath, u, limited.ID
+}
+
+func TestWebDAV_MoveOverwriteRejectedPreservesDestination(t *testing.T) {
+	sourcePath, user, limitedID := setupOverwriteQuotaTest(t)
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/keep.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/large.bin", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	})
+	if code != http.StatusInsufficientStorage {
+		t.Fatalf("overwrite MOVE over quota: code=%d want 507", code)
+	}
+	got, err := os.ReadFile(filepath.Join(sourcePath, "limited", "keep.bin"))
+	if err != nil || string(got) != "dest" {
+		t.Fatalf("destination overwritten or missing: err=%v got=%q", err, got)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(limitedID); used != 4 {
+		t.Fatalf("limited quota usage=%d want 4 (dest preserved)", used)
+	}
+}
+
+func TestWebDAV_MoveOverwriteFalseReturnsPreconditionBeforeQuota(t *testing.T) {
+	sourcePath, user, limitedID := setupOverwriteQuotaTest(t)
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/keep.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/large.bin", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "F",
+	})
+	if code != http.StatusPreconditionFailed {
+		t.Fatalf("Overwrite: F onto existing destination: code=%d want 412", code)
+	}
+	got, err := os.ReadFile(filepath.Join(sourcePath, "limited", "keep.bin"))
+	if err != nil || string(got) != "dest" {
+		t.Fatalf("destination changed: err=%v got=%q", err, got)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(limitedID); used != 4 {
+		t.Fatalf("limited quota usage=%d want 4", used)
+	}
+}
+
+func TestWebDAV_MoveOverwriteWithinQuotaReplacesDestination(t *testing.T) {
+	sourcePath, user, limitedID := setupOverwriteQuotaTest(t)
+	small := filepath.Join(sourcePath, "outside", "small.bin")
+	if err := os.WriteFile(small, []byte(strings.Repeat("y", 1024)), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := indexing.GetIndex("Downloads").RefreshDirectory("/", true); err != nil {
+		t.Fatal(err)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/keep.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/small.bin", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	})
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("overwrite MOVE within quota: code=%d", code)
+	}
+	got, err := os.ReadFile(filepath.Join(sourcePath, "limited", "keep.bin"))
+	if err != nil || len(got) != 1024 {
+		t.Fatalf("destination not replaced: err=%v len=%d", err, len(got))
+	}
+	// The replaced 4-byte destination is released by the delete accounting and the 1 KiB source is committed.
+	if used, _ := state.GetQuotaCounterSnapshot(limitedID); used != 1024 {
+		t.Fatalf("limited quota usage=%d want 1024", used)
+	}
+}
+
+// Moving a charged file out of an accounted quota folder frees the folder's usage.
+func TestWebDAV_MoveOutDebitsSourceFolderQuota(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"box", "outside"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	const size = 10 * 1024
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "box", "file.bin"), []byte(strings.Repeat("m", size)), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	box, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 50*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applyErr := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/box/file.bin", "", size); applyErr != nil {
+		t.Fatal(applyErr)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/outside/file.bin"
+	if code := doDownloadsWebDAV(t, &user, "MOVE", "/box/file.bin", nil, map[string]string{"Destination": destHeader}); code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("move out of quota folder: code=%d", code)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(box.ID); used != 0 {
+		t.Fatalf("source quota usage after move out=%d want 0", used)
+	}
+}
+
+// Moving within the same accounted quota folder must not change its usage.
+func TestWebDAV_MoveWithinSourceFolderQuotaKeepsUsage(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mkErr := os.MkdirAll(filepath.Join(sourcePath, "box"), 0755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+	const size = 10 * 1024
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "box", "file.bin"), []byte(strings.Repeat("m", size)), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	box, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 50*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applyErr := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/box/file.bin", "", size); applyErr != nil {
+		t.Fatal(applyErr)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/box/renamed.bin"
+	if code := doDownloadsWebDAV(t, &user, "MOVE", "/box/file.bin", nil, map[string]string{"Destination": destHeader}); code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("rename within quota folder: code=%d", code)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(box.ID); used != size {
+		t.Fatalf("quota usage after in-folder rename=%d want %d", used, size)
+	}
+}
+
+// Renaming within one accounted folder quota must not walk the tree for destination admission;
+// otherwise moves hit maxMoveMeasureEntries and fail even though the quota delta is zero.
+func TestWebDAV_MoveHugeDirectoryWithinQuotaRootSucceeds(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	lowerMoveMeasureBound(t, 50)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hugeDir := filepath.Join(sourcePath, "box", "huge")
+	if mkErr := os.MkdirAll(hugeDir, 0755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+	fileCount := int64(maxMoveMeasureEntries + 1)
+	for i := int64(0); i < fileCount; i++ {
+		name := filepath.Join(hugeDir, fmt.Sprintf("f%06d", i))
+		if writeErr := os.WriteFile(name, []byte("x"), 0644); writeErr != nil {
+			t.Fatal(writeErr)
+		}
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	box, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 500<<20, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, "/box/huge", "", fileCount); err != nil {
+		t.Fatal(err)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/box/huge-renamed"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/box/huge", nil, map[string]string{
+		"Destination": destHeader,
+	})
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("in-quota rename of huge directory: code=%d", code)
+	}
+	if _, statErr := os.Stat(filepath.Join(sourcePath, "box", "huge-renamed", "f000000")); statErr != nil {
+		t.Fatalf("renamed tree missing: %v", statErr)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(box.ID); used != fileCount {
+		t.Fatalf("quota usage after rename=%d want %d", used, fileCount)
+	}
+}
+
+// A directory created moments ago has no index rollup yet. Moving it into a quota that it fits
+// must succeed, using the measured (zero-byte) size rather than refusing with 507.
+func TestWebDAV_MoveEmptyDirectoryWithoutRollupWithinQuota(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(sourcePath, "limited"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.CreateFolderQuota(sourcePath, "/limited", user.ID, 12*1024, databasequota.MeterAccounted); err != nil {
+		t.Fatal(err)
+	}
+	if code := doDownloadsWebDAV(t, &user, "MKCOL", "/limited/a", nil, nil); code != http.StatusCreated {
+		t.Fatalf("MKCOL: code=%d", code)
+	}
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/limited/b"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/limited/a", nil, map[string]string{
+		"Destination": destHeader,
+	})
+	if code != http.StatusCreated && code != http.StatusNoContent {
+		t.Fatalf("empty directory rename within quota: code=%d want 201", code)
+	}
+	if _, err := os.Stat(filepath.Join(sourcePath, "limited", "b")); err != nil {
+		t.Fatalf("moved directory missing: %v", err)
+	}
+}
+
+// If the source cannot be measured for a source-folder debit, the MOVE must be refused before the
+// library deletes an overwritten destination. The destination must survive.
+func TestWebDAV_MoveOverwriteSourceMeasureFailurePreservesDestination(t *testing.T) {
+	// Root and Windows do not enforce the directory mode this test relies on.
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("directory permissions are not enforced for this user")
+	}
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"box/locked", "outside"} {
+		if mkErr := os.MkdirAll(filepath.Join(sourcePath, dir), 0755); mkErr != nil {
+			t.Fatal(mkErr)
+		}
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "box", "locked", "a.bin"), []byte("a"), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "outside", "keep.bin"), []byte("dest"), 0644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	box, err := state.CreateFolderQuota(sourcePath, "/box", user.ID, 50*1024, databasequota.MeterAccounted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Make the subdirectory unreadable after indexing, so the source walk fails.
+	locked := filepath.Join(sourcePath, "box", "locked")
+	if chErr := os.Chmod(locked, 0); chErr != nil {
+		t.Fatal(chErr)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0755) })
+
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloads/outside/keep.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/box", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	})
+	if code == http.StatusCreated || code == http.StatusNoContent {
+		t.Fatalf("MOVE with unmeasurable source succeeded: code=%d", code)
+	}
+	got, err := os.ReadFile(filepath.Join(sourcePath, "outside", "keep.bin"))
+	if err != nil || string(got) != "dest" {
+		t.Fatalf("destination lost: err=%v got=%q", err, got)
+	}
+	_ = box
+}
+
+// A destination outside the WebDAV prefix must be refused before the library can delete an existing
+// file through a trimmed path. Here "/dav/Downloadslimited/keep.bin" trims to "limited/keep.bin".
+func TestWebDAV_MoveDestinationOutsidePrefixRefusedBeforeOverwrite(t *testing.T) {
+	sourcePath, user, _ := setupOverwriteQuotaTest(t)
+	destHeader := settings.Config.Http.BaseURL + "dav/Downloadslimited/keep.bin"
+	code := doDownloadsWebDAV(t, &user, "MOVE", "/outside/large.bin", nil, map[string]string{
+		"Destination": destHeader,
+		"Overwrite":   "T",
+	})
+	if code != http.StatusBadGateway {
+		t.Fatalf("destination outside prefix: code=%d want 502", code)
+	}
+	got, err := os.ReadFile(filepath.Join(sourcePath, "limited", "keep.bin"))
+	if err != nil || string(got) != "dest" {
+		t.Fatalf("existing file was deleted or changed: err=%v got=%q", err, got)
 	}
 }

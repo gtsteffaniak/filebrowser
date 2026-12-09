@@ -20,16 +20,40 @@ type CopyMoveContext struct {
 	ShareHash       string
 	ShareLimitBytes int64
 	SessionID       string
+	// ItemLogical and ItemIndexed are measured sizes for the moved item, used when the index has no
+	// rollup (for example a directory created moments ago). Each quota charges the one its meter uses.
+	// They are only consulted when HasItemSizes is set.
+	ItemLogical  int64
+	ItemIndexed  int64
+	HasItemSizes bool
 }
 
 // ReserveCopyMove reserves quota before a copy/move/rename.
 func ReserveCopyMove(ctx CopyMoveContext) error {
-	itemSize, ok := state.IndexedPathBytes(ctx.FromSourceName, ctx.FromIndexPath, ctx.IsSrcDir)
+	itemLogical, itemIndexed, ok := ctx.ItemLogical, ctx.ItemIndexed, ctx.HasItemSizes
 	if !ok {
-		if state.HasApplicableQuotas(ctx.Principal, ctx.ToSourcePath, ctx.ToIndexPath, ctx.ShareHash, ctx.ShareLimitBytes) {
+		// The index rollup has one size for every meter, so it stands in for both estimates.
+		itemLogical, ok = state.IndexedPathBytes(ctx.FromSourceName, ctx.FromIndexPath, ctx.IsSrcDir)
+		itemIndexed = itemLogical
+	}
+	if !ok {
+		needsCharge := state.CopyMoveNeedsDestinationCharge(
+			ctx.Principal,
+			ctx.ToSourceName,
+			ctx.ToSourcePath,
+			ctx.FromIndexPath,
+			ctx.ToIndexPath,
+			ctx.Action,
+			ctx.ShareHash,
+			ctx.ShareLimitBytes,
+		)
+		if !needsCharge {
+			itemLogical, itemIndexed = 0, 0
+		} else if state.HasApplicableQuotas(ctx.Principal, ctx.ToSourcePath, ctx.ToIndexPath, ctx.ShareHash, ctx.ShareLimitBytes) {
 			return newError(CodeUsageUnknown, "", "", 0, 0, 0, "indexed size unavailable for quota check")
+		} else {
+			return nil
 		}
-		return nil
 	}
 	checks := state.BuildCopyMoveReserveChecks(
 		ctx.Principal,
@@ -38,7 +62,8 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 		ctx.FromIndexPath,
 		ctx.ToIndexPath,
 		ctx.Action,
-		itemSize,
+		itemLogical,
+		itemIndexed,
 		ctx.OverwriteBytes,
 		ctx.ShareHash,
 		ctx.ShareLimitBytes,
@@ -69,4 +94,9 @@ func OverwriteBytesAtPath(sourceName, indexPath string, isDir bool) int64 {
 		return 0
 	}
 	return size
+}
+
+// UsageUnknownError reports that a copy/move size could not be determined for quota admission.
+func UsageUnknownError(message string) error {
+	return newError(CodeUsageUnknown, "", "", 0, 0, 0, message)
 }
