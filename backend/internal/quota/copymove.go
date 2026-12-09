@@ -46,7 +46,6 @@ func ReserveCopyMove(ctx CopyMoveContext) error {
 			ctx.Action,
 			ctx.ShareHash,
 			ctx.ShareLimitBytes,
-			ctx.OverwriteBytes,
 		)
 		if !needsCharge {
 			itemLogical, itemIndexed = 0, 0

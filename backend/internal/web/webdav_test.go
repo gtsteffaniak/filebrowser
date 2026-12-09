@@ -1737,6 +1737,7 @@ func TestWebDAV_MoveWithinSourceFolderQuotaKeepsUsage(t *testing.T) {
 // otherwise moves hit maxMoveMeasureEntries and fail even though the quota delta is zero.
 func TestWebDAV_MoveHugeDirectoryWithinQuotaRootSucceeds(t *testing.T) {
 	sourcePath := setupDeleteQuotaTest(t)
+	lowerMoveMeasureBound(t, 50)
 	user, err := state.GetUserByUsername("admin")
 	if err != nil {
 		t.Fatal(err)
@@ -1745,8 +1746,8 @@ func TestWebDAV_MoveHugeDirectoryWithinQuotaRootSucceeds(t *testing.T) {
 	if mkErr := os.MkdirAll(hugeDir, 0755); mkErr != nil {
 		t.Fatal(mkErr)
 	}
-	const fileCount = maxMoveMeasureEntries + 1
-	for i := 0; i < fileCount; i++ {
+	fileCount := int64(maxMoveMeasureEntries + 1)
+	for i := int64(0); i < fileCount; i++ {
 		name := filepath.Join(hugeDir, fmt.Sprintf("f%06d", i))
 		if writeErr := os.WriteFile(name, []byte("x"), 0644); writeErr != nil {
 			t.Fatal(writeErr)

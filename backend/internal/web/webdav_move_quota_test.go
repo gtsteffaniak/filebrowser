@@ -79,7 +79,17 @@ func TestMeasureMoveItem_SparseFileChargedByAllocation(t *testing.T) {
 	}
 }
 
+// lowerMoveMeasureBound shrinks maxMoveMeasureEntries for one test so the bound can be crossed
+// without creating over 100000 files (which exceeds the 45s package timeout under -race).
+func lowerMoveMeasureBound(t *testing.T, bound int) {
+	t.Helper()
+	old := maxMoveMeasureEntries
+	maxMoveMeasureEntries = bound
+	t.Cleanup(func() { maxMoveMeasureEntries = old })
+}
+
 func TestMeasureMoveItem_ExceedsEntryBoundFails(t *testing.T) {
+	lowerMoveMeasureBound(t, 50)
 	dir := t.TempDir()
 	for i := 0; i < maxMoveMeasureEntries+1; i++ {
 		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%06d", i)), []byte("x"), 0644); err != nil {

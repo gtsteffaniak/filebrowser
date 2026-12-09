@@ -120,7 +120,7 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 	// index rollups. In-root renames skip the walk (CopyMoveNeedsDestinationCharge). Otherwise a
 	// rollup holds one value, so it cannot give both logical and indexed charges; it can also be
 	// missing or stale. Walks are bounded by maxMoveMeasureEntries.
-	if state.CopyMoveNeedsDestinationCharge(quotaCtx.Principal, ffs.source, quotaCtx.ToSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes, quotaCtx.OverwriteBytes) {
+	if state.CopyMoveNeedsDestinationCharge(quotaCtx.Principal, ffs.source, quotaCtx.ToSourcePath, quotaCtx.FromIndexPath, quotaCtx.ToIndexPath, quotaCtx.Action, quotaCtx.ShareHash, quotaCtx.ShareLimitBytes) {
 		logical, indexed, measureErr := measureMoveItem(realSrc, isSrcDir, srcIdx.Config.UseLogicalSize)
 		if measureErr != nil {
 			return quota.CopyMoveContext{}, "", measureErr
@@ -133,7 +133,8 @@ func (ffs *filteredFileSystem) prepareMoveQuotaContext(oldPath, newPath string) 
 }
 
 // maxMoveMeasureEntries bounds the filesystem walk used to size a directory.
-const maxMoveMeasureEntries = 100000
+// It is a variable so tests can lower it instead of creating more than 100000 files.
+var maxMoveMeasureEntries = 100000
 
 // measureMoveItem returns the logical and indexed size of a file or directory tree. Logical is the
 // byte sum. Indexed is what the index charges per file (indexing.FileDiskUsage: allocated blocks on
