@@ -1133,6 +1133,12 @@ func WriteFile(source, boundIndexPath, path string, in io.Reader) error {
 	return WriteFileFunc(source, boundIndexPath, path, in)
 }
 
+// WriteFileNoOverwrite is WriteFile for callers not authorized to overwrite: it
+// returns errors.ErrExist if the destination exists once the write lock is held.
+func WriteFileNoOverwrite(source, boundIndexPath, path string, in io.Reader) error {
+	return writeFileOpts(source, boundIndexPath, path, in, false)
+}
+
 // writeLocks serializes writes to the same real path, so a failed write can only
 // remove a file it created itself and never one another writer just finished.
 var (
@@ -1167,6 +1173,10 @@ func lockWritePath(realPath string) func() {
 }
 
 func writeFile(source, boundIndexPath, path string, in io.Reader) error {
+	return writeFileOpts(source, boundIndexPath, path, in, true)
+}
+
+func writeFileOpts(source, boundIndexPath, path string, in io.Reader, overwrite bool) error {
 	idx := indexing.GetIndex(source)
 	if idx == nil {
 		return fmt.Errorf("could not get index: %v ", source)
@@ -1181,7 +1191,7 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 	if err != nil {
 		return err
 	}
-	if err := writeContents(realPath, path, in); err != nil {
+	if err := writeContents(realPath, path, in, overwrite); err != nil {
 		return err
 	}
 
@@ -1211,7 +1221,7 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 // A new file is written to a temp file next to realPath and renamed into place only
 // after the write succeeds, so a failed write removes nothing but its own temp file
 // and can never delete a destination another writer published in the meantime.
-func writeContents(realPath, path string, in io.Reader) error {
+func writeContents(realPath, path string, in io.Reader, overwrite bool) error {
 	unlock := lockWritePath(realPath)
 	defer unlock()
 	isNew := false
@@ -1226,6 +1236,10 @@ func writeContents(realPath, path string, in io.Reader) error {
 	}
 
 	if !isNew {
+		// Recheck under the lock: another upload may have published it meanwhile.
+		if !overwrite {
+			return errors.ErrExist
+		}
 		// Existing regular file: truncate and write in place without Chmod so saves
 		// preserve mode, owner, special bits and hard links. It is never removed.
 		file, err := os.OpenFile(realPath, os.O_RDWR|os.O_TRUNC, fileutils.PermFile)
@@ -1239,7 +1253,7 @@ func writeContents(realPath, path string, in io.Reader) error {
 		return err
 	}
 
-	file, err := os.CreateTemp(filepath.Dir(realPath), "."+filepath.Base(realPath)+".*.uploading.tmp")
+	file, err := os.CreateTemp(filepath.Dir(realPath), ".upload-*.tmp")
 	if err != nil {
 		return err
 	}

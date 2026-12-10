@@ -290,7 +290,7 @@ func TestWriteContentsFailureKeepsConcurrentlyPublishedFile(t *testing.T) {
 	dest := filepath.Join(root, "new.bin")
 	r := &pausingReader{started: make(chan struct{}), resume: make(chan struct{})}
 	errCh := make(chan error, 1)
-	go func() { errCh <- writeContents(dest, "/new.bin", r) }()
+	go func() { errCh <- writeContents(dest, "/new.bin", r, true) }()
 
 	select {
 	case <-r.started:
@@ -1093,5 +1093,34 @@ func TestWriteFileIntoNewSubfolderUpdatesParentListing(t *testing.T) {
 	}
 	if got < blobSize {
 		t.Fatalf("parent listing size for sizetest = %d, want at least %d", got, blobSize)
+	}
+}
+
+func TestWriteContentsNoOverwriteRejectsExisting(t *testing.T) {
+	fileutils.SetFsPermissions(0o644, 0o755)
+	dest := filepath.Join(t.TempDir(), "a.txt")
+	if err := os.WriteFile(dest, []byte("first"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := writeContents(dest, "/a.txt", strings.NewReader("second"), false)
+	if !errors.Is(err, liberrors.ErrExist) {
+		t.Fatalf("expected ErrExist, got %v", err)
+	}
+	if got, _ := os.ReadFile(dest); string(got) != "first" {
+		t.Fatalf("file was modified: %q", got)
+	}
+	if err := writeContents(dest, "/a.txt", strings.NewReader("second"), true); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dest); string(got) != "second" {
+		t.Fatalf("override did not write: %q", got)
+	}
+}
+
+func TestWriteContentsLongName(t *testing.T) {
+	fileutils.SetFsPermissions(0o644, 0o755)
+	dest := filepath.Join(t.TempDir(), strings.Repeat("a", 240)+".txt")
+	if err := writeContents(dest, "/x", strings.NewReader("hi"), false); err != nil {
+		t.Fatal(err)
 	}
 }
