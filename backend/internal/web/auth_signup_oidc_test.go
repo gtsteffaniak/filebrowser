@@ -10,6 +10,10 @@ import (
 )
 
 func TestValidateOidcCallbackState(t *testing.T) {
+	origKey := settings.Config.Auth.Key
+	settings.Config.Auth.Key = "oidc-callback-state-test-key"
+	t.Cleanup(func() { settings.Config.Auth.Key = origKey })
+
 	settings.Config.Http.BaseURL = "/"
 	t.Cleanup(func() { settings.Config.Http.BaseURL = "/" })
 

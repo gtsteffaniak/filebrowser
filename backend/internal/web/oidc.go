@@ -28,11 +28,15 @@ const (
 	oidcStateHexLength     = oidcStateBytes * 2
 )
 
+func oidcFlowCookiePath() string {
+	return shareUISessionCookiePath()
+}
+
 func oidcFlowCookie(r *http.Request, name, value string, maxAge int) *http.Cookie {
 	return &http.Cookie{
 		Name:     name,
 		Value:    value,
-		Path:     "/",
+		Path:     oidcFlowCookiePath(),
 		Domain:   sessionCookieDomain(r),
 		HttpOnly: true,
 		Secure:   requestScheme(r) == "https",
@@ -55,6 +59,19 @@ func validateOidcCallbackState(r *http.Request, w http.ResponseWriter) (postLogi
 		return "", http.StatusBadRequest, fmt.Errorf("invalid OIDC state")
 	}
 
+	postLoginRedirect = settings.Config.Http.BaseURL
+	if redirect, ok := consumeOidcPendingState(r, w, stateParam); ok {
+		if redirect != "" {
+			if path, ok := SafeRelativeRedirectPath(redirect); ok {
+				postLoginRedirect = path
+			} else {
+				logger.Warningf("Blocked OIDC post-login redirect cookie value: %s", redirect)
+			}
+		}
+		expirePerAttemptOidcCookiesForState(w, r, stateParam)
+		return postLoginRedirect, 0, nil
+	}
+
 	stateName := attemptCookieName(oidcStateCookieName, stateParam)
 	redirectName := attemptCookieName(oidcRedirectCookieName, stateParam)
 	stateCookie, stateErr := r.Cookie(stateName)
@@ -72,7 +89,6 @@ func validateOidcCallbackState(r *http.Request, w http.ResponseWriter) (postLogi
 	http.SetCookie(w, oidcFlowCookie(r, stateName, "", -1))
 	http.SetCookie(w, oidcFlowCookie(r, redirectName, "", -1))
 
-	postLoginRedirect = settings.Config.Http.BaseURL
 	if redirectCookie != nil && redirectCookie.Value != "" {
 		if path, ok := SafeRelativeRedirectPath(redirectCookie.Value); ok {
 			postLoginRedirect = path
@@ -253,8 +269,7 @@ func oidcLoginHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		}
 	}
 
-	http.SetCookie(w, oidcFlowCookie(r, attemptCookieName(oidcStateCookieName, state), state, oidcFlowCookieMaxAge))
-	http.SetCookie(w, oidcFlowCookie(r, attemptCookieName(oidcRedirectCookieName, state), postLogin, oidcFlowCookieMaxAge))
+	appendOidcPendingAttempt(w, r, state, postLogin)
 
 	authURL := oauth2Config.AuthCodeURL(state)
 	http.Redirect(w, r, authURL, http.StatusFound)

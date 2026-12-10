@@ -31,6 +31,10 @@ func (oidcDiscoveryTransport) RoundTrip(_ *http.Request) (*http.Response, error)
 }
 
 func TestOidcLoginAttemptsDoNotInterfere(t *testing.T) {
+	origKey := settings.Config.Auth.Key
+	settings.Config.Auth.Key = "oidc-parallel-login-test-key"
+	t.Cleanup(func() { settings.Config.Auth.Key = origKey })
+
 	const origin = "https://files.example.test"
 	discovery := &http.Client{Transport: oidcDiscoveryTransport{}}
 	provider, err := oidc.NewProvider(oidc.ClientContext(context.Background(), discovery), "https://identity.example.test")
@@ -60,6 +64,10 @@ func TestOidcLoginAttemptsDoNotInterfere(t *testing.T) {
 			for _, tab := range []string{"first", "second"} {
 				query := url.Values{"redirect": {"/" + tab + "/"}}
 				req := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/login?"+query.Encode(), nil)
+				originURL, _ := url.Parse(origin)
+				for _, cookie := range jar.Cookies(originURL) {
+					req.AddCookie(cookie)
+				}
 				res := httptest.NewRecorder()
 				if _, err := oidcLoginHandler(res, req, nil); err != nil {
 					t.Fatal(err)
@@ -68,6 +76,9 @@ func TestOidcLoginAttemptsDoNotInterfere(t *testing.T) {
 					t.Fatalf("login response = %d", res.Code)
 				}
 				for _, cookie := range res.Result().Cookies() {
+					if cookie.Name != oidcPendingCookieName {
+						continue
+					}
 					if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != 600 {
 						t.Fatalf("unexpected sign-in cookie flags for %s", tab)
 					}
