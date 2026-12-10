@@ -1113,7 +1113,11 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 			return renderQuotaError(w, r, quotaErr)
 		}
 		quotaReserved = true
-		err = files.WriteFile(fileOpts.Source, mutationBound, fullIndexPath, r.Body)
+		if r.URL.Query().Get("override") == "true" {
+			err = files.WriteFile(fileOpts.Source, mutationBound, fullIndexPath, r.Body)
+		} else {
+			err = files.WriteFileNoOverwrite(fileOpts.Source, mutationBound, fullIndexPath, r.Body)
+		}
 		if err != nil {
 			logger.Debugf("error writing file: %v", err)
 			return ErrToStatus(err), err

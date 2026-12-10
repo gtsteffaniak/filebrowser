@@ -1133,7 +1133,50 @@ func WriteFile(source, boundIndexPath, path string, in io.Reader) error {
 	return WriteFileFunc(source, boundIndexPath, path, in)
 }
 
+// WriteFileNoOverwrite is WriteFile for callers not authorized to overwrite: it
+// returns errors.ErrExist if the destination exists once the write lock is held.
+func WriteFileNoOverwrite(source, boundIndexPath, path string, in io.Reader) error {
+	return writeFileOpts(source, boundIndexPath, path, in, false)
+}
+
+// writeLocks serializes writes to the same real path, so a failed write can only
+// remove a file it created itself and never one another writer just finished.
+var (
+	writeLocksMu sync.Mutex
+	writeLocks   = map[string]*writeLock{}
+)
+
+type writeLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
+func lockWritePath(realPath string) func() {
+	writeLocksMu.Lock()
+	l, ok := writeLocks[realPath]
+	if !ok {
+		l = &writeLock{}
+		writeLocks[realPath] = l
+	}
+	l.refs++
+	writeLocksMu.Unlock()
+	l.mu.Lock()
+	return func() {
+		l.mu.Unlock()
+		writeLocksMu.Lock()
+		l.refs--
+		if l.refs == 0 {
+			delete(writeLocks, realPath)
+		}
+		writeLocksMu.Unlock()
+	}
+}
+
 func writeFile(source, boundIndexPath, path string, in io.Reader) error {
+	return writeFileOpts(source, boundIndexPath, path, in, true)
+}
+
+func writeFileOpts(source, boundIndexPath, path string, in io.Reader, overwrite bool) error {
 	idx := indexing.GetIndex(source)
 	if idx == nil {
 		return fmt.Errorf("could not get index: %v ", source)
@@ -1148,38 +1191,8 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 	if err != nil {
 		return err
 	}
-	applyDefaultFilePerm := false
-	var stat os.FileInfo
-	stat, err = os.Stat(realPath)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return fmt.Errorf("stat file: %w", err)
-		}
-		applyDefaultFilePerm = true
-	} else if stat.IsDir() {
-		return fmt.Errorf("%w: %q", errors.ErrIsDirectory, path)
-	}
-
-	// Open the file for writing (create if it doesn't exist, truncate if it does)
-	// For new files: permissions are set to fileutils.PermFile (subject to umask, then Chmod bypasses umask)
-	// For existing regular files: do not Chmod so saves preserve mode and special bits
-	file, err := os.OpenFile(realPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, fileutils.PermFile)
-	if err != nil {
+	if err := writeContents(realPath, path, in, overwrite); err != nil {
 		return err
-	}
-	defer file.Close()
-
-	// Copy the contents from the reader to the file
-	_, err = io.Copy(file, in)
-	if err != nil {
-		return err
-	}
-
-	if applyDefaultFilePerm {
-		err = os.Chmod(realPath, fileutils.PermFile)
-		if err != nil {
-			logger.Debugf("Could not set file permissions for %s (this may be expected in restricted environments): %v", realPath, err)
-		}
 	}
 
 	// Refresh the file itself
@@ -1201,6 +1214,68 @@ func writeFile(source, boundIndexPath, path string, in io.Reader) error {
 		idx.InvalidateRealPathCache(parent, boundIndexPath)
 	}
 
+	return nil
+}
+
+// writeContents writes in to realPath while holding the per-path write lock.
+// A new file is written to a temp file next to realPath and renamed into place only
+// after the write succeeds, so a failed write removes nothing but its own temp file
+// and can never delete a destination another writer published in the meantime.
+func writeContents(realPath, path string, in io.Reader, overwrite bool) error {
+	unlock := lockWritePath(realPath)
+	defer unlock()
+	isNew := false
+	stat, err := os.Stat(realPath)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return fmt.Errorf("stat file: %w", err)
+		}
+		isNew = true
+	} else if stat.IsDir() {
+		return fmt.Errorf("%w: %q", errors.ErrIsDirectory, path)
+	}
+
+	if !isNew {
+		// Recheck under the lock: another upload may have published it meanwhile.
+		if !overwrite {
+			return errors.ErrExist
+		}
+		// Existing regular file: truncate and write in place without Chmod so saves
+		// preserve mode, owner, special bits and hard links. It is never removed.
+		file, err := os.OpenFile(realPath, os.O_RDWR|os.O_TRUNC, fileutils.PermFile)
+		if err != nil {
+			return err
+		}
+		_, err = io.Copy(file, in)
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+		return err
+	}
+
+	file, err := os.CreateTemp(filepath.Dir(realPath), ".upload-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpPath := file.Name()
+	_, err = io.Copy(file, in)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		// Chmod bypasses umask so new files get fileutils.PermFile.
+		if chmodErr := os.Chmod(tmpPath, fileutils.PermFile); chmodErr != nil {
+			logger.Debugf("Could not set file permissions for %s (this may be expected in restricted environments): %v", tmpPath, chmodErr)
+		}
+		err = os.Rename(tmpPath, realPath)
+	}
+	if err != nil {
+		// Do not leave an incomplete file behind (e.g. on ENOSPC).
+		if rmErr := os.Remove(tmpPath); rmErr != nil && !os.IsNotExist(rmErr) {
+			logger.Debugf("Could not remove incomplete file %s: %v", tmpPath, rmErr)
+		}
+		return err
+	}
 	return nil
 }
 
