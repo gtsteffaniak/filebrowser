@@ -35,12 +35,12 @@ function applySettings(cue, settings) {
         break;
       case 'size':
       case 'position':
-        if (value?.split(',')[0].endsWith('%')) cue[name] = parseFloat(value);
+        if (value?.split(',')[0].endsWith('%')) cue[name] = Number.parseFloat(value);
         break;
       case 'line':
         if (value === 'auto' || !value) break;
         cue.snapToLines = !value.split(',')[0].endsWith('%');
-        cue.line = parseFloat(value);
+        cue.line = Number.parseFloat(value);
         break;
     }
   }
@@ -92,11 +92,11 @@ export class SubtitlePlayback {
       this.cues.delete(id);
     }
     const current = Math.floor(time / windowSeconds) * windowSeconds;
-    const start = this.loaded.has(current) ? current + windowSeconds : current;
-    if (this.loaded.has(start) || (Number.isFinite(duration) && start >= duration)) return;
+    const windowStart = this.loaded.has(current) ? current + windowSeconds : current;
+    if (this.loaded.has(windowStart) || (Number.isFinite(duration) && windowStart >= duration)) return;
 
     this.request(async (signal) => {
-      const vtt = await getSubtitleWindow(this.source, this.path, subtitle.name, start, signal);
+      const vtt = await getSubtitleWindow(this.source, this.path, subtitle.name, windowStart, signal);
       if (signal.aborted) return;
       for (const { start, end, text, settings } of parseSubtitleCues(vtt)) {
         const id = JSON.stringify([start, end, text, settings]);
@@ -110,7 +110,7 @@ export class SubtitlePlayback {
         track.addCue(cue);
         this.cues.set(id, cue);
       }
-      this.loaded.add(start);
+      this.loaded.add(windowStart);
     });
   }
 
@@ -138,10 +138,10 @@ export class SubtitlePlayback {
     this.cues.clear();
     this.loaded.clear();
     this.track = null;
-    for (const name of Object.keys(this.urls)) {
-      URL.revokeObjectURL(this.urls[name]);
-      delete this.urls[name];
+    for (const url of Object.values(this.urls)) {
+      URL.revokeObjectURL(url);
     }
+    this.urls = Object.create(null);
   }
 
   dispose() {

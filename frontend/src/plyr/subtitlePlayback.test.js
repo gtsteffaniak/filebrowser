@@ -169,7 +169,7 @@ describe('incremental subtitle playback', () => {
     vi.useFakeTimers();
     const playback = new SubtitlePlayback('source', '/video.mkv');
     let rejectOld;
-    getSubtitleWindow.mockImplementationOnce(() => new Promise((resolve, reject) => {
+    getSubtitleWindow.mockImplementationOnce(() => new Promise((_resolve, reject) => {
       rejectOld = reject;
     })).mockResolvedValue('WEBVTT\n');
     playback.update({ subtitle: english, track: makeTrack(), time: 27 });

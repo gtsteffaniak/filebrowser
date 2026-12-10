@@ -139,8 +139,8 @@ func TestSubtitlePieceDifferentWindowsDoNotBlockSeek(t *testing.T) {
 		t.Fatalf("seek blocked by another window: %q, %v", got, err)
 	}
 	select {
-	case <-oldDone:
-		t.Fatal("old extraction unexpectedly ended")
+	case oldErr := <-oldDone:
+		t.Fatalf("old extraction unexpectedly ended: %v", oldErr)
 	default:
 	}
 }
@@ -154,15 +154,15 @@ func TestSubtitlePieceFlightCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	result := make(chan error, 1)
 	go func() {
-		unlock, err := acquireSubtitleFlight(ctx, key)
+		unlock, acquireErr := acquireSubtitleFlight(ctx, key)
 		if unlock != nil {
 			unlock()
 		}
-		result <- err
+		result <- acquireErr
 	}()
 	cancel()
-	if err := <-result; !errors.Is(err, context.Canceled) {
-		t.Fatalf("waiter did not cancel: %v", err)
+	if waitErr := <-result; !errors.Is(waitErr, context.Canceled) {
+		t.Fatalf("waiter did not cancel: %v", waitErr)
 	}
 	release()
 	next, err := acquireSubtitleFlight(context.Background(), key)

@@ -150,13 +150,13 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			return http.StatusUnsupportedMediaType, fmt.Errorf("bitmap subtitle track '%s' cannot be converted to WebVTT", name)
 		}
 		if startParam := r.URL.Query().Get("start"); startParam != "" {
-			start, err := strconv.Atoi(startParam)
+			start, parseErr := strconv.Atoi(startParam)
 			const n = transcoding.SubtitleWindowSeconds
-			if err != nil || start < 0 || start > int(1e8) || start%n != 0 {
+			if parseErr != nil || start < 0 || start > int(1e8) || start%n != 0 {
 				return http.StatusBadRequest, fmt.Errorf("invalid subtitle window")
 			}
-			if err := r.Context().Err(); err != nil {
-				return http.StatusRequestTimeout, err
+			if ctxErr := r.Context().Err(); ctxErr != nil {
+				return http.StatusRequestTimeout, ctxErr
 			}
 			content, err = transcoding.ReadSubtitleWindow(r.Context(), fileInfo.RealPath, *track.Index, start)
 			if err != nil {
