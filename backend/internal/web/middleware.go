@@ -140,14 +140,15 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		// share password check and before the path lookup, so no lookup error (access rules,
 		// symlinks, permissions, index errors) can tell an existing path from a missing one, and
 		// content is never read.
-		if data.Share.ShareType == "upload" && isUploadShareReadRoute(r) {
+		if data.Share.ShareType == "upload" && (isUploadShareReadRoute(r) || isUploadShareOfficeRoute(r)) {
 			return uploadShareReadNotFound()
 		}
 		// Skip FileInfoFaster prefetch for performance; handlers must apply equivalent
 		// checks (access rules + GetRealPathScoped with d.Share.Path where bytes are read).
 		// TODO: align all skipped public-share routes on one bound (Share.Path) or stop
 		// skipping FileInfoFaster here for media/metadata/items.
-		if (r.Method == "POST" && strings.Contains(r.URL.Path, "/resources")) ||
+		if (data.Share.ShareType == "upload" && isUploadShareNoLookupRoute(r, &data.Share)) ||
+			(r.Method == "POST" && strings.Contains(r.URL.Path, "/resources")) ||
 			(r.Method == "POST" && strings.Contains(r.URL.Path, "/resources/view-token")) ||
 			(r.Method == "GET" && strings.Contains(r.URL.Path, "/resources/items")) ||
 			(r.Method == "GET" && strings.Contains(r.URL.Path, "/media/metadata")) ||
@@ -203,6 +204,29 @@ func isUploadShareReadRoute(r *http.Request) bool {
 		if strings.HasSuffix(p, route) {
 			return true
 		}
+	}
+	return false
+}
+
+// isUploadShareOfficeRoute reports whether the request is an OnlyOffice route. An upload share never
+// opens documents, so these answer 404 for any method before a path lookup.
+func isUploadShareOfficeRoute(r *http.Request) bool {
+	p := strings.TrimSuffix(r.URL.Path, "/")
+	return strings.HasSuffix(p, "/office/config") || strings.HasSuffix(p, "/office/callback")
+}
+
+// isUploadShareNoLookupRoute reports whether the request needs no path lookup: PUT or PATCH without
+// the modify right, DELETE without the delete right (the handler refuses first), or the share image.
+// A route the share may use keeps the lookup, because its handler acts on the path.
+func isUploadShareNoLookupRoute(r *http.Request, s *share.Share) bool {
+	p := strings.TrimSuffix(r.URL.Path, "/")
+	switch r.Method {
+	case http.MethodPut, http.MethodPatch:
+		return strings.HasSuffix(p, "/resources") && !s.AllowModify
+	case http.MethodDelete:
+		return (strings.HasSuffix(p, "/resources") || strings.HasSuffix(p, "/resources/bulk")) && !s.AllowDelete
+	case http.MethodGet:
+		return strings.HasSuffix(p, "/share/image")
 	}
 	return false
 }

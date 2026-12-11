@@ -874,6 +874,204 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 	}
 }
 
+func TestPublicUploadShareWriteRoutesDoNotRevealMissingPaths(t *testing.T) {
+	setupTestEnv(t)
+
+	originalFileInfoFaster := FileInfoFasterFunc
+	t.Cleanup(func() { FileInfoFasterFunc = originalFileInfoFaster })
+	uploadLookups := 0
+	modifyLookups := 0
+	FileInfoFasterFunc = func(opts utils.FileOptions, user *users.User) (*iteminfo.ExtendedFileInfo, error) {
+		if opts.ShareHash == "upload_write_hash" {
+			uploadLookups++
+		}
+		if opts.ShareHash == "upload_modify_hash" {
+			modifyLookups++
+		}
+		if strings.HasSuffix(strings.TrimSuffix(opts.Path, "/"), "missing.txt") {
+			return nil, os.ErrNotExist
+		}
+		return &iteminfo.ExtendedFileInfo{
+			FileInfo: iteminfo.FileInfo{
+				Path: opts.Path,
+				ItemInfo: iteminfo.ItemInfo{
+					Name: "private.txt",
+					Type: "text/plain",
+				},
+			},
+		}, nil
+	}
+
+	newOwner := &users.User{
+		FrontendUser: users.FrontendUser{
+			Username:    "upload_write_owner",
+			Permissions: users.Permissions{Admin: false},
+		},
+		BackendScopes: []users.BackendScope{{Path: "/srv", Scope: "/"}},
+	}
+	if err := state.CreateUser(newOwner, ""); err != nil {
+		t.Fatal("failed to save user:", err)
+	}
+	owner, err := state.GetUserByUsername("upload_write_owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner.Permissions = users.Permissions{Share: true}
+	fullPerms := users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true, Delete: true}
+	owner.BackendScopes = []users.BackendScope{{Path: "/srv", Scope: "/", Permissions: fullPerms}}
+	owner.BackendSourcePermissions = map[string]users.SourceFilePermissions{"/srv": fullPerms}
+	users.SyncBackendSourcePermissionsMap(&owner)
+	if err := state.UpdateUser(&owner, "", "permissions", "backendScopes", "backendSourcePermissions"); err != nil {
+		t.Fatal("failed to set upload write owner permissions:", err)
+	}
+
+	for hash, shareType := range map[string]string{"upload_write_hash": "upload", "normal_write_hash": ""} {
+		if err := state.CreateShare(&share.Share{
+			ShareSettings: share.ShareSettings{
+				ShareLimits:       share.ShareLimits{SourceName: "srv"},
+				FrontendShareInfo: share.FrontendShareInfo{ShareType: shareType},
+			},
+			ShareColumns: share.ShareColumns{Hash: hash, Path: "/"},
+			SourcePath:   "/srv",
+			UserID:       owner.ID,
+		}); err != nil {
+			t.Fatal("failed to create share:", err)
+		}
+	}
+
+	// An upload share whose owner allowed modify and delete.
+	modifyShare := &share.Share{
+		ShareSettings: share.ShareSettings{
+			ShareLimits:       share.ShareLimits{SourceName: "srv"},
+			FrontendShareInfo: share.FrontendShareInfo{ShareType: "upload"},
+		},
+		ShareColumns: share.ShareColumns{Hash: "upload_modify_hash", Path: "/"},
+		SourcePath:   "/srv",
+		UserID:       owner.ID,
+	}
+	modifyShare.AllowModify = true
+	modifyShare.AllowDelete = true
+	if err := state.CreateShare(modifyShare); err != nil {
+		t.Fatal("failed to create share:", err)
+	}
+	// Upload shares with only one of the two rights.
+	for hash, rights := range map[string][2]bool{"upload_modonly_hash": {true, false}, "upload_delonly_hash": {false, true}} {
+		partial := &share.Share{
+			ShareSettings: share.ShareSettings{
+				ShareLimits:       share.ShareLimits{SourceName: "srv"},
+				FrontendShareInfo: share.FrontendShareInfo{ShareType: "upload"},
+			},
+			ShareColumns: share.ShareColumns{Hash: hash, Path: "/"},
+			SourcePath:   "/srv",
+			UserID:       owner.ID,
+		}
+		partial.AllowModify = rights[0]
+		partial.AllowDelete = rights[1]
+		if err := state.CreateShare(partial); err != nil {
+			t.Fatal("failed to create share:", err)
+		}
+	}
+
+	originalAuthKey := settings.Config.Auth.Key
+	settings.Config.Auth.Key = "key"
+	t.Cleanup(func() { settings.Config.Auth.Key = originalAuthKey })
+
+	routes := []struct {
+		method  string
+		route   string
+		handler handleFunc
+		want    int
+	}{
+		{http.MethodPut, "/public/api/resources", publicPutHandler, http.StatusForbidden},
+		{http.MethodPatch, "/public/api/resources", publicPatchHandler, http.StatusForbidden},
+		{http.MethodDelete, "/public/api/resources", publicDeleteHandler, http.StatusForbidden},
+		{http.MethodDelete, "/public/api/resources/bulk", publicBulkDeleteHandler, http.StatusForbidden},
+		{http.MethodGet, "/public/api/share/image", getShareImage, http.StatusBadRequest},
+		{http.MethodGet, "/public/api/office/config", onlyofficeClientConfigGetHandler, http.StatusNotFound},
+		{http.MethodGet, "/public/api/office/callback", onlyofficeCallbackHandler, http.StatusNotFound},
+		{http.MethodPost, "/public/api/office/callback", onlyofficeCallbackHandler, http.StatusNotFound},
+	}
+	answer := func(method, hash, route, path string, handler handleFunc) (int, string, string) {
+		req := httptest.NewRequest(method, route+"?hash="+hash+"&path="+path, nil)
+		recorder := httptest.NewRecorder()
+		headGuardMiddleware(withHashFile(handler)).ServeHTTP(recorder, req)
+		return recorder.Code, recorder.Header().Get("Content-Type"), recorder.Body.String()
+	}
+	for _, rt := range routes {
+		name := fmt.Sprintf("%s %s", rt.method, rt.route)
+		existingStatus, existingType, existingBody := answer(rt.method, "upload_write_hash", rt.route, "/private.txt", rt.handler)
+		missingStatus, missingType, missingBody := answer(rt.method, "upload_write_hash", rt.route, "/missing.txt", rt.handler)
+		if existingStatus != missingStatus || existingType != missingType || existingBody != missingBody {
+			t.Errorf("upload share %s: existing and missing paths differ: existing=%d %q %q, missing=%d %q %q",
+				name, existingStatus, existingType, existingBody, missingStatus, missingType, missingBody)
+		}
+		if existingStatus != rt.want || strings.Contains(strings.ToLower(existingBody), "upload") {
+			t.Errorf("upload share %s: expected %d without naming the share type, got %d %q", name, rt.want, existingStatus, existingBody)
+		}
+	}
+	// With a banner requested the share image handler still ignores the request path.
+	bannerExisting, _, bannerExistingBody := answer(http.MethodGet, "upload_write_hash", "/public/api/share/image", "/private.txt&banner=true", getShareImage)
+	bannerMissing, _, bannerMissingBody := answer(http.MethodGet, "upload_write_hash", "/public/api/share/image", "/missing.txt&banner=true", getShareImage)
+	if bannerExisting != bannerMissing || bannerExistingBody != bannerMissingBody {
+		t.Errorf("upload share image with banner: existing and missing paths differ: %d %q and %d %q",
+			bannerExisting, bannerExistingBody, bannerMissing, bannerMissingBody)
+	}
+	if uploadLookups != 0 {
+		t.Errorf("upload share write routes looked the path up %d times; expected none", uploadLookups)
+	}
+	// An upload share that may modify or delete keeps the lookup: its handlers can create or remove
+	// files, so a missing path must stop at 404 and never reach them.
+	handled := 0
+	stub := func(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
+		handled++
+		return http.StatusOK, nil
+	}
+	for _, rt := range routes[:4] {
+		before := handled
+		if got, _, _ := answer(rt.method, "upload_modify_hash", rt.route, "/missing.txt", stub); got != http.StatusNotFound || handled != before {
+			t.Errorf("upload share with modify and delete, %s %s on a missing path: expected 404 without reaching the handler, got %d (handler runs %d)", rt.method, rt.route, got, handled-before)
+		}
+		if got, _, _ := answer(rt.method, "upload_modify_hash", rt.route, "/private.txt", stub); got != http.StatusOK || handled != before+1 {
+			t.Errorf("upload share with modify and delete, %s %s on an existing path: expected the handler to run, got %d (handler runs %d)", rt.method, rt.route, got, handled-before)
+		}
+	}
+	// A share with only one of the two rights keeps the lookup on the routes it may use and skips it
+	// on the routes it refuses (routes 0 and 1 are PUT and PATCH, 2 and 3 are DELETE and bulk DELETE).
+	for _, c := range []struct {
+		hash    string
+		kept    []int
+		skipped []int
+	}{
+		{"upload_modonly_hash", []int{0, 1}, []int{2, 3}},
+		{"upload_delonly_hash", []int{2, 3}, []int{0, 1}},
+	} {
+		for _, i := range c.kept {
+			before := handled
+			if got, _, _ := answer(routes[i].method, c.hash, routes[i].route, "/missing.txt", stub); got != http.StatusNotFound || handled != before {
+				t.Errorf("%s, %s %s on a missing path: expected 404 without reaching the handler, got %d", c.hash, routes[i].method, routes[i].route, got)
+			}
+		}
+		for _, i := range c.skipped {
+			before := handled
+			if got, _, _ := answer(routes[i].method, c.hash, routes[i].route, "/missing.txt", stub); got != http.StatusOK || handled != before+1 {
+				t.Errorf("%s, %s %s without the right: expected no lookup and the handler to run, got %d", c.hash, routes[i].method, routes[i].route, got)
+			}
+		}
+	}
+	if modifyLookups == 0 {
+		t.Error("upload share with modify and delete did not look the path up")
+	}
+
+	// A normal share still looks the path up: an existing path reaches the handler (403, delete
+	// is off) and a missing one answers 404.
+	if got, _, body := answer(http.MethodDelete, "normal_write_hash", "/public/api/resources", "/private.txt", publicDeleteHandler); got != http.StatusForbidden {
+		t.Errorf("normal share delete of an existing path: expected 403, got %d %q", got, body)
+	}
+	if got, _, _ := answer(http.MethodDelete, "normal_write_hash", "/public/api/resources", "/missing.txt", publicDeleteHandler); got != http.StatusNotFound {
+		t.Errorf("normal share delete of a missing path: expected 404, got %d", got)
+	}
+}
+
 // TestHeadGuardRejectsNonAllowListedRoutes pins the global HEAD gate (M4):
 // stdlib ServeMux answers HEAD for every "GET ..." pattern, so without the
 // guard a HEAD reaches handlers that never opted into HEAD semantics —
