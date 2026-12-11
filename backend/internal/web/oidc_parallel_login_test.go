@@ -30,11 +30,7 @@ func (oidcDiscoveryTransport) RoundTrip(_ *http.Request) (*http.Response, error)
 	}, nil
 }
 
-func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
-	origKey := settings.Config.Auth.Key
-	settings.Config.Auth.Key = "oidc-parallel-login-test-key"
-	t.Cleanup(func() { settings.Config.Auth.Key = origKey })
-
+func TestOidcLoginAttemptsDoNotInterfere(t *testing.T) {
 	const origin = "https://files.example.test"
 	discovery := &http.Client{Transport: oidcDiscoveryTransport{}}
 	provider, err := oidc.NewProvider(oidc.ClientContext(context.Background(), discovery), "https://identity.example.test")
@@ -54,60 +50,47 @@ func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 	settings.Config.Http.BaseURL = "/"
 	settings.Config.Http.TrustProxyHeaders = false
 
-	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	originURL, _ := url.Parse(origin)
-
-	states := make(map[string]string)
-	for _, tab := range []string{"first", "second"} {
-		query := url.Values{"redirect": {"/" + tab + "/"}}
-		req := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/login?"+query.Encode(), nil)
-		for _, cookie := range jar.Cookies(originURL) {
-			req.AddCookie(cookie)
-		}
-		res := httptest.NewRecorder()
-		if _, loginErr := oidcLoginHandler(res, req, nil); loginErr != nil {
-			t.Fatal(loginErr)
-		}
-		if res.Code != http.StatusFound {
-			t.Fatalf("login response = %d", res.Code)
-		}
-		for _, cookie := range res.Result().Cookies() {
-			if cookie.Name != oidcPendingCookieName {
-				continue
+	for _, order := range []string{"first second", "second first"} {
+		t.Run(order, func(t *testing.T) {
+			jar, err := cookiejar.New(nil)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != 600 {
-				t.Fatalf("unexpected sign-in cookie flags for %s", tab)
+			states := make(map[string]string)
+			for _, tab := range []string{"first", "second"} {
+				query := url.Values{"redirect": {"/" + tab + "/"}}
+				req := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/login?"+query.Encode(), nil)
+				res := httptest.NewRecorder()
+				if _, err := oidcLoginHandler(res, req, nil); err != nil {
+					t.Fatal(err)
+				}
+				if res.Code != http.StatusFound {
+					t.Fatalf("login response = %d", res.Code)
+				}
+				for _, cookie := range res.Result().Cookies() {
+					if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != 600 {
+						t.Fatalf("unexpected sign-in cookie flags for %s", tab)
+					}
+				}
+				jar.SetCookies(req.URL, res.Result().Cookies())
+				location, err := url.Parse(res.Header().Get("Location"))
+				if err != nil || location.Query().Get("state") == "" {
+					t.Fatal("missing provider state")
+				}
+				states[tab] = location.Query().Get("state")
 			}
-		}
-		jar.SetCookies(req.URL, res.Result().Cookies())
-		location, locErr := url.Parse(res.Header().Get("Location"))
-		if locErr != nil || location.Query().Get("state") == "" {
-			t.Fatal("missing provider state")
-		}
-		states[tab] = location.Query().Get("state")
-	}
-
-	// Only the latest login's state should match the single pending cookie.
-	cbSecond := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/callback?state="+url.QueryEscape(states["second"]), nil)
-	for _, cookie := range jar.Cookies(cbSecond.URL) {
-		cbSecond.AddCookie(cookie)
-	}
-	res := httptest.NewRecorder()
-	target, status, err := validateOidcCallbackState(cbSecond, res)
-	if err != nil || target != "/second/" {
-		t.Fatalf("second tab callback status %d, target %q, error %v", status, target, err)
-	}
-	jar.SetCookies(cbSecond.URL, res.Result().Cookies())
-
-	cbFirst := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/callback?state="+url.QueryEscape(states["first"]), nil)
-	for _, cookie := range jar.Cookies(cbFirst.URL) {
-		cbFirst.AddCookie(cookie)
-	}
-	_, status, err = validateOidcCallbackState(cbFirst, httptest.NewRecorder())
-	if err == nil || status != http.StatusBadRequest {
-		t.Fatalf("first tab stale callback should fail: status=%d err=%v", status, err)
+			for _, tab := range strings.Fields(order) {
+				req := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/callback?state="+url.QueryEscape(states[tab]), nil)
+				for _, cookie := range jar.Cookies(req.URL) {
+					req.AddCookie(cookie)
+				}
+				res := httptest.NewRecorder()
+				target, status, err := validateOidcCallbackState(req, res)
+				if err != nil || target != "/"+tab+"/" {
+					t.Fatalf("%s callback status %d, target %q, error %v", tab, status, target, err)
+				}
+				jar.SetCookies(req.URL, res.Result().Cookies())
+			}
+		})
 	}
 }
