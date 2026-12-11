@@ -27,8 +27,10 @@ const (
 	oidcPendingCookieName  = "filebrowser_oidc_pending"
 	oidcPendingPayloadVer  = 1
 	oidcFlowCookieMaxAge   = 600 // seconds
-	oidcStateBytes         = 16
-	oidcStateHexLength     = oidcStateBytes * 2
+	oidcStateBytes              = 16
+	oidcStateHexLength          = oidcStateBytes * 2
+	maxOidcPendingCookieBytes   = 4096
+	oidcLegacyFlowCookiePath    = "/"
 )
 
 type oidcPendingFlow struct {
@@ -52,6 +54,12 @@ func oidcFlowCookie(r *http.Request, name, value string, maxAge int) *http.Cooki
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   maxAge,
 	}
+}
+
+func oidcLegacyFlowCookie(r *http.Request, name, value string, maxAge int) *http.Cookie {
+	c := oidcFlowCookie(r, name, value, maxAge)
+	c.Path = oidcLegacyFlowCookiePath
+	return c
 }
 
 func attemptCookieName(base, state string) string {
@@ -81,17 +89,52 @@ func parseOidcPendingLogin(r *http.Request) (state, redirect string, ok bool) {
 	return flow.State, flow.Redirect, true
 }
 
-func setOidcPendingLogin(w http.ResponseWriter, r *http.Request, state, redirect string) {
-	expireLegacyPerAttemptOidcCookies(w, r)
+func oidcPendingCookieTooLarge(signed string) bool {
+	// RFC 6265 requires clients to store at least 4096 bytes per cookie (name + value).
+	return len(oidcPendingCookieName)+len(signed) > maxOidcPendingCookieBytes
+}
+
+func signOidcPendingFlow(state, redirect string) (string, bool) {
 	if settings.Config.Auth.Key == "" {
-		return
+		return "", false
 	}
 	flow := oidcPendingFlow{V: oidcPendingPayloadVer, State: state, Redirect: redirect}
 	raw, err := json.Marshal(flow)
 	if err != nil {
-		return
+		return "", false
 	}
 	signed := utils.SignHMACSHA256Base64URL(oidcPendingSigningKey(), raw)
+	return signed, !oidcPendingCookieTooLarge(signed)
+}
+
+func oidcPendingRedirectForCookie(state, redirect string) string {
+	if _, ok := signOidcPendingFlow(state, redirect); ok {
+		return redirect
+	}
+	base := settings.Config.Http.BaseURL
+	if redirect != base {
+		if _, ok := signOidcPendingFlow(state, base); ok {
+			logger.Warningf("OIDC post-login redirect trimmed to fit pending cookie size limit")
+			return base
+		}
+	}
+	if redirect != "" {
+		if _, ok := signOidcPendingFlow(state, ""); ok {
+			logger.Warningf("OIDC post-login redirect dropped to fit pending cookie size limit")
+			return ""
+		}
+	}
+	logger.Errorf("OIDC pending login cookie exceeds browser size limit even without redirect")
+	return ""
+}
+
+func setOidcPendingLogin(w http.ResponseWriter, r *http.Request, state, redirect string) {
+	expireLegacyPerAttemptOidcCookies(w, r)
+	redirect = oidcPendingRedirectForCookie(state, redirect)
+	signed, ok := signOidcPendingFlow(state, redirect)
+	if !ok {
+		return
+	}
 	http.SetCookie(w, oidcFlowCookie(r, oidcPendingCookieName, signed, oidcFlowCookieMaxAge))
 }
 
@@ -99,18 +142,28 @@ func clearOidcPendingLogin(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, oidcFlowCookie(r, oidcPendingCookieName, "", -1))
 }
 
+func oidcPendingCookiePresent(r *http.Request) bool {
+	_, err := r.Cookie(oidcPendingCookieName)
+	return err == nil
+}
+
 func expireLegacyPerAttemptOidcCookies(w http.ResponseWriter, r *http.Request) {
 	statePrefix := oidcStateCookieName + "_"
 	redirectPrefix := oidcRedirectCookieName + "_"
 	for _, c := range r.Cookies() {
 		if strings.HasPrefix(c.Name, statePrefix) || strings.HasPrefix(c.Name, redirectPrefix) {
-			http.SetCookie(w, oidcFlowCookie(r, c.Name, "", -1))
+			http.SetCookie(w, oidcLegacyFlowCookie(r, c.Name, "", -1))
 		}
 	}
 }
 
 // validateOidcCallbackState checks the returned state against the cookie for that attempt.
 func validateOidcCallbackState(r *http.Request, w http.ResponseWriter) (postLoginRedirect string, status int, err error) {
+	pendingPresent := oidcPendingCookiePresent(r)
+	if pendingPresent {
+		defer clearOidcPendingLogin(w, r)
+	}
+
 	stateParam := r.URL.Query().Get("state")
 	if len(stateParam) != oidcStateHexLength {
 		return "", http.StatusBadRequest, fmt.Errorf("invalid OIDC state")
@@ -121,7 +174,6 @@ func validateOidcCallbackState(r *http.Request, w http.ResponseWriter) (postLogi
 
 	postLoginRedirect = settings.Config.Http.BaseURL
 	if storedState, redirect, hasPending := parseOidcPendingLogin(r); hasPending {
-		clearOidcPendingLogin(w, r)
 		expireLegacyPerAttemptOidcCookies(w, r)
 		if subtle.ConstantTimeCompare([]byte(stateParam), []byte(storedState)) != 1 {
 			return "", http.StatusBadRequest, fmt.Errorf("invalid OIDC state")
@@ -150,8 +202,8 @@ func validateOidcCallbackState(r *http.Request, w http.ResponseWriter) (postLogi
 	}
 
 	redirectCookie, _ := r.Cookie(redirectName)
-	http.SetCookie(w, oidcFlowCookie(r, stateName, "", -1))
-	http.SetCookie(w, oidcFlowCookie(r, redirectName, "", -1))
+	http.SetCookie(w, oidcLegacyFlowCookie(r, stateName, "", -1))
+	http.SetCookie(w, oidcLegacyFlowCookie(r, redirectName, "", -1))
 	expireLegacyPerAttemptOidcCookies(w, r)
 
 	if redirectCookie != nil && redirectCookie.Value != "" {

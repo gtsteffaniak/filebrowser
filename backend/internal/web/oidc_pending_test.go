@@ -208,6 +208,52 @@ func TestOidcRepeatedLoginsKeepSinglePendingCookie(t *testing.T) {
 	}
 }
 
+func TestOidcPendingCookieClearedOnInvalidStateQuery(t *testing.T) {
+	withOidcTestAuthKey(t)
+	const state = "0123456789abcdef0123456789abcdef"
+	loginRec := httptest.NewRecorder()
+	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/")
+	pending := findPendingCookie(loginRec.Result().Cookies())
+
+	req := httptest.NewRequest("GET", "/api/auth/oidc/callback?state=tooshort", nil)
+	req.AddCookie(pending)
+	rec := httptest.NewRecorder()
+	_, status, err := validateOidcCallbackState(req, rec)
+	if err == nil || status != http.StatusBadRequest {
+		t.Fatalf("expected 400, got status=%d err=%v", status, err)
+	}
+	if c := findPendingCookie(rec.Result().Cookies()); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("expected pending cleared on invalid state query, cookies=%+v", rec.Result().Cookies())
+	}
+}
+
+func TestOidcPendingLoginFallsBackWhenRedirectTooLarge(t *testing.T) {
+	withOidcTestAuthKey(t)
+	settings.Config.Http.BaseURL = "/"
+	t.Cleanup(func() { settings.Config.Http.BaseURL = "/" })
+
+	const state = "0123456789abcdef0123456789abcdef"
+	hugeRedirect := "/" + strings.Repeat("a", 3500) + "/"
+	if _, ok := SafeRelativeRedirectPath(hugeRedirect); !ok {
+		t.Fatal("expected huge path to pass SafeRelativeRedirectPath for this test")
+	}
+
+	rec := httptest.NewRecorder()
+	setOidcPendingLogin(rec, httptest.NewRequest("GET", "https://files.example/api/auth/oidc/login", nil), state, hugeRedirect)
+	pending := findPendingCookie(rec.Result().Cookies())
+	if pending == nil {
+		t.Fatal("expected pending cookie to be set with fallback redirect")
+	}
+	gotState, gotRedirect, ok := parseOidcPendingLogin(func() *http.Request {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.AddCookie(pending)
+		return r
+	}())
+	if !ok || gotState != state || gotRedirect != "/" {
+		t.Fatalf("parsed pending = state %q redirect %q ok=%v", gotState, gotRedirect, ok)
+	}
+}
+
 func TestOidcLoginClearsLegacyPerAttemptCookies(t *testing.T) {
 	withOidcTestAuthKey(t)
 	const staleState = "11111111111111111111111111111111"
@@ -231,6 +277,9 @@ func TestOidcLoginClearsLegacyPerAttemptCookies(t *testing.T) {
 	for _, c := range rec.Result().Cookies() {
 		if strings.HasPrefix(c.Name, oidcStateCookieName+"_") && c.MaxAge < 0 {
 			cleared++
+			if c.Path != "/" {
+				t.Fatalf("legacy expiry cookie path = %q, want /", c.Path)
+			}
 		}
 	}
 	if cleared < 1 {
