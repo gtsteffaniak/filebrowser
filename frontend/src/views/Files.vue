@@ -20,6 +20,7 @@ import Preview from "@/views/files/Preview.vue";
 import ListingView from "@/views/files/ListingView.vue";
 import { state, mutations, getters } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
+import { handleUnauthorizedError } from "@/utils/auth.js";
 import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/url.js";
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
@@ -619,6 +620,8 @@ export default {
 
       } catch (e) {
         if (isStale()) return;
+        // An expired session answers 401: go to login rather than show a permission error.
+        if (handleUnauthorizedError(e, isShare)) return;
         if (showingCached && ![401, 403, 404].includes(e?.status)) {
           this.loadingProgress = 0;
           return;
