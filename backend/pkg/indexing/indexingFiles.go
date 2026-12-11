@@ -70,6 +70,7 @@ type Options struct {
 	// Filesystem info retrieval options
 	SkipExtendedAttrs bool   // Skip hasPreview and other extended attributes
 	FollowSymlinks    bool   // Whether to follow symlinks or return symlink info
+	BoundIndexPath    string // index prefix for symlink containment (e.g. user scope)
 	ShowHidden        bool   // Whether to include hidden files/directories
 	HideFileExt       string // Hide files based on extensions
 }
@@ -465,7 +466,8 @@ func (idx *Index) filesystemBound(boundIndexPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.EvalSymlinks(abs)
+	resolved, _, err := iteminfo.ResolveSymlinks(abs)
+	return resolved, err
 }
 
 // ensureResolvedContained rejects resolved filesystem paths outside the source or scope prefix.
@@ -495,7 +497,7 @@ func (idx *Index) ensureResolvedContained(realPath, boundIndexPath string) error
 
 // resolveSymlinksContained resolves symlinks and ensures the target stays within bounds.
 func (idx *Index) resolveSymlinksContained(fsPath, boundIndexPath string) (string, error) {
-	resolved, err := filepath.EvalSymlinks(fsPath)
+	resolved, _, err := iteminfo.ResolveSymlinks(fsPath)
 	if err != nil {
 		return "", err
 	}
@@ -516,7 +518,7 @@ func (idx *Index) resolvePathContext(indexPath string, followSymlinks bool, boun
 		return nil, err
 	}
 
-	isSymlink := fileInfo.Mode()&os.ModeSymlink != 0
+	isSymlink := iteminfo.IsFollowableLink(realPath, fileInfo.Mode())
 
 	// Resolve symlink if requested
 	if isSymlink && followSymlinks {
@@ -639,6 +641,7 @@ func (idx *Index) getDirInfoFromContext(ctx *PathContext, isViewable, isIndexabl
 		IsRoutineScan:     req.IsRoutineScan,
 		SkipExtendedAttrs: req.SkipExtendedAttrs || !isIndexable,
 		FollowSymlinks:    req.FollowSymlinks,
+		BoundIndexPath:    req.BoundIndexPath,
 		ShowHidden:        req.ShowHidden,
 		HideFileExt:       req.HideFileExt,
 	}
@@ -1045,16 +1048,35 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 	hasPreview := false
 	indexableHasPreview := false
 
+	listingBound := sync.OnceValues(func() (string, error) {
+		root, err := idx.filesystemBound("/")
+		if err != nil || opts.BoundIndexPath == "" || opts.BoundIndexPath == "/" {
+			return root, err
+		}
+		scope, err := idx.filesystemBound(opts.BoundIndexPath)
+		if err != nil {
+			return "", err
+		}
+		return scope, iteminfo.PathWithinRoot(root, scope)
+	})
 	for _, file := range files {
 		subfileBaseName := file.Name()
 		isDir := iteminfo.IsDirectory(file)
+		entryRealPath := filepath.Join(dirInfo.Name(), subfileBaseName)
+		isSymlink := iteminfo.IsFollowableLink(entryRealPath, file.Mode())
+		if isSymlink && opts.FollowSymlinks && !opts.Recursive && !idx.Config.ResolvedRules.IgnoreAllSymlinks {
+			isDir = false
+			if bound, err := listingBound(); err == nil {
+				target, dir, err := iteminfo.ResolveSymlinks(entryRealPath)
+				isDir = err == nil && dir && iteminfo.PathWithinRoot(bound, target) == nil
+			}
+		}
 		fullCombined := indexPath + subfileBaseName
 		// Add trailing slash for directories to match normalized folder paths
 		if isDir {
 			fullCombined = fullCombined + "/"
 		}
 		hidden := IsHidden(utils.JoinPathAsUnix(idx.Path, indexPath, subfileBaseName))
-		isSymlink := file.Mode()&os.ModeSymlink != 0
 
 		// Check if item should be skipped
 		shouldSkip := false
