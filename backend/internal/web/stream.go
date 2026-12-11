@@ -416,7 +416,6 @@ func capStreamByteRange(start, end int64) (int64, int64) {
 func setStreamResponseHeaders(w http.ResponseWriter, r *http.Request, displayFileName string, size int64) {
 	SetContentDisposition(w, r, displayFileName, true)
 	w.Header().Set("Accept-Ranges", "bytes")
-	w.Header().Set("Cache-Control", "private")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if contentType := mime.TypeByExtension(strings.ToLower(filepathExt(displayFileName))); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
@@ -424,10 +423,44 @@ func setStreamResponseHeaders(w http.ResponseWriter, r *http.Request, displayFil
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 }
 
+// etagMatchesIfNoneMatch reports whether an If-None-Match header matches etag
+func etagMatchesIfNoneMatch(ifNoneMatch, etag string) bool {
+	if ifNoneMatch == "" || etag == "" {
+		return false
+	}
+	if strings.TrimSpace(ifNoneMatch) == "*" {
+		return true
+	}
+	etag = strings.TrimPrefix(etag, "W/")
+	inQuote := false
+	start := 0
+	for i := 0; i <= len(ifNoneMatch); i++ {
+		if i < len(ifNoneMatch) {
+			if ifNoneMatch[i] == '"' {
+				inQuote = !inQuote
+			}
+			if ifNoneMatch[i] != ',' || inQuote {
+				continue
+			}
+		}
+		candidate := strings.TrimSpace(ifNoneMatch[start:i])
+		start = i + 1
+		if strings.TrimPrefix(candidate, "W/") == etag {
+			return true
+		}
+	}
+	return false
+}
+
 func serveStreamByteRange(w http.ResponseWriter, r *http.Request, reader io.ReadSeeker, displayFileName string, size int64) (int, error) {
 	if r.Method == http.MethodHead {
 		setStreamResponseHeaders(w, r, displayFileName, size)
 		return http.StatusOK, nil
+	}
+
+	if etagMatchesIfNoneMatch(strings.Join(r.Header.Values("If-None-Match"), ","), w.Header().Get("ETag")) {
+		w.WriteHeader(http.StatusNotModified)
+		return http.StatusNotModified, nil
 	}
 
 	rangeHeader := r.Header.Get("Range")
