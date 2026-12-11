@@ -1,6 +1,8 @@
 /**
  * Shared draft state for admin user-edit hub and breakout prompts.
  */
+import { reactive } from "vue";
+
 let activeSession = null;
 
 function clone(value) {
@@ -8,14 +10,14 @@ function clone(value) {
 }
 
 export function createUserEditSession(payload = {}) {
-  activeSession = {
+  activeSession = reactive({
     targetUsername: payload.targetUsername ?? null,
     user: payload.user ?? null,
     profileUser: payload.profileUser ?? null,
     selectedSources: payload.selectedSources ?? [],
     originalSnapshot: payload.originalSnapshot ?? null,
     listeners: new Set(),
-  };
+  });
   return activeSession;
 }
 
