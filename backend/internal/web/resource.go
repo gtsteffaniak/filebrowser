@@ -764,6 +764,118 @@ func PublicPauseHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	return http.StatusOK, nil
 }
 
+func cancelUploadSession(r *http.Request, realPath string) (int, error) {
+	sessionID, err := parseUploadSession(r)
+	if err != nil {
+		return http.StatusBadRequest, err
+	}
+	removed, running := activeUploadSessions.cancel(realPath, sessionID)
+	if removed && !running {
+		_ = os.Remove(uploadTempPath(realPath, sessionID))
+		activeUploadSessions.releaseQuotaIfIdle(sessionID, releaseUploadQuota)
+	}
+	return http.StatusOK, nil
+}
+
+func uploadRealPath(d *Context, source, uploadPath string) (string, int, error) {
+	cleanPath, err := utils.SanitizePath(uploadPath)
+	if err != nil {
+		return "", http.StatusBadRequest, err
+	}
+	idx := indexing.GetIndex(source)
+	if idx == nil {
+		return "", http.StatusNotFound, fmt.Errorf("source %s not found", source)
+	}
+	filePermUser := d.User
+	if d.Share.Hash != "" {
+		filePermUser = d.ShareUser
+	}
+	userscope, err := filePermUser.GetScopeForSourceName(source)
+	if err != nil {
+		return "", http.StatusForbidden, err
+	}
+	userscope = strings.TrimRight(userscope, "/")
+	fullIndexPath := utils.JoinScopedIndexPath(userscope, cleanPath)
+	mutationBound := userscope
+	if d.Share.Hash != "" && d.Share.Path != "" {
+		mutationBound = utils.JoinScopedIndexPath(userscope, strings.TrimPrefix(d.Share.Path, userscope))
+	}
+	realPath, err := idx.GetRealPathForMutation(mutationBound, fullIndexPath)
+	if err != nil {
+		status, pathErr := sanitizePutPathError(err)
+		return "", status, pathErr
+	}
+	if !state.AccessPermitted(idx.Path, utils.IndexPathFromNormalized(fullIndexPath, true), filePermUser.Username) ||
+		!state.AccessPermittedAtRealPath(idx, filePermUser.Username, realPath, access.IsDirAtRealPath(realPath)) {
+		return "", http.StatusForbidden, fmt.Errorf("access denied to path %s", cleanPath)
+	}
+	return realPath, http.StatusOK, nil
+}
+
+// resourceCancelHandler frees the server side state of a chunked upload the user cancelled.
+// @Summary Cancel a chunked upload
+// @Description Releases the path claim, quota reservation and partial temp file of the chunked upload session sent in the X-File-Upload-Session header, for the given path. Unknown sessions, and sessions that do not hold the path, are ignored.
+// @Tags Resources
+// @Accept json
+// @Produce json
+// @Param path query string true "Destination path (same as upload)"
+// @Param source query string true "Source name (same as upload)"
+// @Param X-File-Upload-Session header string true "Upload session id sent with the chunk requests"
+// @Success 200 "Upload cancelled"
+// @Failure 400 {object} map[string]string "Bad request"
+// @Failure 403 {object} map[string]string "Forbidden"
+// @Failure 404 {object} map[string]string "Source or destination folder not found"
+// @Failure 405 {object} map[string]string "Path is a folder"
+// @Router /api/resources/cancel [post]
+func resourceCancelHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if d.Share.Hash != "" {
+		return http.StatusBadRequest, fmt.Errorf("use public cancel endpoint for share uploads")
+	}
+	source := r.URL.Query().Get("source")
+	filePerms, err := effectiveFilePerms(d, source)
+	if err != nil {
+		return http.StatusForbidden, err
+	}
+	if !filePerms.Create && !filePerms.Modify {
+		return http.StatusForbidden, fmt.Errorf("user is not allowed to cancel uploads")
+	}
+	realPath, status, err := uploadRealPath(d, source, r.URL.Query().Get("path"))
+	if err != nil {
+		return status, err
+	}
+	return cancelUploadSession(r, realPath)
+}
+
+// PublicCancelHandler frees the server side state of a chunked upload to a share.
+// @Summary Cancel a chunked upload (public share)
+// @Description Same as the authenticated cancel, for upload shares. Uses hash and path query parameters like other public resource APIs.
+// @Tags Resources
+// @Accept json
+// @Produce json
+// @Param hash query string true "Share hash"
+// @Param path query string true "Path within the share (same as upload)"
+// @Param X-File-Upload-Session header string true "Upload session id sent with the chunk requests"
+// @Success 200 "Upload cancelled"
+// @Failure 400 {object} map[string]string "Bad request"
+// @Failure 403 {object} map[string]string "Forbidden"
+// @Failure 404 {object} map[string]string "Source not found, or the path cannot be used in this share"
+// @Router /public/api/resources/cancel [post]
+func PublicCancelHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
+		return http.StatusForbidden, fmt.Errorf("cancelling uploads is not allowed for this share")
+	}
+	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
+	if !ok {
+		return http.StatusNotFound, fmt.Errorf("source not found")
+	}
+	realPath, _, err := uploadRealPath(d, sourceInfo.Name, d.IndexPath)
+	if err != nil {
+		// Same answer as a path that is not in the share, and no path in the message.
+		return uploadShareReadNotFound()
+	}
+	return cancelUploadSession(r, realPath)
+}
+
 // resourcePostHandler creates or uploads a new resource.
 // @Summary Create or upload a resource
 // @Description Creates a new resource or uploads a file at the specified path. Supports file uploads and directory creation.
@@ -926,6 +1038,12 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 			logger.Debugf("%v", acquireErr)
 			return http.StatusInternalServerError, acquireErr
 		}
+		defer func() {
+			if activeUploadSessions.finish(realPath, sessionID) {
+				_ = os.Remove(uploadTempPath(realPath, sessionID))
+				activeUploadSessions.releaseQuotaIfIdle(sessionID, releaseUploadQuota)
+			}
+		}()
 		quotaReserved := false
 		quotaCtx := uploadQuotaContext(d, source, fullIndexPath, realPath, r, sessionID, totalSize, hasTotalSize)
 		abandonSession := true
@@ -1155,6 +1273,7 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		return http.StatusInternalServerError, acquireErr
 	}
 
+	defer activeUploadSessions.finish(realPath, sessionID)
 	quotaCtx := uploadQuotaContext(d, source, fullIndexPath, realPath, r, sessionID, totalSize, hasTotalSize)
 	quotaReserved := false
 	abandonSession := true
