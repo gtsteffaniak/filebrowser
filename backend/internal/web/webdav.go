@@ -843,7 +843,7 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 	}
 
 	ffs.destMutated = true
-	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
+	if err := ffs.rename(ctx, oldPath, newPath); err != nil {
 		// The library deleted any overwritten destination before this
 		// rename ran, and this function's deferred slot-clear makes the
 		// handler's release a no-op — so this branch owns the settle.
@@ -884,6 +884,59 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		},
 	})
 	return nil
+}
+
+// rename moves through fileutils.MoveFile when the source is a webdav.Dir, so a move
+// between two mounts inside one source falls back to copy and remove like the API move.
+// webdav.Dir.Rename is a plain os.Rename, which fails with EXDEV across mounts after the
+// WebDAV library has already removed an overwritten destination.
+func (ffs *filteredFileSystem) rename(ctx context.Context, oldPath, newPath string) error {
+	dir, ok := ffs.fs.(webdav.Dir)
+	if !ok {
+		return ffs.fs.Rename(ctx, oldPath, newPath)
+	}
+	return renameInDir(dir, oldPath, newPath)
+}
+
+func renameInDir(dir webdav.Dir, oldPath, newPath string) error {
+	oldName, newName := path.Clean("/"+oldPath), path.Clean("/"+newPath)
+	if oldName == "/" || newName == "/" {
+		// Like webdav.Dir.Rename, refuse to move the root.
+		return os.ErrInvalid
+	}
+	src := filepath.Join(string(dir), filepath.FromSlash(oldName))
+	dst := filepath.Join(string(dir), filepath.FromSlash(newName))
+	// A collection can't be moved into itself. os.Rename refuses it on one
+	// device, but across mounts the copy fallback would copy it into itself.
+	// A symlink is moved as an entry, so this only applies to real directories.
+	if info, err := os.Lstat(src); err == nil && info.IsDir() {
+		if isWithin(dst, src) || isWithin(resolvePath(dst), resolvePath(src)) {
+			return os.ErrInvalid
+		}
+	}
+	return fileutils.MoveFile(src, dst)
+}
+
+// resolvePath resolves symlinks in the longest existing prefix of p, so that a
+// destination that does not exist yet is still compared by its real location.
+func resolvePath(p string) string {
+	rest := ""
+	for cur := p; ; cur = filepath.Dir(cur) {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
+			return filepath.Join(resolved, rest)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(cur), rest)
+	}
+}
+
+// isWithin reports whether p is a strict descendant of dir.
+func isWithin(p, dir string) bool {
+	rel, err := filepath.Rel(dir, p)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (ffs *filteredFileSystem) Stat(ctx context.Context, requestPath string) (os.FileInfo, error) {
