@@ -1029,8 +1029,9 @@ func (idx *Index) bundleSize(file os.FileInfo, indexPath, realPath string, opts 
 }
 
 // dirContentSize adds up the sizes of the files under realPath like the index
-// adds up a folder: files through handleFile, subdirectories recursively, and
-// the 4KB directory minimum in disk usage mode. Symlinks are not followed.
+// adds up a folder: the same entries (no hidden ones, none the indexing rules
+// skip), files through handleFile, subdirectories recursively, and the 4KB
+// directory minimum in disk usage mode. Symlinks are not followed.
 func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scanner *Scanner) uint64 {
 	entries, err := os.ReadDir(realPath)
 	if err != nil {
@@ -1043,8 +1044,22 @@ func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scann
 			continue
 		}
 		entryPath := filepath.Join(realPath, entry.Name())
-		if info.IsDir() {
-			total += idx.dirContentSize(entryPath, indexPath+entry.Name()+"/", opts, scanner)
+		isDir := info.IsDir()
+		entryIndexPath := indexPath + entry.Name()
+		if isDir {
+			entryIndexPath += "/"
+		}
+		// The entries a folder's indexed size leaves out (see GetDirInfoCore
+		// and processDirectoryItem) are left out of a bundle's too.
+		hidden := IsHidden(entryPath)
+		isSymlink := info.Mode()&os.ModeSymlink != 0
+		if hidden || idx.ShouldSkip(isDir, entryIndexPath, hidden, isSymlink, opts.IsRoutineScan) {
+			continue
+		}
+		if isDir {
+			if !omitList[entry.Name()] {
+				total += idx.dirContentSize(entryPath, entryIndexPath, opts, scanner)
+			}
 			continue
 		}
 		if size, count := idx.handleFile(info, indexPath, entryPath, opts.IsRoutineScan, scanner); count {

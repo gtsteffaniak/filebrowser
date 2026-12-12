@@ -594,6 +594,17 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(root, dir, "Contents", "b.bin"), make([]byte, 50), 0o644); err != nil {
 					t.Fatal(err)
 				}
+				// A folder's indexed size leaves out hidden files and omitted
+				// folders, so a bundle's must too.
+				if err := os.WriteFile(filepath.Join(root, dir, ".DS_Store"), make([]byte, 30), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Join(root, dir, "@eaDir"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(root, dir, "@eaDir", "thumb.jpg"), make([]byte, 40), 0o644); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			name := "test_bundle_size_" + tc.name
