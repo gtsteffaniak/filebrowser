@@ -53,17 +53,20 @@ const RECOVERABLE_HLS_DETAILS = new Set([
   'bufferStalledError',
 ]);
 
-function authHeaders() {
+function authHeaders(clientId) {
   const headers = {};
   if (state.sessionId) {
     headers.sessionId = state.sessionId;
   }
+  if (clientId) {
+    headers['X-Transcode-Client-ID'] = clientId;
+  }
   return headers;
 }
 
-function applyAuthToFetchParams(initParams) {
+function applyAuthToFetchParams(initParams, clientId) {
   initParams.credentials = 'same-origin';
-  const headers = authHeaders();
+  const headers = authHeaders(clientId);
   if (initParams.headers instanceof Headers) {
     for (const [key, value] of Object.entries(headers)) {
       initParams.headers.set(key, value);
@@ -192,6 +195,7 @@ function describeHlsError(data) {
 export function attachHlsToVideo({
   video,
   session,
+  clientId,
   startPosition = -1,
   signal,
   onFatal,
@@ -435,14 +439,14 @@ export function attachHlsToVideo({
       },
       xhrSetup(xhr, url) {
         xhr.withCredentials = true;
-        for (const [key, value] of Object.entries(authHeaders())) {
+        for (const [key, value] of Object.entries(authHeaders(clientId))) {
           xhr.setRequestHeader(key, value);
         }
         transcodeVerbose('hls xhr open', { url });
       },
       fetchSetup(context, initParams) {
         transcodeVerbose('hls fetch setup', { url: context?.url });
-        applyAuthToFetchParams(initParams);
+        applyAuthToFetchParams(initParams, clientId);
         return new Request(context.url, initParams);
       },
     });

@@ -274,6 +274,7 @@ export class TranscodePlaybackController {
           hlsAttach = await attachHlsToVideo({
             video: el,
             session: controller.session,
+            clientId: controller.clientId,
             startPosition: vodStart,
             budgetMs: remainingMs,
             signal: attachAbort.signal,

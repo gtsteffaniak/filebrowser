@@ -832,8 +832,9 @@ func TestSignalVODRestartSkipsWhileViewerRidesWindow(t *testing.T) {
 	mgr.sessions["far"] = far
 	mgr.producers["rider"] = p
 	mgr.producers["far"] = p
+	demand := beginVODDemandLocked(context.Background(), far, "", 70)
 
-	mgr.signalVODRestart(far, p, 70)
+	mgr.signalVODRestart(far, p, 70, demand)
 	if p.vodRestartIndex >= 0 {
 		t.Fatal("restart must not land while another viewer rides the window")
 	}
@@ -844,7 +845,7 @@ func TestSignalVODRestartSkipsWhileViewerRidesWindow(t *testing.T) {
 	// Once the job has had its reposition cooldown, a contested request wins:
 	// produced coverage survives the reposition, so the rider converges back.
 	p.jobStartedAt = time.Now().Add(-vodRepositionCooldown - time.Second)
-	mgr.signalVODRestart(far, p, 70)
+	mgr.signalVODRestart(far, p, 70, demand)
 	if p.vodRestartIndex != 70 {
 		t.Fatalf("restart index = %d, want 70 once the cooldown lapsed", p.vodRestartIndex)
 	}
@@ -856,7 +857,7 @@ func TestSignalVODRestartSkipsWhileViewerRidesWindow(t *testing.T) {
 	// polling while the new job starts cannot cancel the replacement job.
 	p.vodRestartIndex = -1
 	p.job = newFakeJob()
-	mgr.signalVODRestart(far, p, 70)
+	mgr.signalVODRestart(far, p, 70, demand)
 	if !p.job.Running() {
 		t.Fatal("duplicate restart for covered index must not cancel the new job")
 	}
@@ -868,12 +869,101 @@ func TestSignalVODRestartSkipsWhileViewerRidesWindow(t *testing.T) {
 	p.job = newFakeJob()
 	p.jobStartedAt = time.Now()
 	rider.lastHeartbeat = time.Now().Add(-reconnectGrace - time.Second)
-	mgr.signalVODRestart(far, p, 70)
+	mgr.signalVODRestart(far, p, 70, demand)
 	if p.vodRestartIndex != 70 {
 		t.Fatalf("restart index = %d, want 70 once the rider went stale", p.vodRestartIndex)
 	}
 	if p.job.Running() {
 		t.Fatal("an unblocked restart must cancel the running job")
+	}
+}
+
+// A slow request for the old playhead must not undo a newer seek on the
+// same session even when the reverse proxy keeps the old HTTP request alive.
+func TestManagerSupersededVODRequestCannotReposition(t *testing.T) {
+	engine := NewFakeEngine()
+	list := ffmpeg.BuildVODSegmentList(300, 4, 0, nil)
+	engine.plan.vodList = list
+	engine.plan.mediaDurationSec = 300
+	engine.plan.playlistBody = ffmpeg.BuildVODPlaylist(list, ffmpeg.DefaultVODPlaylistOptions())
+	mgr, _ := newTestManager(t, engine)
+	in := testInput(t, "seek-thrash", "/v.mp4")
+	info := mustStart(t, mgr, in)
+	waitForStarts(t, engine, 1)
+	dir := sessionJobDir(t, mgr, info.ID)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	oldDone := make(chan error, 1)
+	go func() {
+		f, err := mgr.OpenSegmentForClient(ctx, in.Username, info.ID, "00001.m4s", in.ClientID)
+		if f != nil {
+			_ = f.Close()
+		}
+		oldDone <- err
+	}()
+	pollUntil(t, time.Second, func() bool {
+		mgr.mu.Lock()
+		defer mgr.mu.Unlock()
+		return mgr.sessions[info.ID].vodDemandSequence == 1
+	}, "old segment request registered")
+
+	f, err := mgr.OpenSegmentForClient(ctx, in.Username, info.ID, "00030.m4s", in.ClientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	waitForStarts(t, engine, 2)
+	// Let the old HTTP request poll several times after the new seek.
+	time.Sleep(5 * vodSegmentPollInterval * time.Millisecond)
+	if n := engine.StartCount(); n != 2 {
+		t.Fatalf("superseded request restarted producer: %d starts, want 2", n)
+	}
+	if idx, _ := engine.LastStart(); idx != 30 {
+		t.Fatalf("producer moved back to stale request: %d", idx)
+	}
+
+	// A superseded request can still read if its fragment becomes cached.
+	if writeErr := os.WriteFile(ffmpeg.HLSVODSegmentPath(dir, 1), fakeVODSegmentPayload(), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	select {
+	case oldErr := <-oldDone:
+		if oldErr != nil {
+			t.Fatal(oldErr)
+		}
+	case <-ctx.Done():
+		t.Fatal("obsolete request did not serve cached segment")
+	}
+
+	// A genuinely new backward seek remains permitted.
+	f, err = mgr.OpenSegmentForClient(ctx, in.Username, info.ID, "00002.m4s", in.ClientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	waitForStarts(t, engine, 3)
+	if idx, _ := engine.LastStart(); idx != 2 {
+		t.Fatalf("new backward seek: got index %d, want 2", idx)
+	}
+}
+
+// Client ordering must not suppress a different viewer's demand, even if the
+// two clients are attached to the same playback session.
+func TestVODDemandOrderingIndependentClients(t *testing.T) {
+	sess := &playbackSession{clients: map[string]clientLease{
+		"a": {seen: time.Now()},
+		"b": {seen: time.Now()},
+	}}
+	old := beginVODDemandLocked(context.Background(), sess, "a", 1)
+	other := beginVODDemandLocked(context.Background(), sess, "b", 20)
+	newer := beginVODDemandLocked(context.Background(), sess, "a", 40)
+	newer.state.lastRestart = newer.order
+	if old.order >= old.state.lastRestart {
+		t.Fatal("older request retained restart authority")
+	}
+	if other.state == newer.state || other.order < other.state.lastRestart {
+		t.Fatal("one client superseded another client's demand")
 	}
 }
 

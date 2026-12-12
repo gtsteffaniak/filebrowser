@@ -301,7 +301,7 @@ func transcodeSegmentHandler(w http.ResponseWriter, r *http.Request, d *Context)
 	// may not exist on disk yet. OpenSegment waits for (or repositions) the
 	// producer to materialize it; a readiness failure surfaces as 503 and
 	// hls.js retries the fragment on its own.
-	f, err := mgr.OpenSegment(r.Context(), d.User.Username, id, name)
+	f, err := mgr.OpenSegmentForClient(r.Context(), d.User.Username, id, name, r.Header.Get("X-Transcode-Client-ID"))
 	if err != nil {
 		logger.Infof("[transcode] segment failed session=%s user=%s name=%s err=%v", id, d.User.Username, name, err)
 		return transcodeErrorStatus(err), err
