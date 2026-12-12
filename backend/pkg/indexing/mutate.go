@@ -242,6 +242,37 @@ func (idx *Index) IterateFiles(fn func(path, name string, size, modTime int64)) 
 	return nil
 }
 
+// indexedRootSize adds up the source root's rows: files by their size and
+// top-level folders by their scanned rollup. A bundle at the root has two rows,
+// the file the root lists, sized by its contents (see bundleSize), and the
+// folder its own top-level scanner indexes, so it is counted once, as the file.
+func (idx *Index) indexedRootSize(items []*iteminfo.FileInfo) uint64 {
+	isFolder := func(item *iteminfo.FileInfo) bool { return item.IsDir || item.Type == "directory" }
+	files := make(map[string]bool, len(items))
+	for _, item := range items {
+		if !isFolder(item) {
+			files[item.Path] = true
+		}
+	}
+	var total uint64
+	for _, item := range items {
+		if !isFolder(item) {
+			total += uint64(item.Size)
+			continue
+		}
+		if files[strings.TrimSuffix(item.Path, "/")] {
+			continue
+		}
+		folderKey := utils.AddTrailingSlashIfNotExists(item.Path)
+		if agg, ok := idx.GetFolderSize(folderKey); ok {
+			total += agg
+		} else {
+			total += uint64(item.Size)
+		}
+	}
+	return total
+}
+
 func GetIndexInfo(sourceName string, forceCacheRefresh bool) (ReducedIndex, error) {
 	indexesMutex.Lock()
 	idx, ok := indexes[sourceName]
@@ -270,20 +301,7 @@ func GetIndexInfo(sourceName string, forceCacheRefresh bool) (ReducedIndex, erro
 		if dbErr != nil {
 			logger.Debugf("GetIndexInfo: could not read root listing from index DB for %s: %v", sourceName, dbErr)
 		}
-		var indexedSizeFromDB uint64
-		for _, item := range itemInfo {
-			isFolder := item.IsDir || item.Type == "directory"
-			if !isFolder {
-				indexedSizeFromDB += uint64(item.Size)
-				continue
-			}
-			folderKey := utils.AddTrailingSlashIfNotExists(item.Path)
-			if agg, ok := idx.GetFolderSize(folderKey); ok {
-				indexedSizeFromDB += agg
-			} else {
-				indexedSizeFromDB += uint64(item.Size)
-			}
-		}
+		indexedSizeFromDB := idx.indexedRootSize(itemInfo)
 		idx.SetUsage(aggregate, rootOnly, indexedSizeFromDB)
 		utils.DiskUsageCache.Set(cacheKey, true)
 		if metaStoreConfigured() {

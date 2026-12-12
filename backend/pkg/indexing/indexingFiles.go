@@ -1052,7 +1052,9 @@ func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scann
 			continue
 		}
 		entryPath := filepath.Join(realPath, entry.Name())
-		isDir := info.IsDir()
+		// Classified the way GetDirInfoCore classifies it: a bundle in the
+		// bundle is a file, sized by its contents as bundleSize sizes it.
+		isDir := iteminfo.IsDirectory(info)
 		entryIndexPath := indexPath + entry.Name()
 		if isDir {
 			entryIndexPath += "/"
@@ -1077,6 +1079,11 @@ func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scann
 			continue
 		}
 		counted++
+		if info.IsDir() {
+			size, _ := idx.dirContentSize(entryPath, entryIndexPath+"/", opts, scanner)
+			total += size
+			continue
+		}
 		if size, count := idx.handleFile(info, indexPath, entryPath, opts.IsRoutineScan, scanner); count {
 			total += size
 		}

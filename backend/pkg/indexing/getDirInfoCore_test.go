@@ -609,6 +609,11 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(root, dir, "@eaDir", "thumb.jpg"), make([]byte, 40), 0o644); err != nil {
 					t.Fatal(err)
 				}
+				// A bundle inside plain/ is a file, so an empty one is not an
+				// ignored empty folder there, nor in app.bundle.
+				if err := os.MkdirAll(filepath.Join(root, dir, "inner.bundle"), 0o755); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			name := "test_bundle_size_" + tc.name
