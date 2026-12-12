@@ -388,16 +388,18 @@ func TestUpdateMetadata_batchScanPersistListedFolders(t *testing.T) {
 
 // TestIndexedRootSize_CountsRootBundleOnce verifies that a bundle at the source
 // root, which has a file row in the root listing and a folder row from its own
-// top-level scanner, adds to the indexed usage once.
+// top-level scanner, adds to the indexed usage once, through the folder's
+// rollup. Here the bundle's scanner has measured 175 since the last full root
+// scan wrote 150 into the file row.
 func TestIndexedRootSize_CountsRootBundleOnce(t *testing.T) {
-	idx := &Index{folderSizes: map[string]uint64{"/app.bundle/": 150, "/plain/": 150}}
+	idx := &Index{folderSizes: map[string]uint64{"/app.bundle/": 175, "/plain/": 150}}
 	items := []*iteminfo.FileInfo{
 		{Path: "/app.bundle/", IsDir: true, ItemInfo: iteminfo.ItemInfo{Name: "app.bundle", Type: "directory", Size: 150}},
 		{Path: "/plain/", IsDir: true, ItemInfo: iteminfo.ItemInfo{Name: "plain", Type: "directory", Size: 150}},
 		{Path: "/a.bin", ItemInfo: iteminfo.ItemInfo{Name: "a.bin", Type: "application/octet-stream", Size: 10}},
 		{Path: "/app.bundle", ItemInfo: iteminfo.ItemInfo{Name: "app.bundle", Type: "application/octet-stream", Size: 150}},
 	}
-	if got := idx.indexedRootSize(items); got != 310 {
-		t.Errorf("indexed root size %d, want 310 (a.bin, plain/ and app.bundle once)", got)
+	if got := idx.indexedRootSize(items); got != 335 {
+		t.Errorf("indexed root size %d, want 335 (a.bin, plain/ and app.bundle once, at its refreshed 175)", got)
 	}
 }
