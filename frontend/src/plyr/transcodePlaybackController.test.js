@@ -28,6 +28,30 @@ describe('TranscodePlaybackController', () => {
     vi.clearAllMocks();
   });
 
+  it('retries a rejected stream copy once with the same seek and no copy', async () => {
+    const controller = new TranscodePlaybackController();
+    const support = { revision: 'r1', video: true, audio: false };
+    const video = document.createElement('video');
+    const onFatal = vi.fn();
+    vi.mocked(attachHlsToVideo).mockImplementationOnce(async opts => {
+      const error = { type: 'mediaError', fatal: true };
+      opts.onFatal(error);
+      throw error;
+    });
+    const result = await controller.start({
+      source: 's', path: '/v.mkv', viewToken: 'token', mode: 'quality', clientId: 'c1',
+      startSec: 42, support, getVideoElement: () => video, nextTick: async () => {}, onFatal,
+    });
+    expect(result.ok).toBe(true);
+    expect(onFatal).not.toHaveBeenCalled();
+    expect(startTranscodeSession).toHaveBeenCalledTimes(2);
+    expect(startTranscodeSession).toHaveBeenNthCalledWith(1, expect.objectContaining({ support }));
+    expect(startTranscodeSession).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      support: { revision: 'r1', video: false, audio: false }, replaceSessionId: 'sess-1', startSec: 42,
+    }));
+    controller.dispose();
+  });
+
   it('cancels stale starts after dispose', async () => {
     const controller = new TranscodePlaybackController();
     const video = document.createElement('video');

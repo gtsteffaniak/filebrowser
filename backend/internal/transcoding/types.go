@@ -106,13 +106,14 @@ type SnapshotResponse struct {
 
 // StartRequest is the body for POST /api/media/transcode/sessions.
 type StartRequest struct {
-	Source           string  `json:"source"`
-	Path             string  `json:"path"`
-	ViewToken        string  `json:"viewToken"`
-	Profile          string  `json:"profile"`
-	ReplaceSessionID string  `json:"replaceSessionId,omitempty"`
-	ClientID         string  `json:"clientId,omitempty"`
-	StartSec         float64 `json:"startSec,omitempty"`
+	Support          PlaybackSupport `json:"support,omitempty"`
+	Source           string          `json:"source"`
+	Path             string          `json:"path"`
+	ViewToken        string          `json:"viewToken"`
+	Profile          string          `json:"profile"`
+	ReplaceSessionID string          `json:"replaceSessionId,omitempty"`
+	ClientID         string          `json:"clientId,omitempty"`
+	StartSec         float64         `json:"startSec,omitempty"`
 }
 
 // HeartbeatRequest updates client activity for a session.

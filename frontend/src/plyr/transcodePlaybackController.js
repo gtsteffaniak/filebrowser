@@ -92,7 +92,16 @@ export class TranscodePlaybackController {
     this.startInProgress = true;
     this._startChain = this._startChain
       .catch(() => {})
-      .then(() => this._startOnce(params));
+      .then(async () => {
+        const result = await this._startOnce(params);
+        if (result.reason !== 'retry-encode' || !this.isCurrentAttempt(result.attempt)) return result;
+        this.startInProgress = true;
+        return this._startOnce({
+          ...params,
+          replaceSessionId: result.sessionId,
+          support: { revision: params.support.revision, video: false, audio: false },
+        });
+      });
     return this._startChain;
   }
 
@@ -102,6 +111,7 @@ export class TranscodePlaybackController {
     viewToken,
     mode,
     clientId,
+    support,
     replaceSessionId,
     startSec,
     playPrime,
@@ -143,9 +153,15 @@ export class TranscodePlaybackController {
       path,
       viewToken,
       profile,
+      support,
       clientId,
     });
     this.sessionController = controller;
+
+    // A runtime decoder rejection is stronger evidence than a capability
+    // query. Retry once with normalized streams, preserving the requested seek.
+    const canRetryEncode = error => mode === 'quality' && (support?.video || support?.audio)
+      && !this.active && error?.type === 'mediaError' && error?.fatal === true;
 
     const resumePlayback = () => {
       const el = getVideoElement?.();
@@ -319,7 +335,7 @@ export class TranscodePlaybackController {
               if (!this.isCurrentAttempt(attempt)) {
                 return;
               }
-              onFatal?.(data);
+              if (!canRetryEncode(data)) onFatal?.(data);
             },
           });
           break;
@@ -357,6 +373,9 @@ export class TranscodePlaybackController {
       if (err?.name === 'AbortError' || !this.isCurrentAttempt(attempt)) {
         transcodeLog('transcode playback attempt cancelled');
         return { ok: false, reason: 'cancelled' };
+      }
+      if (canRetryEncode(err)) {
+        return { ok: false, reason: 'retry-encode', sessionId: controller.session?.id, attempt };
       }
       if (err?.name === 'TranscodeRecoverError') {
         return { ok: false, reason: 'recovered' };

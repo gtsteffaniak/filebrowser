@@ -16,11 +16,12 @@ export function createTranscodeClientId(prefix = 'plyr') {
  * Manages one transcode playback session: start/reuse, heartbeat, detach/stop.
  */
 export class TranscodeSessionController {
-  constructor({ source, path, viewToken, profile, clientId }) {
+  constructor({ source, path, viewToken, profile, clientId, support }) {
     this.source = source;
     this.path = path;
     this.viewToken = viewToken;
     this.profile = profile;
+    this.support = support;
     this.clientId = clientId || createTranscodeClientId();
     this.session = null;
     this.heartbeatTimer = null;
@@ -55,6 +56,7 @@ export class TranscodeSessionController {
       source: this.source,
       path: this.path,
       viewToken: this.viewToken,
+      support: this.support,
       profile: this.profile,
       replaceSessionId,
       clientId: this.clientId,

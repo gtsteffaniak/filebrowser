@@ -38,6 +38,7 @@
           :listing="listing"
           :autoPlayEnabled="autoPlay"
           :startTranscode="transcodePlaybackActive"
+          :playbackDecision="playbackDecision"
           :sharedTranscodePlayback="transcodePlaybackController"
           @playback-start="playbackStarted = true"
           @needs-transcode="handleVideoTranscodeOffer"
@@ -146,7 +147,8 @@ import { parseLyrics } from "@/utils/lyrics.ts";
 import { globalVars } from "@/utils/constants.ts";
 import { navigatePlaybackQueue } from "@/utils/playbackQueue.js";
 import { shouldAutoPlayPreview } from "@/utils/previewAutoplay.js";
-import { getTranscodeSessions } from "@/api/transcode.js";
+import { negotiatePlayback } from "@/utils/playbackCapabilities.js";
+import { getTranscodeSessions, probePlayback } from "@/api/transcode.js";
 import { needsTranscodeFirst } from "@/utils/canBrowserPlayNative.js";
 import {
   buildPlaybackQueryPatch,
@@ -191,6 +193,8 @@ export default {
       transcodePlaybackActive: false,
       transcodePlaybackController: null,
       lastVideoPreviewPath: null,
+      playbackDecision: null,
+      playbackProbeGeneration: 0,
     };
   },
   computed: {
@@ -370,6 +374,7 @@ export default {
     window.addEventListener("keydown", this.keyEvent);
   },
   beforeUnmount() {
+    this.playbackProbeGeneration += 1;
     window.removeEventListener("keydown", this.keyEvent);
     this.$refs.plyrViewer?.destroyPlyr?.();
     this.disposeTranscodePlaybackController();
@@ -412,11 +417,16 @@ export default {
       }
       this.isDeleted = false;
       const path = state.req.path;
-      if (this.previewType === 'video' && this.lastVideoPreviewPath !== path) {
+      const videoIdentity = requestViewIdentity(state.req);
+      if (this.lastVideoPreviewPath !== videoIdentity) {
+        this.playbackProbeGeneration += 1;
+        this.playbackDecision = null;
+      }
+      if (this.previewType === 'video' && this.lastVideoPreviewPath !== videoIdentity) {
         this.disposeTranscodePlaybackController();
         this.videoTranscodeOffer = null;
         this.transcodePlaybackActive = false;
-        this.lastVideoPreviewPath = path;
+        this.lastVideoPreviewPath = videoIdentity;
       }
       const currentDirectoryPath = removeLastDir(state.req.path) || '/';
       const currentListingKey = this.listingContextKey(currentDirectoryPath);
@@ -462,24 +472,27 @@ export default {
         const pipHandoffForThisFile =
           hasActivePipSession(state.req.source, state.req.path)
           || pendingInlineResumeFor(state.req.source, state.req.path);
-        if (this.mediaEnrichDoneForPath !== path) {
-          this.mediaEnrichDoneForPath = path;
+        if (this.mediaEnrichDoneForPath !== videoIdentity) {
+          this.mediaEnrichDoneForPath = videoIdentity;
           if (!pipHandoffForThisFile) {
             this.avMetadataLoading = true;
           }
           try {
-            await this.enrichAvFromMediaApi(path);
-            if (state.req.path !== path) {
+            await Promise.all([
+              this.enrichAvFromMediaApi(videoIdentity),
+              this.probeVideoPlayback(videoIdentity),
+            ]);
+            if (requestViewIdentity(state.req) !== videoIdentity) {
               return;
             }
-            await this.checkProactiveVideoTranscodeOffer(path);
+            await this.checkProactiveVideoTranscodeOffer(videoIdentity);
           } finally {
-            if (state.req.path === path) {
+            if (requestViewIdentity(state.req) === videoIdentity) {
               this.avMetadataLoading = false;
             }
           }
-        } else {
-          this.avMetadataLoading = false;
+        } else if (this.avMetadataLoading) {
+          return;
         }
       }
 
@@ -519,8 +532,8 @@ export default {
       });
     },
     /** GET /api/media/metadata?albumArt=true — subtitles, duration, embedded cover for plyr. */
-    async enrichAvFromMediaApi(expectedPath) {
-      if (state.req.path !== expectedPath) {
+    async enrichAvFromMediaApi(expectedIdentity) {
+      if (requestViewIdentity(state.req) !== expectedIdentity) {
         return;
       }
       const req = state.req;
@@ -532,7 +545,7 @@ export default {
           source: req.source,
           albumArt: true,
         });
-        if (state.req.path !== expectedPath) {
+        if (requestViewIdentity(state.req) !== expectedIdentity) {
           return;
         }
         if (enriched && enriched.type !== "directory") {
@@ -808,8 +821,22 @@ export default {
       });
     },
     /** Offer transcode UI before mounting plyr when metadata indicates native playback will fail. */
-    async checkProactiveVideoTranscodeOffer(expectedPath) {
-      if (state.req.path !== expectedPath) {
+    async probeVideoPlayback(identity) {
+      const { source, path, viewToken, name, type } = state.req;
+      if (this.previewType !== 'video' || !viewToken || getters.isShare() || !isTranscodeAvailable()) return;
+      const generation = this.playbackProbeGeneration;
+      try {
+        const probe = await probePlayback({ source, path, viewToken });
+        const decision = await negotiatePlayback(probe, name || path, type);
+        if (requestViewIdentity(state.req) === identity && generation === this.playbackProbeGeneration) {
+          this.playbackDecision = decision;
+        }
+      } catch {
+        // Older servers and failed probes retain the metadata-only path.
+      }
+    },
+    async checkProactiveVideoTranscodeOffer(expectedIdentity) {
+      if (requestViewIdentity(state.req) !== expectedIdentity) {
         return;
       }
       if (this.previewType !== 'video' || getters.isShare()) {
@@ -819,7 +846,7 @@ export default {
         return;
       }
       const meta = state.req.metadata || {};
-      if (!needsTranscodeFirst({
+      if (this.playbackDecision?.direct ?? !needsTranscodeFirst({
         videoCodec: meta.videoCodec,
         audioCodec: meta.audioCodec,
         mimeType: state.req.type,
@@ -835,7 +862,7 @@ export default {
       }
       try {
         const status = await getTranscodeSessions();
-        if (state.req.path !== expectedPath) {
+        if (requestViewIdentity(state.req) !== expectedIdentity) {
           return;
         }
         this.handleVideoTranscodeOffer(this.normalizeTranscodeSessionStatus(status));

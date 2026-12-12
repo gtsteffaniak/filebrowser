@@ -47,7 +47,7 @@ function extensionFromName(fileName) {
   return fileName.slice(dot + 1).toLowerCase();
 }
 
-function containerMimeFromFileName(fileName, mimeType) {
+export function containerMimeFromFileName(fileName, mimeType) {
   const ext = extensionFromName(fileName);
   const mapped = ext ? CONTAINER_MIME.get(ext) : undefined;
   if (mapped) {

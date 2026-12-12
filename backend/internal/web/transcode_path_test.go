@@ -75,3 +75,15 @@ func TestTranscodeErrorStatusNeedsRestartIsConflict(t *testing.T) {
 		t.Fatalf("ErrNeedsRestart status = %d, want 409", got)
 	}
 }
+
+func TestTranscodeProbeChecksAccessBeforeProbing(t *testing.T) {
+	_, cleanup := setupTranscodeHandlerTest(t)
+	defer cleanup()
+	for path, want := range map[string]int{"../../outside.mkv": http.StatusBadRequest, "/movie.mkv": http.StatusForbidden} {
+		req := httptest.NewRequest(http.MethodPost, "/api/media/transcode/probe", strings.NewReader(`{"source":"s","path":"`+path+`"}`))
+		status, err := transcodeProbeHandler(httptest.NewRecorder(), req, &Context{})
+		if status != want || err == nil {
+			t.Fatalf("%s: status=%d error=%v", path, status, err)
+		}
+	}
+}

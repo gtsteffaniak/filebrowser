@@ -249,6 +249,7 @@ func (m *Manager) Close(ctx context.Context) error {
 }
 
 type StartInput struct {
+	Support          PlaybackSupport
 	Username         string
 	UserLimit        int
 	Source           string
@@ -268,7 +269,8 @@ func (m *Manager) Start(ctx context.Context, in StartInput) (SessionInfo, error)
 	if m.closed.Load() {
 		return SessionInfo{}, ErrDisabled
 	}
-	reuseKey := fmt.Sprintf("%s:%s:%s:%s", in.Username, in.Source, in.Path, in.Profile)
+	in.Support = in.Support.forFile(in.RealPath)
+	reuseKey := fmt.Sprintf("%s:%s:%s:%s", in.Username, in.Source, in.Path, in.Profile) + in.Support.key()
 	clientID := normalizeClientID(in.ClientID)
 
 	for {
@@ -391,7 +393,15 @@ func soleLiveClient(sess *playbackSession, clientID string) bool {
 }
 
 func (m *Manager) commitStart(ctx context.Context, ps pendingStart) (SessionInfo, error) {
-	plan, err := m.engine.BuildPlan(ctx, ps.in.RealPath, ps.in.Profile)
+	var plan hlsPlan
+	var err error
+	if engine, ok := m.engine.(interface {
+		BuildPlaybackPlan(context.Context, string, Profile, PlaybackSupport) (hlsPlan, error)
+	}); ok {
+		plan, err = engine.BuildPlaybackPlan(ctx, ps.in.RealPath, ps.in.Profile, ps.in.Support)
+	} else {
+		plan, err = m.engine.BuildPlan(ctx, ps.in.RealPath, ps.in.Profile)
+	}
 	if err != nil {
 		m.finishInflight(ps.in.Username, ps.reuseKey, ps.flight, SessionInfo{}, err)
 		return SessionInfo{}, err
