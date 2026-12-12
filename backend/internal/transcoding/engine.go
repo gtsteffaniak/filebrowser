@@ -177,6 +177,15 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 		plan.buildTimeline(nil)
 	}
 
+	if plan.needsTranscode {
+		if err := plan.validateHardwarePipeline(ctx, svc, realPath); err != nil {
+			return plan, err
+		}
+		params.Profile = plan.encodeProfile
+		params.Decode = plan.decodeProfile
+		plan.params = params
+	}
+
 	cacheID := ffmpeg.HLSCacheIdentity{
 		SourcePath:         realPath,
 		FileSize:           stat.Size(),
@@ -204,16 +213,15 @@ func (plan *hlsPlan) setTranscodeProfiles(ctx context.Context, svc *ffmpeg.Servi
 	if !settings.HardwareAccelerationEnabled() {
 		plan.decodeProfile.ForceSoftware = true
 	}
+	// Resolve geometry before selecting and reporting the encoder.
+	if fps, ferr := svc.ProbeVideoFPS(ctx, realPath); ferr == nil && fps > 0 {
+		plan.encodeProfile.FrameRate = fps
+	}
 	if sel, err := svc.ResolveVideoEncoder(plan.encodeProfile); err == nil {
 		plan.encoderName = sel.Encoder
 		plan.accelName = string(sel.Accel)
 	}
 	logEncoderChoice(realPath, profile, plan.encodeProfile, plan.encoderName, plan.accelName, svc)
-	// Hardware encoder limit checks need output height AND frame rate;
-	// OutputHeight comes from DefaultHLSVideoProfile, fps from the probe.
-	if fps, ferr := svc.ProbeVideoFPS(ctx, realPath); ferr == nil && fps > 0 {
-		plan.encodeProfile.FrameRate = fps
-	}
 }
 
 // buildTimeline plans the VOD segment list, media duration and playlist body
