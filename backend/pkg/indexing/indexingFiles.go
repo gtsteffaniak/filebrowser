@@ -957,9 +957,13 @@ func (idx *Index) processFileItem(file os.FileInfo, indexPath string, opts Optio
 
 	// For API calls (non-recursive, no scanner), use appropriate size calculation
 	// For scanning (recursive or with scanner), use handleFile for hardlink detection
+	// A directory here is a bundle listed as a file (see iteminfo.IsDirectory), sized by its contents
 	var size uint64
 	var shouldCountSize bool
-	if !opts.Recursive && scanner == nil {
+	if file.IsDir() {
+		size = idx.bundleSize(file, indexPath, fullCombined, opts, scanner, cachedFiles)
+		shouldCountSize = true
+	} else if !opts.Recursive && scanner == nil {
 		size = uint64(idx.getFileSizeForDisplay(file))
 		shouldCountSize = true
 	} else {
@@ -1011,6 +1015,46 @@ func (idx *Index) processFileItem(file os.FileInfo, indexPath string, opts Optio
 	}
 
 	return itemInfo, itemInfo.Size, shouldCountSize, bubblesUpHasPreview
+}
+
+// bundleSize returns the size of a bundle directory that is listed as a file:
+// the size of everything in it, added up the way a folder's size is. A listing
+// reuses the indexed size while the bundle's modification time is unchanged, as
+// folder sizes come from the index, instead of walking every bundle on each request.
+func (idx *Index) bundleSize(file os.FileInfo, indexPath, realPath string, opts Options, scanner *Scanner, cachedFiles map[string]*iteminfo.ItemInfo) uint64 {
+	if cached, ok := cachedFiles[file.Name()]; ok && cached.ModTime.Unix() == file.ModTime().Unix() {
+		return uint64(cached.Size)
+	}
+	return idx.dirContentSize(realPath, indexPath+file.Name()+"/", opts, scanner)
+}
+
+// dirContentSize adds up the sizes of the files under realPath like the index
+// adds up a folder: files through handleFile, subdirectories recursively, and
+// the 4KB directory minimum in disk usage mode. Symlinks are not followed.
+func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scanner *Scanner) uint64 {
+	entries, err := os.ReadDir(realPath)
+	if err != nil {
+		logger.Debugf("Failed to read bundle directory %s: %v", realPath, err)
+	}
+	var total uint64
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		entryPath := filepath.Join(realPath, entry.Name())
+		if info.IsDir() {
+			total += idx.dirContentSize(entryPath, indexPath+entry.Name()+"/", opts, scanner)
+			continue
+		}
+		if size, count := idx.handleFile(info, indexPath, entryPath, opts.IsRoutineScan, scanner); count {
+			total += size
+		}
+	}
+	if !idx.Config.UseLogicalSize && total < 4096 {
+		total = 4096
+	}
+	return total
 }
 
 // GetDirInfoCore is the consolidated implementation for both GetDirInfo and GetDirInfoViewableOnly.
@@ -1502,6 +1546,11 @@ func (idx *Index) updateFolderSizeAndParentsLocked(path string, newSize uint64, 
 	// Walk up the parent chain and update all parents
 	currentPath := path
 	for {
+		// A bundle's parent counts it as a file sized by its contents (see bundleSize),
+		// so sizes recorded inside a bundle opened as a folder stop at the bundle.
+		if iteminfo.HasBundleExtension(strings.TrimSuffix(currentPath, "/")) {
+			break
+		}
 		parentDir := utils.GetParentDirectoryPath(currentPath)
 		if parentDir == "" {
 			break // Reached the top

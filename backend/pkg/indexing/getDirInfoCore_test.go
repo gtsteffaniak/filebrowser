@@ -571,6 +571,147 @@ func TestPersistDirectoryListing_PropagatesSizeToParents(t *testing.T) {
 	}
 }
 
+// TestGetDirInfoCore_BundleSize verifies that a bundle directory, which is
+// listed as a file, is as large as its contents: the same size as a folder
+// holding the same files, in scans and in listings.
+func TestGetDirInfoCore_BundleSize(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		logical bool
+	}{
+		{name: "logical", logical: true},
+		{name: "disk", logical: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, dir := range []string{"plain", "app.bundle"} {
+				if err := os.MkdirAll(filepath.Join(root, dir, "Contents", "Empty"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(root, dir, "a.bin"), make([]byte, 100), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(root, dir, "Contents", "b.bin"), make([]byte, 50), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			name := "test_bundle_size_" + tc.name
+			db, _, err := dbsql.NewIndexDB(name, "OFF", 1000, 32, false)
+			if err != nil {
+				t.Fatalf("Failed to create test database: %v", err)
+			}
+			idx := &Index{
+				Source: settings.Source{
+					Name:   name,
+					Path:   root,
+					Config: settings.SourceConfig{UseLogicalSize: tc.logical},
+				},
+				db:                  db,
+				scanUpdatedPaths:    make(map[string]bool),
+				folderSizes:         make(map[string]uint64),
+				folderSizesUnsynced: make(map[string]struct{}),
+			}
+			if err := idx.db.DeleteItem(idx.Name, "/", true); err != nil {
+				t.Fatalf("cleanup DeleteItem: %v", err)
+			}
+
+			list := func(opts Options) (bundle, folder int64, indexable *iteminfo.FileInfo) {
+				t.Helper()
+				dir, err := os.Open(root)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer dir.Close()
+				stat, err := dir.Stat()
+				if err != nil {
+					t.Fatal(err)
+				}
+				display, indexable, err := idx.GetDirInfoCore(dir, stat, "/", opts, nil)
+				if err != nil {
+					t.Fatalf("GetDirInfoCore: %v", err)
+				}
+				bundle, folder = -1, -1
+				for _, f := range display.Files {
+					if f.Name == "app.bundle" {
+						bundle = f.Size
+					}
+				}
+				for _, f := range display.Folders {
+					if f.Name == "plain" {
+						folder = f.Size
+					}
+				}
+				if bundle < 0 || folder < 0 {
+					t.Fatalf("expected app.bundle listed as a file and plain as a folder")
+				}
+				return bundle, folder, indexable
+			}
+
+			bundle, folder, _ := list(Options{Recursive: true})
+			if bundle != folder {
+				t.Errorf("scan: app.bundle size %d, want %d like plain/", bundle, folder)
+			}
+			if tc.logical && bundle != 150 {
+				t.Errorf("scan: app.bundle size %d, want 150", bundle)
+			}
+
+			listOpts := Options{CheckViewable: true}
+			bundle, _, indexable := list(listOpts)
+			if bundle != folder {
+				t.Errorf("listing: app.bundle size %d, want %d like plain/", bundle, folder)
+			}
+			if !tc.logical {
+				return
+			}
+
+			// Once indexed, listings reuse the bundle's size until its
+			// modification time changes, as folder sizes come from the index.
+			idx.persistDirectoryListing("/", indexable, listOpts)
+			if err := os.WriteFile(filepath.Join(root, "app.bundle", "Contents", "c.bin"), make([]byte, 25), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if bundle, _, _ = list(listOpts); bundle != 150 {
+				t.Errorf("listing an unchanged bundle: size %d, want the indexed 150", bundle)
+			}
+			later := time.Now().Add(time.Hour)
+			if err := os.Chtimes(filepath.Join(root, "app.bundle"), later, later); err != nil {
+				t.Fatal(err)
+			}
+			if bundle, _, _ = list(listOpts); bundle != 175 {
+				t.Errorf("listing a changed bundle: size %d, want 175", bundle)
+			}
+		})
+	}
+}
+
+// TestUpdateFolderSizeDelta_StopsAtBundle verifies that opening a bundle as a
+// folder does not add its size to the folders above it a second time: they
+// already count it through the bundle's own entry.
+func TestUpdateFolderSizeDelta_StopsAtBundle(t *testing.T) {
+	idx := &Index{
+		Source:              settings.Source{Name: "test_bundle_delta", Path: t.TempDir()},
+		folderSizes:         make(map[string]uint64),
+		folderSizesUnsynced: make(map[string]struct{}),
+	}
+	idx.SetFolderSize("/", 1000)
+	idx.SetFolderSize("/media/", 400)
+
+	idx.updateFolderSizeDelta("/media/app.bundle/Contents/", 50)
+	idx.updateFolderSizeDelta("/media/app.bundle/", 150)
+
+	for path, want := range map[string]uint64{
+		"/media/app.bundle/Contents/": 50,
+		"/media/app.bundle/":          150,
+		"/media/":                     400,
+		"/":                           1000,
+	} {
+		if size, _ := idx.GetFolderSize(path); size != want {
+			t.Errorf("%s size %d, want %d", path, size, want)
+		}
+	}
+}
+
 // mockFileInfo is a simple mock implementation of os.FileInfo for testing
 type mockFileInfo struct {
 	name    string
