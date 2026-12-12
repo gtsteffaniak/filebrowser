@@ -74,10 +74,18 @@ func (e *MediaEngine) ProbeFile(ctx context.Context, path string) (ffmpeg.Stream
 	return svc.ProbeMediaStream(ctx, path)
 }
 
-func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Profile) (plan hlsPlan, err error) {
-	info, err := e.ProbeFile(ctx, realPath)
+func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Profile) (hlsPlan, error) {
+	return e.BuildPlaybackPlan(ctx, realPath, profile, PlaybackSupport{})
+}
+
+func (e *MediaEngine) BuildPlaybackPlan(ctx context.Context, realPath string, profile Profile, support PlaybackSupport) (plan hlsPlan, err error) {
+	probe, err := ProbePlayback(ctx, realPath)
 	if err != nil {
 		return plan, err
+	}
+	info := probe.Stream
+	if support.Revision != probe.Revision {
+		support = PlaybackSupport{}
 	}
 	if !info.HasVideo && !info.HasAudio {
 		return plan, ErrUnsupportedMedia
@@ -89,7 +97,9 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 	}
 
 	pipeline := ffmpeg.HLSPipelineOptions{
-		MaxHeight: maxHeightForProfile(profile),
+		MaxHeight:      maxHeightForProfile(profile),
+		VideoSupported: support.Video,
+		AudioSupported: support.Audio,
 	}
 	mustTranscode := profileForcesVideoTranscode(profile) ||
 		profileRequiresBitrateTranscode(profile, info) ||
@@ -254,6 +264,7 @@ func (e *MediaEngine) StartVODJob(ctx context.Context, realPath, outputDir strin
 		MaxHeight:              plan.maxHeight,
 		Remux:                  plan.remux,
 		VideoCopy:              plan.videoCopy,
+		AudioCopy:              plan.params.AudioCopy,
 		GOP:                    plan.params.GOP,
 		InputVideoCodec:        plan.info.VideoCodec,
 		OmitAudio:              plan.params.OmitAudio,

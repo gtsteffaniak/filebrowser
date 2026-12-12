@@ -35,7 +35,7 @@ func (s *Service) ProbeMediaStream(ctx context.Context, path string) (StreamInfo
 	if s == nil || s.inner == nil {
 		return StreamInfo{}, errUnavailable()
 	}
-	return s.inner.ProbeFile(ctx, path)
+	return s.inner.ProbeStream(ctx, goffmpeg.ProbeStreamOptions{URL: path, StreamType: StreamFile, IncludeVideoCodecString: true})
 }
 
 // BuildHLSSegmentBuildInput derives remux/copy/transcode flags.

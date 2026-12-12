@@ -31,6 +31,15 @@ func transcodeManager() (*transcoding.Manager, error) {
 }
 
 func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	return handleTranscodeRequest(w, r, d, false)
+}
+
+func transcodeProbeHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	return handleTranscodeRequest(w, r, d, true)
+}
+
+// Probing and starting playback require exactly the same access checks.
+func handleTranscodeRequest(w http.ResponseWriter, r *http.Request, d *Context, probeOnly bool) (int, error) {
 	mgr, managerErr := transcodeManager()
 	if managerErr != nil {
 		return http.StatusServiceUnavailable, managerErr
@@ -78,6 +87,14 @@ func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		return status, resolveErr
 	}
 
+	if probeOnly {
+		result, probeErr := transcoding.ProbePlayback(r.Context(), realPath)
+		if probeErr != nil {
+			return http.StatusUnprocessableEntity, transcoding.ErrUnsupportedMedia
+		}
+		return RenderJSON(w, r, result)
+	}
+
 	userLimit := effectiveUserLimit(d.User.MaxConcurrentTranscodes)
 
 	logger.Infof("[transcode] POST sessions user=%s source=%q path=%q profile=%q replace=%q client=%q startSec=%.2f",
@@ -90,6 +107,7 @@ func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		RealPath:         realPath,
 		FileName:         fileName,
 		Profile:          profile,
+		Support:          req.Support,
 		ReplaceSessionID: strings.TrimSpace(req.ReplaceSessionID),
 		ClientID:         req.ClientID,
 		StartSec:         req.StartSec,

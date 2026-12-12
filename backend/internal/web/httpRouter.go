@@ -174,6 +174,7 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("GET /media/metadata", withTimeout(time60s, withUserHelper(metadataHandler)))
 	api.HandleFunc("GET /media/lyrics", withTimeout(time60s, withUserHelper(lyricsHandler)))
 	api.HandleFunc("GET /media/stream", withTimeout(time60s, withUserHelper(streamHandler)))
+	api.HandleFunc("POST /media/transcode/probe", withUser(transcodeProbeHandler))
 	api.HandleFunc("POST /media/transcode/sessions", withUser(transcodeStartHandler))
 	api.HandleFunc("GET /media/transcode/sessions", withUser(transcodeSessionsHandler))
 	api.HandleFunc("GET /media/transcode/sessions/events", withUser(transcodeEventsHandler))
