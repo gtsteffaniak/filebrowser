@@ -576,11 +576,15 @@ func TestPersistDirectoryListing_PropagatesSizeToParents(t *testing.T) {
 // holding the same files, in scans and in listings.
 func TestGetDirInfoCore_BundleSize(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		logical bool
+		name        string
+		logical     bool
+		ignoreEmpty bool
 	}{
 		{name: "logical", logical: true},
 		{name: "disk", logical: false},
+		// plain/Contents/Empty is then left out of plain/, so it must be
+		// left out of app.bundle too.
+		{name: "disk_ignore_empty", logical: false, ignoreEmpty: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -614,9 +618,12 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 			}
 			idx := &Index{
 				Source: settings.Source{
-					Name:   name,
-					Path:   root,
-					Config: settings.SourceConfig{UseLogicalSize: tc.logical},
+					Name: name,
+					Path: root,
+					Config: settings.SourceConfig{
+						UseLogicalSize: tc.logical,
+						ResolvedRules:  settings.ResolvedRulesConfig{IgnoreAllZeroSizeFolders: tc.ignoreEmpty},
+					},
 				},
 				db:                  db,
 				scanUpdatedPaths:    make(map[string]bool),
@@ -627,7 +634,7 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 				t.Fatalf("cleanup DeleteItem: %v", err)
 			}
 
-			list := func(opts Options) (bundle, folder int64, indexable *iteminfo.FileInfo) {
+			list := func(opts Options, scanner *Scanner) (bundle, folder int64, indexable *iteminfo.FileInfo) {
 				t.Helper()
 				dir, err := os.Open(root)
 				if err != nil {
@@ -638,7 +645,7 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				display, indexable, err := idx.GetDirInfoCore(dir, stat, "/", opts, nil)
+				display, indexable, err := idx.GetDirInfoCore(dir, stat, "/", opts, scanner)
 				if err != nil {
 					t.Fatalf("GetDirInfoCore: %v", err)
 				}
@@ -659,7 +666,7 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 				return bundle, folder, indexable
 			}
 
-			bundle, folder, _ := list(Options{Recursive: true})
+			bundle, folder, _ := list(Options{Recursive: true}, nil)
 			if bundle != folder {
 				t.Errorf("scan: app.bundle size %d, want %d like plain/", bundle, folder)
 			}
@@ -668,7 +675,7 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 			}
 
 			listOpts := Options{CheckViewable: true}
-			bundle, _, indexable := list(listOpts)
+			bundle, _, indexable := list(listOpts, nil)
 			if bundle != folder {
 				t.Errorf("listing: app.bundle size %d, want %d like plain/", bundle, folder)
 			}
@@ -682,14 +689,22 @@ func TestGetDirInfoCore_BundleSize(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "app.bundle", "Contents", "c.bin"), make([]byte, 25), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if bundle, _, _ = list(listOpts); bundle != 150 {
+			if bundle, _, _ = list(listOpts, nil); bundle != 150 {
 				t.Errorf("listing an unchanged bundle: size %d, want the indexed 150", bundle)
+			}
+			// A scan walks the bundle anyway, so it picks up the change
+			// although the bundle's own modification time is the same. The
+			// root scan, for one, is not recursive and has nothing else to
+			// correct it.
+			scanner := &Scanner{idx: idx, processedInodes: make(map[uint64]struct{}), foundHardLinks: make(map[string]uint64)}
+			if bundle, _, _ = list(Options{IsRoutineScan: true}, scanner); bundle != 175 {
+				t.Errorf("scanning an unchanged bundle: size %d, want 175", bundle)
 			}
 			later := time.Now().Add(time.Hour)
 			if err := os.Chtimes(filepath.Join(root, "app.bundle"), later, later); err != nil {
 				t.Fatal(err)
 			}
-			if bundle, _, _ = list(listOpts); bundle != 175 {
+			if bundle, _, _ = list(listOpts, nil); bundle != 175 {
 				t.Errorf("listing a changed bundle: size %d, want 175", bundle)
 			}
 		})

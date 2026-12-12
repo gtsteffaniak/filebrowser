@@ -1021,23 +1021,31 @@ func (idx *Index) processFileItem(file os.FileInfo, indexPath string, opts Optio
 // the size of everything in it, added up the way a folder's size is. A listing
 // reuses the indexed size while the bundle's modification time is unchanged, as
 // folder sizes come from the index, instead of walking every bundle on each request.
+// A scan always walks the bundle, so its files go through the scan's hard link
+// tracking, and a change deeper inside it, which leaves the bundle's own
+// modification time alone, is picked up.
 func (idx *Index) bundleSize(file os.FileInfo, indexPath, realPath string, opts Options, scanner *Scanner, cachedFiles map[string]*iteminfo.ItemInfo) uint64 {
-	if cached, ok := cachedFiles[file.Name()]; ok && cached.ModTime.Unix() == file.ModTime().Unix() {
-		return uint64(cached.Size)
+	if scanner == nil {
+		if cached, ok := cachedFiles[file.Name()]; ok && cached.ModTime.Unix() == file.ModTime().Unix() {
+			return uint64(cached.Size)
+		}
 	}
-	return idx.dirContentSize(realPath, indexPath+file.Name()+"/", opts, scanner)
+	size, _ := idx.dirContentSize(realPath, indexPath+file.Name()+"/", opts, scanner)
+	return size
 }
 
 // dirContentSize adds up the sizes of the files under realPath like the index
 // adds up a folder: the same entries (no hidden ones, none the indexing rules
-// skip), files through handleFile, subdirectories recursively, and the 4KB
-// directory minimum in disk usage mode. Symlinks are not followed.
-func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scanner *Scanner) uint64 {
+// skip, no empty folders when those are ignored), files through handleFile,
+// subdirectories recursively, and the 4KB directory minimum in disk usage mode.
+// Symlinks are not followed. empty reports whether GetDirInfoCore would treat
+// the directory as empty.
+func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scanner *Scanner) (total uint64, empty bool) {
 	entries, err := os.ReadDir(realPath)
 	if err != nil {
 		logger.Debugf("Failed to read bundle directory %s: %v", realPath, err)
 	}
-	var total uint64
+	counted := 0
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if err != nil {
@@ -1057,19 +1065,33 @@ func (idx *Index) dirContentSize(realPath, indexPath string, opts Options, scann
 			continue
 		}
 		if isDir {
-			if !omitList[entry.Name()] {
-				total += idx.dirContentSize(entryPath, entryIndexPath, opts, scanner)
+			if omitList[entry.Name()] {
+				continue
 			}
+			size, subEmpty := idx.dirContentSize(entryPath, entryIndexPath, opts, scanner)
+			if subEmpty && idx.Config.ResolvedRules.IgnoreAllZeroSizeFolders {
+				continue
+			}
+			total += size
+			counted++
 			continue
 		}
+		counted++
 		if size, count := idx.handleFile(info, indexPath, entryPath, opts.IsRoutineScan, scanner); count {
 			total += size
 		}
 	}
+	// Empty as GetDirInfoCore decides it: nothing counted in logical mode, no
+	// entries in disk usage mode, where even an empty directory has a size.
+	if idx.Config.UseLogicalSize {
+		empty = total == 0
+	} else {
+		empty = counted == 0
+	}
 	if !idx.Config.UseLogicalSize && total < 4096 {
 		total = 4096
 	}
-	return total
+	return total, empty
 }
 
 // GetDirInfoCore is the consolidated implementation for both GetDirInfo and GetDirInfoViewableOnly.
