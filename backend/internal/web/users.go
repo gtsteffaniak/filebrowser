@@ -471,13 +471,15 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		return http.StatusBadRequest, err
 	}
 
-	// Delete all API keys if API permission was removed, the same way deleteApiTokenHandler
+	// Delete all API keys of a user without API permission, the same way deleteApiTokenHandler
 	// deletes one: a revoked key left in the user's tokens is still listed and can be copied,
-	// but it never works again (#3588).
-	if state.FieldListIncludes(req.Which, "permissions") && oldUser.Permissions.Api && !req.User.Permissions.Api {
+	// but it never works again (#3588). This checks the new permission rather than the change,
+	// so saving the permissions again also deletes keys that a failed delete left behind.
+	var apiKeyErr error
+	if state.FieldListIncludes(req.Which, "permissions") && !req.User.Permissions.Api {
 		users.EachNamedToken(oldUser.Tokens, func(name string, tokenInfo users.AuthToken) {
 			if err := state.DeleteUserToken(req.User.Username, name); err != nil {
-				logger.Errorf("Failed to delete API key: %v", err)
+				apiKeyErr = stderrors.Join(apiKeyErr, fmt.Errorf("API key %q: %w", name, err))
 			}
 			if err := state.RevokeToken(tokenInfo.Token); err != nil {
 				logger.Errorf("Failed to revoke API key: %v", err)
@@ -495,6 +497,9 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	changes := activity.UserUpdateChanges(oldUser, &updatedUser, req.Which, req.User.Password != "")
 	if len(changes) > 0 {
 		activity.RecordUserMutation(r, toActor(d), activitydb.EventUserUpdate, &updatedUser, changes)
+	}
+	if apiKeyErr != nil {
+		return http.StatusInternalServerError, fmt.Errorf("user updated, but its API keys could not be deleted (save the permissions again to retry): %w", apiKeyErr)
 	}
 	return http.StatusNoContent, nil
 }
