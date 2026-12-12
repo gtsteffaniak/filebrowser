@@ -49,6 +49,9 @@ type producer struct {
 	lastDemandAt time.Time
 	// vodRestartIndex >= 0 means the job was cancelled to reposition; runProducer retries.
 	vodRestartIndex int
+	// restartDemand protects an active seek from a different viewer until its
+	// requested fragment is available or its request has ended.
+	restartDemand *vodSegmentDemand
 	// clearSegmentsOnStart makes the next job unlink segments >= startIndex
 	// before writing, per the HLSVODSession restart contract.
 	clearSegmentsOnStart bool
@@ -95,6 +98,10 @@ type playbackSession struct {
 	// vodSession leases open segment paths; nil until the session commits to a
 	// live producer (completed-generation viewers never see rewrites).
 	vodSession *ffmpeg.HLSVODSession
+	// Segment request ordering is scoped to the playback client, not the
+	// shared producer. Accessed only under Manager.mu.
+	vodDemandSequence uint64
+	vodDemands        map[string]*vodDemandState
 }
 
 type inflightStart struct {
@@ -822,6 +829,11 @@ func (m *Manager) runProducerJob(ctx context.Context, gen, jobDir, realPath stri
 		p.job = job
 		p.cancel = cancel
 		p.jobStartedAt = time.Now()
+		// A newer seek may have arrived while StartVODJob was outside the lock.
+		// Cancel the newly installed job, not just its already-ended predecessor.
+		if p.vodRestartIndex >= 0 {
+			job.Cancel()
+		}
 	} else {
 		// The session went away (or was superseded) while ffmpeg started.
 		job.Cancel()
@@ -1342,23 +1354,30 @@ func (m *Manager) OpenInitWait(ctx context.Context, username, sessionID string, 
 // The caller must Close it; the lease is released when the file closes (after
 // the handler finishes copying the response).
 func (m *Manager) OpenSegment(ctx context.Context, username, sessionID, name string) (io.ReadCloser, error) {
-	jobDir, err := m.touchJobDir(username, sessionID)
-	if err != nil {
-		return nil, err
-	}
+	return m.OpenSegmentForClient(ctx, username, sessionID, name, "")
+}
+
+// OpenSegmentForClient associates segment demand with an existing playback
+// client lease. The client ID is only a scheduling hint, not authorization.
+func (m *Manager) OpenSegmentForClient(ctx context.Context, username, sessionID, name, clientID string) (io.ReadCloser, error) {
+	waitCtx, cancel := context.WithTimeout(ctx, time.Duration(vodSegmentWaitTimeout)*time.Second)
+	defer cancel()
 	m.mu.Lock()
 	sess, sessErr := m.ownedSessionLocked(username, sessionID)
-	m.mu.Unlock()
 	if sessErr != nil {
+		m.mu.Unlock()
 		return nil, sessErr
 	}
 	segIndex, parseErr := parseSegmentIndex(name)
-	if parseErr != nil {
-		return nil, parseErr
+	if parseErr != nil || segIndex < 0 || segIndex >= sess.plan.vodList.Count() {
+		m.mu.Unlock()
+		return nil, ErrInvalidSegment
 	}
-	waitCtx, cancel := context.WithTimeout(ctx, time.Duration(vodSegmentWaitTimeout)*time.Second)
-	defer cancel()
-	f, err := m.openVODSegment(waitCtx, sess, jobDir, segIndex)
+	sess.lastActivity = time.Now()
+	jobDir := sess.jobDir
+	demand := beginVODDemandLocked(waitCtx, sess, clientID, segIndex)
+	m.mu.Unlock()
+	f, err := m.openVODSegment(waitCtx, sess, jobDir, segIndex, demand)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			if errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
@@ -1557,6 +1576,7 @@ func sessionExpired(sess *playbackSession, now time.Time) bool {
 	for clientID, lease := range sess.clients {
 		if now.Sub(lease.seen) > reconnectGrace {
 			delete(sess.clients, clientID)
+			delete(sess.vodDemands, clientID)
 		}
 	}
 	// Recompute pause state after pruning: a stale playing client must not

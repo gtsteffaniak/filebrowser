@@ -72,13 +72,54 @@ func vodJobView(p *producer) ffmpeg.HLSVODJobView {
 	}
 }
 
+// vodDemandState survives individual HTTP requests. An accepted newer seek
+// permanently removes the authority of older requests to reposition the job.
+type vodDemandState struct {
+	lastRestart uint64
+}
+
+type vodSegmentDemand struct {
+	ctx   context.Context
+	state *vodDemandState
+	order uint64
+	index int
+}
+
+// Caller holds Manager.mu. Only registered client IDs get independent state;
+// anonymous/native HLS requests use the sole live lease, or a legacy bucket.
+func beginVODDemandLocked(ctx context.Context, sess *playbackSession, clientID string, index int) *vodSegmentDemand {
+	if _, ok := sess.clients[clientID]; !ok || clientID == "" {
+		clientID = ""
+		for id, lease := range sess.clients {
+			if time.Since(lease.seen) > reconnectGrace {
+				continue
+			}
+			if clientID != "" {
+				clientID = ""
+				break
+			}
+			clientID = id
+		}
+	}
+	if sess.vodDemands == nil {
+		sess.vodDemands = make(map[string]*vodDemandState)
+	}
+	state := sess.vodDemands[clientID]
+	if state == nil {
+		state = &vodDemandState{}
+		sess.vodDemands[clientID] = state
+	}
+	sess.vodDemandSequence++
+	return &vodSegmentDemand{ctx: ctx, state: state, order: sess.vodDemandSequence, index: index}
+}
+
 // openVODSegment waits for the segment the way go-ffmpeg's HLSVODSession does:
 // serve a publishable fragment, wait while the request sits within the forward
 // gap of the encode head, and reposition the producer when it is behind the
 // job start or too far ahead. The returned file holds a serve-path lease on
 // the segment so an in-flight read survives a producer rewrite; callers must
 // Close it.
-func (m *Manager) openVODSegment(ctx context.Context, sess *playbackSession, jobDir string, segIndex int) (io.ReadCloser, error) {
+func (m *Manager) openVODSegment(ctx context.Context, sess *playbackSession, jobDir string, segIndex int, demand *vodSegmentDemand) (io.ReadCloser, error) {
 	if segIndex < 0 || segIndex >= sess.plan.vodList.Count() {
 		return nil, ErrInvalidSegment
 	}
@@ -142,6 +183,7 @@ func (m *Manager) openVODSegment(ctx context.Context, sess *playbackSession, job
 		if launchingCopy {
 			action = ffmpeg.HLSVODActionWait
 		}
+		mayWake := true
 		if action == ffmpeg.HLSVODActionRestart {
 			// Producers leave m.producers once their job finishes or fails, so
 			// nil means no producer can reposition; seek-back before the
@@ -154,12 +196,12 @@ func (m *Manager) openVODSegment(ctx context.Context, sess *playbackSession, job
 			}
 			logger.Debugf("transcode segment wait restart session=%s seg=%d head=%d jobStart=%d running=%v",
 				sess.info.ID, segIndex, view.EncodeHead, view.StartIndex, view.Running)
-			m.signalVODRestart(sess, p, segIndex)
+			mayWake = m.signalVODRestart(sess, p, segIndex, demand)
 		} else if p == nil {
 			// Wait action only makes sense while a producer can still write.
 			return nil, ErrNotReady
 		}
-		if p != nil {
+		if p != nil && mayWake {
 			// Demand for an unproduced segment wakes a producer suspended by
 			// all-paused playback; it relaunches at the encode head or the
 			// reposition signalled above.
@@ -183,24 +225,40 @@ func (m *Manager) openVODSegment(ctx context.Context, sess *playbackSession, job
 // session's playhead sits inside the job's servable window and the job still
 // has reposition cooldown left — repositioning sooner would pull the encode
 // out from under them before it produced anything there.
-func (m *Manager) signalVODRestart(sess *playbackSession, p *producer, segIndex int) {
+// A false return means the request is obsolete: it may still read a cached
+// fragment, but must not reposition or wake the producer.
+func (m *Manager) signalVODRestart(sess *playbackSession, p *producer, segIndex int, demand *vodSegmentDemand) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.producers[sess.info.ID] != p || demand.ctx.Err() != nil || demand.order < demand.state.lastRestart {
+		return false
+	}
 	if ffmpeg.DecideHLSVODSegmentAction(vodDecisionConfig(sess.plan), vodJobView(p), segIndex, false) != ffmpeg.HLSVODActionRestart {
-		return
+		return true
 	}
 	if planUsesExplicitCopy(sess.plan) {
 		if p.jobStarting {
-			return
+			return true
 		}
 		// The requested fragment may have become ready since the poll.
 		if ready, err := ffmpeg.HLSVODExplicitCopySegmentReady(sess.jobDir, segIndex, vodCopyCSVRequired(p, segIndex)); err == nil && ready {
-			return
+			return true
 		}
+	} else if m.vodSegmentReadyLocked(p, segIndex) {
+		return true
+	}
+	// Different clients retain independent demand. Do not cancel their
+	// freshly repositioned job before it can produce the requested fragment.
+	// The HTTP context bounds this protection even if the encoder stalls.
+	if previous := p.restartDemand; previous != nil && previous.state != demand.state &&
+		previous.ctx.Err() == nil && !m.vodSegmentReadyLocked(p, previous.index) {
+		return true
 	}
 	if m.vodRestartBlockedLocked(sess, p) {
-		return
+		return true
 	}
+	demand.state.lastRestart = demand.order
+	p.restartDemand = demand
 	p.vodRestartIndex = segIndex
 	p.startIndex = segIndex
 	p.startSec = vodPlaylistStartSec(sess.plan, segIndex)
@@ -210,6 +268,7 @@ func (m *Manager) signalVODRestart(sess *playbackSession, p *producer, segIndex 
 		p.job.Cancel()
 	}
 	m.resumeProducerLocked(p)
+	return true
 }
 
 func (m *Manager) refreshVODEncodeHead(p *producer, jobDir string, plan hlsPlan) {
