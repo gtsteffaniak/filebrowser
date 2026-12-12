@@ -10,6 +10,10 @@ import (
 )
 
 func TestValidateOidcCallbackState(t *testing.T) {
+	origKey := settings.Config.Auth.Key
+	settings.Config.Auth.Key = "oidc-callback-state-test-key"
+	t.Cleanup(func() { settings.Config.Auth.Key = origKey })
+
 	settings.Config.Http.BaseURL = "/"
 	t.Cleanup(func() { settings.Config.Http.BaseURL = "/" })
 
@@ -33,7 +37,7 @@ func TestValidateOidcCallbackState(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects tampered state", func(t *testing.T) {
+	t.Run("rejects tampered legacy state", func(t *testing.T) {
 		const state = "fedcba9876543210fedcba9876543210"
 		req := httptest.NewRequest("GET", "/api/auth/oidc/callback?state="+state+"&code=x", nil)
 		req.AddCookie(&http.Cookie{Name: oidcStateCookieName, Value: "0123456789abcdef0123456789abcdef"})
@@ -44,7 +48,24 @@ func TestValidateOidcCallbackState(t *testing.T) {
 			t.Fatalf("expected 400, got status=%d err=%v", status, err)
 		}
 		if cookies := rec.Result().Cookies(); len(cookies) != 0 {
-			t.Fatal("rejected callback modified a pending login cookie")
+			t.Fatal("rejected legacy callback should not clear unrelated cookies")
+		}
+	})
+
+	t.Run("rejects pending cookie state mismatch and keeps it", func(t *testing.T) {
+		const state = "0123456789abcdef0123456789abcdef"
+		loginRec := httptest.NewRecorder()
+		setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/")
+		pending := findPendingCookie(loginRec.Result().Cookies())
+		req := httptest.NewRequest("GET", "/api/auth/oidc/callback?state=fedcba9876543210fedcba9876543210&code=x", nil)
+		req.AddCookie(pending)
+		rec := httptest.NewRecorder()
+		_, status, err := validateOidcCallbackState(req, rec)
+		if err == nil || status != http.StatusBadRequest {
+			t.Fatalf("expected 400, got status=%d err=%v", status, err)
+		}
+		if cs := pendingCookies(rec.Result().Cookies()); len(cs) != 0 {
+			t.Fatalf("pending cookie must be preserved after mismatch, got %+v", cs)
 		}
 	})
 }
