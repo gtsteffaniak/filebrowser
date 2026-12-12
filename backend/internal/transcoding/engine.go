@@ -56,6 +56,13 @@ type Engine interface {
 	StartVODJob(ctx context.Context, realPath, outputDir string, plan hlsPlan, startIndex int, session *ffmpeg.HLSVODSession) (VODJob, error)
 }
 
+// preparedPlanEngine separates cache-compatible plan selection from expensive
+// hardware validation. Existing engines can still implement Engine directly.
+type preparedPlanEngine interface {
+	preparePlans(context.Context, string, Profile) ([]hlsPlan, error)
+	validatePlans(context.Context, string, []hlsPlan) (hlsPlan, error)
+}
+
 func NewMediaEngine() *MediaEngine {
 	return &MediaEngine{}
 }
@@ -74,18 +81,29 @@ func (e *MediaEngine) ProbeFile(ctx context.Context, path string) (ffmpeg.Stream
 	return svc.ProbeMediaStream(ctx, path)
 }
 
-func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Profile) (plan hlsPlan, err error) {
+func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Profile) (hlsPlan, error) {
+	plans, err := e.preparePlans(ctx, realPath, profile)
+	if err != nil {
+		return hlsPlan{}, err
+	}
+	return e.validatePlans(ctx, realPath, plans)
+}
+
+// preparePlans computes candidate cache identities without acquiring an encode
+// lease. A live or completed generation may already satisfy any candidate.
+func (e *MediaEngine) preparePlans(ctx context.Context, realPath string, profile Profile) ([]hlsPlan, error) {
+	var plan hlsPlan
 	info, err := e.ProbeFile(ctx, realPath)
 	if err != nil {
-		return plan, err
+		return nil, err
 	}
 	if !info.HasVideo && !info.HasAudio {
-		return plan, ErrUnsupportedMedia
+		return nil, ErrUnsupportedMedia
 	}
 
 	stat, statErr := os.Stat(realPath)
 	if statErr != nil {
-		return plan, statErr
+		return nil, statErr
 	}
 
 	pipeline := ffmpeg.HLSPipelineOptions{
@@ -100,11 +118,11 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 
 	svc := ffmpeg.Get()
 	if svc == nil {
-		return plan, ErrUnavailable
+		return nil, ErrUnavailable
 	}
 	params, err := svc.BuildHLSSegmentParams(ctx, realPath, buildIn, true)
 	if err != nil {
-		return plan, err
+		return nil, err
 	}
 	// No audio stream to carry — keep it out of the ffmpeg args and reflect it
 	// in the cache fingerprint instead of relying on the optional -map probe.
@@ -155,7 +173,7 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 	}
 	plan.buildTimeline(keyframes)
 	if plan.mediaDurationSec <= 0 {
-		return plan, ErrUnsupportedMedia
+		return nil, ErrUnsupportedMedia
 	}
 
 	if (plan.remux || plan.videoCopy) && (copyImpossible || vodMaxSegmentDuration(plan.vodList) > maxCopySegmentDurationSec(plan.segmentSec)) {
@@ -166,7 +184,7 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 		buildIn = ffmpeg.BuildHLSSegmentBuildInput(info, pipeline)
 		params, err = svc.BuildHLSSegmentParams(ctx, realPath, buildIn, true)
 		if err != nil {
-			return plan, err
+			return nil, err
 		}
 		params.OmitAudio = !info.HasAudio
 		plan.params = params
@@ -177,24 +195,31 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 		plan.buildTimeline(nil)
 	}
 
+	plans := []hlsPlan{plan}
 	if plan.needsTranscode {
-		if err := plan.validateHardwarePipeline(ctx, svc, realPath); err != nil {
-			return plan, err
+		var candidateErr error
+		plans, candidateErr = plan.hardwarePipelineCandidates(svc)
+		if candidateErr != nil {
+			return nil, candidateErr
 		}
-		params.Profile = plan.encodeProfile
-		params.Decode = plan.decodeProfile
-		plan.params = params
 	}
+	for i := range plans {
+		candidate := &plans[i]
+		candidate.setCacheFingerprint(realPath, stat.Size(), stat.ModTime().UnixNano())
+	}
+	return plans, nil
+}
 
+func (plan *hlsPlan) setCacheFingerprint(realPath string, size, modTime int64) {
 	cacheID := ffmpeg.HLSCacheIdentity{
 		SourcePath:         realPath,
-		FileSize:           stat.Size(),
-		FileModTime:        stat.ModTime().UnixNano(),
+		FileSize:           size,
+		FileModTime:        modTime,
 		Profile:            plan.profileMode,
 		MaxResolution:      plan.maxHeight,
 		MaxBitrate:         plan.avgBitrateKbps,
 		SegmentDurationSec: plan.segmentSec,
-		Params:             params,
+		Params:             plan.params,
 	}
 	// Generations produced before the publisher model serve corrupt or
 	// unverifiable timelines, so the cache namespace is versioned.
@@ -203,7 +228,7 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 		// Keep the fixed-length playlist separate from earlier generations.
 		plan.cacheFingerprint = fmt.Sprintf("%s-tail-%.3f", plan.cacheFingerprint, plan.mediaDurationSec)
 	}
-	return plan, nil
+
 }
 
 // setTranscodeProfiles resolves the encode/decode profiles for a transcode plan.
@@ -299,26 +324,27 @@ func copyJobStopIndex(startIndex, count int) int {
 }
 
 type hlsPlan struct {
-	info              ffmpeg.StreamInfo
-	params            ffmpeg.HLSSegmentParams
-	profileMode       string
-	maxHeight         int
-	avgBitrateKbps    int
-	remux             bool
-	videoCopy         bool
-	needsTranscode    bool
-	encodeProfile     encode.VideoProfile
-	decodeProfile     ffmpeg.VideoDecodeProfile
-	encoderName       string
-	accelName         string
-	keyframes         []float64
-	segmentSec        float64
-	mediaDurationSec  float64
-	durationCorrected bool
-	cacheFingerprint  string
-	vodList           ffmpeg.VODSegmentList
-	playlistBody      string
-	vodClearFromIndex bool
+	info                  ffmpeg.StreamInfo
+	params                ffmpeg.HLSSegmentParams
+	profileMode           string
+	maxHeight             int
+	avgBitrateKbps        int
+	remux                 bool
+	videoCopy             bool
+	needsTranscode        bool
+	encodeProfile         encode.VideoProfile
+	decodeProfile         ffmpeg.VideoDecodeProfile
+	encoderName           string
+	accelName             string
+	keyframes             []float64
+	segmentSec            float64
+	mediaDurationSec      float64
+	durationCorrected     bool
+	cacheFingerprint      string
+	vodList               ffmpeg.VODSegmentList
+	playlistBody          string
+	vodClearFromIndex     bool
+	pipelineProbeRequired bool
 }
 
 // maxHeightForProfile returns the configured output height cap for a profile.

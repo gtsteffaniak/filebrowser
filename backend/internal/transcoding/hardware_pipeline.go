@@ -2,6 +2,7 @@ package transcoding
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,17 +19,16 @@ func hardwareAccel(accel capabilities.AccelType) bool {
 	return accel != "" && accel != capabilities.AccelNone
 }
 
-// validateHardwarePipeline checks the actual input, filters, encoder and HLS muxer
-// before a cache identity or public generation is allocated. A successful startup
-// smoke test only establishes support for its small synthetic fixture.
-func (plan *hlsPlan) validateHardwarePipeline(ctx context.Context, svc *ffmpeg.Service, path string) error {
+// hardwarePipelineCandidates resolves the ordered hardware/software choices
+// without starting FFmpeg. Their identities can match existing generations.
+func (plan hlsPlan) hardwarePipelineCandidates(svc *ffmpeg.Service) ([]hlsPlan, error) {
 	enc, err := svc.ResolveVideoEncoder(plan.encodeProfile)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	dec, err := svc.ResolveVideoDecoder(plan.decodeProfile)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// Pin the resolved encoder for a stable cache identity and for seek/resume.
@@ -43,9 +43,8 @@ func (plan *hlsPlan) validateHardwarePipeline(ctx context.Context, svc *ffmpeg.S
 		dp.Accel = capabilities.AccelNone
 	}
 	if !hardwareAccel(enc.Accel) && !hardwareAccel(dec.Accel) {
-		plan.encodeProfile = ep
-		plan.decodeProfile = dp
-		return nil
+		plan.applyPipeline(ep, dp)
+		return []hlsPlan{plan}, nil
 	}
 
 	type candidate struct {
@@ -78,24 +77,62 @@ func (plan *hlsPlan) validateHardwarePipeline(ctx context.Context, svc *ffmpeg.S
 		}
 	}
 
-	var lastErr error
+	plans := make([]hlsPlan, 0, len(candidates))
 	for _, c := range candidates {
-		if ctx.Err() != nil {
-			return ctx.Err()
+		candidatePlan := plan
+		candidatePlan.applyPipeline(c.enc, c.dec)
+		candidatePlan.pipelineProbeRequired = true
+		plans = append(plans, candidatePlan)
+	}
+	return plans, nil
+}
+
+func (plan *hlsPlan) applyPipeline(ep encode.VideoProfile, dp ffmpeg.VideoDecodeProfile) {
+	plan.encodeProfile = ep
+	plan.decodeProfile = dp
+	plan.params.Profile = ep
+	plan.params.Decode = dp
+	plan.encoderName = ep.Encoder
+	plan.accelName = string(ep.Accel)
+}
+
+func (e *MediaEngine) validatePlans(ctx context.Context, path string, plans []hlsPlan) (hlsPlan, error) {
+	return validatePreparedPlans(ctx, path, plans, func(candidate hlsPlan) error {
+		svc := ffmpeg.Get()
+		if svc == nil {
+			return ErrUnavailable
 		}
-		if err := plan.probeHardwarePipeline(ctx, svc, path, c.enc, c.dec); err != nil {
+		return candidate.probeHardwarePipeline(ctx, svc, path, candidate.encodeProfile, candidate.decodeProfile)
+	})
+}
+
+// validatePreparedPlans probes only when no existing generation could be
+// reused. A resource timeout is not evidence that a codec is unsupported.
+func validatePreparedPlans(ctx context.Context, path string, plans []hlsPlan, probe func(hlsPlan) error) (hlsPlan, error) {
+	var lastErr error
+	for _, plan := range plans {
+		if err := ctx.Err(); err != nil {
+			return hlsPlan{}, err
+		}
+		if !plan.pipelineProbeRequired {
+			return plan, nil
+		}
+		if err := probe(plan); err != nil {
+			if ctx.Err() != nil {
+				return hlsPlan{}, ctx.Err()
+			}
+			if errors.Is(err, ErrPipelineProbeBusy) || errors.Is(err, ErrUnavailable) {
+				return hlsPlan{}, err
+			}
 			lastErr = err
-			logger.Warningf("transcode: pipeline probe failed encoder=%s softwareDecode=%t: %v", c.enc.Encoder, c.dec.ForceSoftware, err)
+			logger.Warningf("transcode: pipeline probe failed encoder=%s softwareDecode=%t: %v", plan.encoderName, plan.decodeProfile.ForceSoftware, err)
 			continue
 		}
-		plan.encodeProfile = c.enc
-		plan.decodeProfile = c.dec
-		plan.encoderName = c.enc.Encoder
-		plan.accelName = string(c.enc.Accel)
-		logger.Infof("transcode: validated pipeline encoder=%s softwareDecode=%t (%s)", c.enc.Encoder, c.dec.ForceSoftware, path)
-		return nil
+		plan.pipelineProbeRequired = false
+		logger.Infof("transcode: validated pipeline encoder=%s softwareDecode=%t (%s)", plan.encoderName, plan.decodeProfile.ForceSoftware, path)
+		return plan, nil
 	}
-	return fmt.Errorf("no compatible transcode pipeline: %w", lastErr)
+	return hlsPlan{}, fmt.Errorf("no compatible transcode pipeline: %w", lastErr)
 }
 
 // Probe a short, isolated HLS job using the production argument builder. No
@@ -122,10 +159,10 @@ func (plan *hlsPlan) probeHardwarePipeline(ctx context.Context, svc *ffmpeg.Serv
 		OmitAudio:         plan.params.OmitAudio,
 	})
 	if err != nil {
-		return err
+		return pipelineProbeError(probeCtx, "starting probe (including encode admission)", err)
 	}
 	if err = job.Wait(); err != nil {
-		return err
+		return pipelineProbeError(probeCtx, "running probe", err)
 	}
 	for _, name := range []string{"init.m4s", filepath.Join("seg", "00000.m4s")} {
 		st, statErr := os.Stat(filepath.Join(dir, name))
@@ -134,4 +171,14 @@ func (plan *hlsPlan) probeHardwarePipeline(ctx context.Context, svc *ffmpeg.Serv
 		}
 	}
 	return nil
+}
+
+func pipelineProbeError(ctx context.Context, phase string, err error) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%w: %s: %v", ErrPipelineProbeBusy, phase, err)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }
