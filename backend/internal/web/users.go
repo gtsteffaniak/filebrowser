@@ -471,9 +471,14 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		return http.StatusBadRequest, err
 	}
 
-	// Revoke all API keys if API permission was removed
+	// Delete all API keys if API permission was removed, the same way deleteApiTokenHandler
+	// deletes one: a revoked key left in the user's tokens is still listed and can be copied,
+	// but it never works again (#3588).
 	if state.FieldListIncludes(req.Which, "permissions") && oldUser.Permissions.Api && !req.User.Permissions.Api {
-		users.EachNamedToken(oldUser.Tokens, func(_ string, tokenInfo users.AuthToken) {
+		users.EachNamedToken(oldUser.Tokens, func(name string, tokenInfo users.AuthToken) {
+			if err := state.DeleteUserToken(req.User.Username, name); err != nil {
+				logger.Errorf("Failed to delete API key: %v", err)
+			}
 			if err := state.RevokeToken(tokenInfo.Token); err != nil {
 				logger.Errorf("Failed to revoke API key: %v", err)
 			}
