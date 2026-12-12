@@ -30,7 +30,17 @@ func (oidcDiscoveryTransport) RoundTrip(_ *http.Request) (*http.Response, error)
 	}, nil
 }
 
-func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
+// oidcTwoTabLogin is a browser cookie jar after two overlapping OIDC logins ("first" then "second").
+type oidcTwoTabLogin struct {
+	origin string
+	jar    *cookiejar.Jar
+	states map[string]string
+}
+
+// startOidcTwoTabLogin runs two login attempts against one cookie jar and asserts the cookie
+// attributes and that the second login gets a distinct state.
+func startOidcTwoTabLogin(t *testing.T) *oidcTwoTabLogin {
+	t.Helper()
 	origKey := settings.Config.Auth.Key
 	settings.Config.Auth.Key = "oidc-parallel-login-test-key"
 	t.Cleanup(func() { settings.Config.Auth.Key = origKey })
@@ -89,25 +99,74 @@ func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 		}
 		states[tab] = location.Query().Get("state")
 	}
-
-	// Only the latest login's state should match the single pending cookie.
-	cbSecond := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/callback?state="+url.QueryEscape(states["second"]), nil)
-	for _, cookie := range jar.Cookies(cbSecond.URL) {
-		cbSecond.AddCookie(cookie)
+	if states["first"] == states["second"] {
+		t.Fatalf("both logins share state %q", states["first"])
 	}
-	res := httptest.NewRecorder()
-	target, status, err := validateOidcCallbackState(cbSecond, res)
+	return &oidcTwoTabLogin{origin: origin, jar: jar, states: states}
+}
+
+// callback replays a callback with the given tab's state using the jar's current cookies and
+// applies the response cookies back to the jar, like a browser would.
+func (l *oidcTwoTabLogin) callback(tab string) (redirect string, status int, res *httptest.ResponseRecorder, err error) {
+	req := httptest.NewRequest(http.MethodGet, l.origin+"/api/auth/oidc/callback?state="+url.QueryEscape(l.states[tab]), nil)
+	for _, cookie := range l.jar.Cookies(req.URL) {
+		req.AddCookie(cookie)
+	}
+	res = httptest.NewRecorder()
+	redirect, status, err = validateOidcCallbackState(req, res)
+	l.jar.SetCookies(req.URL, res.Result().Cookies())
+	return redirect, status, res, err
+}
+
+// TestOidcNewestLoginWinsInSharedCookieJar covers the normal ordering: the newest login completes
+// and consumes the pending cookie, so the older tab's callback is then rejected.
+func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
+	l := startOidcTwoTabLogin(t)
+
+	target, status, res, err := l.callback("second")
 	if err != nil || target != "/second/" {
 		t.Fatalf("second tab callback status %d, target %q, error %v", status, target, err)
 	}
-	jar.SetCookies(cbSecond.URL, res.Result().Cookies())
-
-	cbFirst := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/callback?state="+url.QueryEscape(states["first"]), nil)
-	for _, cookie := range jar.Cookies(cbFirst.URL) {
-		cbFirst.AddCookie(cookie)
+	if c := findPendingCookie(res.Result().Cookies()); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("expected pending cookie consumed by matching callback, cookies=%+v", res.Result().Cookies())
 	}
-	_, status, err = validateOidcCallbackState(cbFirst, httptest.NewRecorder())
+
+	_, status, _, err = l.callback("first")
 	if err == nil || status != http.StatusBadRequest {
 		t.Fatalf("first tab stale callback should fail: status=%d err=%v", status, err)
+	}
+}
+
+// TestOidcStaleCallbackFirstKeepsNewestLogin is the regression for a stale callback arriving
+// before the newest one: it must be rejected with 400 without clearing the pending cookie, so
+// the newest login's callback still succeeds and then consumes the cookie.
+func TestOidcStaleCallbackFirstKeepsNewestLogin(t *testing.T) {
+	l := startOidcTwoTabLogin(t)
+
+	_, status, res, err := l.callback("first")
+	if err == nil || status != http.StatusBadRequest {
+		t.Fatalf("stale callback should fail: status=%d err=%v", status, err)
+	}
+	for _, c := range res.Result().Cookies() {
+		if c.Name == oidcPendingCookieName {
+			t.Fatalf("stale callback must not clear or replace the pending cookie, got %+v", c)
+		}
+	}
+	// A repeated stale callback is equally harmless.
+	if _, status, _, err = l.callback("first"); err == nil || status != http.StatusBadRequest {
+		t.Fatalf("repeated stale callback should fail: status=%d err=%v", status, err)
+	}
+
+	target, status, res, err := l.callback("second")
+	if err != nil || status != 0 || target != "/second/" {
+		t.Fatalf("newest callback after stale one: status=%d target=%q err=%v", status, target, err)
+	}
+	if c := findPendingCookie(res.Result().Cookies()); c == nil || c.MaxAge >= 0 {
+		t.Fatalf("expected pending cookie consumed by matching callback, cookies=%+v", res.Result().Cookies())
+	}
+
+	// The cookie is single-use: replaying the newest callback now fails.
+	if _, status, _, err = l.callback("second"); err == nil || status != http.StatusBadRequest {
+		t.Fatalf("replayed newest callback should fail: status=%d err=%v", status, err)
 	}
 }

@@ -22,15 +22,15 @@ import (
 )
 
 const (
-	oidcStateCookieName    = "filebrowser_oidc_state"
-	oidcRedirectCookieName = "filebrowser_oidc_redirect"
-	oidcPendingCookieName  = "filebrowser_oidc_pending"
-	oidcPendingPayloadVer  = 1
-	oidcFlowCookieMaxAge   = 600 // seconds
-	oidcStateBytes              = 16
-	oidcStateHexLength          = oidcStateBytes * 2
-	maxOidcPendingCookieBytes   = 4096
-	oidcLegacyFlowCookiePath    = "/"
+	oidcStateCookieName       = "filebrowser_oidc_state"
+	oidcRedirectCookieName    = "filebrowser_oidc_redirect"
+	oidcPendingCookieName     = "filebrowser_oidc_pending"
+	oidcPendingPayloadVer     = 1
+	oidcFlowCookieMaxAge      = 600 // seconds
+	oidcStateBytes            = 16
+	oidcStateHexLength        = oidcStateBytes * 2
+	maxOidcPendingCookieBytes = 4096
+	oidcLegacyFlowCookiePath  = "/"
 )
 
 type oidcPendingFlow struct {
@@ -158,10 +158,17 @@ func expireLegacyPerAttemptOidcCookies(w http.ResponseWriter, r *http.Request) {
 }
 
 // validateOidcCallbackState checks the returned state against the cookie for that attempt.
+//
+// The pending-login cookie is single-use: it is cleared only when it is consumed by a
+// callback whose state matches, or when the cookie itself is invalid (tampered, wrong
+// version, unverifiable) and can never be used. A callback with a missing, malformed or
+// mismatched state is rejected WITHOUT touching a valid pending cookie, so a stale tab or a
+// forged callback cannot invalidate the newest in-flight login.
 func validateOidcCallbackState(r *http.Request, w http.ResponseWriter) (postLoginRedirect string, status int, err error) {
-	pendingPresent := oidcPendingCookiePresent(r)
-	if pendingPresent {
-		defer clearOidcPendingLogin(w, r)
+	storedState, redirect, hasPending := parseOidcPendingLogin(r)
+	if !hasPending && oidcPendingCookiePresent(r) {
+		// Unusable cookie (tampered, wrong version, or no signing key): clean it up.
+		clearOidcPendingLogin(w, r)
 	}
 
 	stateParam := r.URL.Query().Get("state")
@@ -173,11 +180,13 @@ func validateOidcCallbackState(r *http.Request, w http.ResponseWriter) (postLogi
 	}
 
 	postLoginRedirect = settings.Config.Http.BaseURL
-	if storedState, redirect, hasPending := parseOidcPendingLogin(r); hasPending {
-		expireLegacyPerAttemptOidcCookies(w, r)
+	if hasPending {
 		if subtle.ConstantTimeCompare([]byte(stateParam), []byte(storedState)) != 1 {
+			// Keep the valid pending cookie so the newest login can still complete.
 			return "", http.StatusBadRequest, fmt.Errorf("invalid OIDC state")
 		}
+		clearOidcPendingLogin(w, r)
+		expireLegacyPerAttemptOidcCookies(w, r)
 		if redirect != "" {
 			if path, ok := SafeRelativeRedirectPath(redirect); ok {
 				postLoginRedirect = path

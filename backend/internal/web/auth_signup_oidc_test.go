@@ -52,7 +52,7 @@ func TestValidateOidcCallbackState(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects pending cookie state mismatch and clears it", func(t *testing.T) {
+	t.Run("rejects pending cookie state mismatch and keeps it", func(t *testing.T) {
 		const state = "0123456789abcdef0123456789abcdef"
 		loginRec := httptest.NewRecorder()
 		setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/")
@@ -64,8 +64,8 @@ func TestValidateOidcCallbackState(t *testing.T) {
 		if err == nil || status != http.StatusBadRequest {
 			t.Fatalf("expected 400, got status=%d err=%v", status, err)
 		}
-		if c := findPendingCookie(rec.Result().Cookies()); c == nil || c.MaxAge >= 0 {
-			t.Fatal("expected pending cookie cleared after mismatch")
+		if c := findPendingCookie(rec.Result().Cookies()); c != nil {
+			t.Fatalf("pending cookie must be preserved after mismatch, got %+v", c)
 		}
 	})
 }
