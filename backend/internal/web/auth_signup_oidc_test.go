@@ -64,8 +64,8 @@ func TestValidateOidcCallbackState(t *testing.T) {
 		if err == nil || status != http.StatusBadRequest {
 			t.Fatalf("expected 400, got status=%d err=%v", status, err)
 		}
-		if c := findPendingCookie(rec.Result().Cookies()); c != nil {
-			t.Fatalf("pending cookie must be preserved after mismatch, got %+v", c)
+		if cs := pendingCookies(rec.Result().Cookies()); len(cs) != 0 {
+			t.Fatalf("pending cookie must be preserved after mismatch, got %+v", cs)
 		}
 	})
 }

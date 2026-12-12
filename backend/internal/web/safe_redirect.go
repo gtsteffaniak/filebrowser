@@ -36,7 +36,9 @@ func SafeRelativeRedirectPath(raw string) (string, bool) {
 	if strings.HasPrefix(decoded, "//") {
 		return "", false
 	}
-	if strings.HasPrefix(decoded, "/\\") {
+	// Any backslash is rejected: http.Redirect cleans dot segments, so "/x/../\\evil.example/"
+	// would become Location "/\\evil.example/", which browsers treat as "//evil.example/".
+	if strings.Contains(decoded, "\\") {
 		return "", false
 	}
 	return decoded, true
