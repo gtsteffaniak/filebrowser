@@ -1377,6 +1377,12 @@ func (m *Manager) OpenSegmentForClient(ctx context.Context, username, sessionID,
 	jobDir := sess.jobDir
 	demand := beginVODDemandLocked(waitCtx, sess, clientID, segIndex)
 	m.mu.Unlock()
+	defer func() {
+		cancel()
+		m.mu.Lock()
+		endVODDemandLocked(sess, demand)
+		m.mu.Unlock()
+	}()
 	f, err := m.openVODSegment(waitCtx, sess, jobDir, segIndex, demand)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
@@ -1576,7 +1582,9 @@ func sessionExpired(sess *playbackSession, now time.Time) bool {
 	for clientID, lease := range sess.clients {
 		if now.Sub(lease.seen) > reconnectGrace {
 			delete(sess.clients, clientID)
-			delete(sess.vodDemands, clientID)
+			if demand := sess.vodDemands[clientID]; demand != nil && demand.active == 0 {
+				delete(sess.vodDemands, clientID)
+			}
 		}
 	}
 	// Recompute pause state after pruning: a stale playing client must not

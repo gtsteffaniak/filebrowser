@@ -76,19 +76,24 @@ func vodJobView(p *producer) ffmpeg.HLSVODJobView {
 // permanently removes the authority of older requests to reposition the job.
 type vodDemandState struct {
 	lastRestart uint64
+	active      int
 }
 
 type vodSegmentDemand struct {
-	ctx   context.Context
-	state *vodDemandState
-	order uint64
-	index int
+	ctx      context.Context
+	state    *vodDemandState
+	clientID string
+	order    uint64
+	index    int
 }
 
 // Caller holds Manager.mu. Only registered client IDs get independent state;
 // anonymous/native HLS requests use the sole live lease, or a legacy bucket.
 func beginVODDemandLocked(ctx context.Context, sess *playbackSession, clientID string, index int) *vodSegmentDemand {
-	if _, ok := sess.clients[clientID]; !ok || clientID == "" {
+	if clientID != "" {
+		clientID = normalizeClientID(clientID)
+	}
+	if _, ok := sess.clients[clientID]; (!ok && sess.vodDemands[clientID] == nil) || clientID == "" {
 		clientID = ""
 		for id, lease := range sess.clients {
 			if time.Since(lease.seen) > reconnectGrace {
@@ -109,8 +114,20 @@ func beginVODDemandLocked(ctx context.Context, sess *playbackSession, clientID s
 		state = &vodDemandState{}
 		sess.vodDemands[clientID] = state
 	}
+	state.active++
 	sess.vodDemandSequence++
-	return &vodSegmentDemand{ctx: ctx, state: state, order: sess.vodDemandSequence, index: index}
+	return &vodSegmentDemand{ctx: ctx, state: state, clientID: clientID, order: sess.vodDemandSequence, index: index}
+}
+
+// endVODDemandLocked releases the request's reference to its ordering state.
+// A temporarily disconnected client must keep the same state on reconnect
+// while an older HTTP request is still in flight. Caller holds Manager.mu.
+func endVODDemandLocked(sess *playbackSession, demand *vodSegmentDemand) {
+	demand.state.active--
+	if _, live := sess.clients[demand.clientID]; !live && demand.state.active == 0 &&
+		sess.vodDemands[demand.clientID] == demand.state {
+		delete(sess.vodDemands, demand.clientID)
+	}
 }
 
 // openVODSegment waits for the segment the way go-ffmpeg's HLSVODSession does:
