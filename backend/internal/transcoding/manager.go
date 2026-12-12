@@ -791,6 +791,12 @@ func (m *Manager) runProducerJob(ctx context.Context, gen, jobDir, realPath stri
 		p.encodeHead = startIndex
 		p.vodRestartIndex = -1
 	}
+	// A wake buffered for the previous job must not wake this job when
+	// it later parks at its lookahead boundary.
+	select {
+	case <-p.resume:
+	default:
+	}
 	// Launching a job means the producer is no longer parked.
 	p.suspended = false
 	p.jobStarting = true
@@ -947,14 +953,17 @@ func (m *Manager) waitProducerResume(ctx context.Context, generation string) boo
 	return m.producerForGenerationLocked(generation) == p
 }
 
-// resumeProducerLocked wakes a producer suspended because every client was
-// paused. The send never blocks: a buffered wake-up coalesces repeat signals
-// and one buffered on a running producer is simply unused.
+// resumeProducerLocked records demand and wakes a parked producer. Do not
+// buffer a wake while a job is active: it would be consumed after that job
+// finishes and launch another bounded job without new segment demand.
 func (m *Manager) resumeProducerLocked(p *producer) {
 	if p == nil {
 		return
 	}
 	p.lastDemandAt = time.Now()
+	if !p.suspended && (p.jobStarting || vodJobRunning(p)) {
+		return
+	}
 	select {
 	case p.resume <- struct{}{}:
 	default:
@@ -1204,6 +1213,7 @@ func (m *Manager) Heartbeat(username, sessionID string, req HeartbeatRequest) er
 	sess.lastHeartbeat = now
 	sess.lastActivity = now
 	sess.playheadSec = req.PlayheadSec
+	wasPaused := sess.paused
 	// paused is only true when every live client is paused: a single playing
 	// viewer keeps the session (and its shared producer) active.
 	sess.paused = true
@@ -1219,9 +1229,12 @@ func (m *Manager) Heartbeat(username, sessionID string, req HeartbeatRequest) er
 		}
 	} else {
 		sess.pausedSince = time.Time{}
-		// An un-paused client is demand: wake a suspended producer so its next
-		// segment request is already in flight.
-		m.resumeProducerLocked(m.producers[sessionID])
+		// A bounded copy job parks at the lookahead limit. Ordinary playing
+		// heartbeats must not keep pushing that limit toward EOF. Wake it
+		// on actual unpause, or when a missing segment is requested.
+		if wasPaused || !planUsesExplicitCopy(sess.plan) {
+			m.resumeProducerLocked(m.producers[sessionID])
+		}
 	}
 	return nil
 }

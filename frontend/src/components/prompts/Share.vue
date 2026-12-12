@@ -137,13 +137,30 @@
           <button
             type="button"
             class="button button--flat button--blue"
-            @click="isChangingPassword = true" style="width: 100%;"
+            @click="isChangingPassword = true; showPassword = false" style="width: 100%;"
           >
             <i class="material-symbols">lock_reset</i>
             {{ $t("general.change") }}
           </button>
         </div>
-        <input v-else class="input" type="password" autocomplete="new-password" v-model.trim="password" />
+        <div v-else class="form-flex-group">
+          <input
+            class="input form-grow flat-right"
+            :type="showPassword ? 'text' : 'password'"
+            autocomplete="new-password"
+            v-model.trim="password"
+          />
+          <button
+            type="button"
+            class="button form-button flat-left"
+            @click="showPassword = !showPassword"
+            :aria-label="showPassword ? $t('general.hide') : $t('general.show')"
+            :title="showPassword ? $t('general.hide') : $t('general.show')"
+            :aria-pressed="showPassword"
+          >
+            <i class="material-symbols">{{ showPassword ? 'visibility_off' : 'visibility' }}</i>
+          </button>
+        </div>
         <ShareOptionsForm
           v-model="shareForm"
           :advanced-expanded="!!(link?.customHash || editingLink?.customHash)"
@@ -313,6 +330,7 @@ export default {
       savedPath: null,
       pathExists: true,
       isChangingPassword: false,
+      showPassword: false,
       /** Set while a pathPicker for banner/favicon is open; cleared on select/cancel. */
       pendingBannerFaviconContextId: null,
       filePickerField: null, // 'banner' or 'favicon'
@@ -518,8 +536,10 @@ export default {
   watch: {
     link() {
       this.savedPath = null;
+      this.showPassword = false;
     },
     listing(isListing) {
+      this.showPassword = false;
       if (!isListing) {
         this.password = "";
         this.isChangingPassword = false;
@@ -557,6 +577,7 @@ export default {
           this.unit = "hours";
           this.password = "";
           this.isChangingPassword = false;
+          this.showPassword = false;
           this.disableDownload = this.link.disableDownload || false;
           this.allowModify = this.link.allowModify || false;
           this.allowDelete = this.link.allowDelete || false;
@@ -805,6 +826,7 @@ export default {
       this.customHash = "";
           this.originalCustomHash = "";
       this.isChangingPassword = false;
+      this.showPassword = false;
 
       this.listing = true;
     },
@@ -834,6 +856,7 @@ export default {
       this.unit = "hours";
       this.password = "";
       this.isChangingPassword = false;
+      this.showPassword = false;
       this.disableDownload = link.disableDownload || false;
       this.allowModify = link.allowModify || false;
       this.allowDelete = link.allowDelete || false;
@@ -921,6 +944,7 @@ export default {
         // Clear editing link when switching to create new share
         this.editingLink = null;
         this.isChangingPassword = false;
+        this.showPassword = false;
         this.customHash = "";
           this.originalCustomHash = "";
         this.resetQuotaForm();

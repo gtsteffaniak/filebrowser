@@ -9,23 +9,28 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
-// shadowRegressionStore holds dev-mode shadow regressions. It opens lazily, so
-// production never creates the database file unless the viewer is used.
+// shadowRegressionStore holds shadow regressions. It opens lazily, so
+// the database file is not created unless a regression is recorded or the viewer is used.
 var shadowRegressionStore = &shadowregress.Store{}
 
 // registerShadowRegressionSink routes shadow regressions from gomedia into the
-// database. Recording only happens in shadow mode, so this is safe in production.
+// database. Recording only happens when shadow mode is on (ffmpeg is available).
 func registerShadowRegressionSink() {
 	gomedia.SetRegressionSink(func(r gomedia.Regression) {
 		err := shadowRegressionStore.Record(shadowregress.Entry{
-			FileKey:   r.FileKey,
-			CreatedAt: r.CreatedAt,
-			Operation: r.Operation,
-			Label:     r.Label,
-			Detail:    r.Detail,
-			Format:    r.Format,
-			SizeBytes: r.SizeBytes,
-			Codecs:    r.Codecs,
+			FileKey:           r.FileKey,
+			CreatedAt:         r.CreatedAt,
+			Operation:         r.Operation,
+			Label:             r.Label,
+			Detail:            r.Detail,
+			Format:            r.Format,
+			SizeBytes:         r.SizeBytes,
+			Codecs:            r.Codecs,
+			GoMs:              r.GoMs,
+			FfmpegMs:          r.FfmpegMs,
+			GoWarmMs:          r.GoWarmMs,
+			ShadowLoadAtStart: r.ShadowLoadAtStart,
+			ConcurrentAtStart: r.ConcurrentAtStart,
 		})
 		if err != nil {
 			logger.Errorf("failed to record shadow regression for %s: %v", r.Operation, err)

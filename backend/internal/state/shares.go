@@ -1,11 +1,13 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -31,6 +33,35 @@ func resolveShareLocked(identifier string) (*share.Share, bool) {
 // Returns a value (not pointer) to prevent modifications to the cache
 func GetShare(identifier string) (share.Share, error) {
 	sharesMux.RLock()
+	link, exists := resolveShareLocked(identifier)
+	if !exists {
+		sharesMux.RUnlock()
+		return share.Share{}, liberrors.ErrShareNotFound
+	}
+	snap := copyShareLink(link)
+	sharesMux.RUnlock()
+
+	if snap.IsDisabled() {
+		return share.Share{}, liberrors.ErrShareDisabled
+	}
+	return snap, nil
+}
+
+// PublicShareLookupErr maps GetShare failures for anonymous/public share routes so disabled
+// shares are indistinguishable from missing ones (404 share not found).
+func PublicShareLookupErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, liberrors.ErrShareDisabled) {
+		return liberrors.ErrShareNotFound
+	}
+	return err
+}
+
+// GetShareForManagement retrieves a share for owner/admin management, including kept-expired shares.
+func GetShareForManagement(identifier string) (share.Share, error) {
+	sharesMux.RLock()
 	defer sharesMux.RUnlock()
 
 	link, exists := resolveShareLocked(identifier)
@@ -38,12 +69,6 @@ func GetShare(identifier string) (share.Share, error) {
 		return share.Share{}, fmt.Errorf("share not found")
 	}
 
-	// Check if expired
-	if !link.KeepAfterExpiration && link.Expire > 0 && link.Expire < time.Now().Unix() {
-		return share.Share{}, fmt.Errorf("share expired")
-	}
-
-	// Return a value copy - automatically immutable
 	return copyShareLink(link), nil
 }
 
@@ -440,21 +465,28 @@ func UpdateSharesForMovedResource(oldSource, oldPath, newSource, newPath string)
 			continue
 		}
 
-		removeShareFromPathIndexLocked(l.SourcePath, l.Path, l.Hash)
-
+		// Persist first, publish second: build the updated row on a copy and
+		// save it before touching the live entry or its path index. If the
+		// save fails, the in-memory share stays at the old path and a
+		// retried Finalize finds and re-attempts it; already-saved shares in
+		// this loop no longer match the old prefix and are skipped.
+		updated := *l
 		shareWasDir := strings.HasSuffix(l.Path, "/")
-		l.SourcePath = newSource
+		updated.SourcePath = newSource
 		suffix := strings.TrimPrefix(norm, oldPath)
-		l.Path = strings.TrimSuffix(newPath+suffix, "/")
+		updated.Path = strings.TrimSuffix(newPath+suffix, "/")
 		if shareWasDir {
-			l.Path = utils.AddTrailingSlashIfNotExists(l.Path)
+			updated.Path = utils.AddTrailingSlashIfNotExists(updated.Path)
 		}
 
-		if err := sqlDb.SaveShare(l); err != nil {
+		if err := sqlDb.SaveShare(&updated); err != nil {
 			logger.Error("failed to save updated share after resource move", "hash", l.Hash, "error", err)
 			return updatedHashes, err
 		}
 
+		removeShareFromPathIndexLocked(l.SourcePath, l.Path, l.Hash)
+		l.SourcePath = updated.SourcePath
+		l.Path = updated.Path
 		appendShareToPathIndexLocked(l.SourcePath, l.Path, l.Hash)
 		updatedHashes = append(updatedHashes, l.Hash)
 	}

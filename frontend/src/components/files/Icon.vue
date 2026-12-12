@@ -23,6 +23,7 @@
       :url="textPreviewUrl"
       :language="textPreviewLanguage"
       :modified="modified"
+      :fade="showLargeIcon"
       @load-error="handleTextPreviewError" />
   </span>
   <!-- Regular material icon (no preview) -->

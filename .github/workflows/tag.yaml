@@ -29,6 +29,13 @@ jobs:
       - name: Install dependencies and build frontend
         run: npm ci && npm run build
         working-directory: frontend
+      - name: Embed frontend into backend
+        run: make embed-frontend
+      - name: Verify embedded frontend
+        run: |
+          echo "Checking embedded frontend..."
+          test -f backend/internal/web/dist/public/index.html
+          find backend/internal/web/dist -type f | wc -l
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -115,12 +122,13 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            gtstef/filebrowser-gpu
-            ghcr.io/gtsteffaniak/filebrowser-gpu
+            gtstef/filebrowser
+            ghcr.io/gtsteffaniak/filebrowser
       - name: Decide floating Docker tags
         id: floating
         env:
-          IMAGE_REPO: gtstef/filebrowser-gpu
+          IMAGE_REPO: gtstef/filebrowser
+          VARIANT_SUFFIX: -gpu
         run: bash .github/scripts/docker-floating-tag-policy.sh
       - name: Modify tags (strip 'v' and add version tags)
         id: modify-json
@@ -174,7 +182,7 @@ jobs:
       - name: Decide floating Docker tags
         id: floating
         env:
-          SLIM_SUFFIX: -slim
+          VARIANT_SUFFIX: -slim
         run: bash .github/scripts/docker-floating-tag-policy.sh
       - name: Modify tags (strip 'v' and add 'slim' if needed)
         id: modify-json-slim

@@ -196,6 +196,20 @@ func serveArchiveWithServeContent(w http.ResponseWriter, r *http.Request, d *Con
 // @Failure 413 {object} map[string]string "Request Entity Too Large (archive size exceeds maxArchiveSizeGB limit)"
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /api/resources/archive [post]
+// archiveEntryIsDir reports whether an index path is a directory using lstat on the
+// source entry (symlink leaf preserved), matching removal semantics for deleteAfter.
+func archiveEntryIsDir(idx *indexing.Index, indexPath string) (bool, error) {
+	abs, err := filepath.Abs(utils.JoinUnderSourceRoot(idx.Path, indexPath))
+	if err != nil {
+		return false, err
+	}
+	info, err := os.Lstat(abs)
+	if err != nil {
+		return false, err
+	}
+	return info.Mode().IsDir(), nil
+}
+
 func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.Hash != "" {
 		return http.StatusForbidden, fmt.Errorf("archive create not allowed for shares")
@@ -291,9 +305,6 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	if !state.AccessPermittedAtRealPath(idxTo, d.User.Username, destFileReal, false) {
 		return http.StatusForbidden, fmt.Errorf("access denied to destination %s", req.Destination)
 	}
-	if err = os.MkdirAll(filepath.Dir(destFileReal), fileutils.EffectiveDirPerm()); err != nil {
-		return http.StatusInternalServerError, fmt.Errorf("cannot create destination parent directory: %v", err)
-	}
 
 	format := strings.ToLower(strings.TrimSpace(req.Format))
 	if format == "" {
@@ -327,6 +338,31 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	if len(itemPaths) == 0 {
 		return http.StatusBadRequest, fmt.Errorf("no paths accessible; add at least one path you have access to")
 	}
+	// deleting the archived items would also delete an archive written inside them;
+	// compare real paths so symlinks and sources with overlapping roots are caught too
+	if req.DeleteAfter {
+		for _, full := range itemPaths {
+			isDir, infoErr := archiveEntryIsDir(idx, full)
+			if infoErr != nil {
+				return ErrToStatus(infoErr), infoErr
+			}
+			itemReal, removalErr := idx.GetRealPathForRemoval(userScope, full)
+			if removalErr != nil {
+				return ErrToStatus(removalErr), removalErr
+			}
+			if descErr := checkDescendantAccess(d, idx.Path, idx.MakeIndexPath(itemReal, isDir), isDir); descErr != nil {
+				return http.StatusForbidden, descErr
+			}
+			if resolvedReal, resolvedIsDir, pathErr := idx.GetRealPath(full); pathErr == nil && resolvedIsDir != isDir {
+				if descErr := checkDescendantAccess(d, idx.Path, idx.MakeIndexPath(resolvedReal, resolvedIsDir), resolvedIsDir); descErr != nil {
+					return http.StatusForbidden, descErr
+				}
+			}
+			if destFileReal == itemReal || strings.HasPrefix(destFileReal, strings.TrimSuffix(itemReal, string(filepath.Separator))+string(filepath.Separator)) {
+				return http.StatusBadRequest, fmt.Errorf("destination %s is inside %s, which would be deleted after archiving", req.Destination, full)
+			}
+		}
+	}
 
 	// Check archive size limit if configured
 	if settings.Config.Server.MaxArchiveSizeGB > 0 {
@@ -342,6 +378,11 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	}
 
 	var createErr error
+	// create the destination folder only once the request has passed every check
+	if err = os.MkdirAll(filepath.Dir(destFileReal), fileutils.EffectiveDirPerm()); err != nil {
+		return http.StatusInternalServerError, fmt.Errorf("cannot create destination parent directory: %v", err)
+	}
+
 	file, err := os.OpenFile(destFileReal, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fileutils.EffectiveFilePerm())
 	if err != nil {
 		return http.StatusInternalServerError, err
@@ -364,8 +405,8 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		}
 		var toDelete []itemToDelete
 		for _, full := range itemPaths {
-			_, isDir, err := idx.GetRealPath(full)
-			if err != nil {
+			isDir, infoErr := archiveEntryIsDir(idx, full)
+			if infoErr != nil {
 				continue
 			}
 			toDelete = append(toDelete, itemToDelete{indexPath: full, isDir: isDir})
@@ -378,6 +419,10 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 		for _, item := range toDelete {
+			if descErr := checkDescendantAccessForRemoval(d, idx, userScope, item.indexPath, item.isDir); descErr != nil {
+				logger.Errorf("Refusing delete after archive (descendant access): %v", descErr)
+				continue
+			}
 			if err := files.DeleteFiles(req.FromSource, userScope, item.indexPath, item.isDir); err != nil {
 				logger.Errorf("Failed to delete source after archive: %v", err)
 			}
@@ -1589,6 +1634,18 @@ func extractZipWithEncoding(archivePath, destDir, charset string, policy *extrac
 	return nil
 }
 
+// isTarRootDir reports whether h is the archive's root directory entry
+// (e.g. "", "./", "/", or "./"-style variants), i.e. the extraction
+// destination itself.
+func isTarRootDir(h *tar.Header) bool {
+	if h.Typeflag != tar.TypeDir {
+		return false
+	}
+	name := strings.ReplaceAll(h.Name, "\\", "/") // Windows-style separators
+	name = strings.TrimLeft(name, "/")            // drop absolute-path prefix
+	return path.Clean(name) == "."                // "", "./", "a/.." etc. all clean to "."
+}
+
 func extractTarGz(archivePath, destDir string, policy *extractAccessPolicy) error {
 	if err := preflightTarGz(archivePath, destDir, policy); err != nil {
 		return err
@@ -1615,6 +1672,9 @@ func extractTarGz(archivePath, destDir string, policy *extractAccessPolicy) erro
 		}
 		if err != nil {
 			return err
+		}
+		if isTarRootDir(h) {
+			continue
 		}
 		destPath, err := safeExtractPath(destDir, h.Name)
 		if err != nil {
@@ -1677,6 +1737,9 @@ func preflightTarGz(archivePath, destDir string, policy *extractAccessPolicy) er
 		}
 		if err != nil {
 			return err
+		}
+		if isTarRootDir(h) {
+			continue
 		}
 		destPath, err := safeExtractPath(destDir, h.Name)
 		if err != nil {

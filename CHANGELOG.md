@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## v2.2.1
+
+ **Security**:
+ - [High] Recursive delete, copy and move (WebDAV and REST, including public shares and archive deleteAfter) now refuse when an access rule denies the user a path inside the folder, and WebDAV moves carry access rules to the new path (GHSA-35fc-33cp-74g2) reporters @FanzyBear @joemax-o360 @DicksonWu654 @joostgrunwald
+ - [Moderate] Upload-only shares no longer list their contents through the public items route (GHSA-fxmc-p684-h63x) reporter @joostgrunwald
+ - [Moderate] Search results now respect per-file and per-folder deny rules for users with a non-root scope or a scoped search (GHSA-gmpm-w684-9jp8) reporters @zohuyhieuzo03 @dr-bonez
+ - [Moderate] Share creation and updates now require create permission for upload shares and modify permission for the replace-existing-files option on the source (GHSA-m3h3-pj4j-8c6f) reporter @joostgrunwald
+ - [Moderate] Share links now follow the owner's current permissions: download, create, modify or delete rights the owner no longer has are refused, and shares outside the owner's current scope stop working (GHSA-whwr-fggp-56fw) reporter @dylanzonix
+ - [Moderate] SSO, LDAP, JWT and proxy logins now check the account's login method before syncing admin rights, so a rejected login can no longer change a password account's admin flag (GHSA-fq48-f3rg-3wh7) reporter @joostgrunwald
+ - [Moderate] WebDAV MOVE now enforces destination folder and user quotas like the REST move (GHSA-3cfj-2w5p-4crc) reporter @haolin-chen-actava
+ - [Moderate] Search, the size viewer and the duplicate finder now require view permission on the source (GHSA-jrch-7jmm-qhr3) reporter @joostgrunwald
+ - [Moderate] Public shares are disabled when expired (including kept-after-expiration), when the owner cannot be resolved, lacks share permission, or no longer has access to the shared path; owners and admins can still manage them (GHSA-4xvx-22j8-h768) reporter @joostgrunwald
+
+ **Notes**:
+ - [docker] GPU image is now published as `filebrowser:<version>-gpu` tags on Docker Hub and GHCR (e.g. `gtstef/filebrowser:2.2.1-gpu`, amd64 only, hardware-accelerated ffmpeg), like the slim image, instead of the separate `filebrowser-gpu` repository.
+
 ## v2.2.0
 
  **New Features**:
