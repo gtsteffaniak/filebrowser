@@ -128,6 +128,8 @@ func copySymlink(source, dest string) error {
 	return os.Rename(tmpPath, dest)
 }
 
+var errNotRegularFile = errors.New("not a regular file")
+
 // copySingleFile handles copying a single file.
 func copySingleFile(source, dest string) error {
 	// Get source file info to preserve permissions
@@ -136,6 +138,11 @@ func copySingleFile(source, dest string) error {
 		return err
 	}
 	sourcePerms := srcInfo.Mode().Perm()
+	// Opening a FIFO without a writer blocks, and devices or sockets can't be
+	// copied as content, so only regular files are copied.
+	if !srcInfo.Mode().IsRegular() {
+		return &os.PathError{Op: "copy", Path: source, Err: errNotRegularFile}
+	}
 
 	// Open the source file.
 	src, err := os.Open(source)
@@ -159,10 +166,14 @@ func copySingleFile(source, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
-
 	// Copy the contents of the file.
 	if err = copyFileContents(dst, src); err != nil {
+		_ = dst.Close()
+		return err
+	}
+	// Some filesystems (e.g. NFS) only report a failed write on close, and
+	// MoveFile removes the source once the copy succeeds.
+	if err = dst.Close(); err != nil {
 		return err
 	}
 
