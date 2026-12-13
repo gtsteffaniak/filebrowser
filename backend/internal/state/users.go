@@ -814,10 +814,10 @@ func DeleteUserToken(ownerUsername string, tokenName string) error {
 
 	// Check if token exists
 	if user.Tokens == nil {
-		return fmt.Errorf("user has no tokens")
+		return fmt.Errorf("user has no tokens: %w", errors.ErrNotExist)
 	}
 	if _, tokenExists := user.Tokens[tokenName]; !tokenExists {
-		return fmt.Errorf("token with name %s not found for user", tokenName)
+		return fmt.Errorf("token with name %s not found for user: %w", tokenName, errors.ErrNotExist)
 	}
 
 	users.RemoveTokenByName(user.Tokens, tokenName)

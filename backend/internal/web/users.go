@@ -475,10 +475,11 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	// deletes one: a revoked key left in the user's tokens is still listed and can be copied,
 	// but it never works again (#3588). This checks the new permission rather than the change,
 	// so saving the permissions again also deletes keys that a failed delete left behind.
+	// A key that is already gone, for example deleted by a concurrent save, is not a failure.
 	var apiKeyErr error
 	if state.FieldListIncludes(req.Which, "permissions") && !req.User.Permissions.Api {
 		users.EachNamedToken(oldUser.Tokens, func(name string, tokenInfo users.AuthToken) {
-			if err := state.DeleteUserToken(req.User.Username, name); err != nil {
+			if err := state.DeleteUserToken(req.User.Username, name); err != nil && !stderrors.Is(err, errors.ErrNotExist) {
 				apiKeyErr = stderrors.Join(apiKeyErr, fmt.Errorf("API key %q: %w", name, err))
 			}
 			if err := state.RevokeToken(tokenInfo.Token); err != nil {
