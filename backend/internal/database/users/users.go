@@ -342,6 +342,7 @@ type NonAdminEditable struct {
 	DeleteAfterArchive         bool                 `json:"deleteAfterArchive"`         // delete source files after successful creation/extraction of archives
 	PreferEditorForMarkdown    bool                 `json:"preferEditorForMarkdown"`    // prefer editor first for markdown files instead of the Markdown Viewer
 	PreferEditorForHtml        bool                 `json:"preferEditorForHtml"`        // prefer editor first for HTML files instead of the HTML viewer
+	PreferViewerForOffice      bool                 `json:"preferViewerForOffice"`      // open office files in the viewer first instead of the office editor
 	PromptRightCloseButton     bool                 `json:"promptRightCloseButton"`     // show the prompts close button on the right
 	ShowFirstLogin             bool                 `json:"showFirstLogin"`
 	PasskeyCredentials         []WebAuthnCredential `json:"passkeyCredentials,omitempty"`

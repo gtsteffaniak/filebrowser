@@ -308,6 +308,7 @@ export interface UserObject {
   debugOffice: boolean;
   preferEditorForMarkdown: boolean;
   preferEditorForHtml: boolean;
+  preferViewerForOffice: boolean;
   showCopyPath?: boolean;
   showSelectMultiple?: boolean;
   showTypeColumn?: boolean;

@@ -523,6 +523,13 @@
           :name="$t('profileSettings.preferEditor', { filetype: viewer.filetype })"
           :description="$t('profileSettings.preferEditorDescription', { filetype: viewer.filetype })"
         />
+        <ProfilePreferenceToggle
+          v-if="onlyOfficeAvailable"
+          field="preferViewerForOffice"
+          section="fileViewer"
+          :name="$t('profileSettings.preferViewerForOffice')"
+          :description="$t('profileSettings.preferViewerForOfficeDescription')"
+        />
       </div>
       <template v-if="showExtensionInputs">
         <ProfileEnforceableField :enforceable="enforceable">
@@ -891,8 +898,10 @@ export default {
     halloweenActive() {
       return getters.eventTheme() === "halloween";
     },
+    // An office editor is configured: OnlyOffice or Collabora (for Collabora the
+    // backend sends an empty onlyOfficeUrl and sets officeProduct instead).
     onlyOfficeAvailable() {
-      return globalVars.onlyOfficeUrl !== "";
+      return !!globalVars.officeProduct;
     },
     availableThemes() {
       return globalVars.userSelectableThemes || {};

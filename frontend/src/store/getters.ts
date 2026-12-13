@@ -450,8 +450,9 @@ export const getters = {
         const query = state.route?.query as Record<string, string | undefined> | undefined;
         return query?.slideshow === '1' ? 'slideshow' : 'listingView';
       }
-      if (getters.isWopiFile(reqName) && !getters.isShare()) return 'wopiEditor';
-      if (state.req.onlyOfficeId && !getters.officeViewingDisabled(reqName)) return 'onlyOfficeEditor';
+      if (getters.hasOfficeEditor(state.req) && !getters.officeViewerFirst()) {
+        return getters.isWopiFile(reqName) && !getters.isShare() ? 'wopiEditor' : 'onlyOfficeEditor';
+      }
       if (getTypeInfo(state.req.type).simpleType === '3d-model') return 'threeJsViewer';
 
       if ('content' in state.req && isRichTextPreviewMimeType(state.req.type)) {
@@ -472,6 +473,10 @@ export const getters = {
         return 'markdownViewer';
       }
 
+      // An empty office file (preferViewerForOffice) has nothing to view, and would
+      // pass the backend's text check: the preview says it is empty. Real text in a
+      // file with an office extension still opens as text.
+      if (state.req.size === 0 && getters.hasOfficeEditor(state.req)) return 'preview';
       if ('content' in state.req) return 'editor';
       if (state.req.type.startsWith('application/epub')) return 'epubViewer';
       if (state.req.type.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) return 'docViewer';
@@ -598,6 +603,16 @@ export const getters = {
     if (!Object.hasOwn(extensions, ext)) return false
     return !getters.officeViewingDisabled(name)
   },
+  // hasOfficeEditor reports whether a file can open in an office editor:
+  // Collabora (WOPI, not in shares) or OnlyOffice.
+  hasOfficeEditor: (fileInfo: { name?: string; onlyOfficeId?: string }) => {
+    const name = fileInfo.name ?? "";
+    if (getters.isWopiFile(name) && !getters.isShare()) return true
+    return !!fileInfo.onlyOfficeId && !getters.officeViewingDisabled(name)
+  },
+  // officeViewerFirst: the user prefers to open office files in the built-in
+  // viewer; "#edit" in the URL (the Edit action) still opens the editor.
+  officeViewerFirst: () => !!state.user?.preferViewerForOffice && window.location.hash !== '#edit',
   officeViewingDisabled: (filename: string) => {
     const ext = ` ${getFileExtension(filename)}`;
     const disabledList = state.user.disableOnlyOfficeExt || ''
@@ -614,8 +629,7 @@ export const getters = {
   },
   shouldFetchFileContent: (fileInfo: { name: string; source?: string; onlyOfficeId?: string }) => {
     if (getters.fileViewingDisabled(fileInfo.name)) return false
-    if (getters.isWopiFile(fileInfo.name) && !getters.isShare()) return false
-    if (fileInfo.onlyOfficeId && !getters.officeViewingDisabled(fileInfo.name)) return false
+    if (getters.hasOfficeEditor(fileInfo) && !getters.officeViewerFirst()) return false
     if (!getters.sourcePermissions(fileInfo.source).download) return false
     return true
   },
@@ -665,6 +679,7 @@ export const getters = {
       disablePreviewExt: "",
       preferEditorForMarkdown: false,
       preferEditorForHtml: false,
+      preferViewerForOffice: false,
       fileLoading: {
         maxConcurrent: 1,
         chunkSizeMb: 5,

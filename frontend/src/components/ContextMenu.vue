@@ -121,6 +121,7 @@ import type { FileListItem, ReqObject } from "@/store/types.ts";
 import { hideInteractiveTooltip, showHoverTooltip } from "@/utils/tooltipHelp.js";
 import { buildWebDavUrl, goToItem, getParentDir, removeLastDir } from "@/utils/url.js";
 import { globalVars } from "@/utils/constants.ts";
+import { isEmbeddedEditorView } from "@/utils/fileNavigation.ts";
 import { copyToClipboard } from "@/utils/clipboard.js";
 import downloadFiles from "@/utils/download.js";
 import { canNativeShare, nativeShareFile } from "@/utils/nativeShare.js";
@@ -463,7 +464,15 @@ const showEditButton = computed(() => {
   if (getters.isSplitViewActive() || getters.currentView() === "editor") return false;
   const allowEdit =
     permissions.value.modify || (getters.isShare() && state.shareInfo?.allowModify);
-  return isRichTextPreviewMimeType(state.req.type) && !!allowEdit;
+  if (!allowEdit) return false;
+  if (isRichTextPreviewMimeType(state.req.type)) return true;
+  // Office files opened in the built-in viewer first (preferViewerForOffice):
+  // Edit switches to the office editor, "#edit" bypassing the preference.
+  return (
+    isPreview.value &&
+    !isEmbeddedEditorView(getters.currentView()) &&
+    getters.hasOfficeEditor(state.req)
+  );
 });
 
 const showPreviewButton = computed(() => {

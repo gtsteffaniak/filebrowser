@@ -94,6 +94,7 @@ export const state: StoreState = reactive({
     debugOffice: false, // Debug mode for OnlyOffice integration
     preferEditorForMarkdown: false,
     preferEditorForHtml: false,
+    preferViewerForOffice: false,
     hideFileExt: "",   // files with certain extensions to hide in UI
     profile: { // Example of additional user properties
       username: '', // Default to an empty string
