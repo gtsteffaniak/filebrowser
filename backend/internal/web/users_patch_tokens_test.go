@@ -101,3 +101,41 @@ func TestUserPatchPermissionsDeletesLeftoverApiTokens(t *testing.T) {
 		t.Fatal("leftover token is no longer revoked")
 	}
 }
+
+// deleteApiKeys works from the keys read before the save. If a concurrent save gave the api
+// permission back and the owner replaced a key under the same name in the meantime, only the
+// key that was read is deleted and revoked: the new key keeps working.
+func TestDeleteApiKeysKeepsAKeyReplacedUnderTheSameName(t *testing.T) {
+	setupTestEnv(t)
+
+	user := createTokenAuthUser(t, "replaced-key-user", users.Permissions{Api: true})
+	oldToken := registerApiToken(t, user, "sync", users.Permissions{}, true, nil)
+	before, err := state.GetUserByUsername("replaced-key-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The owner deletes the key and creates another one with the same name.
+	if err = state.DeleteUserToken("replaced-key-user", "sync"); err != nil {
+		t.Fatal(err)
+	}
+	newToken := registerApiToken(t, user, "sync", users.Permissions{}, true, nil)
+
+	if err = deleteApiKeys("replaced-key-user", before.Tokens); err != nil {
+		t.Fatalf("delete the keys read before the save: %v", err)
+	}
+
+	after, err := state.GetUserByUsername("replaced-key-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept, ok := after.Tokens["sync"]; !ok || kept.Token != newToken {
+		t.Fatal("the key created under the same name was deleted")
+	}
+	if state.IsTokenRevoked(newToken) {
+		t.Fatal("the key created under the same name was revoked")
+	}
+	if !state.IsTokenRevoked(oldToken) {
+		t.Fatal("the key read before the save was not revoked")
+	}
+}
