@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+	"golang.org/x/oauth2"
 )
 
 func TestUserInfoUnmarshaller(t *testing.T) {
@@ -331,4 +333,197 @@ func TestOidcCallbackHandlerProviderError(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestOidcPKCEAndClientAuth(t *testing.T) {
+	tests := []struct {
+		name         string
+		clientSecret string
+	}{
+		{"confidential client sends PKCE and Basic auth", "top-secret"},
+		{"public client omits client_secret and sends client_id in form", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			withOidcTestAuthKey(t)
+			var gotAuth string
+			var gotForm url.Values
+			var tokenCalls atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/token" {
+					http.Error(w, "unexpected path", http.StatusNotFound)
+					return
+				}
+				tokenCalls.Add(1)
+				_ = r.ParseForm()
+				gotAuth = r.Header.Get("Authorization")
+				gotForm = r.Form
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer"}`))
+			}))
+			defer srv.Close()
+
+			provider := (&oidc.ProviderConfig{
+				IssuerURL:   srv.URL,
+				AuthURL:     srv.URL + "/authorize",
+				TokenURL:    srv.URL + "/token",
+				UserInfoURL: srv.URL + "/userinfo",
+			}).NewProvider(context.Background())
+
+			cfg := &settings.Config.Auth.Methods.OidcAuth
+			oldCfg, oldHTTP := *cfg, settings.Config.Http
+			t.Cleanup(func() { *cfg, settings.Config.Http = oldCfg, oldHTTP })
+			*cfg = settings.OidcConfig{
+				AuthCommon:   settings.AuthCommon{Enabled: true},
+				ClientID:     "fb-client",
+				ClientSecret: tt.clientSecret,
+				Scopes:       "openid",
+				Provider:     provider,
+				Verifier:     provider.Verifier(&oidc.Config{ClientID: "fb-client"}),
+			}
+			settings.Config.Http.BaseURL = "/"
+			settings.Config.Http.TrustProxyHeaders = false
+
+			// 1. Login emits S256 challenge and stores verifier inside signed pending cookie.
+			loginRec := httptest.NewRecorder()
+			if status, err := oidcLoginHandler(loginRec, httptest.NewRequest(http.MethodGet, "https://files.example/api/auth/oidc/login", nil), nil); err != nil || status != 0 {
+				t.Fatalf("oidcLoginHandler: status=%d err=%v", status, err)
+			}
+			authURL, err := url.Parse(loginRec.Header().Get("Location"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			state := authURL.Query().Get("state")
+			challenge := authURL.Query().Get("code_challenge")
+			if authURL.Query().Get("code_challenge_method") != "S256" || challenge == "" {
+				t.Fatalf("missing S256 challenge in %q", authURL.String())
+			}
+			pending := findPendingCookie(loginRec.Result().Cookies())
+			if pending == nil {
+				t.Fatal("missing signed pending cookie")
+			}
+			_, _, storedVerifier, ok := parseOidcPendingLogin(func() *http.Request {
+				r := httptest.NewRequest(http.MethodGet, "/", nil)
+				r.AddCookie(pending)
+				return r
+			}())
+			if !ok || storedVerifier == "" || oauth2.S256ChallengeFromVerifier(storedVerifier) != challenge {
+				t.Fatalf("pending cookie verifier mismatch: ok=%v verifier=%q", ok, storedVerifier)
+			}
+			if strings.Contains(loginRec.Header().Get("Location"), storedVerifier) {
+				t.Fatal("code_verifier leaked in authorize redirect URL")
+			}
+
+			// 2. Callback exchanges code with matching code_verifier and proper client auth.
+			cbReq := httptest.NewRequest(http.MethodGet, "https://files.example/api/auth/oidc/callback?code=c1&state="+url.QueryEscape(state), nil)
+			cbReq.AddCookie(pending)
+			cbRec := httptest.NewRecorder()
+			_, _ = oidcCallbackHandler(cbRec, cbReq, nil) // stops at /userinfo 404 after token exchange
+			if tokenCalls.Load() != 1 {
+				t.Fatalf("token endpoint calls = %d, want 1", tokenCalls.Load())
+			}
+			if gotForm.Get("code_verifier") != storedVerifier {
+				t.Fatalf("code_verifier = %q, want %q", gotForm.Get("code_verifier"), storedVerifier)
+			}
+			if tt.clientSecret == "" {
+				if gotAuth != "" {
+					t.Fatalf("public client sent Authorization header %q", gotAuth)
+				}
+				if gotForm.Get("client_id") != "fb-client" {
+					t.Fatalf("public client client_id = %q, want fb-client", gotForm.Get("client_id"))
+				}
+				if _, hasSecret := gotForm["client_secret"]; hasSecret {
+					t.Fatal("public client must not send client_secret")
+				}
+			} else if !strings.HasPrefix(gotAuth, "Basic ") {
+				t.Fatalf("confidential client Authorization = %q, want Basic ...", gotAuth)
+			}
+			if cleared := findPendingCookie(cbRec.Result().Cookies()); cleared == nil || cleared.MaxAge >= 0 {
+				t.Fatal("expected pending cookie cleared on callback")
+			}
+		})
+	}
+}
+
+func TestOidcCallbackUpgradeCompatAndMismatchedState(t *testing.T) {
+	withOidcTestAuthKey(t)
+	var gotForm url.Values
+	var tokenCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/token" {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		tokenCalls.Add(1)
+		_ = r.ParseForm()
+		gotForm = r.Form
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"tok","token_type":"Bearer"}`))
+	}))
+	defer srv.Close()
+
+	provider := (&oidc.ProviderConfig{
+		IssuerURL:   srv.URL,
+		AuthURL:     srv.URL + "/authorize",
+		TokenURL:    srv.URL + "/token",
+		UserInfoURL: srv.URL + "/userinfo",
+	}).NewProvider(context.Background())
+
+	cfg := &settings.Config.Auth.Methods.OidcAuth
+	oldCfg, oldBase := *cfg, settings.Config.Http.BaseURL
+	t.Cleanup(func() { *cfg, settings.Config.Http.BaseURL = oldCfg, oldBase })
+	*cfg = settings.OidcConfig{
+		AuthCommon: settings.AuthCommon{Enabled: true},
+		ClientID:   "fb-client",
+		Scopes:     "openid",
+		Provider:   provider,
+		Verifier:   provider.Verifier(&oidc.Config{ClientID: "fb-client"}),
+	}
+	settings.Config.Http.BaseURL = "/"
+
+	state := strings.Repeat("d", oidcStateHexLength)
+
+	t.Run("legacy pending flow without verifier exchanges without PKCE", func(t *testing.T) {
+		tokenCalls.Store(0)
+		loginRec := httptest.NewRecorder()
+		setOidcPendingLogin(loginRec, httptest.NewRequest(http.MethodGet, "/", nil), state, "/", "")
+		req := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/callback?code=c1&state="+state, nil)
+		req.AddCookie(findPendingCookie(loginRec.Result().Cookies()))
+		_, _ = oidcCallbackHandler(httptest.NewRecorder(), req, nil)
+		if tokenCalls.Load() != 1 {
+			t.Fatalf("token endpoint calls = %d, want 1", tokenCalls.Load())
+		}
+		if _, hasVerifier := gotForm["code_verifier"]; hasVerifier {
+			t.Fatalf("legacy flow should not send code_verifier, got %q", gotForm.Get("code_verifier"))
+		}
+	})
+
+	t.Run("legacy state cookie without verifier exchanges without PKCE", func(t *testing.T) {
+		tokenCalls.Store(0)
+		req := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/callback?code=c1&state="+state, nil)
+		req.AddCookie(&http.Cookie{Name: oidcStateCookieName, Value: state})
+		_, _ = oidcCallbackHandler(httptest.NewRecorder(), req, nil)
+		if tokenCalls.Load() != 1 {
+			t.Fatalf("token endpoint calls = %d, want 1", tokenCalls.Load())
+		}
+		if _, hasVerifier := gotForm["code_verifier"]; hasVerifier {
+			t.Fatalf("legacy state flow should not send code_verifier, got %q", gotForm.Get("code_verifier"))
+		}
+	})
+
+	t.Run("mismatched state rejected before token exchange", func(t *testing.T) {
+		tokenCalls.Store(0)
+		loginRec := httptest.NewRecorder()
+		setOidcPendingLogin(loginRec, httptest.NewRequest(http.MethodGet, "/", nil), state, "/", oauth2.GenerateVerifier())
+		otherState := strings.Repeat("e", oidcStateHexLength)
+		req := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/callback?code=c1&state="+otherState, nil)
+		req.AddCookie(findPendingCookie(loginRec.Result().Cookies()))
+		status, err := oidcCallbackHandler(httptest.NewRecorder(), req, nil)
+		if status != http.StatusBadRequest || err == nil {
+			t.Fatalf("got (%d, %v), want 400 invalid OIDC state", status, err)
+		}
+		if tokenCalls.Load() != 0 {
+			t.Fatalf("token endpoint called %d times on mismatched state", tokenCalls.Load())
+		}
+	})
 }

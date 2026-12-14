@@ -12,6 +12,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+	"golang.org/x/oauth2"
 )
 
 type oidcDiscoveryTransport struct{}
@@ -61,6 +62,7 @@ func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 	originURL, _ := url.Parse(origin)
 
 	states := make(map[string]string)
+	challenges := make(map[string]string)
 	for _, tab := range []string{"first", "second"} {
 		query := url.Values{"redirect": {"/" + tab + "/"}}
 		req := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/login?"+query.Encode(), nil)
@@ -87,7 +89,11 @@ func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 		if locErr != nil || location.Query().Get("state") == "" {
 			t.Fatal("missing provider state")
 		}
+		if got := location.Query().Get("code_challenge_method"); got != "S256" {
+			t.Fatalf("code_challenge_method = %q, want S256", got)
+		}
 		states[tab] = location.Query().Get("state")
+		challenges[tab] = location.Query().Get("code_challenge")
 	}
 
 	// Only the latest login's state should match the single pending cookie.
@@ -96,9 +102,12 @@ func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 		cbSecond.AddCookie(cookie)
 	}
 	res := httptest.NewRecorder()
-	target, status, err := validateOidcCallbackState(cbSecond, res)
+	target, verifier, status, err := validateOidcCallbackState(cbSecond, res)
 	if err != nil || target != "/second/" {
 		t.Fatalf("second tab callback status %d, target %q, error %v", status, target, err)
+	}
+	if got := oauth2.S256ChallengeFromVerifier(verifier); got != challenges["second"] {
+		t.Fatalf("second tab PKCE challenge = %q, want %q", got, challenges["second"])
 	}
 	jar.SetCookies(cbSecond.URL, res.Result().Cookies())
 
@@ -106,7 +115,7 @@ func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 	for _, cookie := range jar.Cookies(cbFirst.URL) {
 		cbFirst.AddCookie(cookie)
 	}
-	_, status, err = validateOidcCallbackState(cbFirst, httptest.NewRecorder())
+	_, _, status, err = validateOidcCallbackState(cbFirst, httptest.NewRecorder())
 	if err == nil || status != http.StatusBadRequest {
 		t.Fatalf("first tab stale callback should fail: status=%d err=%v", status, err)
 	}
