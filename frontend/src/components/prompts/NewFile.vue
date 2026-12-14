@@ -44,6 +44,7 @@
     <button
       type="button"
       class="button button--flat"
+      :disabled="creating"
       @click="submit" :aria-label="$t('general.create')"
       :title="$t('general.create')">
       {{ $t("general.create") }}
@@ -157,8 +158,8 @@ export default {
     },
     async submit(event) {
       try {
-        event.preventDefault();
-        if (this.name === "") return;
+        event?.preventDefault();
+        if (this.creating || this.name === "") return;
         await this.createFile(false);
       } catch (error) {
         console.error(error);

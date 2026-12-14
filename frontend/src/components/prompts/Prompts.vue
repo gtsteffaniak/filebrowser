@@ -515,7 +515,7 @@ export default {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
         return;
       }
-      if (event.defaultPrevented) {
+      if (event.defaultPrevented || this.isEditableTarget(event.target)) {
         return;
       }
 
@@ -526,6 +526,22 @@ export default {
       event.preventDefault();
       event.stopPropagation();
       primary.click();
+    },
+    isEditableTarget(target) {
+      if (!(target instanceof Element)) {
+        return false;
+      }
+      if (target.isContentEditable || target.closest('[contenteditable=""], [contenteditable="true"]')) {
+        return true;
+      }
+      if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+        return true;
+      }
+      if (target.tagName === 'INPUT') {
+        const type = (target.getAttribute('type') || 'text').toLowerCase();
+        return !['button', 'checkbox', 'file', 'image', 'radio', 'reset', 'submit'].includes(type);
+      }
+      return false;
     },
     findPrimaryActionButton(promptId) {
       const root = this.getPromptElement(promptId);
