@@ -118,3 +118,13 @@ func (idx *Index) MakeIndexPathPlatform(path string) string {
 	}
 	return path
 }
+
+// FileDiskUsage returns the bytes the index charges for a regular file: allocated blocks when
+// useLogicalSize is false, or the logical length otherwise. It uses the same rule as the scanner.
+func FileDiskUsage(fi os.FileInfo, realPath string, useLogicalSize bool) int64 {
+	realSize, _, _, ok := getFileDetails(fi.Sys(), realPath, useLogicalSize)
+	if !ok {
+		return fi.Size()
+	}
+	return int64(realSize)
+}

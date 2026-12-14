@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -63,6 +64,7 @@ func prepForFrontendOne(link *Share, viewer *users.User, r *http.Request, public
 		}
 	}
 	out.SingleFileShare = snap.IsSingleFileShare()
+	out.Disabled = snap.IsDisabled()
 	if r != nil && publicHost != "" {
 		out.DownloadURL = PublicShareURL(publicHost, publicScheme, out.Hash, true, out.HasPassword)
 		out.ShareURL = PublicShareURL(publicHost, publicScheme, out.Hash, false, out.HasPassword)
@@ -70,28 +72,30 @@ func prepForFrontendOne(link *Share, viewer *users.User, r *http.Request, public
 	return &out
 }
 
+// publicBaseURLPrefix returns the normalized ExternalUrl or scheme://host + BaseURL
+// prefix ending with "/", or BaseURL alone when host and scheme are both empty.
+func publicBaseURLPrefix(host, scheme string) string {
+	baseURL := "/"
+	if trimmedBase := strings.Trim(settings.Config.Http.BaseURL, "/"); trimmedBase != "" {
+		baseURL = "/" + trimmedBase + "/"
+	}
+	if ext := strings.TrimRight(settings.Config.Http.ExternalUrl, "/"); ext != "" {
+		return ext + baseURL
+	}
+	if host == "" && scheme == "" {
+		return baseURL
+	}
+	return fmt.Sprintf("%s://%s%s", scheme, host, baseURL)
+}
+
 // PublicShareURL builds share/download URLs using pre-resolved host and scheme (see web/proxy.go).
 func PublicShareURL(host, scheme, hash string, isDirectDownload bool, hasPassword bool) string {
+	prefix := publicBaseURLPrefix(host, scheme)
 	if isDirectDownload && hasPassword {
-		if settings.Config.Http.ExternalUrl != "" {
-			return fmt.Sprintf("%s%spublic/share/%s?download=true",
-				settings.Config.Http.ExternalUrl, settings.Config.Http.BaseURL, hash)
-		}
-		return fmt.Sprintf("%s://%s%spublic/share/%s?download=true", scheme, host, settings.Config.Http.BaseURL, hash)
+		return fmt.Sprintf("%spublic/share/%s?download=true", prefix, hash)
 	}
-
-	if settings.Config.Http.ExternalUrl != "" {
-		if isDirectDownload {
-			return fmt.Sprintf("%s%spublic/api/resources/download?hash=%s",
-				settings.Config.Http.ExternalUrl, settings.Config.Http.BaseURL, hash)
-		}
-		return fmt.Sprintf("%s%spublic/share/%s",
-			settings.Config.Http.ExternalUrl, settings.Config.Http.BaseURL, hash)
-	}
-
 	if isDirectDownload {
-		return fmt.Sprintf("%s://%s%spublic/api/resources/download?hash=%s",
-			scheme, host, settings.Config.Http.BaseURL, hash)
+		return fmt.Sprintf("%spublic/api/resources/download?hash=%s", prefix, hash)
 	}
-	return fmt.Sprintf("%s://%s%spublic/share/%s", scheme, host, settings.Config.Http.BaseURL, hash)
+	return fmt.Sprintf("%spublic/share/%s", prefix, hash)
 }

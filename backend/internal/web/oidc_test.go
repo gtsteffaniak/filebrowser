@@ -1,11 +1,16 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -279,5 +284,51 @@ func TestOidcRedirectURLWithoutTrustProxyHeaders(t *testing.T) {
 	want := "http://filebrowser.example.com/files/api/auth/oidc/callback"
 	if got != want {
 		t.Fatalf("OidcRedirectURL = %q, want %q", got, want)
+	}
+}
+
+func TestOidcCallbackHandlerProviderError(t *testing.T) {
+	var tokenCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tokenCalls.Add(1)
+		http.Error(w, `{"error":"invalid_client"}`, http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	provider := (&oidc.ProviderConfig{IssuerURL: srv.URL, TokenURL: srv.URL}).NewProvider(context.Background())
+	cfg := &settings.Config.Auth.Methods.OidcAuth
+	oldCfg, oldBase := *cfg, settings.Config.Http.BaseURL
+	t.Cleanup(func() { *cfg, settings.Config.Http.BaseURL = oldCfg, oldBase })
+	cfg.Provider = provider
+	cfg.Verifier = provider.Verifier(&oidc.Config{ClientID: "x"})
+	settings.Config.Http.BaseURL = "/"
+
+	state := strings.Repeat("a", oidcStateHexLength)
+	otherState := strings.Repeat("b", oidcStateHexLength)
+	tests := []struct {
+		name       string
+		query      string
+		cookieName string
+		cookie     string
+		wantStatus int
+		wantErr    string
+	}{
+		{"provider error", "state=" + state + "&error=access_denied&error_description=nope", attemptCookieName(oidcStateCookieName, state), state, http.StatusForbidden, "identity provider returned error: access_denied"},
+		{"missing code", "state=" + state, attemptCookieName(oidcStateCookieName, state), state, http.StatusBadRequest, "missing OIDC authorization code"},
+		{"bad state wins over provider error", "state=" + state + "&error=access_denied", attemptCookieName(oidcStateCookieName, state), otherState, http.StatusBadRequest, "invalid OIDC state"},
+		{"provider error with legacy state cookie", "state=" + state + "&error=access_denied", oidcStateCookieName, state, http.StatusForbidden, "identity provider returned error: access_denied"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tokenCalls.Store(0)
+			req := httptest.NewRequest("GET", "/api/auth/oidc/callback?"+tt.query, nil)
+			req.AddCookie(&http.Cookie{Name: tt.cookieName, Value: tt.cookie})
+			status, err := oidcCallbackHandler(httptest.NewRecorder(), req, nil)
+			if status != tt.wantStatus || err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("got (%d, %v), want status %d with error containing %q", status, err, tt.wantStatus, tt.wantErr)
+			}
+			if n := tokenCalls.Load(); n != 0 {
+				t.Fatalf("token endpoint called %d times", n)
+			}
+		})
 	}
 }

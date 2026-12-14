@@ -859,6 +859,8 @@ export interface MessageParams {
   "fileLoading.uploadStallTimeoutSecondsHelp": never;
   "fileLoading.clearAll": never;
   "fileLoading.clearAllDescription": never;
+  "fileLoading.preserveModTime": never;
+  "fileLoading.preserveModTimeDescription": never;
   "fileLoading.uploadSettings": never;
   "colors.red": never;
   "colors.green": never;

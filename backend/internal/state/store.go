@@ -90,6 +90,10 @@ func (s *Store) GetShare(hash string) (share.Share, error) {
 	return GetShare(hash)
 }
 
+func (s *Store) GetShareForManagement(hash string) (share.Share, error) {
+	return GetShareForManagement(hash)
+}
+
 func (s *Store) IsShared(source, path string, userID uint64) bool {
 	return IsShared(source, path, userID)
 }

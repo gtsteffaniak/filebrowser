@@ -140,7 +140,7 @@ func EnforcePathGlobFilter(r *http.Request, actor *Actor) (int, error) {
 // resolveActivityShareAccess validates share hash filters and configures share-owner scoping for non-admins.
 func ResolveShareAccess(actor *Actor, filter *activitydb.QueryFilter) (int, error) {
 	if filter.ShareHash != "" {
-		sh, err := getShare(filter.ShareHash)
+		sh, err := getShareForManagement(filter.ShareHash)
 		if err != nil {
 			return http.StatusBadRequest, fmt.Errorf("share not found")
 		}

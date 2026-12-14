@@ -17,8 +17,15 @@ import (
 
 func setupPutQuotaTest(t *testing.T) string {
 	t.Helper()
+	return setupPutQuotaTestAt(t, filepath.Join(t.TempDir(), "downloads"))
+}
+
+func setupPutQuotaTestAt(t *testing.T, downloadsPath string) string {
+	t.Helper()
 	lockWebGlobals(t)
-	downloadsPath := filepath.Join(t.TempDir(), "downloads")
+	if err := os.MkdirAll(downloadsPath, 0755); err != nil {
+		t.Fatal(err)
+	}
 
 	dbPath := filepath.Join(t.TempDir(), "quota-http-test.sqlite")
 	if _, err := state.Initialize(dbPath); err != nil {
