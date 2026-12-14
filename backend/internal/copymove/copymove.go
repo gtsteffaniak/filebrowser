@@ -45,7 +45,8 @@ type Request struct {
 	Principal *users.User
 	// PermUsername is the user access rules are evaluated against.
 	PermUsername string
-	// Action is "copy", "move", or "rename".
+	// Action is "copy", "hardlink", "move", or "rename". A hardlink leaves
+	// the source in place, so it is admitted and finalized like a copy.
 	Action string
 
 	FromSourceName string
@@ -133,7 +134,7 @@ func Admit(req *Request) (*Admission, error) {
 		return adm, nil
 	}
 
-	adm.DebitSource = req.Action != "copy" && state.CopyMoveNeedsSourceDebit(
+	adm.DebitSource = !keepsSource(req.Action) && state.CopyMoveNeedsSourceDebit(
 		req.Principal, req.FromSourceName, req.FromSourcePath, req.ToSourceName, req.FromIndexPath, req.ToIndexPath, req.Action,
 	)
 
@@ -197,7 +198,7 @@ func Admit(req *Request) (*Admission, error) {
 
 // checkDescendants evaluates the four-axis matrix: source and destination ×
 // lexical and resolved.
-//   - copy: denied-for-user on both source and destination (M5).
+//   - copy/hardlink: denied-for-user on both source and destination (M5).
 //   - move/rename: denied-for-user on source always (M7); any-rules-exist on
 //     source cross-source only (rules cannot follow); denied-for-user on
 //     destination when the destination exists (M6).
@@ -208,7 +209,7 @@ func checkDescendants(req *Request) error {
 		return ErrDescendantDenied
 	}
 
-	if req.Action == "copy" {
+	if keepsSource(req.Action) {
 		if state.DescendantDeniedForUser(req.FromSourcePath, srcIdx, req.FromIndexPath, req.FromRealPath, req.IsSrcDir, req.PermUsername) {
 			return ErrDescendantDenied
 		}
@@ -233,6 +234,13 @@ func checkDescendants(req *Request) error {
 		}
 	}
 	return nil
+}
+
+// keepsSource reports whether action leaves the source in place (copy,
+// hardlink): no source debit, no access-rule or share relocation, and the
+// copy descendant matrix.
+func keepsSource(action string) bool {
+	return action == "copy" || action == "hardlink"
 }
 
 func destinationExists(realPath string) bool {
@@ -330,7 +338,7 @@ func Finalize(adm *Admission) error {
 		}
 	}
 
-	if req.Action != "copy" {
+	if !keepsSource(req.Action) {
 		note(relocateRules(req))
 		note(reconcileShares(req))
 	}
