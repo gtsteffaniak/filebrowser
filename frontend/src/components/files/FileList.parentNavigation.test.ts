@@ -192,6 +192,17 @@ describe("file picker with single-click to open files enabled", () => {
     await vi.waitFor(() => expect(row("inner")).toBeDefined());
   });
 
+  it("makes the clicked folder the destination before its listing has loaded", async () => {
+    state.user = { singleClick: true };
+    mount([{ name: "nested", path: "/child/nested/", type: "directory" }]);
+    fetchFiles.mockReturnValue(new Promise(() => {})); // listing never resolves
+    await nextTick();
+    mustRow("nested").click();
+    expect(selection).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: "/child/nested/", source: "data" }),
+    );
+  });
+
   it("opens the folder only once when the click is part of a double-click", async () => {
     state.user = { singleClick: true };
     mount([{ name: "nested", path: "/child/nested/", type: "directory" }]);
