@@ -573,14 +573,17 @@ function handleItemClick(item: ListEntry, _index: number, event: MouseEvent) {
   }
   // "Single-click to open files": a click on a folder opens it, like the main
   // listing does. `event.detail > 1` swallows the second half of a double-click
-  // so the folder is not opened twice (or a row that replaced it clicked).
-  // Like the ".." row, emit the clicked folder as the destination right away so
-  // Move/Copy never keeps the previous folder while the listing is loading.
-  if (state.user?.singleClick && item.type === "directory") {
+  // so the folder is not opened twice, and so a row that replaced it (a file or
+  // another folder) is not selected or opened by the same double-click.
+  if (state.user?.singleClick) {
     if (event.detail > 1) return;
-    select(item.path);
-    next(item.path);
-    return;
+    if (item.type === "directory") {
+      // Like the ".." row, emit the clicked folder as the destination right away so
+      // Move/Copy never keeps the previous folder while the listing is loading.
+      select(item.path);
+      next(item.path);
+      return;
+    }
   }
   // Browse mode: single click selects only, emit selected, do not navigate
   select(item.path);

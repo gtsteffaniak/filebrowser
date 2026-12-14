@@ -215,6 +215,25 @@ describe("file picker with single-click to open files enabled", () => {
     expect(fetchFiles.mock.calls).toEqual([["data", "/child/nested/"]]);
   });
 
+  it("ignores the second click of a double-click that lands on a file after navigation", async () => {
+    state.user = { singleClick: true };
+    mount([{ name: "nested", path: "/child/nested/", type: "directory" }], "/child/", { showFiles: true });
+    fetchFiles.mockResolvedValue({
+      source: "data",
+      items: [{ name: "movie.mkv", path: "/child/nested/movie.mkv", type: "video" }],
+    });
+    await nextTick();
+    mustRow("nested").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    await vi.waitFor(() => expect(row("movie.mkv")).toBeDefined());
+    selection.mockClear();
+    // The second half of the double-click now hits the file row that replaced the folder.
+    mustRow("movie.mkv").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    expect(selection).not.toHaveBeenCalled();
+    // A fresh single click on the file still selects it.
+    mustRow("movie.mkv").dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(selection).toHaveBeenLastCalledWith(expect.objectContaining({ path: "/child/nested/movie.mkv" }));
+  });
+
   it("still selects a file on click instead of navigating", async () => {
     state.user = { singleClick: true };
     mount([{ name: "movie.mkv", path: "/child/movie.mkv", type: "video" }], "/child/", { showFiles: true });
