@@ -25,6 +25,7 @@ const ICON_MAP_FILES = [
 
 /** Icons referenced dynamically (not visible to template scan). */
 const EXTRA_ICONS = [
+  'add_link',
   'arrow_downward',
   'arrow_upward',
   'autorenew',

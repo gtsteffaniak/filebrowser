@@ -384,6 +384,17 @@ const showMove = computed(() => {
   return !showCreate.value && selectedCount.value > 0 && !!permissions.value.modify;
 });
 
+// A hard link shares the source's data, so it needs modify on the source (like move)
+// and somewhere to create the link. Shares do not offer it.
+const showHardlink = computed(() => {
+  if (limitedOptions.value || getters.isShare()) return false;
+  if (showCreate.value || selectedCount.value === 0) return false;
+  return (
+    !!permissions.value.modify &&
+    (state.user?.scopes ?? []).some((scope) => getters.canCreateInSource(scope.name))
+  );
+});
+
 const showSelectAll = computed(() => {
   if (limitedOptions.value) return false;
   return !showCreate.value && !isSearchActive.value && (state.req?.items?.length ?? 0) > 0;
@@ -657,6 +668,14 @@ function showCopyPrompt() {
   });
 }
 
+function showHardlinkPrompt() {
+  mutations.closeHovers();
+  mutations.showPrompt({
+    name: "hardlink",
+    props: { items: itemsForPrompt(), operation: "hardlink" },
+  });
+}
+
 async function togglePin() {
   const item = firstSelected.value;
   if (!item?.name || !getters.isLoggedIn()) return;
@@ -817,6 +836,7 @@ const mainActions = computed<MenuAction[]>(() => {
   addAction(list, showOpenParentFolder.value, "open-parent", "folder", t("buttons.openParentFolder"), openParentFolder);
   addAction(list, showGoToItem.value, "go-to-item", "folder", t("buttons.goToItem"), navToItem);
   addAction(list, showMove.value, "move", "forward", t("buttons.moveFile"), showMovePrompt);
+  addAction(list, showHardlink.value, "hardlink", "add_link", t("buttons.hardlinkFile"), showHardlinkPrompt);
   addAction(list, showSelectAll.value, "select-all", "select_all", t("buttons.selectAll"), () => mutations.selectAllItems());
   addAction(list, showDelete.value, "delete", "delete", t("general.delete"), showDeletePrompt);
   addAction(list,

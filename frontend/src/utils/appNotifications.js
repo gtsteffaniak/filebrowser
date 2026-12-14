@@ -150,6 +150,9 @@ export function notifyMoveCopyComplete(operation, itemCount) {
   if (operation === "move") {
     const title = t("notifications.moveTitle");
     showNotification(title, `${itemCount} ${title.toLowerCase()}`, "move-done");
+  } else if (operation === "hardlink") {
+    const title = t("notifications.hardlinkTitle");
+    showNotification(title, `${itemCount} ${title.toLowerCase()}`, "hardlink-done");
   } else {
     const title = t("notifications.copyTitle");
     showNotification(title, `${itemCount} ${title.toLowerCase()}`, "copy-done");

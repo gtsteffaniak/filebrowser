@@ -61,10 +61,10 @@
       :disabled="destContainsSrc || needsDestination || isLoading"
       class="button button--flat"
       @click="performOperation"
-      :aria-label="operation === 'move' ? $t('general.move') : $t('general.copy')"
-      :title="needsDestination ? $t('sidebar.chooseSource') : (operation === 'move' ? $t('general.move') : $t('general.copy'))"
+      :aria-label="operationLabel"
+      :title="needsDestination ? $t('sidebar.chooseSource') : operationLabel"
     >
-      {{ operation === 'move' ? $t('general.move') : $t('general.copy') }}
+      {{ operationLabel }}
     </button>
     <button
       type="button"
@@ -110,7 +110,7 @@ export default {
     operation: {
       type: String,
       required: true,
-      validator: (value) => ["move", "copy"].includes(value),
+      validator: (value) => ["move", "copy", "hardlink"].includes(value),
     },
     // When true, immediately shows loading state (for drag and drop operations)
     operationInProgress: {
@@ -133,6 +133,11 @@ export default {
     filterQuery: "",
   }),
   computed: {
+    operationLabel() {
+      if (this.operation === "move") return this.$t("general.move");
+      if (this.operation === "hardlink") return this.$t("general.hardlink");
+      return this.$t("general.copy");
+    },
     destContainsSrc() {
       if (!this.destPath) {
         return false; // If dest is not set, we can't check containment
@@ -478,6 +483,9 @@ export default {
             if (this.operation === "move") {
               notify.showSuccess(this.$t("prompts.moveSuccess"), buttonProps);
               notifyMoveCopyComplete("move", this.localItems.length);
+            } else if (this.operation === "hardlink") {
+              notify.showSuccess(this.$t("prompts.hardlinkSuccess"), buttonProps);
+              notifyMoveCopyComplete("hardlink", movedItems.length);
             } else {
               notify.showSuccess(this.$t("prompts.copySuccess"), buttonProps);
               notifyMoveCopyComplete("copy", this.localItems.length);

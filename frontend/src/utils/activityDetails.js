@@ -13,6 +13,8 @@ export function activityEventLabel(eventType) {
       return t("general.move");
     case "copy":
       return t("general.copy");
+    case "hardlink":
+      return t("general.hardlink");
     case "rename":
       return t("general.rename");
     case "upload":
@@ -92,6 +94,7 @@ const CREATE_EVENT_TYPES = new Set([
 const CHANGE_EVENT_TYPES = new Set([
   "move",
   "copy",
+  "hardlink",
   "rename",
   "fileModify",
   "shareUpdate",

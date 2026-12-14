@@ -643,3 +643,40 @@ func TestMeasureItem_MissingFileErrorHasNoPath(t *testing.T) {
 func writeSizedErr(path string, size int) error {
 	return os.WriteFile(path, []byte(strings.Repeat("x", size)), 0o644)
 }
+
+// A hardlink leaves the source in place: Finalize must not relocate the
+// source's access rules onto the new link the way a move does.
+func TestFinalize_HardlinkKeepsSourceAccessRules(t *testing.T) {
+	root, principal := setupEngineTest(t)
+	writeSrcDir(t, root, 10)
+	srcRule := utils.IndexPathFromNormalized("/srcdir", true)
+	if err := state.DenyUser(root, srcRule, "someone-else"); err != nil {
+		t.Fatal(err)
+	}
+
+	req := baseRequest(root, principal, "hardlink-rules")
+	req.Action = "hardlink"
+	adm, err := Admit(req)
+	if err != nil {
+		t.Fatalf("Admit: %v", err)
+	}
+	if adm.DebitSource {
+		t.Fatal("hardlink must not debit the source")
+	}
+	if err := os.MkdirAll(req.ToRealPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(filepath.Join(req.FromRealPath, "payload.bin"), filepath.Join(req.ToRealPath, "payload.bin")); err != nil {
+		t.Fatal(err)
+	}
+	if err := Finalize(adm); err != nil {
+		t.Fatalf("Finalize: %v", err)
+	}
+
+	if _, ok := state.GetFrontendRules(root, srcRule); !ok {
+		t.Fatal("source access rule was relocated by a hardlink")
+	}
+	if _, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/dst/srcdir", true)); ok {
+		t.Fatal("access rule appeared on the hardlink destination")
+	}
+}

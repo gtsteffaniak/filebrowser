@@ -375,6 +375,7 @@ const FILE_EVENT_TYPES = [
   "download",
   "move",
   "copy",
+  "hardlink",
   "rename",
   "upload",
   "fileModify",

@@ -155,6 +155,7 @@ export default {
     Download,
     Move: MoveCopy,
     Copy: MoveCopy,
+    Hardlink: MoveCopy,
     Share,
     NewFile,
     NewDir,
@@ -340,7 +341,7 @@ export default {
         ...rawProps,
         promptId: prompt.id,
       };
-      if (prompt.name === "move" || prompt.name === "copy") {
+      if (prompt.name === "move" || prompt.name === "copy" || prompt.name === "hardlink") {
         return {
           ...baseProps,
           operation: prompt.name,
@@ -386,6 +387,8 @@ export default {
 
         case "copy":
           return this.$t("general.copy");
+        case "hardlink":
+          return this.$t("general.hardlink");
         case "rename":
           return this.$t("general.rename");
         case "share":
