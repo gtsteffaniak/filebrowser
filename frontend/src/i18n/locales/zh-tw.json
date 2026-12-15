@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "啟用後，浮動自動補全方塊將在您輸入時自動出現"
     },
     "uninitialized": "編輯器初始化失敗。請重新載入。",
+    "vimWriteUnsupported": ":w 只能儲存整個檔案，不支援行範圍和檔案名稱",
     "saveAbortedMessage": "儲存作業已中止。應用程式目前的作用中檔案 ({activeFile}) 與要儲存的檔案 ({tryingToSave}) 不一致。",
     "splitView": "分屏視圖",
     "exitSplitView": "退出分屏檢視",

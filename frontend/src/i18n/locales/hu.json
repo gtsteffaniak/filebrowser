@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Ha ez engedélyezve van, a lebegő automatikus kiegészítő doboz automatikusan megjelenik gépelés közben"
     },
     "uninitialized": "A szerkesztő inicializálása nem sikerült. Kérjük, töltse újra.",
+    "vimWriteUnsupported": "A :w csak a teljes fájlt menti; sortartományok és fájlnevek nem támogatottak",
     "saveAbortedMessage": "A mentési művelet megszakadt. Az alkalmazás aktív fájlja ({activeFile}) nem egyezik a menteni kívánt fájllal ({tryingToSave}).",
     "splitView": "Megosztott nézet",
     "exitSplitView": "Kilépés a megosztott nézetből",

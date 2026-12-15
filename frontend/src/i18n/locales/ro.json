@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Când este activat, caseta flotantă de completare automată va apărea automat în timp ce tastați"
     },
     "uninitialized": "Nu s-a putut inițializa editorul. Vă rugăm să reîncărcați.",
+    "vimWriteUnsupported": ":w salvează doar întregul fișier; intervalele de linii și numele de fișiere nu sunt acceptate",
     "saveAbortedMessage": "Operațiunea de salvare a fost anulată. Fișierul activ al aplicației ({activeFile}) nu corespunde fișierului pe care încercați să îl salvați ({tryingToSave}).",
     "splitView": "Vizualizare divizată",
     "exitSplitView": "Ieșire din vizualizarea divizată",

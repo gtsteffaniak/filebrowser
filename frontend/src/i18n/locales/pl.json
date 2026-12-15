@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Gdy jest włączone, pływające pole autouzupełniania pojawi się automatycznie podczas pisania"
     },
     "uninitialized": "Nie udało się zainicjować edytora. Proszę przeładować.",
+    "vimWriteUnsupported": ":w zapisuje tylko cały plik; zakresy wierszy i nazwy plików nie są obsługiwane",
     "saveAbortedMessage": "Operacja zapisu została przerwana. Aktywny plik aplikacji ({activeFile}) nie pasuje do pliku, który próbujesz zapisać ({tryingToSave}).",
     "splitView": "Widok podzielony",
     "exitSplitView": "Zakończ widok podzielony",

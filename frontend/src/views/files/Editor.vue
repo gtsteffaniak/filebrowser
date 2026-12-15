@@ -474,7 +474,7 @@ function vimWrite(cm: VimCodeMirror, params: VimExParams) {
   if (params.line !== undefined || (arg !== "" && arg !== "!")) {
     const message = document.createElement("span");
     message.style.color = "red";
-    message.textContent = ":w only saves the whole file; ranges and file names aren't supported";
+    message.textContent = t("editor.vimWriteUnsupported");
     cm.openNotification?.(message, { bottom: true, duration: 5000 });
     return;
   }

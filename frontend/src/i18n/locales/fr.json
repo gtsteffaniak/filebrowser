@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Lorsque cette option est activée, la boîte d'autocomplétion flottante apparaîtra automatiquement au fur et à mesure que vous tapez"
     },
     "uninitialized": "Échec de l'initialisation de l'éditeur. Veuillez recharger.",
+    "vimWriteUnsupported": ":w enregistre uniquement le fichier entier ; les plages de lignes et les noms de fichiers ne sont pas pris en charge",
     "saveAbortedMessage": "Opération de sauvegarde annulée. Le fichier actif de l'application ({activeFile}) ne correspond pas au fichier que vous essayez de sauvegarder ({tryingToSave}).",
     "splitView": "Vue divisée",
     "exitSplitView": "Quitter la vue divisée",

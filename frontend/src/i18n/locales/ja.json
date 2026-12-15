@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "これが有効な場合、入力中にフローティング自動補完ボックスが自動的に表示されます"
     },
     "uninitialized": "エディターの初期化に失敗しました。再読み込みしてください。",
+    "vimWriteUnsupported": ":w はファイル全体の保存のみ対応しています。行範囲やファイル名の指定には対応していません",
     "saveAbortedMessage": "保存操作が中止されました。アプリケーションのアクティブファイル ({activeFile}) が保存しようとしているファイル ({tryingToSave}) と一致しません。",
     "splitView": "分割ビュー",
     "exitSplitView": "分割ビューを終了",

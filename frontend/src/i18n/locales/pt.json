@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Quando isto está ativado, a caixa flutuante de preenchimento automático aparecerá automaticamente enquanto escreve"
     },
     "uninitialized": "Falha ao inicializar o editor. Por favor, recarregue.",
+    "vimWriteUnsupported": ":w guarda apenas o ficheiro inteiro; intervalos de linhas e nomes de ficheiro não são suportados",
     "saveAbortedMessage": "Operação de gravação cancelada. O ficheiro ativo da aplicação ({activeFile}) não corresponde ao ficheiro que está a tentar gravar ({tryingToSave}).",
     "splitView": "Vista dividida",
     "exitSplitView": "Sair da vista dividida",

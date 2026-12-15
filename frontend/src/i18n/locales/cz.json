@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Když je tato možnost povolena, plovoucí pole automatického doplňování se objeví automaticky při psaní"
     },
     "uninitialized": "Nepodařilo se inicializovat editor. Obnovte stránku.",
+    "vimWriteUnsupported": ":w ukládá pouze celý soubor; rozsahy řádků a názvy souborů nejsou podporovány",
     "saveAbortedMessage": "Ukládání bylo přerušeno. Aktivní soubor aplikace ({activeFile}) se neshoduje se souborem, který se pokoušíte uložit ({tryingToSave}).",
     "splitView": "Rozdělené zobrazení",
     "exitSplitView": "Ukončit rozdělené zobrazení",
