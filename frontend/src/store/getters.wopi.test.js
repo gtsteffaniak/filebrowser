@@ -175,3 +175,33 @@ describe('getters.currentView for office files in viewer-first mode', () => {
     expect(getters.currentView()).toBe('editor');
   });
 });
+
+describe('getters.viewingDisabled', () => {
+  beforeEach(() => {
+    stateMock.user = { username: 'alice', disableViewingExt: '.docx .pdf' };
+  });
+
+  it('is true for a type the user disabled viewing for, in any case', () => {
+    expect(getters.viewingDisabled('report.docx')).toBe(true);
+    expect(getters.viewingDisabled('REPORT.DOCX')).toBe(true);
+  });
+
+  it('is false for other types', () => {
+    expect(getters.viewingDisabled('sheet.xlsx')).toBe(false);
+  });
+
+  it('keeps a disabled office type in the preview, even with #edit', () => {
+    stateMock.user = { ...stateMock.user, preferViewerForOffice: true };
+    stateMock.route = { path: '/files/srv/docs' };
+    globalVarsMock.officeProduct = 'collabora';
+    globalVarsMock.officeExtensions = { docx: 'edit' };
+    window.location.hash = '#edit';
+    stateMock.req = {
+      name: 'report.docx',
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      size: 1234,
+    };
+    expect(getters.currentView()).toBe('preview');
+    window.location.hash = '';
+  });
+});

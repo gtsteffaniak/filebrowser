@@ -443,8 +443,7 @@ export const getters = {
 
     if (state.req.type !== undefined) {
       const reqName = state.req.name ?? "";
-      const ext = `.${reqName.split(".").pop()?.toLowerCase() ?? ""}`;
-      if (state.user.disableViewingExt?.includes(ext)) return 'preview';
+      if (getters.viewingDisabled(reqName)) return 'preview';
       if (state.req.type === 'directory') {
         // ?slideshow=1 on a folder shows the fullscreen slideshow view.
         const query = state.route?.query as Record<string, string | undefined> | undefined;
@@ -613,6 +612,12 @@ export const getters = {
   // officeViewerFirst: the user prefers to open office files in the built-in
   // viewer; "#edit" in the URL (the Edit action) still opens the editor.
   officeViewerFirst: () => !!state.user?.preferViewerForOffice && window.location.hash !== '#edit',
+  // viewingDisabled: the user's disableViewingExt lists this file's type, so it always
+  // opens in the plain preview (no viewer or editor, "#edit" included).
+  viewingDisabled: (filename: string) => {
+    const ext = `.${filename.split(".").pop()?.toLowerCase() ?? ""}`;
+    return !!state.user?.disableViewingExt?.includes(ext);
+  },
   officeViewingDisabled: (filename: string) => {
     const ext = ` ${getFileExtension(filename)}`;
     const disabledList = state.user.disableOnlyOfficeExt || ''

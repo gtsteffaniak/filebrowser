@@ -471,7 +471,8 @@ const showEditButton = computed(() => {
   return (
     isPreview.value &&
     !isEmbeddedEditorView(getters.currentView()) &&
-    getters.hasOfficeEditor(state.req)
+    getters.hasOfficeEditor(state.req) &&
+    !getters.viewingDisabled(state.req.name ?? "")
   );
 });
 
