@@ -48,13 +48,37 @@ const previewPermsComputed = computed<Readonly<PreviewPerms>>(() => {
   };
 });
 
+export function normalizePreferencePath(path: string): string {
+  if (!path || path === "/") {
+    return path;
+  }
+  return path.replace(/\/+$/, "") || "/";
+}
+
 export const getters = {
   displayPreferenceFor: (source: string, path: string): DisplayPreference | null => {
     const sourceKey = getters.isShare() ? getters.currentHash() : source;
     if (!sourceKey || !path) {
       return null;
     }
-    return (getNestedProperty(state.displayPreferences, sourceKey, path) as DisplayPreference) || null;
+    const normalized = normalizePreferencePath(path);
+    const exact = getNestedProperty(state.displayPreferences, sourceKey, normalized) as DisplayPreference | undefined;
+    if (exact) {
+      return exact;
+    }
+    if (normalized !== path) {
+      const raw = getNestedProperty(state.displayPreferences, sourceKey, path) as DisplayPreference | undefined;
+      if (raw) {
+        return raw;
+      }
+    }
+    if (normalized !== "/") {
+      const legacy = getNestedProperty(state.displayPreferences, sourceKey, `${normalized}/`) as DisplayPreference | undefined;
+      if (legacy) {
+        return legacy;
+      }
+    }
+    return null;
   },
   eventThemeAvailable: () => {
     if (getters.isShare() || !globalVars.eventBasedThemes) {
@@ -119,10 +143,10 @@ export const getters = {
     if (getters.isShare()) {
       source = getters.currentHash();
     }
-    let path = state.route.path ?? "";
+    let path = normalizePreferencePath(state.route.path ?? "");
 
-    if (state.req.type && state.req.type !== "directory") {
-      path = path.slice(0, path.lastIndexOf("/") + 1) || "/";
+    if (state.req?.type && state.req.type !== "directory") {
+      path = normalizePreferencePath(path.slice(0, path.lastIndexOf("/") + 1) || "/");
     }
 
     return getters.displayPreferenceFor(source, path);
@@ -158,6 +182,14 @@ export const getters = {
     }
     // Priority 3: Use user's default viewMode
     return state.user?.viewMode || "normal";
+  },
+  sortingFor: (source: string, path: string) => {
+    const sorting = getters.displayPreferenceFor(source, path)?.sorting || state.user?.sorting || { by: "name", asc: true };
+    if ((sorting.by === "kind" && !state.user?.showTypeColumn) ||
+        (sorting.by === "created" && !state.user?.showCreationDateColumn)) {
+      return { by: "name", asc: sorting.asc };
+    }
+    return sorting;
   },
   sorting: () => {
     const sorting = getters.displayPreference()?.sorting || state.user?.sorting || { by: "name", asc: true };

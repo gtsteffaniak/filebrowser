@@ -409,10 +409,10 @@ export default {
       }
 
       if (!state.user.sorting) {
-        mutations.updateListingSortConfig({
-          field: "name",
+        state.user.sorting = {
+          by: "name",
           asc: true,
-        });
+        };
       }
 
       // keep the list mounted

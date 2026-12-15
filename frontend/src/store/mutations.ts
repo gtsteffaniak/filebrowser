@@ -23,7 +23,7 @@ import {
   confirmCloseUploadPrompt,
   hasCloseWithActiveUploadsPrompt,
 } from "@/utils/uploadNavigationGuard.ts";
-import { getters } from "./getters.ts";
+import { getters, normalizePreferencePath } from "./getters.ts";
 import { state } from "./state.ts";
 
 /** Monotonic id so stale syncMediaSettings responses cannot overwrite newer state. */
@@ -1007,7 +1007,7 @@ export const mutations = {
       setActiveViewGrantScope(value?.source ?? "");
       return
     }
-    const sorting = getters.sorting();
+    const sorting = getters.sortingFor(value.source || state.sources.current, state.route?.path ?? "");
     const sortby = sorting.by;
     const asc = sorting.asc;
     // Separate directories and files
@@ -1137,12 +1137,15 @@ export const mutations = {
     state.route = value;
   },
   updateListingSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
-    if (!state.user.sorting) {
-      state.user.sorting = {} as { by: string; asc: boolean };
+    const saved = mutations.updateDisplayPreferences({ sorting: { by: field, asc } });
+    if (!saved) {
+      if (!state.user.sorting) {
+        state.user.sorting = { by: field, asc };
+      } else {
+        state.user.sorting.by = field;
+        state.user.sorting.asc = asc;
+      }
     }
-    state.user.sorting.by = field;
-    state.user.sorting.asc = asc;
-    mutations.updateDisplayPreferences({ sorting: { by: field, asc: asc } });
   },
   updateNavigationSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
     state.navigation.sorting = { by: field, asc };
@@ -1219,14 +1222,15 @@ export const mutations = {
     }
     state.user.fileLoading.maxConcurrentUpload = value;
   },
-  updateDisplayPreferences: (payload: Partial<DisplayPreference>) => {
+  updateDisplayPreferences: (payload: Partial<DisplayPreference>): boolean => {
     let source = state.sources.current;
     if (getters.isShare()) {
       source = getters.currentHash();
     }
-    const path = state.route.path;
+    const rawPath = state.route?.path;
 
-    if (!source || path === null || path === "") return;
+    if (!source || rawPath == null || rawPath === "") return false;
+    const path = normalizePreferencePath(rawPath);
 
     let prefs = state.displayPreferences || {};
 
@@ -1234,6 +1238,9 @@ export const mutations = {
     if (!sourceLevel) sourceLevel = {};
 
     let pathLevel = getObjectProperty(sourceLevel, path) as Record<string, unknown> | undefined;
+    if (!pathLevel && path !== "/") {
+      pathLevel = getObjectProperty(sourceLevel, `${path}/`) as Record<string, unknown> | undefined;
+    }
     if (!pathLevel) pathLevel = {};
 
     const newPathLevel = { ...pathLevel, ...payload };
@@ -1243,10 +1250,15 @@ export const mutations = {
 
     const isAnonymous = state.user.username === 'anonymous';
     if (!isAnonymous) {
-      let allPrefs = JSON.parse(localStorage.getItem("displayPreferences") || "{}");
-      allPrefs = setObjectProperty(allPrefs, state.user.username, prefs);
-      localStorage.setItem("displayPreferences", JSON.stringify(allPrefs));
+      try {
+        let allPrefs = JSON.parse(localStorage.getItem("displayPreferences") || "{}");
+        allPrefs = setObjectProperty(allPrefs, state.user.username, prefs);
+        localStorage.setItem("displayPreferences", JSON.stringify(allPrefs));
+      } catch (error) {
+        console.error('Failed to save display preferences:', error);
+      }
     }
+    return true;
   },
   setNavigationEnabled: (enabled: boolean) => {
     if (state.navigation.enabled === enabled) {
