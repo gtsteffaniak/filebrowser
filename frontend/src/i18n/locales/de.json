@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Wenn dies aktiviert ist, erscheint das schwebende Autovervollständigungsfeld automatisch während der Eingabe"
     },
     "uninitialized": "Editor konnte nicht initialisiert werden. Bitte neu laden.",
+    "vimWriteUnsupported": ":w speichert nur die ganze Datei; Zeilenbereiche und Dateinamen werden nicht unterstützt",
     "saveAbortedMessage": "Speichervorgang abgebrochen. Die aktive Datei ({activeFile}) stimmt nicht mit der zu speichernden Datei ({tryingToSave}) überein.",
     "splitView": "Geteilte Ansicht",
     "exitSplitView": "Geteilte Ansicht beenden",

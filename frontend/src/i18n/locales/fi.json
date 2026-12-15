@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Näytä täydennysehdotusten ponnahdusikkuna automaattisesti kirjoitettaessa."
     },
     "uninitialized": "Muokkaimen käynnistäminen epäonnistui. Lataa sivu uudelleen.",
+    "vimWriteUnsupported": ":w tallentaa vain koko tiedoston; rivialueita ja tiedostonimiä ei tueta",
     "saveAbortedMessage": "Tallennus keskeytettiin. Sovelluksessa aktiivinen tiedosto ({activeFile}) ei ole sama kuin tallennettava tiedosto ({tryingToSave}).",
     "splitView": "Jaettu näkymä",
     "exitSplitView": "Poistu jaetusta näkymästä",

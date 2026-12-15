@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Visa kompletteringsförslag automatiskt medan du skriver."
     },
     "uninitialized": "Det gick inte att starta redigeraren. Ladda om sidan.",
+    "vimWriteUnsupported": ":w sparar bara hela filen; radintervall och filnamn stöds inte",
     "saveAbortedMessage": "Filen sparades inte. Den aktiva filen ({activeFile}) är en annan än den du försöker spara ({tryingToSave}).",
     "splitView": "Delad vy",
     "exitSplitView": "Avsluta delad vy",

@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "이것이 활성화되면 입력할 때 떠 있는 자동 완성 상자가 자동으로 나타납니다"
     },
     "uninitialized": "편집기 초기화에 실패했습니다. 다시 로드해주세요.",
+    "vimWriteUnsupported": ":w는 파일 전체 저장만 지원합니다. 줄 범위와 파일 이름은 지원되지 않습니다",
     "saveAbortedMessage": "저장 작업이 중단되었습니다. 애플리케이션의 활성 파일({activeFile})이 저장하려는 파일({tryingToSave})과 일치하지 않습니다.",
     "splitView": "분할 보기",
     "exitSplitView": "분할 보기 종료",

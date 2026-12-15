@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Quando è abilitato, la casella di completamento automatico flottante apparirà automaticamente mentre digiti"
     },
     "uninitialized": "Impossibile inizializzare l'editor. Ricaricare.",
+    "vimWriteUnsupported": ":w salva solo l'intero file; intervalli di righe e nomi di file non sono supportati",
     "saveAbortedMessage": "Operazione di salvataggio annullata. Il file attivo dell'applicazione ({activeFile}) non corrisponde al file che si sta tentando di salvare ({tryingToSave}).",
     "splitView": "Vista divisa",
     "exitSplitView": "Esci dalla vista divisa",

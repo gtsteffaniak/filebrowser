@@ -146,7 +146,8 @@ export default {
     },
     editorStatsText() {
       const { lines, words, chars } = state.editor.stats;
-      const parts = [];
+      // Vim mode first (not translated, as in vim itself), e.g. "NORMAL | 42 lines"
+      const parts = state.editor.vimMode ? [state.editor.vimMode] : [];
       if (words !== null) parts.push(this.$t('editor.stats.words', { count: words }));
       if (chars !== null) parts.push(this.$t('editor.stats.chars', { count: chars }));
       if (lines !== null) parts.push(this.$t('editor.stats.lines', { count: lines }));

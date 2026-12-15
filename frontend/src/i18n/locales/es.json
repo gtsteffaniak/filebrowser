@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Cuando lo activas, aparecerá un cuadro flotante automáticamente mientras escribes"
     },
     "uninitialized": "Error al inicializar el editor. Por favor, recargue.",
+    "vimWriteUnsupported": ":w solo guarda el archivo completo; no se admiten rangos de líneas ni nombres de archivo",
     "saveAbortedMessage": "Operación de guardado cancelada. El archivo activo de la aplicación ({activeFile}) no coincide con el archivo que intenta guardar ({tryingToSave}).",
     "splitView": "Vista dividida",
     "exitSplitView": "Salir de la vista dividida",

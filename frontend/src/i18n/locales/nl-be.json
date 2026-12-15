@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Wanneer dit is ingeschakeld, verschijnt het zwevende automatische aanvullingsvak automatisch tijdens het typen"
     },
     "uninitialized": "Kan editor niet initialiseren. Herlaad de pagina.",
+    "vimWriteUnsupported": ":w slaat alleen het hele bestand op; regelbereiken en bestandsnamen worden niet ondersteund",
     "saveAbortedMessage": "Opslagactie geannuleerd. Het actieve bestand van de applicatie ({activeFile}) komt niet overeen met het bestand dat u probeert op te slaan ({tryingToSave}).",
     "splitView": "Gesplitste weergave",
     "exitSplitView": "Gesplitste weergave afsluiten",

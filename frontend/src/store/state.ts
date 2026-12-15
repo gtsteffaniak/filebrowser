@@ -46,6 +46,7 @@ export const state: StoreState = reactive({
     dirty: false,
     saveHandler: null,
     jsonFormatted: false,
+    vimMode: null,
     stats: {
       lines: 0,
       words: 0,

@@ -968,6 +968,7 @@
       "liveAutocompletionDescription": "Gaituta dagoenean, osatze automatikoaren koadro gainerakorra automatikoki agertuko da idatzi ahala"
     },
     "uninitialized": "Ezin izan da editorea hasieratu. Kargatu berriro.",
+    "vimWriteUnsupported": ":w-k fitxategi osoa soilik gordetzen du; ez dira onartzen lerro-tarteak eta fitxategi-izenak",
     "saveAbortedMessage": "Gordetzea bertan behera utzi da. Aplikazioaren fitxategi aktiboa ({activeFile}) ez dator bat gorde nahi duzun fitxategiarekin ({tryingToSave}).",
     "splitView": "Ikuspegi zatitua",
     "exitSplitView": "Irten ikuspegi zatitutik",

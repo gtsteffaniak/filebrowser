@@ -907,6 +907,7 @@ export interface MessageParams {
   "editor.settings.liveAutocompletion": never;
   "editor.settings.liveAutocompletionDescription": never;
   "editor.uninitialized": never;
+  "editor.vimWriteUnsupported": never;
   "editor.saveAbortedMessage": "activeFile" | "tryingToSave";
   "editor.splitView": never;
   "editor.exitSplitView": never;
