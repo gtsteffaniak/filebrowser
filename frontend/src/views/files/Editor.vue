@@ -475,6 +475,9 @@ function onKeybindingSet(keybinding: string | null | undefined) {
 }
 
 function updateVimMode() {
+  // The status bar belongs to the file being edited, not to embedded viewer-mode editors
+  // (e.g. the YAML panel in a prompt) that can be open on top of it.
+  if (props.viewerMode) return;
   const instance = editor.value;
   const handler = instance?.getKeyboardHandler() as { $id?: string } | undefined;
   if (!instance || handler?.$id !== VIM_KEYBINDING) {
@@ -822,7 +825,7 @@ onBeforeUnmount(() => {
   mutations.setEditorDirty(false);
   mutations.setEditorSaveHandler(null);
   mutations.setEditorStats({ lines: 0, words: 0, chars: 0 });
-  mutations.setEditorVimMode(null);
+  if (!props.viewerMode) mutations.setEditorVimMode(null);
 });
 
 onUnmounted(() => {
