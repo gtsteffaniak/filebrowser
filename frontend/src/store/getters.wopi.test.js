@@ -179,6 +179,7 @@ describe('getters.currentView for office files in viewer-first mode', () => {
 describe('getters.viewingDisabled', () => {
   beforeEach(() => {
     stateMock.user = { username: 'alice', disableViewingExt: '.docx .pdf' };
+    stateMock.navigation = { isTransitioning: false };
   });
 
   it('is true for a type the user disabled viewing for, in any case', () => {
