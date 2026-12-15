@@ -9,7 +9,7 @@
       <p>{{ $t("prompts.newFileMessage") }}</p>
       <div v-if="usesTemplate" class="filename-inputs">
         <i class="file-type-icon" :class="typeInfo.classes" aria-hidden="true">{{ typeInfo.materialSymbol }}</i>
-        <input ref="filenameInput" class="input" aria-label="FileName Field" v-focus type="text" @keyup.enter="submit"
+        <input ref="filenameInput" class="input" aria-label="FileName Field" v-focus type="text" @keydown.enter.prevent="submit"
           v-model.trim="fileName" @input="updateFullName" />
         <template v-if="fileExtension">
           <span class="extension-separator">.</span>
@@ -17,7 +17,7 @@
             class="input extension-input"
             type="text"
             :aria-label="$t('prompts.newFileMessage')"
-            @keyup.enter="submit"
+            @keydown.enter.prevent="submit"
             v-model.trim="fileExtension"
             @input="updateFullName"
           />
@@ -25,7 +25,7 @@
       </div>
       <div v-else class="new-file-input-row">
         <i class="file-type-icon" :class="typeInfo.classes" aria-hidden="true">{{ typeInfo.materialSymbol }}</i>
-        <input class="input" aria-label="FileName Field" v-focus type="text" @keyup.enter="submit"
+        <input class="input" aria-label="FileName Field" v-focus type="text" @keydown.enter.prevent="submit"
           v-model.trim="name" />
       </div>
     </div>
@@ -159,7 +159,7 @@ export default {
     async submit(event) {
       try {
         event?.preventDefault();
-        if (this.creating || this.name === "") return;
+        if (event?.repeat || this.creating || this.name === "") return;
         await this.createFile(false);
       } catch (error) {
         console.error(error);

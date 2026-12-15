@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 describe("prompt single-submission on Enter and in-flight create", () => {
-  it("submits NewDir only once while directory creation is in progress", async () => {
+  it("submits NewDir only once on Enter keydown/keyup and while directory creation is in progress", async () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     resourcesApi.post.mockReturnValue(promise);
 
@@ -71,26 +71,44 @@ describe("prompt single-submission on Enter and in-flight create", () => {
     const createBtn = root.querySelectorAll<HTMLButtonElement>(".card-actions button")[1];
     if (!input || !createBtn) throw new Error("Missing NewDir controls");
 
-    input.value = "MyFolder";
-    input.dispatchEvent(new Event("input"));
-    await nextTick();
+    const methods = Prompts.methods;
+    if (!methods) throw new Error("Missing Prompts methods");
+    const promptCtx = {
+      prompts: [{ id: 1 }],
+      isBlocked: () => false,
+      closeTopPrompt: vi.fn(),
+      findPrimaryActionButton: () => (createBtn.disabled ? null : createBtn),
+    };
+    const onWindowKeydown = (event: KeyboardEvent) => methods.onDocumentKeydown.call(promptCtx, event);
+    window.addEventListener("keydown", onWindowKeydown);
 
-    input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
-    createBtn.click();
-    input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
-    await nextTick();
+    try {
+      input.value = "MyFolder";
+      input.dispatchEvent(new Event("input"));
+      await nextTick();
 
-    expect(resourcesApi.post).toHaveBeenCalledTimes(1);
-    expect(resourcesApi.post).toHaveBeenCalledWith("default", "/Example/MyFolder/", "", false, undefined, {}, true);
-    expect(createBtn.disabled).toBe(true);
+      const keydown = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      input.dispatchEvent(keydown);
+      expect(keydown.defaultPrevented).toBe(true);
+      input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
+      createBtn.click();
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await nextTick();
 
-    resolve();
-    await promise;
-    await nextTick();
-    expect(createBtn.disabled).toBe(false);
+      expect(resourcesApi.post).toHaveBeenCalledTimes(1);
+      expect(resourcesApi.post).toHaveBeenCalledWith("default", "/Example/MyFolder/", "", false, undefined, {}, true);
+      expect(createBtn.disabled).toBe(true);
+
+      resolve();
+      await promise;
+      await nextTick();
+      expect(createBtn.disabled).toBe(false);
+    } finally {
+      window.removeEventListener("keydown", onWindowKeydown);
+    }
   });
 
-  it("submits NewFile only once while file creation is in progress", async () => {
+  it("submits NewFile only once on Enter keydown/keyup and while file creation is in progress", async () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     resourcesApi.post.mockReturnValue(promise);
 
@@ -105,24 +123,42 @@ describe("prompt single-submission on Enter and in-flight create", () => {
     const createBtn = root.querySelectorAll<HTMLButtonElement>(".card-actions button")[1];
     if (!input || !createBtn) throw new Error("Missing NewFile controls");
 
-    input.value = "notes.txt";
-    input.dispatchEvent(new Event("input"));
-    await nextTick();
+    const methods = Prompts.methods;
+    if (!methods) throw new Error("Missing Prompts methods");
+    const promptCtx = {
+      prompts: [{ id: 1 }],
+      isBlocked: () => false,
+      closeTopPrompt: vi.fn(),
+      findPrimaryActionButton: () => (createBtn.disabled ? null : createBtn),
+    };
+    const onWindowKeydown = (event: KeyboardEvent) => methods.onDocumentKeydown.call(promptCtx, event);
+    window.addEventListener("keydown", onWindowKeydown);
 
-    input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
-    createBtn.click();
-    await nextTick();
+    try {
+      input.value = "notes.txt";
+      input.dispatchEvent(new Event("input"));
+      await nextTick();
 
-    expect(resourcesApi.post).toHaveBeenCalledTimes(1);
-    expect(createBtn.disabled).toBe(true);
+      const keydown = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      input.dispatchEvent(keydown);
+      expect(keydown.defaultPrevented).toBe(true);
+      input.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
+      createBtn.click();
+      await nextTick();
 
-    resolve();
-    await promise;
-    await nextTick();
-    expect(createBtn.disabled).toBe(false);
+      expect(resourcesApi.post).toHaveBeenCalledTimes(1);
+      expect(createBtn.disabled).toBe(true);
+
+      resolve();
+      await promise;
+      await nextTick();
+      expect(createBtn.disabled).toBe(false);
+    } finally {
+      window.removeEventListener("keydown", onWindowKeydown);
+    }
   });
 
-  it("skips document-level Enter primary click when focus is in an editable target", () => {
+  it("preserves document-level Enter primary click for prompts without local Enter handlers", () => {
     const methods = Prompts.methods;
     if (!methods) throw new Error("Missing Prompts methods");
     const primaryClick = vi.fn();
@@ -134,30 +170,21 @@ describe("prompt single-submission on Enter and in-flight create", () => {
       isBlocked: () => false,
       closeTopPrompt: vi.fn(),
       findPrimaryActionButton: () => primary,
-      isEditableTarget: methods.isEditableTarget,
     };
 
     const textInput = document.createElement("input");
     textInput.type = "text";
     document.body.append(textInput);
 
-    const textarea = document.createElement("textarea");
-    document.body.append(textarea);
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    document.body.append(checkbox);
-
-    for (const target of [textInput, textarea]) {
-      const event = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
-      Object.defineProperty(event, "target", { value: target });
-      methods.onDocumentKeydown.call(ctx, event);
-    }
+    const handledEvent = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
+    handledEvent.preventDefault();
+    Object.defineProperty(handledEvent, "target", { value: textInput });
+    methods.onDocumentKeydown.call(ctx, handledEvent);
     expect(primaryClick).not.toHaveBeenCalled();
 
-    const nonTextEvent = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
-    Object.defineProperty(nonTextEvent, "target", { value: checkbox });
-    methods.onDocumentKeydown.call(ctx, nonTextEvent);
+    const unhandledEvent = new KeyboardEvent("keydown", { key: "Enter", cancelable: true });
+    Object.defineProperty(unhandledEvent, "target", { value: textInput });
+    methods.onDocumentKeydown.call(ctx, unhandledEvent);
     expect(primaryClick).toHaveBeenCalledTimes(1);
   });
 });
