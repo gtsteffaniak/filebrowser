@@ -442,6 +442,8 @@ export interface StoreState {
     dirty: boolean;
     saveHandler: (() => Promise<void>) | null;
     jsonFormatted: boolean;
+    /** Vim mode shown in the status bar (e.g. "NORMAL"); null unless the editor uses vim keys */
+    vimMode: string | null;
     stats: {
       lines: number | null;
       words: number | null;

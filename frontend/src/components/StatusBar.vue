@@ -4,6 +4,8 @@
       <!-- Left side: selection/directory info and stats for the editor and markdown viewer -->
       <div class="status-info">
         <template v-if="isEditorOrMarkdownView">
+          <!-- i18n-ignore: vim mode names are the same in every language, as in vim -->
+          <span v-if="vimMode" class="button">{{ vimMode }}</span>
           <span>{{ editorStatsText }}</span>
         </template>
         <template v-else>
@@ -56,6 +58,9 @@ export default {
     };
   },
   computed: {
+    vimMode() {
+      return state.editor.vimMode;
+    },
     currentView() {
       return getters.currentView();
     },

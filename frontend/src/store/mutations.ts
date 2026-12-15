@@ -197,6 +197,10 @@ export const mutations = {
     if (value === state.editor.jsonFormatted) return;
     state.editor.jsonFormatted = value;
   },
+  setEditorVimMode: (mode: string | null) => {
+    if (mode === state.editor.vimMode) return;
+    state.editor.vimMode = mode;
+  },
   setEditorStats: (stats: StoreState['editor']['stats']) => {
     if (JSON.stringify(state.editor.stats) === JSON.stringify(stats)) return;
     state.editor.stats = stats;

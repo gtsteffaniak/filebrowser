@@ -402,6 +402,16 @@ function initializeEditor(initialScrollRatio: number = state.editor.scrollRatio)
     savedContent = editorContent.value;
     editorInstance.session.getUndoManager().reset(); // To avoid redo to an empty file on fresh mount
     editorInstance.commands.removeCommand("showSettingsMenu");
+    if (!props.viewerMode) {
+      // No key binding (keyEvent already handles Ctrl+S); this is what vim's :w runs.
+      editorInstance.commands.addCommand({
+        name: "save",
+        exec: () => { void toolbar.value?.save(); },
+      });
+    }
+    // Vim's mode changes (and pending keys like "2d") are announced as changeStatus
+    editorInstance.on('changeStatus', updateVimMode);
+    onKeybindingSet(editorConfig.keybinding);
 
     editorInstance.on('change', () => {
       if (editor.value !== editorInstance) return;
@@ -439,6 +449,43 @@ function initializeEditor(initialScrollRatio: number = state.editor.scrollRatio)
   } catch (_e) {
     notify.showError(t("editor.uninitialized"));
   }
+}
+
+type VimModule = {
+  Vim?: { defineEx: (name: string, prefix: string, fn: (cm: { ace: Ace.Editor }) => void) => void };
+};
+
+const VIM_KEYBINDING = "ace/keyboard/vim";
+
+// Runs whenever the keybinding option is set. Ace loads the keymap asynchronously; this
+// callback runs after Ace's own, so the new keymap is attached by then.
+function onKeybindingSet(keybinding: string | null | undefined) {
+  if (!keybinding) {
+    updateVimMode();
+    return;
+  }
+  ace.config.loadModule(keybinding, (keymapModule: VimModule) => {
+    if (keybinding === VIM_KEYBINDING) {
+      // Ace's vim mode defines :w as a stub that only logs "not implemented". Point it at the
+      // editor's "save" command instead (only registered outside viewer mode).
+      keymapModule.Vim?.defineEx("write", "w", (cm) => { cm.ace.execCommand("save"); });
+    }
+    updateVimMode();
+  });
+}
+
+function updateVimMode() {
+  const instance = editor.value;
+  const handler = instance?.getKeyboardHandler() as { $id?: string } | undefined;
+  if (!instance || handler?.$id !== VIM_KEYBINDING) {
+    mutations.setEditorVimMode(null);
+    return;
+  }
+  // "INSERT", "VISUAL [LINE|BLOCK]", or "" for normal mode, followed by any pending keys
+  const status = instance.keyBinding.getStatusText();
+  mutations.setEditorVimMode(
+    /^(INSERT|VISUAL)/.test(status) ? status : `NORMAL${status ? ` ${status}` : ""}`
+  );
 }
 
 function getValue(): string {
@@ -684,6 +731,7 @@ function applyAceOptions(cfg: Omit<EditorConfig, "wrapEditorContent"> = editorCo
   if (!editor.value) return;
   const wasRelative = editor.value.getOption('relativeLineNumbers');
   editor.value.setOption('keyboardHandler', cfg.keybinding || null);
+  onKeybindingSet(cfg.keybinding);
   editor.value.setOption('tabSize', cfg.tabSize);
   editor.value.setOption('scrollPastEnd', cfg.overscroll);
   editor.value.session.setOption('wrapMethod', WRAP_METHODS[cfg.wrapIndent]);
@@ -774,6 +822,7 @@ onBeforeUnmount(() => {
   mutations.setEditorDirty(false);
   mutations.setEditorSaveHandler(null);
   mutations.setEditorStats({ lines: 0, words: 0, chars: 0 });
+  mutations.setEditorVimMode(null);
 });
 
 onUnmounted(() => {
