@@ -31,6 +31,10 @@
       :aria-label="$t('api.title')"
       :loading="loading"
     >
+        <template #cell-name="{ row }">
+          {{ row.name }}
+          <strong v-if="row.revoked">({{ $t("api.revoked") }})</strong>
+        </template>
         <template #cell-issuedAt="{ row }">{{ formatTime(row.issuedAt) }}</template>
         <template #cell-expiresAt="{ row }">{{ formatTime(row.expiresAt) }}</template>
         <template #cell-permissions="{ row }">
@@ -59,6 +63,7 @@
               <i class="material-symbols">info</i>
             </button>
             <button
+              v-if="!row.revoked"
               type="button"
               class="action"
               @click.stop="copyToClipboard(row.token)"

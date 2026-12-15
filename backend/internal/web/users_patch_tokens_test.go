@@ -2,12 +2,14 @@ package web
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 func createPatchAdmin(t *testing.T) *users.User {
@@ -37,22 +39,11 @@ func patchUserPermissions(t *testing.T, admin *users.User, username, permissions
 	}
 }
 
-func assertNoStoredTokens(t *testing.T, username string) users.User {
-	t.Helper()
-	stored, err := state.GetUserByUsername(username)
-	if err != nil {
-		t.Fatal(err)
-	}
-	users.EachNamedToken(stored.Tokens, func(name string, _ users.AuthToken) {
-		t.Errorf("revoked token %q is still stored on the user", name)
-	})
-	return stored
-}
-
-// Removing the api permission revokes the user's API tokens. They must also leave the user's
-// token list: a revoked token that is still listed can be copied but never works (#3588).
-func TestUserPatchRemovingApiPermissionDeletesTokens(t *testing.T) {
+func TestUserPatchRemovingApiPermissionKeepsRevokedTokensListed(t *testing.T) {
 	setupTestEnv(t)
+	originalAuthKey := settings.Config.Auth.Key
+	settings.Config.Auth.Key = "test-signing-key"
+	t.Cleanup(func() { settings.Config.Auth.Key = originalAuthKey })
 	admin := createPatchAdmin(t)
 
 	user := createTokenAuthUser(t, "api-user", users.Permissions{Api: true, Share: true})
@@ -63,79 +54,75 @@ func TestUserPatchRemovingApiPermissionDeletesTokens(t *testing.T) {
 	if !state.IsTokenRevoked(tokenString) {
 		t.Fatal("token was not revoked when the api permission was removed")
 	}
-	stored := assertNoStoredTokens(t, "api-user")
+	stored, err := state.GetUserByUsername("api-user")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if stored.Permissions.Api || !stored.Permissions.Share {
 		t.Fatalf("permissions after removing api: %+v, want api off and share on", stored.Permissions)
 	}
 
 	patchUserPermissions(t, admin, "api-user", `{"api":true,"share":true}`)
+	registerApiToken(t, user, "new-sync", users.Permissions{}, true, nil)
 
-	stored, err := state.GetUserByUsername("api-user")
+	if err = state.RetireSessionToken(testSessionToken(t, user, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err = state.BackfillHashedTokensFromUserRecords(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := state.HashedTokenOwner(tokenString); ok {
+		t.Fatal("revoked token regained an owner mapping")
+	}
+	if status := cookieRequest(t, withUser(mockHandler), tokenString).Code; status != http.StatusUnauthorized {
+		t.Fatalf("revoked token request: status=%d, want %d", status, http.StatusUnauthorized)
+	}
+
+	stored, err = state.GetUserByUsername("api-user")
 	if err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/auth/tokens", http.NoBody)
-	if status, _ := listApiTokensHandler(rec, req, &Context{User: &stored}); status != http.StatusNotFound {
-		t.Fatalf("token list after the api permission was granted again: status=%d body=%s, want %d (no tokens)", status, rec.Body.String(), http.StatusNotFound)
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/token/list", http.NoBody)
+	if status, err := listApiTokensHandler(rec, req, &Context{User: &stored}); status != http.StatusOK || err != nil {
+		t.Fatalf("token list after the api permission was granted again: status=%d err=%v", status, err)
+	}
+	var tokens []AuthTokenFrontend
+	if err := json.Unmarshal(rec.Body.Bytes(), &tokens); err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 2 || tokens[0].Name != "new-sync" || tokens[0].Revoked || tokens[1].Name != "sync" || !tokens[1].Revoked {
+		t.Fatal("expected an active new token and the original token marked revoked")
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/api/auth/token?name=sync", http.NoBody)
+	if status, err := getApiTokenHandler(rec, req, &Context{User: &stored}); status != http.StatusOK || err != nil {
+		t.Fatalf("get revoked token: status=%d err=%v", status, err)
+	}
+	var token AuthTokenFrontend
+	if err := json.Unmarshal(rec.Body.Bytes(), &token); err != nil {
+		t.Fatal(err)
+	}
+	if token.Name != "sync" || !token.Revoked {
+		t.Fatal("expected token details to mark the original token revoked")
 	}
 }
 
-// A user without the api permission can still hold revoked API tokens: ones a failed delete
-// left behind, or ones revoked before #3588 was fixed. Saving that user's permissions again
-// deletes them, so a failed delete can be retried.
-func TestUserPatchPermissionsDeletesLeftoverApiTokens(t *testing.T) {
-	setupTestEnv(t)
-	admin := createPatchAdmin(t)
-
-	user := createTokenAuthUser(t, "leftover-user", users.Permissions{Share: true})
-	tokenString := registerApiToken(t, user, "old-sync", users.Permissions{}, true, nil)
-	if err := state.RevokeToken(tokenString); err != nil {
-		t.Fatal(err)
-	}
-
-	patchUserPermissions(t, admin, "leftover-user", `{"api":false,"share":true}`)
-
-	assertNoStoredTokens(t, "leftover-user")
-	if !state.IsTokenRevoked(tokenString) {
-		t.Fatal("leftover token is no longer revoked")
-	}
-}
-
-// deleteApiKeys works from the keys read before the save. If a concurrent save gave the api
-// permission back and the owner replaced a key under the same name in the meantime, only the
-// key that was read is deleted and revoked: the new key keeps working.
-func TestDeleteApiKeysKeepsAKeyReplacedUnderTheSameName(t *testing.T) {
+func TestPreviouslyRevokedApiTokenStaysRevokedAfterBackfill(t *testing.T) {
 	setupTestEnv(t)
 
-	user := createTokenAuthUser(t, "replaced-key-user", users.Permissions{Api: true})
-	oldToken := registerApiToken(t, user, "sync", users.Permissions{}, true, nil)
-	before, err := state.GetUserByUsername("replaced-key-user")
-	if err != nil {
+	user := createTokenAuthUser(t, "legacy-revoked-user", users.Permissions{Api: true})
+	token := registerApiToken(t, user, "sync", users.Permissions{}, true, nil)
+	if err := state.RevokeToken(token); err != nil {
 		t.Fatal(err)
 	}
-
-	// The owner deletes the key and creates another one with the same name.
-	if err = state.DeleteUserToken("replaced-key-user", "sync"); err != nil {
+	if err := state.BackfillHashedTokensFromUserRecords(); err != nil {
 		t.Fatal(err)
 	}
-	newToken := registerApiToken(t, user, "sync", users.Permissions{}, true, nil)
-
-	if err = deleteApiKeys("replaced-key-user", before.Tokens); err != nil {
-		t.Fatalf("delete the keys read before the save: %v", err)
-	}
-
-	after, err := state.GetUserByUsername("replaced-key-user")
-	if err != nil {
+	if err := state.RetireSessionToken(testSessionToken(t, user, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if kept, ok := after.Tokens["sync"]; !ok || kept.Token != newToken {
-		t.Fatal("the key created under the same name was deleted")
-	}
-	if state.IsTokenRevoked(newToken) {
-		t.Fatal("the key created under the same name was revoked")
-	}
-	if !state.IsTokenRevoked(oldToken) {
-		t.Fatal("the key read before the save was not revoked")
+	if !state.IsTokenRevoked(token) {
+		t.Fatal("previously revoked API token lost its revoked status")
 	}
 }

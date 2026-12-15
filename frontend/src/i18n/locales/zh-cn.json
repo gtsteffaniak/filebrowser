@@ -823,6 +823,7 @@
     "createKeyFailed": "创建 API 令牌失败。",
     "createKeySuccess": "API 令牌创建成功。",
     "apiKeyDeleted": "API 标记已删除！",
+    "revoked": "已撤销",
     "description": "API 令牌基于创建令牌的用户。",
     "swaggerLinkText": "跩頁",
     "clickToCopyKey": "点击复制令牌（隐藏）",

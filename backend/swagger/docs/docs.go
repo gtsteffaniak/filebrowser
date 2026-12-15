@@ -8753,6 +8753,9 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "revoked": {
+                    "type": "boolean"
+                },
                 "token": {
                     "type": "string"
                 }

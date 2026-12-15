@@ -804,17 +804,6 @@ func AddUserToken(ownerUsername string, token users.AuthToken) error {
 
 // DeleteUserToken removes an API token from a user
 func DeleteUserToken(ownerUsername string, tokenName string) error {
-	return deleteUserToken(ownerUsername, tokenName, func(users.AuthToken) bool { return true })
-}
-
-// DeleteUserTokenIfMatches removes the API token named tokenName only while it is still the
-// token rawToken. A token deleted and created again under the same name since rawToken was read
-// is kept, and reported like a missing token.
-func DeleteUserTokenIfMatches(ownerUsername string, tokenName string, rawToken string) error {
-	return deleteUserToken(ownerUsername, tokenName, func(token users.AuthToken) bool { return token.Token == rawToken })
-}
-
-func deleteUserToken(ownerUsername string, tokenName string, matches func(users.AuthToken) bool) error {
 	usersMux.Lock()
 	defer usersMux.Unlock()
 
@@ -825,10 +814,10 @@ func deleteUserToken(ownerUsername string, tokenName string, matches func(users.
 
 	// Check if token exists
 	if user.Tokens == nil {
-		return fmt.Errorf("user has no tokens: %w", errors.ErrNotExist)
+		return fmt.Errorf("user has no tokens")
 	}
-	if token, tokenExists := user.Tokens[tokenName]; !tokenExists || !matches(token) {
-		return fmt.Errorf("token with name %s not found for user: %w", tokenName, errors.ErrNotExist)
+	if _, tokenExists := user.Tokens[tokenName]; !tokenExists {
+		return fmt.Errorf("token with name %s not found for user", tokenName)
 	}
 
 	users.RemoveTokenByName(user.Tokens, tokenName)

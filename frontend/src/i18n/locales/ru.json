@@ -823,6 +823,7 @@
     "createKeyFailed": "Не удалось создать токен API.",
     "createKeySuccess": "Токен API успешно создан.",
     "apiKeyDeleted": "API-токен удален!",
+    "revoked": "Отозван",
     "description": "Токены API зависят от пользователя, который их создает.",
     "swaggerLinkText": "страница swagger",
     "clickToCopyKey": "Нажмите, чтобы скопировать маркер (скрыт)",
