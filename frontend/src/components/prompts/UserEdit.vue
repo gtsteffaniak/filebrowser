@@ -281,6 +281,7 @@ const PROFILE_SNAPSHOT_FIELDS = [
   "deleteWithoutConfirming",
   "preferEditorForMarkdown",
   "preferEditorForHtml",
+  "preferViewerForOffice",
   "disablePreviewExt",
   "disableViewingExt",
   "disableOnlyOfficeExt",

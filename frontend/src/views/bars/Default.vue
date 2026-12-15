@@ -43,6 +43,7 @@ import { router } from "@/router/index.ts";
 import { getters, state, mutations } from "@/store/index.ts";
 import Action from "@/components/Action.vue";
 import { globalVars } from "@/utils/constants.ts";
+import { isEmbeddedEditorView } from "@/utils/fileNavigation.ts";
 import { url } from "@/utils/index.ts";
 
 export default {
@@ -80,7 +81,7 @@ export default {
       return regularDisabled || shareDisabled || uploadShare;
     },
     isOnlyOffice() {
-      return ["onlyOfficeEditor", "wopiEditor"].includes(getters.currentView());
+      return isEmbeddedEditorView(getters.currentView());
     },
     isListingView() {
       return getters.currentView() === "listingView";

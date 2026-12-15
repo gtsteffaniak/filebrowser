@@ -33,6 +33,7 @@ var userJSONFieldEnforcementPaths = map[string]string{
 	"disableSearchOptions":       "search.disableOptions",
 	"preferEditorForMarkdown":    "fileViewer.preferEditorForMarkdown",
 	"preferEditorForHtml":        "fileViewer.preferEditorForHtml",
+	"preferViewerForOffice":      "fileViewer.preferViewerForOffice",
 	"debugOffice":                "fileViewer.debugOffice",
 	"disableViewingExt":          "fileViewer.disableViewingExt",
 	"disableOnlyOfficeExt":       "fileViewer.disableOnlyOfficeExt",

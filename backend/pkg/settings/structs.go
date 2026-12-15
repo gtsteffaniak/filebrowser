@@ -494,6 +494,7 @@ type UserDefaultsFileViewer struct {
 	DisableOnlyOfficeExt    string `json:"disableOnlyOfficeExt"`    // list of file extensions to disable onlyoffice editor for
 	PreferEditorForMarkdown bool   `json:"preferEditorForMarkdown"` // prefer editor first for markdown files instead of the Markdown Viewer
 	PreferEditorForHtml     bool   `json:"preferEditorForHtml"`     // prefer editor first for HTML files instead of the HTML viewer
+	PreferViewerForOffice   bool   `json:"preferViewerForOffice"`   // open office files in the viewer first instead of the office editor
 	DebugOffice             bool   `json:"debugOffice"`             // debug onlyoffice editor
 }
 

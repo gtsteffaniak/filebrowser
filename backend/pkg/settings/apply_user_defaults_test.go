@@ -58,6 +58,7 @@ func TestApplyUserDefaults_copiesUserDefaultsOntoUser(t *testing.T) {
 				DisableOnlyOfficeExt:    ".x",
 				PreferEditorForMarkdown: true,
 				PreferEditorForHtml:     true,
+				PreferViewerForOffice:   true,
 				DebugOffice:             true,
 			},
 			Search: UserDefaultsSearch{
@@ -136,6 +137,7 @@ func TestApplyUserDefaults_copiesUserDefaultsOntoUser(t *testing.T) {
 				DeleteAfterArchive:         false,
 				PreferEditorForMarkdown:    true,
 				PreferEditorForHtml:        true,
+				PreferViewerForOffice:      true,
 				ShowToolsInSidebar:         true,
 				FileLoading: users.FileLoading{
 					MaxConcurrent:     3,

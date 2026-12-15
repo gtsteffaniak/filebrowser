@@ -1050,6 +1050,7 @@ func SetDefaults(generate bool) Settings {
 				DisableOnlyOfficeExt:    ".md .txt .pdf .html .xml",
 				PreferEditorForMarkdown: false,
 				PreferEditorForHtml:     false,
+				PreferViewerForOffice:   false,
 				DebugOffice:             false,
 			},
 			Search: UserDefaultsSearch{

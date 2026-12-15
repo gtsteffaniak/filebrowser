@@ -241,6 +241,7 @@ export interface MessageParams {
   "files.sortByCreationTime": never;
   "files.creationTime": never;
   "files.noPreview": never;
+  "files.emptyDocument": never;
   "files.mobilePdfPreviewHint": never;
   "files.noDownloadAccess": never;
   "files.newFile": "suffix";
@@ -530,6 +531,8 @@ export interface MessageParams {
   "profileSettings.hideFileExtDescription": never;
   "profileSettings.preferEditor": "filetype";
   "profileSettings.preferEditorDescription": "filetype";
+  "profileSettings.preferViewerForOffice": never;
+  "profileSettings.preferViewerForOfficeDescription": never;
   "profileSettings.deleteAfterArchive": never;
   "profileSettings.deleteAfterArchiveDescription": never;
   "profileSettings.defaultViewMode": never;

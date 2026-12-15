@@ -7448,6 +7448,10 @@ const docTemplate = `{
                     "description": "prefer editor first for HTML files instead of the HTML viewer",
                     "type": "boolean"
                 },
+                "preferViewerForOffice": {
+                    "description": "open office files in the viewer first instead of the office editor",
+                    "type": "boolean"
+                },
                 "preferEditorForMarkdown": {
                     "description": "prefer editor first for markdown files instead of the Markdown Viewer",
                     "type": "boolean"
@@ -8339,6 +8343,10 @@ const docTemplate = `{
                 },
                 "preferEditorForHtml": {
                     "description": "prefer editor first for HTML files instead of the HTML viewer",
+                    "type": "boolean"
+                },
+                "preferViewerForOffice": {
+                    "description": "open office files in the viewer first instead of the office editor",
                     "type": "boolean"
                 },
                 "preferEditorForMarkdown": {

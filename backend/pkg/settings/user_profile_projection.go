@@ -56,6 +56,7 @@ func ProfileFromUser(u *users.User) UserProfile {
 			DisableOnlyOfficeExt:    u.DisableOnlyOfficeExt,
 			PreferEditorForMarkdown: u.PreferEditorForMarkdown,
 			PreferEditorForHtml:     u.PreferEditorForHtml,
+			PreferViewerForOffice:   u.PreferViewerForOffice,
 			DebugOffice:             u.DebugOffice,
 		},
 		Search: UserDefaultsSearch{
@@ -145,6 +146,7 @@ func ExpandProfileIntoUser(u *users.User, p UserProfile) {
 	u.DisableOfficePreviewExt = p.FileViewer.DisableOnlyOfficeExt
 	u.PreferEditorForMarkdown = p.FileViewer.PreferEditorForMarkdown
 	u.PreferEditorForHtml = p.FileViewer.PreferEditorForHtml
+	u.PreferViewerForOffice = p.FileViewer.PreferViewerForOffice
 	u.DebugOffice = p.FileViewer.DebugOffice
 
 	u.DisableSearchOptions = p.Search.DisableOptions

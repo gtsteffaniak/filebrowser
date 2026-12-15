@@ -945,6 +945,7 @@ export const mutations = {
         "promptRightCloseButton",
         "preferEditorForMarkdown",
         "preferEditorForHtml",
+        "preferViewerForOffice",
         "disablePreviewExt",
         "disableViewingExt",
         "disableOnlyOfficeExt",

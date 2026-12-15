@@ -9,7 +9,14 @@
       'plyr-background-dark': isDarkMode && previewType === 'audio',
       'transitioning': isTransitioning
     }" v-if="!isDeleted">
-      <template v-if="showImage && !isTransitioning">
+      <!-- An empty office file has no rendered preview to show -->
+      <div v-if="isEmptyOfficeFile" class="info">
+        <div class="title">
+          <i class="material-symbols">feedback</i>
+          {{ $t("files.emptyDocument") }}
+        </div>
+      </div>
+      <template v-else-if="showImage && !isTransitioning">
         <ExtendedImage :src="raw" @navigate-previous="navigatePrevious"
           @navigate-next="navigateNext" @close-preview="exitPreviewFromImageGesture" />
 
@@ -200,6 +207,9 @@ export default {
     },
     permissions() {
       return getters.sourcePermissions();
+    },
+    isEmptyOfficeFile() {
+      return state.req.size === 0 && getters.hasOfficeEditor(state.req);
     },
     showImage() {
       if (state.req.type === "image/heic" || state.req.type === "image/heif") {
