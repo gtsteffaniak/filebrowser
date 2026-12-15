@@ -6730,7 +6730,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "clientSecret": {
-                    "description": "secret: client secret of the OIDC application",
+                    "description": "secret: client secret of the OIDC application (optional for public PKCE clients)",
                     "type": "string"
                 },
                 "createUser": {
