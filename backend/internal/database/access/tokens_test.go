@@ -118,6 +118,33 @@ func TestRevokeTokenIsImmediate(t *testing.T) {
 	}
 }
 
+func TestRetainedApiRevocationSurvivesAnotherLogoutAndSessionRetirement(t *testing.T) {
+	store, _, sqlStore := createTestStorageWithSQL(t)
+	const token = "api-token"
+	if err := store.AddApiToken(token, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RevokeApiToken(token); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RevokeToken(token); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RetireToken("session-token"); err != nil {
+		t.Fatal(err)
+	}
+	if !store.IsTokenRevoked(token) {
+		t.Fatal("retained API revocation was lost")
+	}
+	revoked, err := sqlStore.IsTokenRevoked(utils.HashSHA256(token))
+	if err != nil || !revoked {
+		t.Fatalf("retained revocation in SQL: revoked=%t err=%v", revoked, err)
+	}
+	if err = store.AddApiToken(token, 1); err == nil {
+		t.Fatal("revoked token was registered again")
+	}
+}
+
 // signedTestJWT mints a bare HS256 JWT carrying only an exp claim. The registry
 // only reads claims unverified, so any key works.
 func signedTestJWT(t *testing.T, exp time.Time) string {

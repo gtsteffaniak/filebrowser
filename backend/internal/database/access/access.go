@@ -1738,19 +1738,19 @@ func (s *Storage) revokeToken(tokenString string, revokedAt int64) error {
 	tokenHash := utils.HashSHA256(tokenString)
 	var rollback tokenRevokeRollback
 	s.mux.Lock()
+	defer s.mux.Unlock()
+	if s.RevokedTokens[tokenHash] == retainedApiTokenRevocation {
+		revokedAt = retainedApiTokenRevocation
+	}
 	rollback.capture(s, tokenHash)
 	s.RevokedTokens[tokenHash] = revokedAt
 	delete(s.HashedTokens, tokenHash)
-	sqlStore := s.sqlStore
-	s.mux.Unlock()
 
-	if sqlStore == nil {
+	if s.sqlStore == nil {
 		return nil
 	}
-	if err := sqlStore.PersistImmediateTokenRevocation(tokenHash, revokedAt); err != nil {
-		s.mux.Lock()
+	if err := s.sqlStore.PersistImmediateTokenRevocation(tokenHash, revokedAt); err != nil {
 		rollback.apply(s)
-		s.mux.Unlock()
 		return err
 	}
 	return nil
@@ -1764,19 +1764,18 @@ func (s *Storage) RetireToken(tokenString string) error {
 	now := time.Now()
 	var rollback tokenRetireRollback
 	s.mux.Lock()
+	defer s.mux.Unlock()
+	if s.RevokedTokens[tokenHash] == retainedApiTokenRevocation {
+		return nil
+	}
 	rollback.capture(s, tokenHash, now)
 	s.RevokedTokens[tokenHash] = now.Unix()
 	pruned := s.pruneRevocationsNL(now)
-	sqlStore := s.sqlStore
-	s.mux.Unlock()
-
-	if sqlStore == nil {
+	if s.sqlStore == nil {
 		return nil
 	}
-	if err := sqlStore.PersistTokenRetirement(tokenHash, now.Unix(), pruned); err != nil {
-		s.mux.Lock()
+	if err := s.sqlStore.PersistTokenRetirement(tokenHash, now.Unix(), pruned); err != nil {
 		rollback.apply(s)
-		s.mux.Unlock()
 		return err
 	}
 	return nil
@@ -1916,11 +1915,13 @@ func (s *Storage) addHashedToken(tokenString string, userID uint64, isSession bo
 	}
 	tokenHash := utils.HashSHA256(tokenString)
 	s.mux.Lock()
+	defer s.mux.Unlock()
+	if _, revoked := s.RevokedTokens[tokenHash]; revoked {
+		return fmt.Errorf("cannot register a revoked token")
+	}
 	s.HashedTokens[tokenHash] = HashedTokenInfo{UserID: userID, IsSession: isSession, ExpiresAt: expiresAt}
-	sqlStore := s.sqlStore
-	s.mux.Unlock()
-	if sqlStore != nil {
-		return sqlStore.SaveHashedToken(tokenHash, userID, isSession, expiresAt)
+	if s.sqlStore != nil {
+		return s.sqlStore.SaveHashedToken(tokenHash, userID, isSession, expiresAt)
 	}
 	return nil
 }

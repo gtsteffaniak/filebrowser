@@ -465,22 +465,14 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		var mismatch settings.ErrEnforcedUserValueMismatch
 		var enforcedLink usersidebar.ErrEnforcedSidebarLinkRemoved
 		var enforcedTool toolaccess.ErrEnforcedToolAccess
+		var revocation state.ErrUserAPIKeyRevocation
+		if stderrors.As(err, &revocation) {
+			return http.StatusInternalServerError, err
+		}
 		if stderrors.As(err, &locked) || stderrors.As(err, &mismatch) || stderrors.As(err, &enforcedLink) || stderrors.As(err, &enforcedTool) {
 			return http.StatusForbidden, err
 		}
 		return http.StatusBadRequest, err
-	}
-
-	// Revoke all API keys if API permission was removed.
-	if state.FieldListIncludes(req.Which, "permissions") && oldUser.Permissions.Api && !req.User.Permissions.Api {
-		users.EachNamedToken(oldUser.Tokens, func(_ string, tokenInfo users.AuthToken) {
-			if err := state.RevokeApiToken(tokenInfo.Token); err != nil {
-				logger.Errorf("Failed to revoke API key: %v", err)
-				if err := state.RemoveApiToken(tokenInfo.Token); err != nil {
-					logger.Errorf("Failed to remove api token: %v", err)
-				}
-			}
-		})
 	}
 
 	updatedUser, getErr := state.GetUserByID(req.User.ID)
