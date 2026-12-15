@@ -43,5 +43,19 @@ func CopyMoveNeedsDestinationCharge(principal *users.User, fromSourceName, sourc
 		}
 	}
 
+	// Nested accounted folder quotas at-or-below the destination (Round 4
+	// C4) gain bytes whenever the item lands under their root. In-root
+	// moves whose source already sits under the same quota root are
+	// exempt — the engine skips their whole-item reserve for the same
+	// reason (their bytes are already counted there and a reserve would
+	// double-count). A move from elsewhere in the source lands new bytes
+	// under the subfolder quota and still needs sizing.
+	for _, fq := range NestedDestinationQuotas(principal, sourceName, sourcePath, toIndexPath) {
+		if sameSource && action != "copy" && indexPathCovers(fq.Path, fromIndexPath) {
+			continue
+		}
+		return true
+	}
+
 	return shareHash != "" && shareLimit > 0
 }

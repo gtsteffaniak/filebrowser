@@ -260,40 +260,9 @@ func releaseUploadQuota(sessionID string) {
 	quota.ReleaseUpload(sessionID)
 }
 
-func copyMoveQuotaContext(d *Context, action, fromSourceName, toSourceName, fromSourcePath, toSourcePath, fromIndexPath, toIndexPath string, isSrcDir bool, overwriteBytes int64, sessionID string) quota.CopyMoveContext {
-	principal := quota.PrincipalForUpload(d.User, d.Share.UserID, d.Share.Hash)
-	shareLimit := int64(0)
-	if d.Share.Hash != "" {
-		shareLimit = d.Share.QuotaLimitBytes
-	}
-	return quota.CopyMoveContext{
-		Principal:       principal,
-		Action:          action,
-		FromSourceName:  fromSourceName,
-		ToSourceName:    toSourceName,
-		FromSourcePath:  fromSourcePath,
-		ToSourcePath:    toSourcePath,
-		FromIndexPath:   fromIndexPath,
-		ToIndexPath:     toIndexPath,
-		IsSrcDir:        isSrcDir,
-		OverwriteBytes:  overwriteBytes,
-		ShareHash:       d.Share.Hash,
-		ShareLimitBytes: shareLimit,
-		SessionID:       sessionID,
-	}
-}
-
-func checkCopyMoveQuota(ctx quota.CopyMoveContext) error {
-	return quota.ReserveCopyMove(ctx)
-}
-
-func commitCopyMoveQuota(sessionID string) error {
-	return quota.CommitCopyMove(sessionID)
-}
-
-func releaseCopyMoveQuota(sessionID string) {
-	quota.ReleaseCopyMove(sessionID)
-}
+// Copy/move admission is owned by internal/copymove (Admit/Finalize/Abort);
+// the REST and WebDAV adapters build copymove.Request values directly. The
+// quota.CopyMoveContext API remains for its own unit tests.
 
 // renderQuotaError writes a JSON quota error response.
 func renderQuotaError(w http.ResponseWriter, r *http.Request, err error) (int, error) {

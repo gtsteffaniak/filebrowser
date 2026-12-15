@@ -24,12 +24,12 @@ func TestValidateOidcCallbackState(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: oidcRedirectCookieName, Value: "/files/"})
 		rec := httptest.NewRecorder()
 
-		redirect, status, err := validateOidcCallbackState(req, rec)
+		redirect, verifier, status, err := validateOidcCallbackState(req, rec)
 		if err != nil || status != 0 {
 			t.Fatalf("validateOidcCallbackState: status=%d err=%v", status, err)
 		}
-		if redirect != "/files/" {
-			t.Fatalf("redirect = %q, want /files/", redirect)
+		if redirect != "/files/" || verifier != "" {
+			t.Fatalf("got redirect=%q verifier=%q, want /files/ and empty", redirect, verifier)
 		}
 		setCookie := rec.Header().Get("Set-Cookie")
 		if !strings.Contains(setCookie, oidcStateCookieName+"=;") {
@@ -43,7 +43,7 @@ func TestValidateOidcCallbackState(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: oidcStateCookieName, Value: "0123456789abcdef0123456789abcdef"})
 		rec := httptest.NewRecorder()
 
-		_, status, err := validateOidcCallbackState(req, rec)
+		_, _, status, err := validateOidcCallbackState(req, rec)
 		if err == nil || status != http.StatusBadRequest {
 			t.Fatalf("expected 400, got status=%d err=%v", status, err)
 		}
@@ -55,12 +55,12 @@ func TestValidateOidcCallbackState(t *testing.T) {
 	t.Run("rejects pending cookie state mismatch and keeps it", func(t *testing.T) {
 		const state = "0123456789abcdef0123456789abcdef"
 		loginRec := httptest.NewRecorder()
-		setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/")
+		setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/", "")
 		pending := findPendingCookie(loginRec.Result().Cookies())
 		req := httptest.NewRequest("GET", "/api/auth/oidc/callback?state=fedcba9876543210fedcba9876543210&code=x", nil)
 		req.AddCookie(pending)
 		rec := httptest.NewRecorder()
-		_, status, err := validateOidcCallbackState(req, rec)
+		_, _, status, err := validateOidcCallbackState(req, rec)
 		if err == nil || status != http.StatusBadRequest {
 			t.Fatalf("expected 400, got status=%d err=%v", status, err)
 		}

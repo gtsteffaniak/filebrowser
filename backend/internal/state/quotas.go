@@ -572,6 +572,48 @@ func indexPathCovers(root, target string) bool {
 	return target == root || strings.HasPrefix(target, root+"/")
 }
 
+// NestedDestinationQuotas returns the accounted folder quotas rooted STRICTLY
+// below destIndexPath for principal — quotas the covering builders in
+// BuildCopyMoveReserveChecks cannot see, because they only span quotas
+// covering destIndexPath (including quotas rooted at destIndexPath itself).
+// Keeping the two sets disjoint prevents a quota at destIndexPath with a
+// zero reserve delta from being settled twice (once as nested, once in the
+// covering signed rebuild). Reduces the bypass CodeRabbit flagged (Round 4
+// C4): without this, a copy into a folder whose subfolder carries a tight
+// accounted limit reserved nothing against that limit. Index meters are
+// excluded (their usage derives from the index rollup and reconciles on
+// its own); the copymove engine settles these per quota with measured
+// subtree actuals. Effective-meter filtering matches
+// ApplyCopyMoveSourceDebit: only quotas whose effective meter is accounted
+// for this principal and destination source qualify.
+func NestedDestinationQuotas(principal *users.User, sourceName, sourcePath, destIndexPath string) []quota.FolderQuota {
+	if principal == nil {
+		return nil
+	}
+	destIndexPath = normalizeQuotaPath(destIndexPath)
+	quotasMux.RLock()
+	defer quotasMux.RUnlock()
+	var out []quota.FolderQuota
+	for _, id := range folderQuotasBySource[sourcePath] {
+		q := folderQuotasByID[id]
+		if q == nil || q.LimitBytes <= 0 {
+			continue
+		}
+		if q.UserID != 0 && q.UserID != principal.ID {
+			continue
+		}
+		qPath := normalizeQuotaPath(q.Path)
+		if qPath == destIndexPath || !indexPathCovers(destIndexPath, qPath) {
+			continue
+		}
+		if quota.EffectiveMeter(configuredFolderMeter(*q), sourceName, q.Path) != quota.MeterAccounted {
+			continue
+		}
+		out = append(out, *q)
+	}
+	return out
+}
+
 // ApplicableFolderQuotas returns folder quotas covering destIndexPath for principal.
 func ApplicableFolderQuotas(sourcePath, destIndexPath string, principalUserID uint64) []quota.FolderQuota {
 	destIndexPath = normalizeQuotaPath(destIndexPath)
@@ -789,6 +831,18 @@ func releaseSessionReservationsLocked(sessionID string) {
 // All accounted counters are initialized before any value is mutated, so an
 // ensure failure leaves the session intact for a safe retry.
 func CommitQuotaActual(sessionID string, logicalActual, indexedActual int64) error {
+	return CommitQuotaActualPerQuota(sessionID, logicalActual, indexedActual, nil)
+}
+
+// CommitQuotaActualPerQuota is CommitQuotaActual with per-quota logical
+// overrides: an accounted reservation whose quota ID appears in perQuota
+// commits that value instead of logicalActual. The copymove engine uses
+// this for folder quotas rooted at-or-below the destination (Round 4 C4),
+// whose reserved upper bound is the whole item but whose landed bytes are
+// only the subtree under the quota root; committing the whole-item net
+// there would overcharge the subfolder counter. Share and index-meter
+// reservations ignore perQuota and keep the scalar actuals.
+func CommitQuotaActualPerQuota(sessionID string, logicalActual, indexedActual int64, perQuota map[string]int64) error {
 	quotasMux.Lock()
 	defer quotasMux.Unlock()
 
@@ -808,13 +862,17 @@ func CommitQuotaActual(sessionID string, logicalActual, indexedActual int64) err
 	for _, r := range rs {
 		isAccounted := r.Meter == quota.MeterAccounted || r.Kind == "share"
 		if isAccounted {
+			actual := logicalActual
+			if override, ok := perQuota[r.QuotaID]; ok {
+				actual = override
+			}
 			c := quotaCounters[r.QuotaID]
 			if c.ReservedBytes >= r.Bytes {
 				c.ReservedBytes -= r.Bytes
 			} else {
 				c.ReservedBytes = 0
 			}
-			c.UsedBytes += logicalActual
+			c.UsedBytes += actual
 			if c.UsedBytes < 0 {
 				c.UsedBytes = 0
 			}
@@ -1262,13 +1320,29 @@ func BuildCopyMoveReserveChecks(principal *users.User, fromSourceName, sourceNam
 // bytes: the item's bytes were already counted under the root, so the delta
 // is exactly -credit. Quotas with an exact zero delta are omitted.
 func BuildCopyMoveSignedChecks(principal *users.User, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemLogical, itemIndexed, overwriteLogical, overwriteIndexed int64, shareHash string, shareLimit int64) []QuotaReserveCheck {
+	return buildCopyMoveSignedChecks(principal, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action, itemLogical, itemIndexed, overwriteLogical, overwriteIndexed, shareHash, shareLimit, false)
+}
+
+// BuildCopyMoveFailureSignedChecks mirrors BuildCopyMoveSignedChecks for a
+// FAILED execution (ReconcileFailed): the source never moved, so the
+// in-root exemption — which assumes the item's bytes were already counted
+// under the root and net to -credit — must not apply. Uniformly,
+// delta = actual_now - credit_at_admission per meter: failed-before-
+// mutation nets to zero, a partial copy charges its retained bytes, and a
+// failed overwrite that already deleted the destination releases the
+// credit. (Round 4 C1.)
+func BuildCopyMoveFailureSignedChecks(principal *users.User, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemLogical, itemIndexed, overwriteLogical, overwriteIndexed int64, shareHash string, shareLimit int64) []QuotaReserveCheck {
+	return buildCopyMoveSignedChecks(principal, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action, itemLogical, itemIndexed, overwriteLogical, overwriteIndexed, shareHash, shareLimit, true)
+}
+
+func buildCopyMoveSignedChecks(principal *users.User, fromSourceName, sourceName, sourcePath, fromIndexPath, toIndexPath, action string, itemLogical, itemIndexed, overwriteLogical, overwriteIndexed int64, shareHash string, shareLimit int64, failure bool) []QuotaReserveCheck {
 	principalID := principal.ID
 	checks := []QuotaReserveCheck{}
 	sameSource := fromSourceName == sourceName
 
 	signedDelta := func(quotaRoot string, itemLogical, itemIndexed int64, effective string, overwriteLogical, overwriteIndexed int64) int64 {
 		credit := copyMoveCreditBytes(effective, overwriteLogical, overwriteIndexed)
-		if sameSource && (action == "move" || action == "rename") && indexPathCovers(quotaRoot, fromIndexPath) {
+		if !failure && sameSource && (action == "move" || action == "rename") && indexPathCovers(quotaRoot, fromIndexPath) {
 			// In-root: the item's bytes are already counted under this root.
 			// A fresh destination (credit 0) nets to zero; an overwrite of a
 			// counted destination releases exactly the replaced bytes.

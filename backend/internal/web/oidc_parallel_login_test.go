@@ -12,6 +12,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+	"golang.org/x/oauth2"
 )
 
 type oidcDiscoveryTransport struct{}
@@ -32,9 +33,10 @@ func (oidcDiscoveryTransport) RoundTrip(_ *http.Request) (*http.Response, error)
 
 // oidcTwoTabLogin is a browser cookie jar after two overlapping OIDC logins ("first" then "second").
 type oidcTwoTabLogin struct {
-	origin string
-	jar    *cookiejar.Jar
-	states map[string]string
+	origin     string
+	jar        *cookiejar.Jar
+	states     map[string]string
+	challenges map[string]string
 }
 
 // startOidcTwoTabLogin runs two login attempts against one cookie jar and asserts the cookie
@@ -71,6 +73,7 @@ func startOidcTwoTabLogin(t *testing.T) *oidcTwoTabLogin {
 	originURL, _ := url.Parse(origin)
 
 	states := make(map[string]string)
+	challenges := make(map[string]string)
 	for _, tab := range []string{"first", "second"} {
 		query := url.Values{"redirect": {"/" + tab + "/"}}
 		req := httptest.NewRequest(http.MethodGet, origin+"/api/auth/oidc/login?"+query.Encode(), nil)
@@ -97,25 +100,29 @@ func startOidcTwoTabLogin(t *testing.T) *oidcTwoTabLogin {
 		if locErr != nil || location.Query().Get("state") == "" {
 			t.Fatal("missing provider state")
 		}
+		if got := location.Query().Get("code_challenge_method"); got != "S256" {
+			t.Fatalf("code_challenge_method = %q, want S256", got)
+		}
 		states[tab] = location.Query().Get("state")
+		challenges[tab] = location.Query().Get("code_challenge")
 	}
 	if states["first"] == states["second"] {
 		t.Fatalf("both logins share state %q", states["first"])
 	}
-	return &oidcTwoTabLogin{origin: origin, jar: jar, states: states}
+	return &oidcTwoTabLogin{origin: origin, jar: jar, states: states, challenges: challenges}
 }
 
 // callback replays a callback with the given tab's state using the jar's current cookies and
 // applies the response cookies back to the jar, like a browser would.
-func (l *oidcTwoTabLogin) callback(tab string) (redirect string, status int, res *httptest.ResponseRecorder, err error) {
+func (l *oidcTwoTabLogin) callback(tab string) (redirect, verifier string, status int, res *httptest.ResponseRecorder, err error) {
 	req := httptest.NewRequest(http.MethodGet, l.origin+"/api/auth/oidc/callback?state="+url.QueryEscape(l.states[tab]), nil)
 	for _, cookie := range l.jar.Cookies(req.URL) {
 		req.AddCookie(cookie)
 	}
 	res = httptest.NewRecorder()
-	redirect, status, err = validateOidcCallbackState(req, res)
+	redirect, verifier, status, err = validateOidcCallbackState(req, res)
 	l.jar.SetCookies(req.URL, res.Result().Cookies())
-	return redirect, status, res, err
+	return redirect, verifier, status, res, err
 }
 
 // TestOidcNewestLoginWinsInSharedCookieJar covers the normal ordering: the newest login completes
@@ -123,15 +130,18 @@ func (l *oidcTwoTabLogin) callback(tab string) (redirect string, status int, res
 func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 	l := startOidcTwoTabLogin(t)
 
-	target, status, res, err := l.callback("second")
+	target, verifier, status, res, err := l.callback("second")
 	if err != nil || target != "/second/" {
 		t.Fatalf("second tab callback status %d, target %q, error %v", status, target, err)
+	}
+	if got := oauth2.S256ChallengeFromVerifier(verifier); got != l.challenges["second"] {
+		t.Fatalf("second tab PKCE challenge = %q, want %q", got, l.challenges["second"])
 	}
 	if c := findClearedPendingCookie(res.Result().Cookies()); c == nil {
 		t.Fatalf("expected pending cookie consumed by matching callback, cookies=%+v", res.Result().Cookies())
 	}
 
-	_, status, _, err = l.callback("first")
+	_, _, status, _, err = l.callback("first")
 	if err == nil || status != http.StatusBadRequest {
 		t.Fatalf("first tab stale callback should fail: status=%d err=%v", status, err)
 	}
@@ -143,7 +153,7 @@ func TestOidcNewestLoginWinsInSharedCookieJar(t *testing.T) {
 func TestOidcStaleCallbackFirstKeepsNewestLogin(t *testing.T) {
 	l := startOidcTwoTabLogin(t)
 
-	_, status, res, err := l.callback("first")
+	_, _, status, res, err := l.callback("first")
 	if err == nil || status != http.StatusBadRequest {
 		t.Fatalf("stale callback should fail: status=%d err=%v", status, err)
 	}
@@ -153,11 +163,11 @@ func TestOidcStaleCallbackFirstKeepsNewestLogin(t *testing.T) {
 		}
 	}
 	// A repeated stale callback is equally harmless.
-	if _, status, _, err = l.callback("first"); err == nil || status != http.StatusBadRequest {
+	if _, _, status, _, err = l.callback("first"); err == nil || status != http.StatusBadRequest {
 		t.Fatalf("repeated stale callback should fail: status=%d err=%v", status, err)
 	}
 
-	target, status, res, err := l.callback("second")
+	target, _, status, res, err := l.callback("second")
 	if err != nil || status != 0 || target != "/second/" {
 		t.Fatalf("newest callback after stale one: status=%d target=%q err=%v", status, target, err)
 	}
@@ -166,7 +176,7 @@ func TestOidcStaleCallbackFirstKeepsNewestLogin(t *testing.T) {
 	}
 
 	// The cookie is single-use: replaying the newest callback now fails.
-	if _, status, _, err = l.callback("second"); err == nil || status != http.StatusBadRequest {
+	if _, _, status, _, err = l.callback("second"); err == nil || status != http.StatusBadRequest {
 		t.Fatalf("replayed newest callback should fail: status=%d err=%v", status, err)
 	}
 }
@@ -207,7 +217,7 @@ func TestOidcLateCallbackResponseKeepsNewerLogin(t *testing.T) {
 		cbA.AddCookie(c)
 	}
 	recA := httptest.NewRecorder()
-	if _, status, cbErr := validateOidcCallbackState(cbA, recA); cbErr != nil || status != 0 {
+	if _, _, status, cbErr := validateOidcCallbackState(cbA, recA); cbErr != nil || status != 0 {
 		t.Fatalf("callback A: status=%d err=%v", status, cbErr)
 	}
 	delayedA := recA.Result().Cookies()
@@ -226,7 +236,7 @@ func TestOidcLateCallbackResponseKeepsNewerLogin(t *testing.T) {
 		cbB.AddCookie(c)
 	}
 	recB := httptest.NewRecorder()
-	target, status, err := validateOidcCallbackState(cbB, recB)
+	target, _, status, err := validateOidcCallbackState(cbB, recB)
 	if err != nil || status != 0 || target != "/b/" {
 		t.Fatalf("callback B after A's late response: status=%d target=%q err=%v", status, target, err)
 	}
@@ -238,14 +248,14 @@ func TestOidcLegacyFixedNamePendingCookieStillAccepted(t *testing.T) {
 	withOidcTestAuthKey(t)
 	settings.Config.Http.BaseURL = "/"
 	const state = "0123456789abcdef0123456789abcdef"
-	signed, ok := signOidcPendingFlow(oidcPendingCookieName, state, "/legacy/")
+	signed, ok := signOidcPendingFlow(oidcPendingCookieName, state, "/legacy/", "")
 	if !ok {
 		t.Fatal("sign")
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/callback?state="+state, nil)
 	req.AddCookie(&http.Cookie{Name: oidcPendingCookieName, Value: signed})
 	rec := httptest.NewRecorder()
-	redirect, status, err := validateOidcCallbackState(req, rec)
+	redirect, _, status, err := validateOidcCallbackState(req, rec)
 	if err != nil || status != 0 || redirect != "/legacy/" {
 		t.Fatalf("legacy pending cookie: status=%d redirect=%q err=%v", status, redirect, err)
 	}

@@ -821,7 +821,8 @@ definitions:
         description: 'secret: client id of the OIDC application'
         type: string
       clientSecret:
-        description: 'secret: client secret of the OIDC application'
+        description: 'secret: client secret of the OIDC application (optional for
+          public PKCE clients)'
         type: string
       createUser:
         description: 'deprecated: always true for supported authentication methods'

@@ -11,6 +11,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+	"golang.org/x/oauth2"
 )
 
 func withOidcTestAuthKey(t *testing.T) {
@@ -63,8 +64,9 @@ func TestOidcSinglePendingLoginNormalCallback(t *testing.T) {
 	t.Cleanup(func() { settings.Config.Http.BaseURL = "/" })
 
 	const state = "0123456789abcdef0123456789abcdef"
+	verifier := oauth2.GenerateVerifier()
 	loginRec := httptest.NewRecorder()
-	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "https://files.example/api/auth/oidc/login", nil), state, "/home/")
+	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "https://files.example/api/auth/oidc/login", nil), state, "/home/", verifier)
 	pending := findPendingCookie(loginRec.Result().Cookies())
 	if pending == nil {
 		t.Fatal("missing pending cookie")
@@ -76,12 +78,12 @@ func TestOidcSinglePendingLoginNormalCallback(t *testing.T) {
 	cbReq := httptest.NewRequest("GET", "/api/auth/oidc/callback?state="+state, nil)
 	cbReq.AddCookie(pending)
 	cbRec := httptest.NewRecorder()
-	redirect, status, err := validateOidcCallbackState(cbReq, cbRec)
+	redirect, gotVerifier, status, err := validateOidcCallbackState(cbReq, cbRec)
 	if err != nil || status != 0 {
 		t.Fatalf("callback: status=%d err=%v", status, err)
 	}
-	if redirect != "/home/" {
-		t.Fatalf("redirect = %q, want /home/", redirect)
+	if redirect != "/home/" || gotVerifier != verifier {
+		t.Fatalf("got redirect=%q verifier=%q, want /home/ and %q", redirect, gotVerifier, verifier)
 	}
 	if cleared := findClearedPendingCookie(cbRec.Result().Cookies()); cleared == nil {
 		t.Fatalf("expected pending cookie cleared on success, got %+v", cbRec.Result().Cookies())
@@ -92,14 +94,14 @@ func TestOidcPendingRejectsMismatchAndKeepsCookie(t *testing.T) {
 	withOidcTestAuthKey(t)
 	const state = "abcdef0123456789abcdef0123456789"
 	loginRec := httptest.NewRecorder()
-	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/")
+	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/", "")
 	pending := findPendingCookie(loginRec.Result().Cookies())
 
 	tampered := "fedcba9876543210fedcba9876543210"
 	badReq := httptest.NewRequest("GET", "/api/auth/oidc/callback?state="+tampered, nil)
 	badReq.AddCookie(pending)
 	badRec := httptest.NewRecorder()
-	_, status, err := validateOidcCallbackState(badReq, badRec)
+	_, _, status, err := validateOidcCallbackState(badReq, badRec)
 	if err == nil || status != http.StatusBadRequest {
 		t.Fatalf("tampered state: status=%d err=%v", status, err)
 	}
@@ -111,7 +113,7 @@ func TestOidcPendingRejectsMismatchAndKeepsCookie(t *testing.T) {
 	okReq := httptest.NewRequest("GET", "/api/auth/oidc/callback?state="+state, nil)
 	okReq.AddCookie(pending)
 	okRec := httptest.NewRecorder()
-	if _, status, err = validateOidcCallbackState(okReq, okRec); err != nil || status != 0 {
+	if _, _, status, err = validateOidcCallbackState(okReq, okRec); err != nil || status != 0 {
 		t.Fatalf("matching state after mismatch: status=%d err=%v", status, err)
 	}
 	if c := findClearedPendingCookie(okRec.Result().Cookies()); c == nil {
@@ -119,7 +121,7 @@ func TestOidcPendingRejectsMismatchAndKeepsCookie(t *testing.T) {
 	}
 
 	missingReq := httptest.NewRequest("GET", "/api/auth/oidc/callback?state="+state, nil)
-	_, status, err = validateOidcCallbackState(missingReq, httptest.NewRecorder())
+	_, _, status, err = validateOidcCallbackState(missingReq, httptest.NewRecorder())
 	if err == nil || status != http.StatusBadRequest {
 		t.Fatalf("missing pending cookie: status=%d err=%v", status, err)
 	}
@@ -189,13 +191,13 @@ func TestOidcPendingCookieKeptOnInvalidStateQuery(t *testing.T) {
 	withOidcTestAuthKey(t)
 	const state = "0123456789abcdef0123456789abcdef"
 	loginRec := httptest.NewRecorder()
-	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/")
+	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/", "")
 	pending := findPendingCookie(loginRec.Result().Cookies())
 
 	req := httptest.NewRequest("GET", "/api/auth/oidc/callback?state=tooshort", nil)
 	req.AddCookie(pending)
 	rec := httptest.NewRecorder()
-	_, status, err := validateOidcCallbackState(req, rec)
+	_, _, status, err := validateOidcCallbackState(req, rec)
 	if err == nil || status != http.StatusBadRequest {
 		t.Fatalf("expected 400, got status=%d err=%v", status, err)
 	}
@@ -208,7 +210,7 @@ func TestOidcInvalidPendingCookieIsCleared(t *testing.T) {
 	withOidcTestAuthKey(t)
 	const state = "0123456789abcdef0123456789abcdef"
 	loginRec := httptest.NewRecorder()
-	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/")
+	setOidcPendingLogin(loginRec, httptest.NewRequest("GET", "/", nil), state, "/", "")
 	valid := findPendingCookie(loginRec.Result().Cookies())
 
 	cases := map[string]string{
@@ -220,7 +222,7 @@ func TestOidcInvalidPendingCookieIsCleared(t *testing.T) {
 			req := httptest.NewRequest("GET", "/api/auth/oidc/callback?state="+state, nil)
 			req.AddCookie(&http.Cookie{Name: valid.Name, Value: value})
 			rec := httptest.NewRecorder()
-			_, status, err := validateOidcCallbackState(req, rec)
+			_, _, status, err := validateOidcCallbackState(req, rec)
 			if err == nil || status != http.StatusBadRequest {
 				t.Fatalf("expected 400, got status=%d err=%v", status, err)
 			}
@@ -242,15 +244,16 @@ func TestOidcPendingLoginFallsBackWhenRedirectTooLarge(t *testing.T) {
 		t.Fatal("expected huge path to pass SafeRelativeRedirectPath for this test")
 	}
 
+	verifier := oauth2.GenerateVerifier()
 	rec := httptest.NewRecorder()
-	setOidcPendingLogin(rec, httptest.NewRequest("GET", "https://files.example/api/auth/oidc/login", nil), state, hugeRedirect)
+	setOidcPendingLogin(rec, httptest.NewRequest("GET", "https://files.example/api/auth/oidc/login", nil), state, hugeRedirect, verifier)
 	pending := findPendingCookie(rec.Result().Cookies())
 	if pending == nil {
 		t.Fatal("expected pending cookie to be set with fallback redirect")
 	}
-	gotState, gotRedirect, ok := parseOidcPendingCookieValue(pending)
-	if !ok || gotState != state || gotRedirect != "/" {
-		t.Fatalf("parsed pending = state %q redirect %q ok=%v", gotState, gotRedirect, ok)
+	gotState, gotRedirect, gotVerifier, ok := parseOidcPendingCookieValue(pending)
+	if !ok || gotState != state || gotRedirect != "/" || gotVerifier != verifier {
+		t.Fatalf("parsed pending = state %q redirect %q verifier %q ok=%v", gotState, gotRedirect, gotVerifier, ok)
 	}
 }
 
