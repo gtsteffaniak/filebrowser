@@ -5,7 +5,7 @@
  */
 
 const EXTERNAL_URL_RE = /^https?:\/\//i;
-const WINDOWS_DRIVE_RE = /^[a-zA-Z]:/;
+const WINDOWS_DRIVE_RE = /^[a-z]:/i;
 const API_FILE_URL_RE = /\/api\/(media\/stream|resources\/(view|download))\?/;
 // glTF external buffers (.bin) always sit beside the model file, never in a textures folder.
 const GLTF_BUFFER_RE = /\.bin$/i;

@@ -27,6 +27,7 @@ function decodeJwtExp(token) {
     const padded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const padLength = (4 - (padded.length % 4)) % 4;
     const payload = JSON.parse(atob(padded + "=".repeat(padLength)));
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     return typeof payload.exp === "number" ? payload.exp : null;
   } catch {
     return null;

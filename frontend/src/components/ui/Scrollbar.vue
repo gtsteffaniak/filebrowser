@@ -34,7 +34,7 @@
 <script>
 import { state, mutations, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import { isHtmlMimeType } from "@/utils/files/mimetype.js";
+import { isHtmlMimeType } from "@/utils/files/mimetype.ts";
 
 const offsetFromBottomListing = 110;
 const offsetFromBottomFull = 75;

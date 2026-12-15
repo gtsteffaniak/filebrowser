@@ -18,7 +18,7 @@ vi.mock("@/api/settings.ts", () => ({
 vi.mock("@/i18n/index.ts", () => ({ detectLocale: () => "en", setLocale: vi.fn() }));
 vi.mock("@/notify/index.ts", () => ({ notify: { show: vi.fn() } }));
 vi.mock("@/utils/files/url.js", () => ({ default: {} }));
-vi.mock("@/utils/files/mimetype.js", () => ({ getTypeInfo: vi.fn() }));
+vi.mock("@/utils/files/mimetype.ts", () => ({ getTypeInfo: vi.fn() }));
 vi.mock("@/utils/listing/sort.ts", () => ({ sortedItems: vi.fn() }));
 vi.mock("@/utils/users/sidebarCategory.ts", () => ({ isSourceSidebarCategory: vi.fn() }));
 vi.mock("@/utils/ui/theme.js", () => ({ syncEventTheme: vi.fn() }));

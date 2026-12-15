@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMediaFile, isMediaRequest } from "../mimetype.js";
+import { isMediaFile, isMediaRequest } from "../mimetype.ts";
 
 describe(isMediaFile, () => {
   it("detects audio and video MIME types", () => {

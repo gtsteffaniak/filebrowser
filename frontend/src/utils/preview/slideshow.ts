@@ -1,6 +1,6 @@
 import * as toolsApi from "@/api/tools.js";
 import { resourcesApi } from "@/api/index.js";
-import { getTypeInfo, getTypeInfoFromExt, isRawImageMimeType } from "@/utils/files/mimetype.js";
+import { getTypeInfo, getTypeInfoFromExt, isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { joinPath, removeTrailingSlash } from "@/utils/files/url.js";
 import { getters, state } from "@/store/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";

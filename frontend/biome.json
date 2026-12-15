@@ -225,7 +225,6 @@
 				"useSetMethods": "warn",
 				"noVueRestrictedComponentOptions": "error",
 				"noUnsafeMemberAccess": "error",
-				"useAwaitInsteadOfThen": "info",
 				"useConsistentGenericConstructors": "warn",
 				"useRegexIgnoreCase": "info"
 			},

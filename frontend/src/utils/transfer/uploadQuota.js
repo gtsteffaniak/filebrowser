@@ -202,9 +202,11 @@ export function isQuotaExceededError(err) {
     return true;
   }
   const payload = parseUploadErrorPayload(err);
+  // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
   if (payload?.code === "quota_exceeded") {
     return true;
   }
+  // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
   const message = String(wrapped?.message || payload?.message || "").toLowerCase();
   return message.includes("quota exceeded");
 }
@@ -215,14 +217,18 @@ export function isQuotaExceededError(err) {
 export function extractQuotaErrorMessage(err) {
   const t = i18n.global.t;
   const payload = parseUploadErrorPayload(err);
+  // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
   if (payload?.code === "quota_exceeded") {
     return t("quotas.errors.exceeded");
   }
+  // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
   if (typeof payload?.message === "string" && payload.message.trim()) {
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     const lower = payload.message.toLowerCase();
     if (lower.includes("quota exceeded")) {
       return t("quotas.errors.exceeded");
     }
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     return payload.message;
   }
   /** @type {{ message?: string }} */

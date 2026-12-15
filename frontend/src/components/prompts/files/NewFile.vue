@@ -57,7 +57,7 @@ import { getters, mutations } from "@/store/index.ts"; // Import your custom sto
 import { notify } from "@/notify/index.ts";
 import url from "@/utils/files/url.js";
 import { goToItemNotificationButton } from "@/notify/notificationActions.js";
-import { getTypeInfoFromExt } from "@/utils/files/mimetype.js";
+import { getTypeInfoFromExt } from "@/utils/files/mimetype.ts";
 import { getFileExtension, removeLeadingDot } from '@/utils/files/files.js';
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 export default {

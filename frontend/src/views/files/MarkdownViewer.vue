@@ -43,7 +43,7 @@ import { state, mutations, getters } from "@/store/index.ts";
 import { createScrollSyncGuard } from "@/utils/preview/markdownScrollSync.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.js";
 import { globalVars } from "@/utils/config/constants.ts";
-import { isHtmlMimeType } from "@/utils/files/mimetype.js";
+import { isHtmlMimeType } from "@/utils/files/mimetype.ts";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import {
   HTML_PREVIEW_SANDBOX,
@@ -196,7 +196,7 @@ const VOID_ELEMENTS = new Set([
 
 // open-tag count in raw HTML tokens, used to regroup tokens split across
 function htmlTagBalance(raw: string): number {
-  const tagPattern = /<\/?([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>/g;
+  const tagPattern = /<\/?([a-z][a-z0-9-]*)\b[^>]*>/gi;
   let balance = 0;
   for (const [full, name = ""] of raw.matchAll(tagPattern)) {
     if (VOID_ELEMENTS.has(name.toLowerCase()) || full.endsWith("/>")) {
@@ -741,7 +741,7 @@ function parseMarkdown(markdown: string, filePath: string, source: string): { ke
 function updateEditorStats() {
   if (props.splitMode) return;
   const text = content.value.trim();
-  const validWord = text.split(/\s+/).filter(word => /[a-zA-Z0-9]/.test(word));
+  const validWord = text.split(/\s+/).filter(word => /[a-z0-9]/i.test(word));
   const words = validWord.length;
   const chars = text.length;
   mutations.setEditorStats({ lines: null, words, chars });

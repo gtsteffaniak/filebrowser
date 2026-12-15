@@ -48,9 +48,11 @@ function readCacheForScope(scope) {
       return null;
     }
     const parsed = JSON.parse(raw);
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     if (!parsed?.viewToken || !parsed?.expiresAt) {
       return null;
     }
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     return { viewToken: parsed.viewToken, expiresAt: parsed.expiresAt };
   } catch {
     return null;

@@ -32,7 +32,7 @@
 <script>
 import { state, getters } from "@/store/index.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.js";
-import { getTypeInfo } from "@/utils/files/mimetype.js";
+import { getTypeInfo } from "@/utils/files/mimetype.ts";
 
 export default {
   name: "ShareInfoBanner",

@@ -137,7 +137,7 @@ function scanIconMapLiterals(icons) {
 }
 
 function scanMimetype(icons) {
-  const content = fs.readFileSync(path.join(srcDir, 'utils/files/mimetype.js'), 'utf8');
+  const content = fs.readFileSync(path.join(srcDir, 'utils/files/mimetype.ts'), 'utf8');
   const materialSymbol = new RegExp(`materialSymbol:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(materialSymbol)) addIcon(icons, match[1]);
 }

@@ -530,7 +530,7 @@ export default {
       return !!state.user?.allowCustomShareURL;
     },
     customHashValid() {
-      return /^[A-Za-z0-9_-]{16,512}$/.test(this.customHash);
+      return /^[A-Z0-9_-]{16,512}$/i.test(this.customHash);
     },
   },
   watch: {

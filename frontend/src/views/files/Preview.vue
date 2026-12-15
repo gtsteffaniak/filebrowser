@@ -55,7 +55,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
 import { globalVars } from "@/utils/config/constants.ts";
-import { isRawImageMimeType } from "@/utils/files/mimetype.js";
+import { isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { isChromiumBasedBrowser } from "@/utils/browser/userAgent.ts";
 import { countMediaInListing } from "@/utils/preview/slideshow.ts";
 import { removeTrailingSlash } from "@/utils/files/url.js";

@@ -10,7 +10,7 @@ import { renew } from "@/utils/users/auth.js"
 import { getApiPath, getPublicApiPath } from '@/utils/files/url.js'
 import { adjustedData, fetchURL } from "./utils.ts"
 import { rememberViewToken } from "./viewToken.js"
-import { isMediaFile } from "@/utils/files/mimetype.js"
+import { isMediaFile } from "@/utils/files/mimetype.ts"
 import { isDirectoryItem } from "@/utils/files/files.js"
 import { getObjectProperty } from "@/utils/browser/object.js"
 import { getStreamURL } from "./media.ts"
@@ -632,6 +632,7 @@ async function downloadChunkedArchive(url, format, files, filePaths, source, sha
   const fileName = archiveDisplayFileName(format, files)
   const sizeProbeMessage = 'Could not determine archive size for chunked download'
   const { size: fileSize, token } = await resolveDownloadContentLength(url).catch((error) => {
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     notifyDownloadError(fileName, error?.message || sizeProbeMessage)
     throw error
   })
@@ -913,6 +914,7 @@ export function post(
                 let errorMessage = "Upload failed";
                 try {
                   const errorData = JSON.parse(request.responseText);
+                  // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
                   errorMessage = errorData.message || errorMessage;
                 } catch (_e) {
                   errorMessage = request.responseText || errorMessage;
@@ -940,6 +942,7 @@ export function post(
           let errorMessage = "Upload failed";
           try {
             const errorData = JSON.parse(request.responseText);
+            // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
             errorMessage = errorData.message || errorMessage;
           } catch (_e) {
             errorMessage = request.responseText || errorMessage;
@@ -1514,6 +1517,7 @@ export function postPublic(
           let errorMessage = "Upload failed";
           try {
             const errorData = JSON.parse(request.responseText);
+            // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
             errorMessage = errorData.message || errorMessage;
           } catch (_e) {
             errorMessage = request.responseText || errorMessage;

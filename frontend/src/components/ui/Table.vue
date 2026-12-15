@@ -337,7 +337,7 @@ export default {
 
     /** Vue 3 scoped slot naming: alphanumeric + hyphen (keys use camelCase sanitized). */
     cellSlot(columnKey) {
-      const slug = String(columnKey).replace(/[^a-zA-Z0-9_-]/g, "-");
+      const slug = String(columnKey).replace(/[^a-z0-9_-]/gi, "-");
       return `cell-${slug}`;
     },
 

@@ -30,7 +30,7 @@ const INLINE_TAG_RE = /<[^>]*>/g;
 
 // Lines that have brackets like [ti: Title] - unlike the timestamps that are like
 // [00:12.34] (starting with digits) are treated as lyric metadata.
-const META_LINE_RE = /^\[[a-zA-Z]+:[^\]]*\]$/;
+const META_LINE_RE = /^\[[a-z]+:[^\]]*\]$/i;
 
 function isMetadataTag(line: string): boolean {
   return META_LINE_RE.test(line);
