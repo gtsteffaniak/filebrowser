@@ -85,6 +85,7 @@ let statsUpdateTimer: ReturnType<typeof setTimeout> | null = null; // throttle s
 let currentReqPath: string | null = null; // Track current path for transition detection
 let navigationGuard: (() => void) | null = null; // Navigation guard to prevent navigation with unsaved changes
 let isPromptOpen = false; // Track if prompt is currently open for avoid navigation
+let isUnmounting = false; // Set once the component starts unmounting
 let pendingNavigation: RouteLocationNormalized | null = null; // Store pending navigation while prompt is open
 let viewerResizeObserver: ResizeObserver | null = null;
 
@@ -451,11 +452,34 @@ function initializeEditor(initialScrollRatio: number = state.editor.scrollRatio)
   }
 }
 
+type VimCodeMirror = {
+  ace: Ace.Editor;
+  openNotification?: (message: HTMLElement, options: { bottom: boolean; duration: number }) => void;
+};
+type VimExParams = { line?: number; argString?: string };
 type VimModule = {
-  Vim?: { defineEx: (name: string, prefix: string, fn: (cm: { ace: Ace.Editor }) => void) => void };
+  Vim?: {
+    defineEx: (name: string, prefix: string, fn: (cm: VimCodeMirror, params: VimExParams) => void) => void;
+  };
 };
 
 const VIM_KEYBINDING = "ace/keyboard/vim";
+
+// Ace's vim mode defines :w as a stub that only logs "not implemented"; this saves instead,
+// through the editor's "save" command (only registered outside viewer mode). Writing a line
+// range or to another file name isn't supported, so those are refused rather than saving the
+// whole file over the open one.
+function vimWrite(cm: VimCodeMirror, params: VimExParams) {
+  const arg = (params.argString ?? "").trim();
+  if (params.line !== undefined || (arg !== "" && arg !== "!")) {
+    const message = document.createElement("span");
+    message.style.color = "red";
+    message.textContent = ":w only saves the whole file; ranges and file names aren't supported";
+    cm.openNotification?.(message, { bottom: true, duration: 5000 });
+    return;
+  }
+  cm.ace.execCommand("save");
+}
 
 // Runs whenever the keybinding option is set. Ace loads the keymap asynchronously; this
 // callback runs after Ace's own, so the new keymap is attached by then.
@@ -464,12 +488,14 @@ function onKeybindingSet(keybinding: string | null | undefined) {
     updateVimMode();
     return;
   }
+  const instance = editor.value;
   ace.config.loadModule(keybinding, (keymapModule: VimModule) => {
     if (keybinding === VIM_KEYBINDING) {
-      // Ace's vim mode defines :w as a stub that only logs "not implemented". Point it at the
-      // editor's "save" command instead (only registered outside viewer mode).
-      keymapModule.Vim?.defineEx("write", "w", (cm) => { cm.ace.execCommand("save"); });
+      keymapModule.Vim?.defineEx("write", "w", vimWrite);
     }
+    // A keymap that finishes loading after this editor has closed or been replaced
+    // mustn't touch the status of whichever editor is open now
+    if (isUnmounting || editor.value !== instance) return;
     updateVimMode();
   });
 }
@@ -797,6 +823,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  isUnmounting = true;
   if (saveUnlockTimer) {
     clearTimeout(saveUnlockTimer);
     saveUnlockTimer = null;
