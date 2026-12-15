@@ -1621,8 +1621,29 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 
+		mergeDirectory := req.Action == "move" && req.Overwrite && !req.Rename && isSrcDir
 		overwriteBytes := int64(0)
-		if !req.Rename {
+		if mergeDirectory {
+			overwriteBytes, err = inspectDirectoryMerge(r.Context(), realSrc, realDest, fullDstIndexPath,
+				func(indexPath, realPath string, isDir bool) bool {
+					return state.AccessPermitted(dstIdx.Path, utils.IndexPathFromNormalized(indexPath, true), d.User.Username) &&
+						state.AccessPermittedAtRealPath(dstIdx, d.User.Username, realPath, isDir)
+				},
+				func(indexPath string) int64 {
+					return quota.OverwriteBytesAtPath(item.ToSource, indexPath, false)
+				},
+			)
+			if err != nil {
+				item.Message = "could not prepare directory merge"
+				if err == errMergeDestinationDenied {
+					item.Message = err.Error()
+				} else {
+					logger.Errorf("could not prepare directory merge: %v", err)
+				}
+				response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
+				continue
+			}
+		} else if !req.Rename {
 			overwriteBytes = quota.OverwriteBytesAtPath(item.ToSource, fullDstIndexPath, isSrcDir)
 		}
 		patchSessionID := newQuotaSessionID()
@@ -1657,14 +1678,14 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 
 		// Perform the action
 		err = patchAction(r.Context(), patchActionParams{
-			action:   req.Action,
-			srcIndex: item.FromSource,
-			dstIndex: item.ToSource,
-			src:      realSrc,
-			dst:      realDest,
-			d:        d,
-			isSrcDir: isSrcDir,
-			overwrite: req.Overwrite && !req.Rename,
+			action:         req.Action,
+			srcIndex:       item.FromSource,
+			dstIndex:       item.ToSource,
+			src:            realSrc,
+			dst:            realDest,
+			d:              d,
+			isSrcDir:       isSrcDir,
+			mergeDirectory: mergeDirectory,
 		})
 		if err != nil {
 			releaseCopyMoveQuota(patchSessionID)
@@ -1814,14 +1835,14 @@ func addVersionSuffix(source string) string {
 }
 
 type patchActionParams struct {
-	action   string
-	srcIndex string
-	dstIndex string
-	src      string
-	dst      string
-	d        *Context
-	isSrcDir bool
-	overwrite bool
+	action         string
+	srcIndex       string
+	dstIndex       string
+	src            string
+	dst            string
+	d              *Context
+	isSrcDir       bool
+	mergeDirectory bool
 }
 
 func patchAction(ctx context.Context, params patchActionParams) error {
@@ -1854,7 +1875,7 @@ func patchAction(ctx context.Context, params patchActionParams) error {
 
 		// delete thumbnails
 		preview.DelThumbs(ctx, *fileInfo)
-		if params.action == "move" && params.overwrite && params.isSrcDir {
+		if params.mergeDirectory {
 			err = files.MoveResourceMerge(params.isSrcDir, params.srcIndex, params.dstIndex, params.src, params.dst)
 		} else {
 			err = files.MoveResource(params.isSrcDir, params.srcIndex, params.dstIndex, params.src, params.dst)

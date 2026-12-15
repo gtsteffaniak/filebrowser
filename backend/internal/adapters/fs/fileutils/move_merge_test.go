@@ -12,10 +12,10 @@ func TestMoveFileMergeDirectories(t *testing.T) {
 	dst := filepath.Join(root, "dst")
 
 	files := map[string]string{
-		filepath.Join(src, "new.txt"):      "new",
-		filepath.Join(src, "conflict.txt"): "NEW",
-		filepath.Join(dst, "old.txt"):      "old",
-		filepath.Join(dst, "conflict.txt"): "OLD",
+		filepath.Join(src, "nested", "new.txt"):      "new",
+		filepath.Join(src, "nested", "conflict.txt"): "NEW",
+		filepath.Join(dst, "nested", "old.txt"):      "old",
+		filepath.Join(dst, "nested", "conflict.txt"): "OLD",
 	}
 
 	for path, content := range files {
@@ -38,7 +38,7 @@ func TestMoveFileMergeDirectories(t *testing.T) {
 	}
 
 	for name, want := range expected {
-		data, err := os.ReadFile(filepath.Join(dst, name))
+		data, err := os.ReadFile(filepath.Join(dst, "nested", name))
 		if err != nil {
 			t.Fatal(err)
 		}
