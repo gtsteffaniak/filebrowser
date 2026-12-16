@@ -229,14 +229,17 @@ vi.mock("@/composables/player/useTranscodePlayback.ts", async () => {
   };
 });
 
-const SUB = (name: string) => ({ name: `${name}.srt`, src: `blob:${name}`, srclang: "en" });
+const SUB = (name: string) => ({ name: `${name}.srt`, embedded: false, srclang: "en" });
 const file = (name: string, extra: Partial<Props> = {}): Props => ({
   fileKey: `|src|/${name}.mp4`,
   raw: `/raw/${name}.mp4`,
   req: { name: `${name}.mp4`, type: "video/mp4", source: "src", path: `/${name}.mp4`, metadata: { title: name } },
-  subtitlesList: [],
   ...extra,
 });
+const withSubtitles = (name: string, ...subs: ReturnType<typeof SUB>[]): Props => {
+  const base = file(name);
+  return { ...base, req: { ...base.req, subtitles: subs } };
+};
 const FILE_A = file("a");
 const FILE_B = file("b");
 const FILE_C = file("c");
@@ -482,8 +485,8 @@ describe("VideoPlayer file swap", () => {
       await mountPlayer();
       expect(container.querySelectorAll("track")).toHaveLength(0);
 
-      await swapTo(file("b", { subtitlesList: [SUB("b1"), SUB("b2")] }));
-      expect([...container.querySelectorAll("track")].map((t) => t.getAttribute("src"))).toEqual(["blob:b1", "blob:b2"]);
+      await swapTo(withSubtitles("b", SUB("b1"), SUB("b2")));
+      expect([...container.querySelectorAll("track")].map((t) => t.dataset.subtitleName)).toEqual(["b1.srt", "b2.srt"]);
       expect(container.querySelector(".video-player-container")?.classList.contains("no-captions")).toBe(false);
 
       await swapTo(file("c"));
@@ -492,15 +495,15 @@ describe("VideoPlayer file swap", () => {
       expect(fakePlayers).toHaveLength(1);
     });
 
-    it("replaces the track elements instead of patching their src", async () => {
-      await mountPlayer({ subtitlesList: [SUB("a1")] });
+    it("replaces the track elements instead of patching them", async () => {
+      await mountPlayer(withSubtitles("a", SUB("a1")));
       const first = container.querySelector("track");
 
-      await swapTo(file("b", { subtitlesList: [SUB("b1")] }));
+      await swapTo(withSubtitles("b", SUB("b1")));
 
       const second = container.querySelector("track");
       expect(second).not.toBe(first);
-      expect(second?.getAttribute("src")).toBe("blob:b1");
+      expect(second?.dataset.subtitleName).toBe("b1.srt");
       expect(container.contains(first)).toBe(false);
     });
   });

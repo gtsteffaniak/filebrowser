@@ -50,7 +50,8 @@
           @loadedmetadata="onVideoLoadedMetadata"
           playsinline
         >
-          <track kind="captions" v-for="sub in subtitlesList" :key="sub.src" :src="sub.src"
+          <track kind="captions" v-for="sub in subtitlesList" :key="sub.name"
+            :src="subtitlePlayback?.urls[sub.name]" :data-subtitle-name="sub.name"
             :label="sub.name || subtitleTrackLabel(sub)" :srclang="sub.srclang || sub.language" />
         </video>
       </div>
@@ -114,6 +115,7 @@ import { useMediaKeyboard } from "@/composables/player/useMediaKeyboard.ts";
 import {
   type PlayerEmits,
   type PlayerFile,
+  type PlyrRuntime,
   stripPlaybackTimeFromUrl,
   useMediaPlayer,
 } from "@/composables/player/useMediaPlayer.ts";
@@ -125,6 +127,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { primePlay } from "@/player/playbackIntent.js";
 import { enableScrubPreview } from "@/player/scrubPreview.js";
 import { enableSeekOnRelease } from "@/player/seekOnRelease.js";
+import { SubtitlePlayback } from "@/player/subtitlePlayback.js";
 import { transcodeLog, transcodeWarn } from "@/player/transcodeDebug.js";
 import {
   normalizeTranscodeMode,
@@ -153,13 +156,6 @@ interface VideoFile extends PlayerFile {
   };
 }
 
-interface SubtitleTrack {
-  src?: string;
-  name?: string;
-  srclang?: string;
-  language?: string;
-}
-
 /** Disposer returned by enableVideoLoadingIndicator; `expectPlayback` is absent on its no-op variant. */
 interface LoadingIndicatorHandle {
   (): void;
@@ -172,12 +168,10 @@ const props = withDefaults(
     fileKey?: string;
     raw: string;
     req: VideoFile;
-    subtitlesList?: SubtitleTrack[];
     autoPlayEnabled?: boolean;
     listing?: FileListItem[];
   }>(),
   {
-    subtitlesList: () => [],
     autoPlayEnabled: false,
     listing: () => [],
   },
@@ -207,7 +201,9 @@ let transcodeModeButtons: NodeListOf<HTMLButtonElement> | null = null;
 let transcodeModeValueSpan: HTMLElement | null = null;
 
 // --- Derived state ---
-const hasSubtitles = computed(() => props.subtitlesList.length > 0);
+const subtitlesList = computed(() => props.req.subtitles ?? []);
+const subtitlePlayback = ref<SubtitlePlayback | null>(null);
+const hasSubtitles = computed(() => subtitlesList.value.length > 0);
 const fileName = computed(() => (props.req.name ? props.req.name.replace(/\.[^/.]+$/, "") : ""));
 const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbeddedArtwork({
   getMetadata: () => props.req.metadata,
@@ -225,7 +221,7 @@ const artworkUrl = computed(() => {
 
 const { applyCaptionSizeClass, syncCaptionSizeSettingsVisibility } = useCaptionSize({
   player,
-  isVisible: () => props.subtitlesList.length > 0,
+  isVisible: () => subtitlesList.value.length > 0,
 });
 const {
   setupMediaSession,
@@ -473,13 +469,19 @@ const videoPlyrOptions = computed<Plyr.Options>(() => ({
 }));
 
 /** Plyr captions menu: show format only (e.g. `.srt`, `.ass`), not the video basename. */
-function subtitleTrackLabel(sub: SubtitleTrack): string {
+function subtitleTrackLabel(sub: FileSubtitleTrack): string {
   const ext = getSubtitleFormatExtension(sub?.name || "");
   return ext || sub?.name || "";
 }
 
+function disposeSubtitles(): void {
+  subtitlePlayback.value?.dispose();
+  subtitlePlayback.value = null;
+}
+
 function resetFilePlaybackState(): void {
   resetFileState();
+  disposeSubtitles();
   hasStartedPlayback.value = false;
   resetOverlaidHints();
   captionSizeMenuInitialized = false;
@@ -492,7 +494,7 @@ function resetFilePlaybackState(): void {
 }
 
 watch(
-  () => props.subtitlesList,
+  subtitlesList,
   async (newSubs, oldSubs) => {
     const gained = newSubs && newSubs.length > 0 && (!oldSubs || oldSubs.length === 0);
     const lost = (!newSubs || newSubs.length === 0) && oldSubs && oldSubs.length > 0;
@@ -553,6 +555,7 @@ function teardownPlayer(): void {
     return;
   }
   lifecycle.tornDown = true;
+  disposeSubtitles();
   cleanupAlbumArt();
 
   if (scrubPreviewCleanup) {
@@ -920,6 +923,33 @@ function setupScrubPreview(): void {
   });
 }
 
+function selectedSubtitle(): FileSubtitleTrack | undefined {
+  const video = videoElement.value;
+  const captions = (player.value as (Plyr & PlyrRuntime) | null)?.captions;
+  const track = captions?.toggled ? captions.currentTrackNode : null;
+  if (!track || !video) return undefined;
+  const element = [...video.querySelectorAll("track")].find((item) => item.track === track);
+  return subtitlesList.value.find((item) => item.name === element?.dataset.subtitleName);
+}
+
+function syncSubtitles({ seek = false } = {}): void {
+  const video = videoElement.value;
+  if (!video || lifecycle.tornDown || !subtitlesList.value.length) return;
+  if (!subtitlePlayback.value) {
+    subtitlePlayback.value = new SubtitlePlayback(props.req.source, props.req.path);
+  }
+  subtitlePlayback.value.update({
+    subtitle: selectedSubtitle(),
+    track: (player.value as (Plyr & PlyrRuntime) | null)?.captions?.currentTrackNode,
+    awaitingPlayback:
+      transcodeSwitchInProgress.value ||
+      (wantsTranscodePlayback.value && !transcodePlayback.value?.sessionController?.session?.id),
+    time: video.currentTime,
+    duration: video.duration,
+    seek,
+  });
+}
+
 function setupPlayerEvents(): void {
   if (!player.value) return;
   const syncTranscode = (paused: boolean) =>
@@ -935,6 +965,7 @@ function setupPlayerEvents(): void {
       syncTranscode(true);
     },
     timeupdate: () => {
+      syncSubtitles();
       if (transcodePlayback.value?.sessionController) {
         syncTranscode(!player.value?.playing);
       }
@@ -945,6 +976,11 @@ function setupPlayerEvents(): void {
     ["exitfullscreen", onFullscreenExit],
     ["enterfullscreen", applyCaptionSizeClass],
     ["exitfullscreen", applyCaptionSizeClass],
+    ["seeked", () => syncSubtitles({ seek: true })],
+    ["captionsenabled", () => syncSubtitles()],
+    ["captionsdisabled", () => syncSubtitles()],
+    ["languagechange", () => syncSubtitles()],
+    ["loadedmetadata", () => syncSubtitles()],
   ] as const) {
     onPlayerEvent(event, handler);
   }

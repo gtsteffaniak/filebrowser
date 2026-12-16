@@ -24,7 +24,6 @@
         ref="videoRef"
         :file-key="committed.key"
         :raw="committed.raw"
-        :subtitlesList="committed.subtitles"
         :req="committed.req"
         :listing="listing"
         :autoPlayEnabled="autoPlay"
@@ -41,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { mediaApi, resourcesApi } from "@/api/index.js";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 import PreviewShell from "@/components/files/PreviewShell.vue";
@@ -51,30 +50,15 @@ import type { ReqObject } from "@/store/types.ts";
 import { createAsyncComponent } from "@/utils/asyncComponent.js";
 import { type LyricLines, parseLyrics } from "@/utils/lyrics.ts";
 import { shouldAutoPlayPreview } from "@/utils/previewAutoplay.js";
-import { convertToVTT, getSubtitleFormatExtension } from "@/utils/subtitles.js";
 import { removeLastDir } from "@/utils/url.js";
-
-interface SubtitleSource {
-  name: string;
-  src: string;
-  srclang?: string;
-}
 
 interface CommittedSource {
   key: string;
   kind: "audio" | "video";
   req: ReqObject;
   raw: string;
-  subtitles: SubtitleSource[];
   lyrics: LyricLines;
-  subtitleInputs: string | null;
   lyricsInputs: string | null;
-}
-
-function revokeSubtitleUrls(tracks: readonly SubtitleSource[]): void {
-  for (const subtitle of tracks) {
-    if (subtitle.src.startsWith("blob:")) URL.revokeObjectURL(subtitle.src);
-  }
 }
 
 const AudioPlayer = createAsyncComponent(() => import("@/components/files/player/AudioPlayer.vue"));
@@ -92,7 +76,6 @@ let loadOwner = 0;
 let loadIdentity: string | null = null;
 let loadedRoutePath: string | undefined;
 let inFlightIdentity: string | null = null;
-let inFlightSubtitleInputs: string | null = null;
 /** enables autoplay for queue navigation even when autoplayMedia pref is off */
 const playbackStarted = ref(false);
 
@@ -148,20 +131,8 @@ function buildRaw(): string {
   return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint);
 }
 
-function commitSource(next: CommittedSource | null) {
-  const previous = committed.value;
-  committed.value = next;
-  void nextTick().then(() => {
-    const kept = new Set(next?.subtitles.map((subtitle) => subtitle.src));
-    revokeSubtitleUrls((previous?.subtitles ?? []).filter((subtitle) => !kept.has(subtitle.src)));
-  });
-}
-
 onBeforeUnmount(() => {
   loadOwner += 1;
-  if (committed.value) {
-    revokeSubtitleUrls(committed.value.subtitles);
-  }
 });
 
 watch(
@@ -197,10 +168,6 @@ async function attachDirMediaMetadata(
   }
 }
 
-function subtitleInputsFor(req: ReqObject): string {
-  return JSON.stringify((req.subtitles ?? []).map((track) => [track?.name, track?.embedded, track?.srclang || track?.language]));
-}
-
 async function loadMediaForReq() {
   if (!getters.isLoggedIn() && !getters.isShare()) {
     return;
@@ -215,12 +182,8 @@ async function loadMediaForReq() {
     loadOwner += 1;
   } else if (inFlightIdentity === identity) {
     // the running load commits `state.req` as it is at the end, so it sees this update too
-    if (inFlightSubtitleInputs === null || inFlightSubtitleInputs === subtitleInputsFor(state.req)) {
-      return;
-    }
-    loadOwner += 1;
+    return;
   }
-  inFlightSubtitleInputs = null;
   const owner = loadOwner;
   const isStale = () => owner !== loadOwner;
   inFlightIdentity = identity;
@@ -271,7 +234,7 @@ async function loadAndCommit(identity: string, isStale: () => boolean) {
     return;
   }
   if (!isAv) {
-    commitSource(null);
+    committed.value = null;
     selectCurrentItem();
     return;
   }
@@ -286,33 +249,21 @@ async function loadAndCommit(identity: string, isStale: () => boolean) {
   const kind = previewType.value as "audio" | "video";
   const current = committed.value;
   const reuse = current?.key === identity && current.kind === kind ? current : null;
-  const subtitleInputs = subtitleInputsFor(state.req);
-  inFlightSubtitleInputs = subtitleInputs;
   const lyricsInputs = kind === "audio" && state.req.metadata?.hasLyrics ? "lyrics" : "";
-  const reuseSubtitles = reuse?.subtitleInputs === subtitleInputs ? reuse : null;
   const reuseLyrics = reuse?.lyricsInputs === lyricsInputs ? reuse : null;
-  const subtitlesOutcome = { failed: false };
   const lyricsOutcome = { failed: false };
-  const loadedSubtitles = reuseSubtitles ? reuseSubtitles.subtitles : await subtitles(isStale, subtitlesOutcome);
-  if (isStale()) {
-    if (!reuseSubtitles) revokeSubtitleUrls(loadedSubtitles);
-    return;
-  }
   const loadedLyrics = reuseLyrics ? reuseLyrics.lyrics : kind === "audio" ? await loadLyrics(lyricsOutcome) : [];
   if (isStale()) {
-    if (!reuseSubtitles) revokeSubtitleUrls(loadedSubtitles);
     return;
   }
-  commitSource({
+  committed.value = {
     key: identity,
     kind,
     req: state.req,
     raw: buildRaw(),
-    subtitles: loadedSubtitles,
     lyrics: loadedLyrics,
-    subtitleInputs: subtitlesOutcome.failed ? null : subtitleInputs,
     lyricsInputs: lyricsOutcome.failed ? null : lyricsInputs,
-  });
+  };
   avMetadataLoading.value = false;
   selectCurrentItem();
 }
@@ -358,61 +309,6 @@ async function enrichAvFromMediaApi(isStale: () => boolean): Promise<boolean> {
     console.warn("Preview: media metadata fetch failed", e);
   }
   return false;
-}
-
-async function subtitles(isStale: () => boolean, outcome: { failed: boolean }): Promise<SubtitleSource[]> {
-  const source = state.req.source as string;
-  const path = state.req.path as string;
-  const tracks = [...(state.req.subtitles ?? [])];
-  if (!tracks.length) {
-    return [];
-  }
-  const subs: SubtitleSource[] = [];
-  // Fetch subtitle content for each track using the media API
-  for (const subtitleTrack of tracks) {
-    if (!subtitleTrack) continue;
-    if (isStale()) break;
-    try {
-      // Fetch subtitle content from API using name and embedded
-      const content = await mediaApi.getSubtitleContent(
-        source,
-        path,
-        subtitleTrack.name,
-        subtitleTrack.embedded,
-      );
-      if (isStale()) break;
-      if (!content || content.length === 0) {
-        console.warn("Subtitle track has no content:", subtitleTrack.name);
-        continue;
-      }
-      // Convert to VTT if needed
-      let vttContent = content;
-      if (!content.startsWith("WEBVTT")) {
-        const ext = getSubtitleFormatExtension(subtitleTrack.name);
-        vttContent = convertToVTT(ext, content);
-      }
-      if (vttContent.startsWith("WEBVTT")) {
-        // Create a virtual file (Blob) and get a URL for it
-        const blob = new Blob([vttContent], { type: "text/vtt" });
-        const vttURL = URL.createObjectURL(blob);
-
-        subs.push({
-          name: subtitleTrack.name,
-          src: vttURL,
-          srclang: subtitleTrack.srclang || subtitleTrack.language,
-        });
-      } else {
-        console.warn(
-          "Skipping subtitle track - no WEBVTT header after conversion:",
-          subtitleTrack.name,
-        );
-      }
-    } catch (err) {
-      console.error("Failed to load subtitle:", subtitleTrack.name, err);
-      outcome.failed = true;
-    }
-  }
-  return subs;
 }
 
 </script>

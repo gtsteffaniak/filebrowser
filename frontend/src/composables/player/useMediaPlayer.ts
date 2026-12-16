@@ -24,10 +24,10 @@ type NativePlay = () => Promise<void> | void;
 type PlyrRuntimeOptions = Plyr.Options & { playsinline?: boolean; preload?: string };
 
 /** Plyr keeps `media` and a no-arg `off()` at runtime but its typings omit them. */
-interface PlyrRuntime {
+export interface PlyrRuntime {
   media?: HTMLMediaElement;
   off: () => void;
-  captions?: { currentTrack: number; currentTrackNode?: TextTrack };
+  captions?: { currentTrack: number; currentTrackNode?: TextTrack; toggled?: boolean };
 }
 
 export interface MountedFileKey {

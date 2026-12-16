@@ -103,13 +103,12 @@ vi.mock("@/components/files/player/VideoPlayer.vue", () => ({
     props: {
       req: { type: Object as PropType<ReqObject>, default: () => ({}) },
       raw: { type: String as PropType<string>, default: "" },
-      subtitlesList: { type: Array as PropType<{ src: string }[]>, default: () => [] },
       listing: { type: Array as PropType<FileListItem[]>, default: () => [] },
       autoPlayEnabled: Boolean,
     },
     setup(props) {
       hoisted.videoMounts += 1;
-      return () => h("div", { class: "video-stub", "data-raw": props.raw, "data-subs": props.subtitlesList.map((sub) => sub.src).join(",") });
+      return () => h("div", { class: "video-stub", "data-raw": props.raw, "data-subs": (props.req.subtitles ?? []).map((sub) => sub.name).join(",") });
     },
   }),
 }));
@@ -138,10 +137,6 @@ const video = (name: string) =>
 describe("MediaPlayer committed source", () => {
   let app: App;
   let container: HTMLElement;
-  let urls: string[];
-  let revoke: ReturnType<typeof vi.fn>;
-  let unmounted = false;
-  let originalUrlDescriptors: Record<"createObjectURL" | "revokeObjectURL", PropertyDescriptor | undefined>;
 
   async function mountView(req: ReqObject) {
     state.req = req;
@@ -159,39 +154,12 @@ describe("MediaPlayer committed source", () => {
     hoisted.audioUnmounts = 0;
     hoisted.videoMounts = 0;
     hoisted.gate = null;
-    unmounted = false;
-    urls = [];
-    revoke = vi.fn();
     vi.clearAllMocks();
-    originalUrlDescriptors = {
-      createObjectURL: Object.getOwnPropertyDescriptor(URL, "createObjectURL"),
-      revokeObjectURL: Object.getOwnPropertyDescriptor(URL, "revokeObjectURL"),
-    };
-    vi.stubGlobal(
-      "URL",
-      Object.assign(URL, {
-        createObjectURL: vi.fn(() => {
-          const url = `blob:sub-${urls.length}`;
-          urls.push(url);
-          return url;
-        }),
-        revokeObjectURL: revoke,
-      }),
-    );
   });
 
   afterEach(() => {
-    if (!unmounted) app.unmount();
+    app.unmount();
     container.remove();
-    vi.unstubAllGlobals();
-    for (const key of ["createObjectURL", "revokeObjectURL"] as const) {
-      const descriptor = originalUrlDescriptors[key];
-      if (descriptor) {
-        Object.defineProperty(URL, key, descriptor);
-      } else {
-        Reflect.deleteProperty(URL, key);
-      }
-    }
   });
 
   it("commits the first file after everything is loaded", async () => {
@@ -255,7 +223,7 @@ describe("MediaPlayer committed source", () => {
     expect(hoisted.audioMounts).toBe(1);
   });
 
-  it("does not fetch subtitles and lyrics again for a re-commit of the same file", async () => {
+  it("does not fetch lyrics again for a re-commit of the same file", async () => {
     await mountView(audio("a.mp3"));
     vi.mocked(mediaApi.getLyrics).mockClear();
     state.req = { ...state.req, metadata: { hasLyrics: true, title: "patched" } };
@@ -264,16 +232,10 @@ describe("MediaPlayer committed source", () => {
     expect(audioStub()?.dataset.lyrics).toBe("1");
   });
 
-  it("revokes the subtitle blob URLs of the previous video and on unmount", async () => {
+  it("hands the subtitle tracks to the video player without fetching them", async () => {
     await mountView(video("a.mp4"));
-    expect(container.querySelector(".video-stub")?.getAttribute("data-subs")).toBe("blob:sub-0");
-    state.req = video("b.mp4");
-    await settle();
-    expect(container.querySelector(".video-stub")?.getAttribute("data-subs")).toBe("blob:sub-1");
-    expect(revoke).toHaveBeenCalledWith("blob:sub-0");
-    app.unmount();
-    unmounted = true;
-    expect(revoke).toHaveBeenCalledWith("blob:sub-1");
+    expect(container.querySelector(".video-stub")?.getAttribute("data-subs")).toBe("en.vtt");
+    expect(mediaApi.getSubtitleContent).not.toHaveBeenCalled();
   });
 
   it("swaps the component when the kind changes", async () => {
