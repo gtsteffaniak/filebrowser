@@ -38,14 +38,14 @@ vi.mock("@/notify/index.ts", () => ({
 vi.mock("@/store/eventBus.ts", () => ({
   eventBus: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 }));
-vi.mock("@/components/HelpTooltipIcon.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/settings/Table.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/tooltip/HelpTooltipIcon.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/Table.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/settings/ActivityViewerButton.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/share/ShareOptionsForm.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/settings/ExpandDropdown.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/FileList.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/controls/ExpandDropdown.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/listing/FileList.vue", () => ({ default: { render: () => null } }));
 
-import Share from "./Share.vue";
+import Share from "../Share.vue";
 
 let app;
 let root;

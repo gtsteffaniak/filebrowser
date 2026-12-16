@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getHumanReadableTime } from "./IndexInfo.vue";
+import { getHumanReadableTime } from "../IndexInfo.vue";
 
 describe("getHumanReadableTime", () => {
   afterEach(() => {

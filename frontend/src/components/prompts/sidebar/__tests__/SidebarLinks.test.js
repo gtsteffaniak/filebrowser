@@ -47,7 +47,7 @@ vi.mock("@/components/sidebar/SidebarLinksEditor.vue", () => ({
   },
 }));
 
-import SidebarLinks from "./SidebarLinks.vue";
+import SidebarLinks from "../SidebarLinks.vue";
 
 let app;
 let root;
