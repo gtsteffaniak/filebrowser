@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/gomedia"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/mediacache"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/transcoding"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
@@ -146,6 +148,27 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		}
 		if ffmpeg.IsBitmapSubtitleCodec(track.Codec) {
 			return http.StatusUnsupportedMediaType, fmt.Errorf("bitmap subtitle track '%s' cannot be converted to WebVTT", name)
+		}
+		if startParam := r.URL.Query().Get("start"); startParam != "" {
+			start, parseErr := strconv.Atoi(startParam)
+			const n = transcoding.SubtitleWindowSeconds
+			if parseErr != nil || start < 0 || start > int(1e8) || start%n != 0 {
+				return http.StatusBadRequest, fmt.Errorf("invalid subtitle window")
+			}
+			if ctxErr := r.Context().Err(); ctxErr != nil {
+				return http.StatusRequestTimeout, ctxErr
+			}
+			content, err = transcoding.ReadSubtitleWindow(r.Context(), fileInfo.RealPath, *track.Index, start)
+			if err != nil {
+				if r.Context().Err() != nil {
+					return http.StatusRequestTimeout, r.Context().Err()
+				}
+				return http.StatusInternalServerError, fmt.Errorf("failed to extract subtitle window: %w", err)
+			}
+			w.Header().Set("Content-Type", "text/vtt; charset=utf-8")
+			w.Header().Set("Cache-Control", "private, no-store")
+			_, err = w.Write([]byte(content))
+			return http.StatusOK, err
 		}
 		// go-media fast path (MKV, WebM, MP4). Falls back to ffmpeg when unsupported or failed.
 		legacy := func() (string, bool) {

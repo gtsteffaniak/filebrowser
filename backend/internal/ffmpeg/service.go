@@ -480,6 +480,14 @@ func (s *Service) ExtractSubtitle(ctx context.Context, videoPath string, streamI
 	return content, nil
 }
 
+// ExtractSubtitleWindow returns a bounded WebVTT interval with relative timestamps.
+func (s *Service) ExtractSubtitleWindow(ctx context.Context, path string, index int, start, duration float64) (string, error) {
+	if s == nil || s.inner == nil {
+		return "", fmt.Errorf("ffmpeg service not available")
+	}
+	return s.inner.ExtractSubtitleWindow(ctx, path, index, start, duration)
+}
+
 func logCapabilities(svc *goffmpeg.Service, wantsHardware bool, accelDevice string) {
 	caps := svc.Capabilities()
 	if caps == nil {
