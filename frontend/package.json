@@ -42,8 +42,8 @@
     "temml": "^0.14.1",
     "three": "^0.187.0",
     "vue": "^3.5.47",
-    "vue-i18n": "^11.5.1",
-    "vue-router": "^5.7.1"
+    "vue-i18n": "^11.5.2",
+    "vue-router": "^5.7.2"
   },
   "overrides": {
     "@intlify/vue-i18n-extensions": {
@@ -66,7 +66,7 @@
     "vite-plugin-checker": "^1.1.0",
     "vite-plugin-compression2": "^2.5.4",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.1",
+    "vue-tsc": "^3.4.2",
     "wawoff2": "^2.0.1"
   }
 }
