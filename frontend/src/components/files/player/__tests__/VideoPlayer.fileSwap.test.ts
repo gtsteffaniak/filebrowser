@@ -9,6 +9,7 @@ import {
   settle,
   type Writable,
 } from "@/composables/player/__tests__/mediaTestUtils.ts";
+import { state } from "@/store/index.ts";
 import VideoPlayer from "../VideoPlayer.vue";
 
 const hoisted = vi.hoisted(() => ({
@@ -447,6 +448,16 @@ describe("VideoPlayer file swap", () => {
   });
 
   describe("subtitles", () => {
+    it("labels tracks by format, adding the scanned name only where format and language match", async () => {
+      const track = (name: string, srclang: string) => ({ name, srclang, embedded: false });
+      await mountPlayer(
+        withSubtitles("a", track("a.en.srt", "en"), track("a.en.SRT", "en"), track("a.fr.srt", "fr"), track("a.en.vtt", "en")),
+      );
+
+      const labels = [...container.querySelectorAll("track")].map((t) => t.getAttribute("label"));
+      expect(labels).toEqual([".en.srt", ".en.SRT", ".srt", ".vtt"]);
+    });
+
     it("adds and removes the tracks with the file", async () => {
       await mountPlayer();
       expect(container.querySelectorAll("track")).toHaveLength(0);
@@ -471,6 +482,23 @@ describe("VideoPlayer file swap", () => {
       expect(second).not.toBe(first);
       expect(second?.dataset.subtitleName).toBe("b1.srt");
       expect(container.contains(first)).toBe(false);
+    });
+  });
+
+  describe("artwork", () => {
+    afterEach(() => {
+      Object.assign(state, { user: undefined });
+    });
+    it.each([
+      [".mp4", false],
+      [".mkv .MP4", false],
+      [".mp4x", true],
+    ])("with previews disabled for %s, shows the poster: %s", async (disablePreviewExt, shown) => {
+      hoisted.videoPreviews = true;
+      Object.assign(state, { user: { disablePreviewExt } });
+      const base = file("a");
+      await mountPlayer({ req: { ...base.req, hasPreview: true } });
+      expect(video().hasAttribute("poster")).toBe(shown);
     });
   });
 

@@ -273,7 +273,8 @@ const thumbnailEnabled = computed(() => {
   if (!scrubPreviewEnabled.value || state.shareInfo?.disableThumbnails) return false;
   const name = props.req.name ?? "";
   const dot = name.lastIndexOf(".");
-  return dot <= 0 || !state.user?.disablePreviewExt?.includes(name.slice(dot).toLowerCase());
+  const disabled = state.user?.disablePreviewExt?.toLowerCase().split(/[\s,]+/) ?? [];
+  return dot <= 0 || !disabled.includes(name.slice(dot).toLowerCase());
 });
 
 const artworkUrl = computed(() => {
@@ -528,10 +529,22 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
   getContainer: () => getContainerElement(),
 });
 
-/** Captions menu: show format only (e.g. `.srt`, `.ass`), not the video name */
+function subtitleFormatLabel(sub: FileSubtitleTrack): string {
+  return getSubtitleFormatExtension(sub.name) || sub.name;
+}
+
+/** Show formats in the captions menu (e.g `.srt`, `.ass`) instead of the video name */
 function subtitleTrackLabel(sub: FileSubtitleTrack): string {
-  const ext = getSubtitleFormatExtension(sub?.name || "");
-  return ext || sub?.name || "";
+  const label = subtitleFormatLabel(sub);
+  const badge = getSubtitleLanguageBadge(sub.language, sub.srclang);
+  const ambiguous = subtitlesList.value.some(
+    (other) =>
+      other.name !== sub.name &&
+      subtitleFormatLabel(other) === label &&
+      getSubtitleLanguageBadge(other.language, other.srclang) === badge,
+  );
+  if (!ambiguous) return label;
+  return sub.name.startsWith(`${fileName.value}.`) ? sub.name.slice(fileName.value.length) : sub.name;
 }
 
 function disposeSubtitles(): void {
