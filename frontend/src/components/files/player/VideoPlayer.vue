@@ -125,7 +125,7 @@ import { useSwipeNavigationGestures } from "@/composables/player/useSwipeNavigat
 import { useTranscodePlayback } from "@/composables/player/useTranscodePlayback.ts";
 import { useI18n } from "@/i18n/index.ts";
 import { primePlay } from "@/player/playback/playbackIntent.ts";
-import { SubtitlePlayback } from "@/player/tracks/subtitlePlayback.js";
+import { SubtitlePlayback } from "@/player/playback/subtitlePlayback.ts";
 import { transcodeLog, transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 import { enableScrubPreview } from "@/player/ui/scrubPreview.ts";
 import { enableSeekOnRelease, type SeekablePlayer } from "@/player/ui/seekOnRelease.ts";
@@ -142,6 +142,8 @@ import type { FileListItem, SubtitleTrack as FileSubtitleTrack } from "@/store/t
 import { getSubtitleFormatExtension } from "@/player/tracks/subtitles.ts";
 
 interface VideoFile extends PlayerFile {
+  source: string;
+  path: string;
   modified?: string;
   hasPreview?: boolean;
   viewToken?: string;
