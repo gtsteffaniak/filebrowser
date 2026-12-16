@@ -1,5 +1,5 @@
 import { getSubtitleContent, getSubtitleWindow } from '@/api/media.ts';
-import { convertToVTT, getSubtitleFormatExtension } from '@/utils/subtitles.js';
+import { convertToVTT, getSubtitleFormatExtension } from './subtitles.ts';
 
 // Keep in step with SubtitleWindowSeconds in the backend.
 const windowSeconds = 12;
