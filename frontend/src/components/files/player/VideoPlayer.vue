@@ -96,7 +96,8 @@
             @loadedmetadata="onVideoLoadedMetadata"
             playsinline
           >
-            <track kind="captions" v-for="sub in subtitlesList" :key="sub.src" :src="sub.src"
+            <track kind="captions" v-for="sub in subtitlesList" :key="sub.name"
+              :src="subtitlePlayback?.urls[sub.name]" :data-subtitle-name="sub.name"
               :label="subtitleTrackLabel(sub)" :srclang="sub.srclang || sub.language"
               :data-badge="getSubtitleLanguageBadge(sub.language, sub.srclang)" />
           </video>
@@ -164,6 +165,7 @@ import { toStandardLocale, useI18n } from "@/i18n/index.ts";
 import { getStoredCaptionSize, setStoredCaptionSize, type CaptionSize } from "@/composables/player/playerStorage.ts";
 import { primePlay } from "@/player/playback/playbackIntent.ts";
 import { formatArtist } from "@/player/playback/playbackQueue.ts";
+import { SubtitlePlayback } from "@/player/playback/subtitlePlayback.ts";
 import {
   isTranscodeHlsMode,
   isTranscodeMode,
@@ -178,6 +180,8 @@ import type { SubtitleTrack as FileSubtitleTrack } from "@/types/media.ts";
 import { getSubtitleFormatExtension, getSubtitleLanguageBadge } from "@/player/tracks/subtitles.ts";
 
 interface VideoFile extends PlayerFile {
+  source: string;
+  path: string;
   modified?: string;
   hasPreview?: boolean;
   viewToken?: string;
@@ -194,25 +198,16 @@ interface VideoFile extends PlayerFile {
   };
 }
 
-interface SubtitleTrack {
-  src?: string;
-  name?: string;
-  srclang?: string;
-  language?: string;
-}
-
 const props = withDefaults(
   defineProps<{
     /** Identifies the file then a new key swaps the file on the same player. */
     fileKey?: string;
     raw: string;
     req: VideoFile;
-    subtitlesList?: SubtitleTrack[];
     autoPlayEnabled?: boolean;
     listing?: FileListItem[];
   }>(),
   {
-    subtitlesList: () => [],
     autoPlayEnabled: false,
     listing: () => [],
   },
@@ -238,7 +233,9 @@ const videoPlaybackLoading = ref(false);
 let videoLoadingCleanup: VideoLoadingIndicator | null = null;
 
 // --- Derived state ---
-const hasSubtitles = computed(() => props.subtitlesList.length > 0);
+const subtitlesList = computed(() => props.req.subtitles ?? []);
+const subtitlePlayback = ref<SubtitlePlayback | null>(null);
+const hasSubtitles = computed(() => subtitlesList.value.length > 0);
 const fileName = computed(() => (props.req.name ? props.req.name.replace(/\.[^/.]+$/, "") : ""));
 const { metadata, albumArtUrl, loadMediaMetadata, cleanupAlbumArt } = useEmbeddedArtwork({
   getMetadata: () => props.req.metadata,
@@ -476,6 +473,7 @@ const { onFullscreenEnter, onFullscreenExit } = useFullscreenState({
 const {
   lifecycle,
   createPlayer,
+  onPlayerEvent,
   setupSharedEvents,
   subscribeStore,
   setupVolumeSliderFeedback,
@@ -514,13 +512,19 @@ const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
 });
 
 /** Captions menu: show format only (e.g. `.srt`, `.ass`), not the video name */
-function subtitleTrackLabel(sub: SubtitleTrack): string {
+function subtitleTrackLabel(sub: FileSubtitleTrack): string {
   const ext = getSubtitleFormatExtension(sub?.name || "");
   return ext || sub?.name || "";
 }
 
+function disposeSubtitles(): void {
+  subtitlePlayback.value?.dispose();
+  subtitlePlayback.value = null;
+}
+
 function resetFilePlaybackState(): void {
   resetFileState();
+  disposeSubtitles();
   // HLS playback sets the container aspect ratio from the stream
   const container = getContainerElement();
   if (container) {
@@ -540,6 +544,7 @@ function teardownPlayer(): void {
     return;
   }
   lifecycle.tornDown = true;
+  disposeSubtitles();
   cleanupAlbumArt();
   scrubPreview.value?.stop();
   if (videoLoadingCleanup) {
@@ -769,7 +774,7 @@ async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
 watch(() => props.fileKey, onFileSwap, { flush: "pre" });
 // Replaced <track> elements (new blob URLs) must restore the saved caption language instead of saving "off".
 watch(
-  () => props.subtitlesList.map((sub) => sub.src).join("\n"),
+  () => subtitlesList.value.map((sub) => sub.name).join("\n"),
   () => captionPreference?.expectNewTracks(),
   { flush: "pre" },
 );
@@ -813,6 +818,25 @@ function setupVideoLoadingIndicator(): void {
   });
 }
 
+function syncSubtitles({ seek = false } = {}): void {
+  const video = videoElement.value;
+  if (!video || lifecycle.tornDown || !subtitlesList.value.length) return;
+  if (!subtitlePlayback.value) {
+    subtitlePlayback.value = new SubtitlePlayback(props.req.source, props.req.path);
+  }
+  const element = [...video.querySelectorAll("track")].find((item) => item.track?.mode === "showing");
+  subtitlePlayback.value.update({
+    subtitle: subtitlesList.value.find((item) => item.name === element?.dataset.subtitleName),
+    track: element?.track,
+    awaitingPlayback:
+      transcodeSwitchInProgress.value ||
+      (wantsTranscodePlayback.value && !transcodePlayback.value?.sessionController?.session?.id),
+    time: video.currentTime,
+    duration: video.duration,
+    seek,
+  });
+}
+
 function setupPlayerEvents(): void {
   if (!player.value) return;
   const syncTranscode = (paused: boolean) =>
@@ -825,11 +849,15 @@ function setupPlayerEvents(): void {
       syncTranscode(true);
     },
     timeupdate: () => {
+      syncSubtitles();
       if (transcodePlayback.value?.sessionController) {
         syncTranscode(player.value?.paused ?? true);
       }
     },
   });
+  onPlayerEvent("seeked", () => syncSubtitles({ seek: true }));
+  onPlayerEvent("loadedmetadata", () => syncSubtitles());
+  subscribeStore(() => syncSubtitles());
   let wasFullscreen = false;
   subscribeStore(() => {
     const fullscreen = player.value?.isFullscreen ?? false;

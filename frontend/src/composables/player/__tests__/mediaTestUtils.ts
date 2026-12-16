@@ -110,6 +110,7 @@ export function useMediaPlayer(options: Options) {
     setupSharedEvents: (extra: Handlers = {}) => {
       if (fake) fake.handlers = extra;
     },
+    onPlayerEvent: () => {},
     subscribeStore: (fn: () => void) => fake?.subscribe(fn),
     setupVolumeSliderFeedback: () => {},
     getActiveMediaElement: () => fake?.media ?? options.getMediaElement() ?? null,
