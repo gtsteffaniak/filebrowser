@@ -45,7 +45,7 @@ func (f *FakeEngine) StartCount() int {
 	return f.Starts
 }
 
-func (f *FakeEngine) BuildPlan(ctx context.Context, realPath string, profile Profile) (hlsPlan, error) {
+func (f *FakeEngine) BuildPlan(ctx context.Context, realPath string, profile Profile, copyVideoRevision string) (hlsPlan, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	plan := f.plan

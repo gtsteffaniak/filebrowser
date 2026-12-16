@@ -31,6 +31,15 @@ func transcodeManager() (*transcoding.Manager, error) {
 }
 
 func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	return handleTranscodeRequest(w, r, d, false)
+}
+
+func transcodeVideoHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	return handleTranscodeRequest(w, r, d, true)
+}
+
+// Keep view grant, share and path checks identical for probing and playback.
+func handleTranscodeRequest(w http.ResponseWriter, r *http.Request, d *Context, probeOnly bool) (int, error) {
 	mgr, managerErr := transcodeManager()
 	if managerErr != nil {
 		return http.StatusServiceUnavailable, managerErr
@@ -78,21 +87,29 @@ func transcodeStartHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		return status, resolveErr
 	}
 
+	if probeOnly {
+		config, err := transcoding.ProbeVideoConfiguration(r.Context(), realPath)
+		if err != nil {
+			return http.StatusUnprocessableEntity, transcoding.ErrUnsupportedMedia
+		}
+		return RenderJSON(w, r, config)
+	}
 	userLimit := effectiveUserLimit(d.User.MaxConcurrentTranscodes)
 
 	logger.Infof("[transcode] POST sessions user=%s source=%q path=%q profile=%q replace=%q client=%q startSec=%.2f",
 		d.User.Username, req.Source, req.Path, profile, req.ReplaceSessionID, req.ClientID, req.StartSec)
 	info, startErr := mgr.Start(r.Context(), transcoding.StartInput{
-		Username:         d.User.Username,
-		UserLimit:        userLimit,
-		Source:           req.Source,
-		Path:             req.Path,
-		RealPath:         realPath,
-		FileName:         fileName,
-		Profile:          profile,
-		ReplaceSessionID: strings.TrimSpace(req.ReplaceSessionID),
-		ClientID:         req.ClientID,
-		StartSec:         req.StartSec,
+		Username:          d.User.Username,
+		UserLimit:         userLimit,
+		Source:            req.Source,
+		Path:              req.Path,
+		RealPath:          realPath,
+		FileName:          fileName,
+		Profile:           profile,
+		CopyVideoRevision: req.CopyVideoRevision,
+		ReplaceSessionID:  strings.TrimSpace(req.ReplaceSessionID),
+		ClientID:          req.ClientID,
+		StartSec:          req.StartSec,
 	})
 	if startErr != nil {
 		logger.Infof("[transcode] POST sessions failed user=%s err=%v", d.User.Username, startErr)

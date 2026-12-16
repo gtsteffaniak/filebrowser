@@ -111,3 +111,11 @@ type InputSource = ops.InputSource
 
 // StreamFile is the file stream type constant.
 const StreamFile = goffmpeg.StreamFile
+
+// ProbeVideoConfiguration reads only the first video decoder configuration.
+func (s *Service) ProbeVideoConfiguration(ctx context.Context, path string) (StreamInfo, error) {
+	if s == nil || s.inner == nil {
+		return StreamInfo{}, errUnavailable()
+	}
+	return s.inner.ProbeStream(ctx, goffmpeg.ProbeStreamOptions{URL: path, StreamType: StreamFile, VideoConfigurationOnly: true})
+}
