@@ -93,7 +93,14 @@ export class TranscodePlaybackController {
     this.startInProgress = true;
     this._startChain = this._startChain
       .catch(() => {})
-      .then(() => this._startOnce(params));
+      .then(async () => {
+        const result = await this._startOnce(params);
+        if (result.reason !== 'retry-encode' || !this.isCurrentAttempt(result.attempt)) return result;
+        // Retry once without negotiation, preserving the original seek and client.
+        // Let the server replace the lease rather than deleting a shared session.
+        this.startInProgress = true;
+        return this._startOnce({ ...params, videoCodec: undefined, replaceSessionId: result.sessionId });
+      });
     return this._startChain;
   }
 
@@ -148,6 +155,13 @@ export class TranscodePlaybackController {
       clientId,
     });
     this.sessionController = controller;
+    const negotiatedStartup = () => Boolean(controller.copyVideoRevision) && !this.active;
+    const retryEncode = error => negotiatedStartup() && (
+      error?.name === 'TranscodeRecoverError'
+      || error?.name === 'AttachTimeoutError'
+      || (error?.fatal && ['mediaError', 'networkError'].includes(error.type))
+      || [422, 500, 502, 504].includes(error?.status)
+    );
 
     const resumePlayback = () => {
       const el = getVideoElement?.();
@@ -284,27 +298,32 @@ export class TranscodePlaybackController {
             budgetMs: remainingMs,
             signal: attachAbort.signal,
             onRecoverPlayback: onRecoverPlayback
-              ? ({ startSec: recoverStartSec, sessionId }) => onRecoverPlayback({
-                startSec: recoverStartSec,
-                sessionId,
-                mode,
-                source,
-                path,
-                viewToken,
-                clientId,
-                playPrime,
-                getVideoElement,
-                nextTick,
-                shouldAutoplay,
-                onFirstBuffered,
-                onResumePlayback,
-                onPlaybackStarted,
-                onFatal,
-                onRecoverPlayback,
-                onCapacityStatus,
-                onShowError,
-                onAttachNative,
-              })
+              ? ({ startSec: recoverStartSec, sessionId }) => {
+                // The adapter rejects with TranscodeRecoverError after this
+                // callback. Let the queued retry own negotiated startup.
+                if (negotiatedStartup()) return Promise.resolve(true);
+                return onRecoverPlayback({
+                  startSec: recoverStartSec,
+                  sessionId,
+                  mode,
+                  source,
+                  path,
+                  viewToken,
+                  clientId,
+                  playPrime,
+                  getVideoElement,
+                  nextTick,
+                  shouldAutoplay,
+                  onFirstBuffered,
+                  onResumePlayback,
+                  onPlaybackStarted,
+                  onFatal,
+                  onRecoverPlayback,
+                  onCapacityStatus,
+                  onShowError,
+                  onAttachNative,
+                })
+              }
               : undefined,
             onFirstBuffered: () => {
               if (!this.isCurrentAttempt(attempt)) {
@@ -325,7 +344,7 @@ export class TranscodePlaybackController {
               if (!this.isCurrentAttempt(attempt)) {
                 return;
               }
-              onFatal?.(data);
+              if (!retryEncode(data)) onFatal?.(data);
             },
           });
           break;
@@ -363,6 +382,9 @@ export class TranscodePlaybackController {
       if (err?.name === 'AbortError' || !this.isCurrentAttempt(attempt)) {
         transcodeLog('transcode playback attempt cancelled');
         return { ok: false, reason: 'cancelled' };
+      }
+      if (retryEncode(err)) {
+        return { ok: false, reason: 'retry-encode', sessionId: controller.session?.id ?? replaceSessionId, attempt };
       }
       if (err?.name === 'TranscodeRecoverError') {
         return { ok: false, reason: 'recovered' };
