@@ -148,6 +148,7 @@ import { buildMediaSessionInfo, useMediaSession } from "@/composables/player/use
 import { usePlaybackQueue } from "@/composables/player/usePlaybackQueue.ts";
 import { useSwipeNavigationGestures } from "@/composables/player/useSwipeNavigationGestures.ts";
 import { toStandardLocale, useI18n } from "@/i18n/index.ts";
+import { closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
 import { getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { getTypeFromMime } from "@/utils/files/files.js";
@@ -443,7 +444,8 @@ function destroy(): void {
 
 function onPageHide(event: PageTransitionEvent): void {
   if (event.persisted) return;
-  cleanupAudioVisualizer({ close: true });
+  cleanupAudioVisualizer();
+  closeMediaAudioGraph(audioElement.value);
   stopMediaElement();
 }
 
@@ -459,11 +461,13 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   lifecycle.unmounted = true;
   clearDismissAnimTimers();
+  const mountedMedia = getActiveMediaElement();
   try {
     destroy();
   } finally {
     unbindPlaybackSpeed?.();
-    cleanupAudioVisualizer({ close: true });
+    cleanupAudioVisualizer();
+    closeMediaAudioGraph(mountedMedia);
     clearMediaSession();
     detachKeyboard();
     window.removeEventListener("pagehide", onPageHide);

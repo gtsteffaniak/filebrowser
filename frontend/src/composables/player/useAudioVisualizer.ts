@@ -1,5 +1,5 @@
 import { shallowRef } from "vue";
-import { acquireMediaAudioGraph, closeMediaAudioGraph, resumeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
+import { acquireMediaAudioGraph, resumeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
 
 interface AudioVisualizerOptions {
   /** The <audio> element the graph is built on. */
@@ -8,13 +8,12 @@ interface AudioVisualizerOptions {
 
 /**
  * Exposes the shared media audio graph to the visualizer tab. The graph outlives
- * `cleanupAudioVisualizer()` and is only closed with `{ close: true }`.
+ * `cleanupAudioVisualizer()`, the player that owns the element closes it.
  */
 export function useAudioVisualizer({ getMediaElement }: AudioVisualizerOptions) {
   const audioContext = shallowRef<AudioContext | null>(null);
   const audioSource = shallowRef<MediaElementAudioSourceNode | null>(null);
   let audioGraphInitialized = false;
-  let acquiredElement: HTMLMediaElement | null = null;
 
   /** Called once, when the visualizer tab of the audio panel asks for the graph. */
   function setupAudioVisualizer(): void {
@@ -23,20 +22,15 @@ export function useAudioVisualizer({ getMediaElement }: AudioVisualizerOptions) 
     if (!audio) return;
     const graph = acquireMediaAudioGraph(audio);
     if (!graph) return;
-    acquiredElement = audio;
     audioContext.value = graph.context;
     audioSource.value = graph.source;
     audioGraphInitialized = true;
   }
 
-  function cleanupAudioVisualizer({ close = false }: { close?: boolean } = {}): void {
+  function cleanupAudioVisualizer(): void {
     audioSource.value = null;
     audioContext.value = null;
     audioGraphInitialized = false;
-    if (close) {
-      closeMediaAudioGraph(acquiredElement);
-      acquiredElement = null;
-    }
   }
 
   return { audioContext, audioSource, setupAudioVisualizer, resumeAudioGraph: resumeMediaAudioGraph, cleanupAudioVisualizer };
