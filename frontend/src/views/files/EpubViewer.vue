@@ -1,11 +1,12 @@
 <template>
   <div class="epub-container">
-    <div v-if="!isReady" class="loading-indicator">
-      <p>{{ t("general.loading", { suffix: "..." }) }}</p>
+    <div v-if="loadError" class="loading-indicator error" role="alert">
+      <p>{{ t("prompts.error") }}</p>
     </div>
-
+    <div v-else-if="!isReady" class="loading-indicator" role="status" :aria-label="t('general.loading', { suffix: '' })">
+      <LoadingSpinner size="medium" />
+    </div>
     <div id="viewer" ref="viewer" :class="{ ready: isReady }"></div>
-
     <div v-if="isReady" class="navigation">
       <button type="button" @click="prevPage" class="nav-button">&lt;</button>
       <button type="button" @click="nextPage" class="nav-button">&gt;</button>
@@ -20,6 +21,7 @@ import { state, mutations, getters } from "@/store/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { ensureViewToken, requestViewIdentity, getCachedViewToken, getRequestViewToken } from "@/api/viewToken.js";
 import { useI18n } from "@/i18n/index.ts";
+import LoadingSpinner from "@/components/LoadingSpinner.vue";
 
 const { t } = useI18n();
 
@@ -54,6 +56,7 @@ function cfiToString(cfi: unknown): string {
 }
 
 const isReady = ref(false); // to indicate when the book is loaded
+const loadError = ref(false); // set when loading fails
 const floatIn = ref(false); // for the animation
 const viewer = useTemplateRef<HTMLElement>("viewer");
 
@@ -89,6 +92,7 @@ function prevPage() {
 
 function onLoadComponentError(error: unknown) {
   console.error("Error loading EPUB file:", error);
+  loadError.value = true;
 }
 
 watch(() => getters.isDarkMode(), () => { applyTheme() }, { flush: "post" });
@@ -142,11 +146,15 @@ onMounted(async () => {
           state.req.type || state.req.name,
         );
 
+    if (!epubUrl) throw new Error("no view token for the EPUB");
+
     // Initialize the EPUB book (async)
     const { default: ePub } = await import("@likecoin/epub-ts");
     if (isUnmounted) return;
     const newBook = ePub(epubUrl, { openAs: "epub" });
     book = newBook;
+    await newBook.opened;
+    if (isUnmounted) return;
 
     // Render the book to the viewer div
     const newRendition = newBook.renderTo("viewer", {
@@ -281,6 +289,10 @@ onBeforeUnmount(() => {
   height: 100%;
   font-size: 1.2em;
   color: var(--textSecondary);
+}
+
+.loading-indicator.error {
+  color: var(--red);
 }
 
 /* The viewer must have a defined height for epub.js to work */

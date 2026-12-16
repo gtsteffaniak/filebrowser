@@ -119,7 +119,7 @@ import { useRouter } from "vue-router";
 import { resourcesApi, shareApi, usersApi } from "@/api/index.js";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import type { FileListItem, ReqObject } from "@/store/types.ts";
+import type { FileListItem, ReqObject } from "@/types/files.ts";
 import { hideInteractiveTooltip, showHoverTooltip } from "@/utils/tooltipHelp.js";
 import { buildWebDavUrl, goToItem, getParentDir, removeLastDir } from "@/utils/url.js";
 import { globalVars } from "@/utils/constants.ts";
@@ -585,7 +585,7 @@ function showSharePrompt() {
 
 function showRenamePrompt(
   item = selectedCount.value === 1 ? firstSelected.value : state.req,
-  parentItems: unknown = [],
+  parentItems: Partial<FileListItem>[] = [],
 ) {
   mutations.closeHovers();
   mutations.showPrompt({ name: "rename", props: { item, parentItems } });
@@ -755,7 +755,7 @@ function goToRaw() {
         hash: state.shareInfo.hash,
       })
     : resourcesApi.getOpenFileURL(source, path);
-  window.open(openUrl, "_blank");
+  if (openUrl) window.open(openUrl, "_blank");
   mutations.closeHovers();
 }
 

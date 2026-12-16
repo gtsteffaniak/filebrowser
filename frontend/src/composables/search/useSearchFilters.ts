@@ -1,5 +1,6 @@
 import { reactive, watch } from "vue";
 import { utcStartOfDaySecondsFromDateInput } from "@/utils/moment.ts";
+import type { LocationQuery } from "vue-router";
 
 export interface SearchFilters {
   largerThan: string | number;
@@ -140,7 +141,7 @@ export function useSearchFilters(options: { onChange?: () => void } = {}) {
   }
 
   /** Inverse of `toRouteQuery`. */
-  function applyRouteQuery(q: Record<string, unknown>) {
+  function applyRouteQuery(q: LocationQuery) {
     let entryTypeFilter = "all";
     let selectedMediaTypes: string[] = [];
     for (const token of routeString(q.types).split(/\s+/)) {
@@ -167,7 +168,7 @@ export function useSearchFilters(options: { onChange?: () => void } = {}) {
   }
 
   /** Whether a route query sets any of the filters. */
-  function hasRouteFilters(q: Record<string, unknown>) {
+  function hasRouteFilters(q: LocationQuery) {
     return (
       ["types", "largerThan", "smallerThan", "dateOlder", "dateNewer"].some((key) => routeString(q[key]) !== "") ||
       ["wildcard", "caseExact", "typeLock"].some((key) => queryTruthy(q[key]))

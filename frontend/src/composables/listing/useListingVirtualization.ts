@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, shallowRef, watch, type CSSProperties, type Ref } from "vue";
 import { getters, state } from "@/store/index.ts";
-import type { fileListItemIndex } from "@/store/types.ts";
+import type { FileListItemIndex } from "@/types/files.ts";
 import {
   buildGridGroups,
   fitWindow,
@@ -49,7 +49,7 @@ export interface VirtualItem {
   index: number;
 }
 
-export type VirtualGroupInput<T extends VirtualItem = fileListItemIndex> = {
+export type VirtualGroupInput<T extends VirtualItem = FileListItemIndex> = {
   /** Name of the group, matches `data-virtual-group` on the element that holds its items */
   key: string;
 } & (
@@ -72,7 +72,7 @@ function groupSlice<T extends VirtualItem>(group: VirtualGroupInput<T>, start: n
   return items;
 }
 
-export interface VisibleGroup<T extends VirtualItem = fileListItemIndex> {
+export interface VisibleGroup<T extends VirtualItem = FileListItemIndex> {
   /** The part of the group that has to be rendered */
   items: T[];
   /** Position of items in all the groups one after another (for things like the zebra style in list/compact) */
@@ -81,7 +81,7 @@ export interface VisibleGroup<T extends VirtualItem = fileListItemIndex> {
   style: CSSProperties | undefined;
 }
 
-export interface ListingVirtualizationOptions<T extends VirtualItem = fileListItemIndex> {
+export interface ListingVirtualizationOptions<T extends VirtualItem = FileListItemIndex> {
   /** The element whose direct children are the `data-virtual-group` elements (`.listing-items` in listings) */
   container: Ref<HTMLElement | null>;
   /** The groups in the order they are displayed, they must not be reordered */
@@ -129,7 +129,7 @@ const EMPTY_GROUP: VisibleGroup<never> = { items: [], position: 0, style: undefi
  * grid maths, since most items have no element. The CSS still lays the items out: columns and row size
  * are measured from what is rendered.
  */
-export function useListingVirtualization<T extends VirtualItem = fileListItemIndex>(
+export function useListingVirtualization<T extends VirtualItem = FileListItemIndex>(
   options: ListingVirtualizationOptions<T>,
 ) {
   const container = options.container;

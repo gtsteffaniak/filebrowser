@@ -7,7 +7,7 @@ import {
   getShareDefaultsPolicy,
   getSidebarLinkDefaultsPolicy,
   getToolAccessDefaultsPolicy,
-} from "@/api/settings.js";
+} from "@/api/settings.ts";
 import { detectLocale, setLocale } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { url } from "@/utils/index.ts";
@@ -29,26 +29,19 @@ import { state } from "./state.ts";
 /** Monotonic id so stale syncMediaSettings responses cannot overwrite newer state. */
 let mediaSettingsSyncGeneration = 0;
 import { rawList, withEntry, withoutEntry } from "@/utils/listing/selection.ts";
-import type {
-  DisplayPreference,
-  FileListItem,
-  MediaMetadata,
-  Prompt,
-  ReqObject,
-  RouteObject,
-  ShareInfoObject,
-  SourceInfo,
-  SourceInfoUpdate,
-  StoreState,
-  UserObject,
-  UserScope,
-} from "./types.ts";
+import type { SourceInfo, SourceInfoUpdate } from "@/types/sources.ts";
+import type { Prompt, RouteObject, StoreState } from "./types.ts";
+import type { DisplayPreference, DisplayPreferences, UserObject, UserScope } from "@/types/users.ts";
+import type { FileListItem, ReqObject, Sorting } from "@/types/files.ts";
+import type { MediaMetadata } from "@/types/media.ts";
+import type { ToolAccessDefaults } from "@/types/settings.ts";
+import type { ShareInfoObject } from "@/types/shares.ts";
 
 let navigationSortCache: {
   listing: Partial<FileListItem>[];
   length: number;
-  by: string;
-  asc: boolean;
+  by: Sorting["by"];
+  asc: Sorting["asc"];
   items: Partial<FileListItem>[];
 } | null = null;
 
@@ -325,7 +318,7 @@ export const mutations = {
             quickScanDurationSeconds: source.quickScanDurationSeconds || 0,
             fullScanDurationSeconds: source.fullScanDurationSeconds || 0,
             complexity: source.complexity || 0,
-            scanners: source.scanners || [],
+            scanners: source.scanners || {},
             readOnly: source.readOnly || false,
             private: source.private || false,
             indexingDisabled: source.indexingDisabled || false,
@@ -392,7 +385,7 @@ export const mutations = {
         quickScanDurationSeconds: prev ? prev.quickScanDurationSeconds : 0,
         fullScanDurationSeconds: prev ? prev.fullScanDurationSeconds : 0,
         complexity: prev ? prev.complexity : 0,
-        scanners: prev?.scanners ? [...prev.scanners] : [],
+        scanners: prev?.scanners ? { ...prev.scanners } : {},
         readOnly: prev ? prev.readOnly : false,
         private: prev ? prev.private : false,
         indexingDisabled: prev ? prev.indexingDisabled : false,
@@ -636,7 +629,7 @@ export const mutations = {
       }
       await setLocale(value.locale);
       state.user = value as UserObject;
-      state.user.sorting = {} as { by: string; asc: boolean };
+      state.user.sorting = {} as Sorting;
       state.user.sorting.by = "name";
       state.user.sorting.asc = true;
 
@@ -769,7 +762,7 @@ export const mutations = {
       state.sidebarLinkDefaultsPolicy = { items: [] };
     }
   },
-  applyToolAccessDefaultsPolicy: (items: unknown) => {
+  applyToolAccessDefaultsPolicy: (items: ToolAccessDefaults["items"] | null) => {
     state.toolAccessDefaultsPolicy = {
       items: Array.isArray(items) ? items : [],
     };
@@ -1138,7 +1131,7 @@ export const mutations = {
   },
   updateListingSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
     if (!state.user.sorting) {
-      state.user.sorting = {} as { by: string; asc: boolean };
+      state.user.sorting = {} as Sorting;
     }
     state.user.sorting.by = field;
     state.user.sorting.asc = asc;
@@ -1226,14 +1219,14 @@ export const mutations = {
     }
     const path = state.route.path;
 
-    if (!source || path === null || path === "") return;
+    if (!source || !path) return;
 
     let prefs = state.displayPreferences || {};
 
-    let sourceLevel = getObjectProperty(prefs, source);
+    let sourceLevel = getObjectProperty(prefs, source) as DisplayPreferences[string] | undefined;
     if (!sourceLevel) sourceLevel = {};
 
-    let pathLevel = getObjectProperty(sourceLevel, path) as Record<string, unknown> | undefined;
+    let pathLevel = getObjectProperty(sourceLevel, path) as DisplayPreference | undefined;
     if (!pathLevel) pathLevel = {};
 
     const newPathLevel = { ...pathLevel, ...payload };

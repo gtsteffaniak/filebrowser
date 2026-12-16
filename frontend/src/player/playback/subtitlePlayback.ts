@@ -1,5 +1,5 @@
 import { getSubtitleContent, getSubtitleWindow } from "@/api/media.ts";
-import type { SubtitleTrack } from "@/store/types.ts";
+import type { SubtitleTrack } from "@/types/media.ts";
 import { convertToVTT, getSubtitleFormatExtension } from "../tracks/subtitles.ts";
 
 // Keep in step with SubtitleWindowSeconds in the backend

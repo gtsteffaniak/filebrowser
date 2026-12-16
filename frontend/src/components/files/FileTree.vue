@@ -87,7 +87,8 @@ import LoadingSpinner from '@/components/LoadingSpinner.vue';
 import i18n from '@/i18n/index.ts';
 import { state, getters, mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import type { FileListItem } from '@/store/types.ts';
+import type { FileListItem } from '@/types/files.ts';
+import type { MoveCopyPromptProps, MoveItem, SelectionCandidate } from '@/types/prompts.ts';
 import { buildItemUrl, goToItem, joinPath } from "@/utils/url.js";
 import { goToItemNotificationButton } from "@/utils/notificationActions.js";
 import { notify } from "@/notify/index.ts";
@@ -118,31 +119,6 @@ interface TreeScope {
   source: string | null;
   hash: string | null;
   rootPath: string;
-}
-
-interface MoveItem {
-  from: string;
-  fromSource?: string;
-  to: string;
-  toSource?: string;
-  name: string;
-  isDir?: boolean;
-}
-
-interface SelectionCandidate {
-  source?: string;
-  path?: string;
-  isDir?: boolean;
-  heldSelected?: boolean;
-}
-
-interface PromptProps {
-  items?: unknown;
-  item?: SelectionCandidate;
-  sourceName?: string;
-  path?: string;
-  targetPath?: string;
-  targetSource?: string;
 }
 
 const props = withDefaults(
@@ -758,14 +734,14 @@ function selectionKey(source: string | undefined, path: string) {
 const selectedKeys = computed(() => {
   const keys = new Set<string>();
   for (const prompt of state.prompts) {
-    const promptProps = (prompt.props || {}) as PromptProps;
+    const promptProps = (prompt.props || {}) as MoveCopyPromptProps;
 
     // Collect items from various prompt prop
     let candidates: SelectionCandidate[] = [];
 
     // Most prompts store items in an "items" array
     if (promptProps.items && Array.isArray(promptProps.items)) {
-      candidates = promptProps.items as SelectionCandidate[];
+      candidates = promptProps.items;
     }
     // Rename, share, info have a single "item"
     else if (promptProps.item) {

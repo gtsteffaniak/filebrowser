@@ -141,9 +141,9 @@ const raw = computed(() => {
       },
       false,
       typeHint,
-    );
+    ) ?? undefined;
   }
-  return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint);
+  return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint) ?? undefined;
 });
 
 const downloadUrl = computed(() => {

@@ -202,6 +202,7 @@ export function showPopup(type, message, options = {}) {
     _action: typeof button.action === 'function' ? button.action : null
   })) : null
 
+  /** @type {import("./types.ts").NotificationHistoryEntry} */
   const historyEntry = {
     id: notificationId,
     type,

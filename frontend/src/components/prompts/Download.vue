@@ -159,7 +159,7 @@ function formatDownloadError(download: DownloadItem): string {
 }
 
 function handleFormatSelect(format: string) {
-  const confirm = currentPrompt.value?.confirm;
+  const confirm = currentPrompt.value?.confirm as ((format: string) => unknown) | undefined;
   if (typeof confirm === "function") {
     confirm(format);
   }
