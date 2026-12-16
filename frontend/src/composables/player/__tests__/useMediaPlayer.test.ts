@@ -20,9 +20,9 @@ vi.mock("@/store/index.ts", async () => {
   const { reactive } = await import("vue");
   return { state: reactive(hoisted.state), mutations: { setPlaybackState: vi.fn() } };
 });
-vi.mock("@/utils/constants.ts", () => ({ globalVars: { baseURL: "/" } }));
+vi.mock("@/utils/config/constants.ts", () => ({ globalVars: { baseURL: "/" } }));
 vi.mock("@/player/playback/playbackQueue.ts", () => ({ getEndOfMediaAction: vi.fn(), navigatePlaybackQueue: vi.fn() }));
-vi.mock("@/utils/url.js", () => ({
+vi.mock("@/utils/files/url.js", () => ({
   buildItemUrl: (source: string, path: string) => `/files/${source}${path}`,
   removeTrailingSlash: (path: string) => path.replace(/\/$/, ""),
 }));

@@ -27,7 +27,7 @@ import {
   createLightningStrike,
   prefersReducedMotion,
   type LightningStrike,
-} from "@/utils/lightning-bolt.ts";
+} from "@/utils/ui/lightning-bolt.ts";
 
 type Bolt = LightningStrike & { id: number };
 

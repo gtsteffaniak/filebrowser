@@ -222,12 +222,12 @@
 import { mutations, state, getters } from "@/store/index.ts";
 import Prompts from "@/components/prompts/Prompts.vue";
 import { authApi } from "@/api/index.js";
-import { initAuth } from "@/utils/auth.js";
-import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/safeRedirect.js";
-import { globalVars } from "@/utils/constants.ts";
-import { evaluatePasswordPolicy } from "@/utils/passwordPolicy.js";
-import { defaultDarkMode, syncDocumentTheme } from "@/utils/theme.js";
-import { collapseEnter, collapseLeave } from "@/utils/transitions.ts";
+import { initAuth } from "@/utils/users/auth.js";
+import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
+import { defaultDarkMode, syncDocumentTheme } from "@/utils/ui/theme.js";
+import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
 import Tooltip from "@/components/Tooltip.vue";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";

@@ -1,5 +1,5 @@
 import { setActiveViewGrantScope } from "@/api/viewToken.js";
-import { markRaw } from "vue";
+import { markRaw, toRaw } from "vue";
 import { resourcesApi, usersApi } from "@/api/index.js";
 import {
   getEnforcedUserDefaults,
@@ -10,25 +10,24 @@ import {
 } from "@/api/settings.ts";
 import { detectLocale, setLocale } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
-import { url } from "@/utils/index.ts";
-import { normalizeDarkMode } from "@/utils/theme.js";
-import { getTypeInfo } from "@/utils/mimetype.js";
-import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/object.js';
-import { sortedItems } from "@/utils/sort.ts";
-import { isSourceSidebarCategory } from "@/utils/sidebarCategory.ts";
-import { updateManifestLink } from "@/utils/pwaManifest.js";
-import { syncEventTheme } from "@/utils/theme.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import url from "@/utils/files/url.js";
+import { normalizeDarkMode } from "@/utils/ui/theme.js";
+import { getTypeInfo } from "@/utils/files/mimetype.js";
+import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/browser/object.js';
+import { sortedItems } from "@/utils/listing/sort.ts";
+import { isSourceSidebarCategory } from "@/utils/users/sidebarCategory.ts";
+import { syncEventTheme } from "@/utils/ui/theme.js";
 import {
   cancelCloseUploadPrompt,
   confirmCloseUploadPrompt,
   hasCloseWithActiveUploadsPrompt,
-} from "@/utils/uploadNavigationGuard.ts";
+} from "@/utils/transfer/uploadNavigationGuard.ts";
 import { getters } from "./getters.ts";
 import { state } from "./state.ts";
 
 /** Monotonic id so stale syncMediaSettings responses cannot overwrite newer state. */
 let mediaSettingsSyncGeneration = 0;
-import { rawList, withEntry, withoutEntry } from "@/utils/listing/selection.ts";
 import type { SourceInfo, SourceInfoUpdate } from "@/types/sources.ts";
 import type { Prompt, RouteObject, StoreState } from "./types.ts";
 import type { DisplayPreference, DisplayPreferences, UserObject, UserScope } from "@/types/users.ts";
@@ -36,6 +35,56 @@ import type { FileListItem, ReqObject, Sorting } from "@/types/files.ts";
 import type { MediaMetadata } from "@/types/media.ts";
 import type { ToolAccessDefaults } from "@/types/settings.ts";
 import type { ShareInfoObject } from "@/types/shares.ts";
+
+function manifestBaseUrl() {
+  const base = globalVars.baseURL || "/";
+  return `${base}public/static/site.webmanifest`;
+}
+
+function updateManifestLink() {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (!link) {
+    return;
+  }
+
+  if (getters.isShare() && state.shareInfo?.hash) {
+    const base = globalVars.baseURL || "/";
+    const start = `${base}public/share/${state.shareInfo.hash}/`;
+    const params = new URLSearchParams({ start });
+    if (state.shareInfo.title) {
+      params.set("name", state.shareInfo.title);
+    }
+    if (state.shareInfo.description) {
+      params.set("description", state.shareInfo.description);
+    }
+    link.href = `${manifestBaseUrl()}?${params.toString()}`;
+    return;
+  }
+
+  link.href = manifestBaseUrl();
+}
+
+/** Marks a list as not reactive */
+function rawList<T>(list: T[]): T[] {
+  return markRaw(list);
+}
+
+/** The list with `value` added at the end, as a raw array to assign */
+function withEntry<T>(list: readonly T[], value: T): T[] {
+  return rawList([...toRaw(list), value]);
+}
+
+/** The list without `value` as a raw array to assign, or null when it is not in it. Objects match by raw identity */
+function withoutEntry<T>(list: readonly T[], value: T): T[] | null {
+  const plain = toRaw(list) as readonly T[];
+  let at = plain.indexOf(value);
+  if (at === -1 && typeof value === "object" && value !== null) {
+    const target = toRaw(value);
+    at = plain.findIndex((entry) => toRaw(entry) === target);
+  }
+  if (at === -1) return null;
+  return rawList([...plain.slice(0, at), ...plain.slice(at + 1)]);
+}
 
 let navigationSortCache: {
   listing: Partial<FileListItem>[];
@@ -845,7 +894,7 @@ export const mutations = {
       notify.hideMultipleSelection();
     }
   },
-  // The selection is a raw array that is replaced, never edited in place (see utils/selection.ts)
+  // The selection is a raw array that is replaced, never edited in place (see withEntry/withoutEntry)
   addSelected: (value: number | FileListItem) => {
     state.selected = withEntry(state.selected, value);
   },

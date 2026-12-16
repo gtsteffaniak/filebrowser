@@ -1,4 +1,4 @@
-import { getApiPath } from '@/utils/url.js'
+import { getApiPath } from '@/utils/files/url.js'
 import { fetchJSON } from "./utils.ts"
 
 /**

@@ -93,7 +93,7 @@ import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.js";
 
 let enforcedIdCounter = 0;
 

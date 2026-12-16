@@ -4,14 +4,14 @@ import { createRouter, createWebHistory } from "vue-router";
 
 import i18n from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { validateLogin } from "@/utils/auth.js";
-import { sanitizePostLoginRedirect } from "@/utils/safeRedirect.js";
-import { globalVars } from "@/utils/constants.ts";
+import { validateLogin } from "@/utils/users/auth.js";
+import { sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
+import { globalVars } from "@/utils/config/constants.ts";
 import {
   evaluateUploadNavigationGuard,
   isDifferentAppRoute,
   showUploadNavigationConfirm,
-} from "@/utils/uploadNavigationGuard.ts";
+} from "@/utils/transfer/uploadNavigationGuard.ts";
 import Errors from "@/views/Errors.vue";
 import Files from "@/views/Files.vue";
 import Layout from "@/views/Layout.vue";

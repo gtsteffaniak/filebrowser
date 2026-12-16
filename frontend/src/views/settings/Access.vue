@@ -86,7 +86,7 @@ import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
 import { notify } from "@/notify/index.ts";
-import { activityViewerPresets } from "@/utils/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";
 export default {
   name: "accessSettings",

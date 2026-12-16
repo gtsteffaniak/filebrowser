@@ -81,7 +81,7 @@
 
 <script>
 import { state } from "@/store/index.ts";
-import { fromNow } from "@/utils/moment.ts";
+import { fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
 import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
 import {
@@ -91,8 +91,8 @@ import {
   isNotificationSupported,
   requestNotificationPermission,
   setAppNotificationsEnabled,
-} from "@/utils/appNotifications.js";
-import { restoreNotificationButtonAction } from "@/utils/notificationActions.js";
+} from "@/notify/appNotifications.js";
+import { restoreNotificationButtonAction } from "@/notify/notificationActions.js";
 
 export default {
   name: "Notifications",

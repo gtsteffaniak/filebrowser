@@ -16,25 +16,24 @@ vi.mock('./mutations', () => ({
     updateCurrentUser: vi.fn(),
   },
 }));
-vi.mock('@/utils/constants', () => ({ globalVars: globalVarsMock, previewViews: [], tools: () => [] }));
+vi.mock('@/utils/config/constants', () => ({ globalVars: globalVarsMock, previewViews: [], tools: () => [] }));
 vi.mock('@/i18n', () => ({
   default: { global: { t: (key) => key } },
   detectLocale: () => 'en',
 }));
-vi.mock('@/utils/url.js', () => ({
+vi.mock('@/utils/files/url.js', () => ({
   buildItemUrl: vi.fn(),
   removeLeadingSlash: vi.fn((value) => value),
   removePrefix: vi.fn((value) => value),
 }));
-vi.mock('@/utils', () => ({}));
-vi.mock('@/utils/files.js', () => ({ getFileExtension: vi.fn() }));
-vi.mock('@/utils/mimetype', () => ({
+vi.mock('@/utils/files/files.js', () => ({ getFileExtension: vi.fn() }));
+vi.mock('@/utils/files/mimetype', () => ({
   getTypeInfo: vi.fn(),
   isHtmlMimeType: vi.fn(),
   isRichTextPreviewMimeType: vi.fn(),
 }));
-vi.mock('@/utils/moment', () => ({ fromNow: vi.fn() }));
-vi.mock('@/utils/object.js', () => ({
+vi.mock('@/utils/listing/moment', () => ({ fromNow: vi.fn() }));
+vi.mock('@/utils/browser/object.js', () => ({
   getNestedProperty: vi.fn(),
   getObjectProperty: vi.fn(),
 }));

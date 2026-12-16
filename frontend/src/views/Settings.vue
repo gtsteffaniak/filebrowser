@@ -21,7 +21,7 @@
 
 <script>
 import { state, getters, mutations } from "@/store/index.ts";
-import { settings } from "@/utils/constants.ts";
+import { settings } from "@/utils/config/constants.ts";
 import GlobalSettings from "@/views/settings/Global.vue";
 import ProfileSettings from "@/views/settings/Profile.vue";
 import SharesSettings from "@/views/settings/Shares.vue";
@@ -35,7 +35,7 @@ import SystemAdmin from "@/views/settings/SystemAdmin.vue";
 import MediaSettings from "@/views/settings/Media.vue";
 import NotificationsSettings from "@/views/settings/Notifications.vue";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import { getObjectProperty } from '@/utils/object.js';
+import { getObjectProperty } from '@/utils/browser/object.js';
 import { router } from "@/router/index.ts";
 
 export default {

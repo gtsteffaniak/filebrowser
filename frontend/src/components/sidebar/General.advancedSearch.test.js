@@ -4,8 +4,8 @@ const { store, mutations } = vi.hoisted(() => ({
   store: { tool: null, share: false, user: {} },
   mutations: { resetSelected: vi.fn(), showPrompt: vi.fn() },
 }));
-vi.mock("@/utils/auth", () => ({ logout: vi.fn() }));
-vi.mock("@/utils/constants", () => ({ globalVars: {} }));
+vi.mock("@/utils/users/auth", () => ({ logout: vi.fn() }));
+vi.mock("@/utils/config/constants", () => ({ globalVars: {} }));
 vi.mock("@/store", () => ({
   state: {
     get user() {
@@ -18,9 +18,9 @@ vi.mock("@/store", () => ({
   },
   mutations,
 }));
-vi.mock("@/utils/tooltipHelp.js", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
+vi.mock("@/utils/ui/tooltipHelp.js", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
 vi.mock("./Links.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/utils", () => ({ url: {} }));
+vi.mock("@/utils/files/url.js", () => ({ default: {} }));
 import General from "./General.vue";
 
 const { computed, methods } = General;

@@ -53,10 +53,10 @@
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { authApi } from "@/api/index.js";
-import { initAuth } from "@/utils/auth.js";
-import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/safeRedirect.js";
-import { globalVars } from "@/utils/constants.ts";
-import { evaluatePasswordPolicy } from "@/utils/passwordPolicy.js";
+import { initAuth } from "@/utils/users/auth.js";
+import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
 import PasswordRequirementsHint from "@/components/PasswordRequirementsHint.vue";
 
 export default {

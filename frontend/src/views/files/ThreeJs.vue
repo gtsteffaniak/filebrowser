@@ -68,8 +68,8 @@ import FloatingActionButton from "@/components/settings/FloatingActionButton.vue
 import { state, mutations, getters } from "@/store/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { getCachedViewToken, ensureViewToken, requestViewIdentity } from "@/api/viewToken.js";
-import { getObjectProperty } from '@/utils/object.js';
-import { resolveAssetFilePath, hasSiblingFile } from "@/utils/threeAssetUrl.js";
+import { getObjectProperty } from '@/utils/browser/object.js';
+import { resolveAssetFilePath, hasSiblingFile } from "@/utils/preview/threeAssetUrl.js";
 
 // Texture slots on three.js materials that hold a Texture needing disposal.
 const TEXTURE_SLOTS = [

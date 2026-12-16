@@ -94,22 +94,21 @@
 
 <script>
 import { computed, provide, shallowRef } from "vue";
-import { globalVars } from "@/utils/constants.ts";
-import downloadFiles from "@/utils/download.js";
-import { getHumanReadableFilesize } from "@/utils/filesizes.js";
-import { getKindKey } from "@/utils/mimetype.js";
-import { isTextPreviewableType } from "@/utils/textPreview.ts";
+import { globalVars } from "@/utils/config/constants.ts";
+import downloadFiles from "@/utils/transfer/download.js";
+import { getKindKey } from "@/utils/files/mimetype.js";
+import { isTextPreviewableType } from "@/utils/preview/textPreview.ts";
 import { hasCachedThumbnailBlob } from "@/utils/cache/imageCache.ts";
-import { formatDuration } from "@/utils/files.js";
-import { getObjectProperty } from '@/utils/object.js';
+import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getObjectProperty } from '@/utils/browser/object.js';
 import { resourcesApi } from "@/api/index.js";
-import { checkConflict } from "@/utils/upload.ts";
+import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, getters, mutations } from "@/store/index.ts"; // Import your custom store
-import { url } from "@/utils/index.ts";
-import { formatTimestamp, fromNow } from "@/utils/moment.ts";
+import url from "@/utils/files/url.js";
+import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
-import { goToItemNotificationButton } from "@/utils/notificationActions.js";
-import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.js";
+import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
 import Icon from "@/components/files/Icon.vue";
 
 const selectedIndexSet = computed(() => {

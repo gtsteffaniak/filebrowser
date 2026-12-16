@@ -27,7 +27,7 @@
 <script>
 import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
-import { removeLastDir } from "@/utils/url.js";
+import { removeLastDir } from "@/utils/files/url.js";
 import { wopiApi } from "@/api/index.js";
 import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
 

@@ -55,10 +55,10 @@
 </template>
 
 <script>
-import { createAsyncComponent } from "@/utils/asyncComponent.js";
-import { tools as allTools } from "@/utils/constants.ts";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
+import { tools as allTools } from "@/utils/config/constants.ts";
 import { getters, mutations } from "@/store/index.ts";
-import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/toolAccess.js";
+import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
 import Errors from "@/views/Errors.vue";
 
 export default {

@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue";
 import { state, getters } from "@/store/index.ts";
-import throttle from "@/utils/throttle.js";
+import { throttle } from "@/utils/browser/timing.ts";
 
 export function useListingLayout(options: { container?: Ref<HTMLElement | null> } = {}) {
   const columnWidth = ref(250 + state.user.gallerySize * 50);

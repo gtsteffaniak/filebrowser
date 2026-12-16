@@ -1,5 +1,5 @@
 import { notify } from "@/notify/index.ts"
-import { getApiPath, getPublicApiPath } from '@/utils/url.js'
+import { getApiPath, getPublicApiPath } from '@/utils/files/url.js'
 import { fetchURL } from "./utils.ts"
 
 // GET /api/office/config or /public/api/office/config

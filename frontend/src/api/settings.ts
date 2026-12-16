@@ -24,7 +24,7 @@ import type {
   UserDefaultsResponse,
 } from "@/types/settings.ts";
 import { normalizeSharedMediaSettings } from "@/utils/config/mediaSettings.ts";
-import { getApiPath, getPublicApiPath } from "@/utils/url.js";
+import { getApiPath, getPublicApiPath } from "@/utils/files/url.js";
 import { fetchJSON, fetchURL, HttpError, requestTimeoutSignal } from "./utils.ts";
 
 const analyticsRequestTimeoutMs = 5000;

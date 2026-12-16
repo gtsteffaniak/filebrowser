@@ -6,9 +6,9 @@ import App from "./App.vue";
 import { router } from "./router/index.ts";
 
 import "./css/styles.css";
-import { initPwaInstall } from "@/utils/pwaInstall.js";
-import { defaultDarkMode, syncDocumentTheme, watchSystemTheme } from "@/utils/theme.js";
-import { initViewportLayoutListener } from "@/utils/viewport.js";
+import { initPwaInstall } from "@/utils/browser/pwaInstall.js";
+import { defaultDarkMode, syncDocumentTheme, watchSystemTheme } from "@/utils/ui/theme.js";
+import { initViewportLayoutListener } from "@/utils/browser/viewport.js";
 
 initPwaInstall();
 initViewportLayoutListener();

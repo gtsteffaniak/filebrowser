@@ -80,7 +80,7 @@
 
 <script>
 import { state, getters } from "@/store/index.ts";
-import { globalVars } from "@/utils/constants.ts";
+import { globalVars } from "@/utils/config/constants.ts";
 import { officeApi } from "@/api/index.js";
 import { events } from "@/notify/index.ts";
 

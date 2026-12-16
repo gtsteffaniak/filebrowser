@@ -58,9 +58,9 @@ import { resourcesApi } from "@/api/index.js";
 import { mutations, state, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
-import { getFileExtension, removePrefix } from '@/utils/files.js';
-import { getTypeInfo, getTypeInfoFromExt } from "@/utils/mimetype.js";
-import { url } from "@/utils/index.ts";
+import { getFileExtension, removeLeadingDot } from '@/utils/files/files.js';
+import { getTypeInfo, getTypeInfoFromExt } from "@/utils/files/mimetype.js";
+import url from "@/utils/files/url.js";
 import LoadingSpinner from "@/components/LoadingSpinner.vue";
 export default {
   name: "rename",
@@ -89,7 +89,7 @@ export default {
       const ext = getFileExtension(this.item.name);
       const filenamePrefix = this.item.name.slice(0, this.item.name.length - ext.length);
       fileName = filenamePrefix;
-      fileExtension = removePrefix(ext, ".");
+      fileExtension = removeLeadingDot(ext);
     }
     return {
       fileName,

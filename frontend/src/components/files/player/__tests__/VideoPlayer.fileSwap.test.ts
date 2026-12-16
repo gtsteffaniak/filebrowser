@@ -59,8 +59,8 @@ vi.mock("@/store/index.ts", async () => {
 });
 vi.mock("@/api/resources.js", () => ({ getPreviewURL: () => "/preview", getPreviewURLPublic: () => "/preview" }));
 vi.mock("@/api/index.js", () => ({ resourcesApi: { getDownloadURL: () => "/download", getDownloadURLPublic: () => "/download" } }));
-vi.mock("@/utils/constants.ts", () => ({ globalVars: { baseURL: "/", name: "FB", loginIcon: "/icon.png" } }));
-vi.mock("@/utils/url.js", () => ({
+vi.mock("@/utils/config/constants.ts", () => ({ globalVars: { baseURL: "/", name: "FB", loginIcon: "/icon.png" } }));
+vi.mock("@/utils/files/url.js", () => ({
   buildItemUrl: (source: string, path: string) => `/files/${source}${path}`,
   removeTrailingSlash: (path: string) => path.replace(/\/$/, ""),
 }));

@@ -63,17 +63,17 @@ vi.mock("@/i18n/index.ts", () => ({
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/api", () => ({ resourcesApi: {}, shareApi: {}, usersApi: {} }));
 vi.mock("@/notify", () => ({ notify: {} }));
-vi.mock("@/utils/tooltipHelp.js", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
-vi.mock("@/utils", () => ({ url: {} }));
-vi.mock("@/utils/url.js", () => ({ goToItem: vi.fn(), getParentDir: vi.fn(), removeLastDir: vi.fn() }));
-vi.mock("@/utils/clipboard", () => ({ copyToClipboard: vi.fn() }));
-vi.mock("@/utils/download", () => ({ default: vi.fn() }));
-vi.mock("@/utils/nativeShare", () => ({ canNativeShare: () => false, nativeShareFile: vi.fn() }));
-vi.mock("@/utils/mimetype", () => ({
+vi.mock("@/utils/ui/tooltipHelp.js", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
+vi.mock("@/utils/files/url.js", () => ({ default: {} }));
+vi.mock("@/utils/files/url.js", () => ({ goToItem: vi.fn(), getParentDir: vi.fn(), removeLastDir: vi.fn() }));
+vi.mock("@/utils/browser/clipboard", () => ({ copyToClipboard: vi.fn() }));
+vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
+vi.mock("@/utils/browser/nativeShare", () => ({ canNativeShare: () => false, nativeShareFile: vi.fn() }));
+vi.mock("@/utils/files/mimetype", () => ({
   isRichTextPreviewMimeType: () => false,
   getTypeInfoFromExt: () => ({ materialSymbol: "", classes: "" }),
+  isMediaRequest: () => false,
 }));
-vi.mock("@/utils/mediaFile.ts", () => ({ isMediaRequest: () => false }));
 vi.mock("@/utils/expandTransition", () => ({ expandBeforeEnter: vi.fn(), expandEnter: vi.fn(), expandLeave: vi.fn() }));
 // transitions import (popEnter/popLeave on mount) — leave real, WAAPI absent in jsdom.
 import ContextMenu from "./ContextMenu.vue";

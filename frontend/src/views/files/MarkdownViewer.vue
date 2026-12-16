@@ -40,19 +40,19 @@ import { useI18n } from "@/i18n/index.ts";
 import { Marked } from "marked";
 import DOMPurify from 'dompurify';
 import { state, mutations, getters } from "@/store/index.ts";
-import { createScrollSyncGuard } from "@/utils/markdownScrollSync.ts";
-import { copyToClipboard } from "@/utils/clipboard.js";
-import { globalVars } from "@/utils/constants.ts";
-import { isHtmlMimeType } from "@/utils/mimetype.js";
-import { createHtmlPreviewLoader } from "@/utils/htmlPreviewLoader.ts";
+import { createScrollSyncGuard } from "@/utils/preview/markdownScrollSync.ts";
+import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { globalVars } from "@/utils/config/constants.ts";
+import { isHtmlMimeType } from "@/utils/files/mimetype.js";
 import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
 import {
   HTML_PREVIEW_SANDBOX,
   buildHtmlPreview,
   buildPreviewResourceUrl,
+  createHtmlPreviewLoader,
   rewriteHtmlResources,
   rewriteDocumentStyles,
-} from "@/utils/htmlPreview.ts";
+} from "@/utils/preview/htmlPreview.ts";
 
 const props = withDefaults(
   defineProps<{
