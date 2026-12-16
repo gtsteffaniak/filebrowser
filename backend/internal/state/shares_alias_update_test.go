@@ -4,10 +4,49 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 // resetShareCacheForAliasTest gives the test a fresh, empty share cache (the test store does not
 // load persisted shares) and restores empty maps afterward.
+func initAliasShareOwnerResolver(t *testing.T) {
+	t.Helper()
+	oldMap := settings.Config.Server.SourceMap
+	oldName := settings.Config.Server.NameToSource
+	settings.Config.Server.SourceMap = map[string]*settings.Source{
+		"/src": {Name: "src", Path: "/src"},
+	}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{
+		"src": {Name: "src", Path: "/src"},
+	}
+	t.Cleanup(func() {
+		settings.Config.Server.SourceMap = oldMap
+		settings.Config.Server.NameToSource = oldName
+	})
+	users.SetSourceNameResolver(func(name string) (string, error) {
+		if name == "src" {
+			return "/src", nil
+		}
+		return "", nil
+	})
+	share.SetOwnerUserResolver(func(userID uint64) (*users.User, error) {
+		perms := users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true, Delete: true}
+		return &users.User{
+			ID: userID,
+			FrontendUser: users.FrontendUser{
+				Permissions: users.Permissions{Share: true},
+			},
+			BackendScopes: []users.BackendScope{
+				{Path: "/src", Scope: "/", Permissions: perms},
+			},
+			BackendSourcePermissions: map[string]users.SourceFilePermissions{"/src": perms},
+			Version:                  users.SourcePermissionsMigrationVersion,
+		}, nil
+	})
+	t.Cleanup(func() { share.SetOwnerUserResolver(nil) })
+}
+
 func resetShareCacheForAliasTest(t *testing.T) {
 	t.Helper()
 	sharesMux.Lock()
@@ -40,6 +79,7 @@ func newAliasTestShare(hash, alias string) *share.Share {
 func TestUpdateShareAliasWriteThrough(t *testing.T) {
 	store := newAuthSigningKeyTestStore(t)
 	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
 	const hash = "alias-test-random-hash-0001"
 	if err := CreateShare(newAliasTestShare(hash, "first-custom-alias-0001")); err != nil {
 		t.Fatal(err)
@@ -99,6 +139,7 @@ func TestUpdateShareAliasWriteThrough(t *testing.T) {
 func TestUpdateShareAliasRejectsConflicts(t *testing.T) {
 	newAuthSigningKeyTestStore(t)
 	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
 	const ownHash = "alias-conflict-owner-hash-01"
 	const otherHash = "alias-conflict-other-hash-02"
 	if err := CreateShare(newAliasTestShare(ownHash, "own-custom-alias-000001")); err != nil {
@@ -131,6 +172,7 @@ func TestUpdateShareAliasRejectsConflicts(t *testing.T) {
 func TestPrepSharesForFrontendExposesCustomHash(t *testing.T) {
 	newAuthSigningKeyTestStore(t)
 	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
 	const hash = "prep-alias-random-hash-0001"
 	const alias = "prep-alias-custom-value-01"
 	if err := CreateShare(newAliasTestShare(hash, alias)); err != nil {
@@ -149,5 +191,70 @@ func TestPrepSharesForFrontendExposesCustomHash(t *testing.T) {
 	}
 	if out[0].Hash != alias {
 		t.Fatalf("Hash=%q want presented alias %q", out[0].Hash, alias)
+	}
+}
+
+// Round 2 (#6): UpdateSharesForMovedResource must persist before publishing.
+// If SaveShare fails, the live share and its path index stay at the OLD path
+// so a retried Finalize finds the share and re-attempts the move — instead
+// of the old behavior (mutate live, remove old index entry, then save),
+// which lost the share to retry while the DB row kept the stale path.
+func TestUpdateSharesForMovedResource_SaveFailureStaysRetryable(t *testing.T) {
+	store := newAuthSigningKeyTestStore(t)
+	resetShareCacheForAliasTest(t)
+	initAliasShareOwnerResolver(t)
+
+	const hash = "moved-share-hash-00000001"
+	link := &share.Share{
+		ShareColumns: share.ShareColumns{Hash: hash, Path: "/owner/docs/"},
+		SourcePath:   "/src",
+		UserID:       1,
+		Version:      1,
+	}
+	if err := CreateShare(link); err != nil {
+		t.Fatal(err)
+	}
+
+	// Break persistence: closing the handle makes SaveShare fail while
+	// sqlDb stays non-nil.
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := UpdateSharesForMovedResource("/src", "/owner/docs/", "/src", "/owner/moved/"); err == nil {
+		t.Fatal("expected save failure with broken store")
+	}
+
+	// The live share must be untouched: still at the old path, still
+	// findable under it, so a retry can re-attempt.
+	sharesMux.RLock()
+	live := sharesByHash[hash]
+	sharesMux.RUnlock()
+	if live == nil {
+		t.Fatal("share vanished from cache after failed save")
+	}
+	if live.Path != "/owner/docs/" {
+		t.Fatalf("live path mutated despite failed save: %q want /owner/docs/", live.Path)
+	}
+	sharesMux.RLock()
+	oldKey := makePathKey("/src", "/owner/docs/")
+	_, indexedAtOld := sharesByPath[oldKey]
+	sharesMux.RUnlock()
+	if !indexedAtOld {
+		t.Fatal("path index lost the share at the old path after failed save (retry would miss it)")
+	}
+
+	// Reopen the store and retry: the move now lands and persists.
+	// (CreateShare registered a cleanup close on the SAME store pointer;
+	// reopen by re-initializing against the same file via the helper path.)
+	fresh := newAuthSigningKeyTestStore(t)
+	_ = fresh
+	// The helper swapped sqlDb to a fresh empty store; the share row is not
+	// in it, so Upsert via SaveShare path: UpdateSharesForMovedResource now
+	// saves the updated row (INSERT OR REPLACE semantics in the store).
+	if _, err := UpdateSharesForMovedResource("/src", "/owner/docs/", "/src", "/owner/moved/"); err != nil {
+		t.Fatalf("retry after store recovery: %v", err)
+	}
+	if live.Path != "/owner/moved/" {
+		t.Fatalf("live path after retry=%q want /owner/moved/", live.Path)
 	}
 }

@@ -40,6 +40,7 @@ import {
   uploadedBytesById,
   UploadRateMeter,
   uploadManager,
+  mtimeHeader,
 } from "./upload.ts";
 
 function addUpload(status = "uploading", file = new Blob(["a"])) {
@@ -568,5 +569,24 @@ describe("formatRemainingTime", () => {
     }
     // Registry ids such as ptBR are not language tags: Intl rejects them.
     expect(() => formatRemainingTime(60, "ptBR")).toThrow(RangeError);
+  });
+});
+
+describe("mtimeHeader", () => {
+  it("sends the last-modified time in Unix seconds when enabled", () => {
+    const file = new File(["a"], "old.txt", { lastModified: 1331683200999 });
+    expect(mtimeHeader(file, true)).toEqual({ "X-File-Mtime": 1331683200 });
+  });
+
+  it("sends nothing when the setting is off", () => {
+    const file = new File(["a"], "old.txt", { lastModified: 1331683200999 });
+    expect(mtimeHeader(file, false)).toEqual({});
+    expect(mtimeHeader(file, undefined)).toEqual({});
+  });
+
+  it("sends nothing when the time is missing or not usable", () => {
+    expect(mtimeHeader(undefined, true)).toEqual({});
+    expect(mtimeHeader(new Blob(["a"]), true)).toEqual({});
+    expect(mtimeHeader({ lastModified: 0 }, true)).toEqual({});
   });
 });

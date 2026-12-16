@@ -9,15 +9,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// withDevMode sets FILEBROWSER_DEVMODE behaviour for one test.
-func withDevMode(t *testing.T, on bool) {
+// withShadow sets whether ffmpeg is treated as available, which gates shadow mode.
+func withShadow(t *testing.T, on bool) {
 	t.Helper()
-	prev := settings.Env.IsDevMode
-	settings.Env.IsDevMode = on
-	t.Cleanup(func() { settings.Env.IsDevMode = prev })
+	prev := settings.Env.FFmpegAvailable
+	settings.Env.FFmpegAvailable = on
+	t.Cleanup(func() { settings.Env.FFmpegAvailable = prev })
 }
 
-func TestShadowRunsLegacyOnlyInDevMode(t *testing.T) {
+func TestShadowEnabledFollowsFFmpegAvailable(t *testing.T) {
+	withShadow(t, false)
+	require.False(t, ShadowEnabled())
+	withShadow(t, true)
+	require.True(t, ShadowEnabled())
+}
+
+func TestShadowRunsLegacyOnlyWhenFFmpegAvailable(t *testing.T) {
 	withGate(t, false)
 
 	var calls atomic.Int32
@@ -26,24 +33,24 @@ func TestShadowRunsLegacyOnlyInDevMode(t *testing.T) {
 		return 0, true
 	}
 
-	withDevMode(t, false)
+	withShadow(t, false)
 	_, ok := Duration(fixtureMP4, legacy)
 	require.True(t, ok)
 	time.Sleep(50 * time.Millisecond)
-	require.Equal(t, int32(0), calls.Load(), "legacy must not run outside dev mode")
+	require.Equal(t, int32(0), calls.Load(), "legacy must not run when ffmpeg is unavailable")
 
-	withDevMode(t, true)
+	withShadow(t, true)
 	_, ok = Duration(fixtureMP4, legacy)
 	require.True(t, ok)
 	require.Eventually(t, func() bool { return calls.Load() == 1 }, 5*time.Second, 5*time.Millisecond,
-		"legacy must run once in the background after go-media succeeds in dev mode")
+		"legacy must run once in the background after go-media succeeds when ffmpeg is available")
 }
 
 // TestShadowDoesNotBlockResult checks that the caller gets the go-media result
 // while the legacy run is still blocked, and that legacy finishes later.
 func TestShadowDoesNotBlockResult(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 
 	release := make(chan struct{})
 	done := make(chan struct{})
@@ -77,7 +84,7 @@ func TestShadowDoesNotBlockResult(t *testing.T) {
 // the process and the go-media result is still returned.
 func TestShadowPanicIsRecovered(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 
 	_, ok := Duration(fixtureMP4, func() (float64, bool) { panic("boom") })
 	require.True(t, ok)
@@ -89,7 +96,7 @@ func TestShadowPanicIsRecovered(t *testing.T) {
 // ffmpeg succeeds. The caller's own fallback still handles the request.
 func TestShadowRunsLegacyWhenGoMediaFails(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 
 	var got atomic.Pointer[Regression]
 	SetRegressionSink(func(r Regression) { got.Store(&r) })
@@ -111,7 +118,7 @@ func TestShadowRunsLegacyWhenGoMediaFails(t *testing.T) {
 
 func TestShadowSkippedWhenAlwaysUseFfmpeg(t *testing.T) {
 	withGate(t, true)
-	withDevMode(t, true)
+	withShadow(t, true)
 
 	var calls atomic.Int32
 	_, ok := Duration(fixtureMP4, func() (float64, bool) {

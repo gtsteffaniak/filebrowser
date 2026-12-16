@@ -215,3 +215,92 @@ func TestConfigLoadWithoutServerMap(t *testing.T) {
 		})
 	}
 }
+
+func TestSetupUrlsNormalizesRootURLs(t *testing.T) {
+	origHTTP := Config.Http
+	origOO := Config.Integrations.OnlyOffice
+	t.Cleanup(func() {
+		Config.Http = origHTTP
+		Config.Integrations.OnlyOffice = origOO
+	})
+
+	tests := []struct {
+		name        string
+		baseURL     string
+		externalURL string
+		internalURL string
+		wantBase    string
+		wantExt     string
+		wantInt     string
+	}{
+		{
+			name:        "externalUrl without trailing slash and subpath baseURL",
+			baseURL:     "/files",
+			externalURL: "https://example.com",
+			internalURL: "http://localhost:8080",
+			wantBase:    "/files/",
+			wantExt:     "https://example.com",
+			wantInt:     "http://localhost:8080",
+		},
+		{
+			name:        "externalUrl with trailing slash and subpath baseURL",
+			baseURL:     "files",
+			externalURL: "https://example.com/",
+			internalURL: "http://localhost:8080/",
+			wantBase:    "/files/",
+			wantExt:     "https://example.com",
+			wantInt:     "http://localhost:8080",
+		},
+		{
+			name:        "externalUrl already includes baseURL subpath",
+			baseURL:     "/files/",
+			externalURL: "https://example.com/files/",
+			internalURL: "http://localhost:8080/files",
+			wantBase:    "/files/",
+			wantExt:     "https://example.com",
+			wantInt:     "http://localhost:8080",
+		},
+		{
+			name:        "nested proxy prefix preserves non-matching segment",
+			baseURL:     "/files",
+			externalURL: "https://example.com/proxy/files/",
+			wantBase:    "/files/",
+			wantExt:     "https://example.com/proxy",
+		},
+		{
+			name:        "host matching baseURL segment is not stripped",
+			baseURL:     "/files",
+			externalURL: "https://files",
+			wantBase:    "/files/",
+			wantExt:     "https://files",
+		},
+		{
+			name:        "root baseURL trims trailing slash on externalUrl",
+			baseURL:     "/",
+			externalURL: "https://example.com/",
+			wantBase:    "/",
+			wantExt:     "https://example.com",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			Config.Http.BaseURL = tc.baseURL
+			Config.Http.ExternalUrl = tc.externalURL
+			Config.Http.InternalUrl = tc.internalURL
+			Config.Integrations.OnlyOffice = OnlyOffice{}
+
+			setupUrls()
+
+			if Config.Http.BaseURL != tc.wantBase {
+				t.Fatalf("BaseURL = %q, want %q", Config.Http.BaseURL, tc.wantBase)
+			}
+			if Config.Http.ExternalUrl != tc.wantExt {
+				t.Fatalf("ExternalUrl = %q, want %q", Config.Http.ExternalUrl, tc.wantExt)
+			}
+			if Config.Http.InternalUrl != tc.wantInt {
+				t.Fatalf("InternalUrl = %q, want %q", Config.Http.InternalUrl, tc.wantInt)
+			}
+		})
+	}
+}

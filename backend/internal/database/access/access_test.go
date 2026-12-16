@@ -2049,3 +2049,42 @@ func TestDeleteGroup_KeepsDenyAllRule(t *testing.T) {
 		t.Fatalf("expected the deny-all rule to remain stored in SQL, found %d", stored)
 	}
 }
+
+func TestGetDescendantRules(t *testing.T) {
+	setupTestSources()
+	s, _ := createTestStorage(t)
+
+	rules := map[string]utils.IndexPath{
+		"/work/":       idxPath("/work/"),
+		"/work/a/":     idxPath("/work/a/"),
+		"/workshop/":   idxPath("/workshop/"),
+		"/workshop/x/": idxPath("/workshop/x/"),
+		"/other/":      idxPath("/other/"),
+	}
+	for path, ip := range rules {
+		if err := s.DenyUser("mnt/storage", ip, "alice"); err != nil {
+			t.Fatalf("DenyUser %s: %v", path, err)
+		}
+	}
+
+	got := s.GetDescendantRules("mnt/storage", idxPath("/work/"))
+	want := map[string]bool{strings.ToLower("/work/a/"): true}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want keys %v", got, want)
+	}
+	for _, k := range got {
+		if !want[k] {
+			t.Fatalf("unexpected descendant key %q in %v", k, got)
+		}
+	}
+
+	selfOnly := s.GetDescendantRules("mnt/storage", idxPath("/other/"))
+	if len(selfOnly) != 0 {
+		t.Fatalf("expected no strict descendants for own key, got %v", selfOnly)
+	}
+
+	norm := s.GetDescendantRules("mnt/storage", idxPath("/work"))
+	if len(norm) != 1 || norm[0] != strings.ToLower("/work/a/") {
+		t.Fatalf("normalized /work got %v", norm)
+	}
+}

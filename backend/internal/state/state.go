@@ -97,6 +97,13 @@ func initialize(dbPath string) (bool, error) {
 	logger.Debugf("Loading shares and index data into memory...")
 
 	users.SetUsernameToID(UserIDForUsername)
+	share.SetOwnerUserResolver(func(userID uint64) (*users.User, error) {
+		u, lookupErr := GetUserByID(userID)
+		if lookupErr != nil {
+			return nil, lookupErr
+		}
+		return &u, nil
+	})
 
 	newSharesByHash := make(map[string]*share.Share)
 	newSharesByAlias := make(map[string]string)

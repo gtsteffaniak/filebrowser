@@ -81,8 +81,8 @@ export default {
       default: "all 0.5s ease",
     },
     barBorderRadius: {
-      type: Number,
-      default: 8, // ~0.5em at default font size
+      type: [Number, String],
+      default: null, // null = inherit --progress-bar-radius (default 8px)
     },
     spacing: {
       type: Number,
@@ -215,8 +215,10 @@ export default {
         style.minHeight = `${this.size_px}px`;
       }
 
-      if (this.barBorderRadius > 0) {
-        style.borderRadius = `${this.barBorderRadius}px`;
+      if (this.barBorderRadius !== null) {
+        style.borderRadius = typeof this.barBorderRadius === 'number'
+          ? `${this.barBorderRadius}px`
+          : this.barBorderRadius;
       }
 
       return style;
@@ -250,8 +252,10 @@ export default {
         style.background = 'rgb(237 161 41)'; // orange
       }
 
-      if (this.barBorderRadius > 0) {
-        style.borderRadius = `${this.barBorderRadius}px`;
+      if (this.barBorderRadius !== null) {
+        style.borderRadius = typeof this.barBorderRadius === 'number'
+          ? `${this.barBorderRadius}px`
+          : this.barBorderRadius;
       }
 
       if (this.textPosition === "middle") {
@@ -280,8 +284,10 @@ export default {
         left: '0',
       };
 
-      if (this.barBorderRadius > 0) {
-        style.borderRadius = `${this.barBorderRadius}px`;
+      if (this.barBorderRadius !== null) {
+        style.borderRadius = typeof this.barBorderRadius === 'number'
+          ? `${this.barBorderRadius}px`
+          : this.barBorderRadius;
       }
 
       return style;
@@ -325,11 +331,19 @@ export default {
 .vue-simple-progress {
   margin: 0.5em;
   background: var(--primaryColor);
+  /* Theming hooks: set on this element, an ancestor, or via :root in
+     custom CSS. Defaults live in the var() fallbacks (not on the element)
+     so inherited values win. --progress-bar-inner-radius defaults to the
+     outer radius minus --progress-border-width, keeping a bordered track
+     concentric; unbordered bars (width unset/0) get flush corners. */
+  border-radius: var(--progress-bar-radius, 8px);
 }
 
-.vue-simple-progress,
 .vue-simple-progress-bar {
-  border-radius: 0.5em;
+  border-radius: var(
+    --progress-bar-inner-radius,
+    calc(var(--progress-bar-radius, 8px) - var(--progress-border-width, 0px))
+  );
 }
 
 .vue-simple-progress-text {

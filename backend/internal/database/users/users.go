@@ -354,6 +354,7 @@ type FileLoading struct {
 	ClearAll                  bool `json:"clearAll"`
 	DownloadChunkSize         int  `json:"downloadChunkSizeMb"`
 	UploadStallTimeoutSeconds int  `json:"uploadStallTimeoutSeconds"` // seconds without progress before an upload is paused, 0 uses the default (10)
+	PreserveModTime           bool `json:"preserveModTime"`           // keep the original modification time of uploaded files instead of the upload time
 }
 
 // SidebarLink represents a customizable link in the sidebar.
