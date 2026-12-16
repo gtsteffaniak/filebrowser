@@ -159,6 +159,7 @@ async function attachDirMediaMetadata(
       currentItem: state.req,
       directoryPath: dirPath,
     });
+    mutations.setPlaybackQueue({ ...state.playbackQueue, queue: [...state.playbackQueue.queue] });
   } catch (e) {
     console.warn("dir items metadata fetch failed", e);
   }
@@ -234,14 +235,6 @@ async function loadAndCommit(identity: string, isStale: () => boolean) {
     selectCurrentItem();
     return;
   }
-  if (listing.value) {
-    const directoryPath = removeLastDir(state.req.path) || "/";
-    await attachDirMediaMetadata(listing.value, directoryPath, isStale);
-    if (isStale()) {
-      return;
-    }
-  }
-
   const kind = previewType.value as "audio" | "video";
   const current = committed.value;
   const reuse = current?.key === identity && current.kind === kind ? current : null;
@@ -262,6 +255,9 @@ async function loadAndCommit(identity: string, isStale: () => boolean) {
   };
   avMetadataLoading.value = false;
   selectCurrentItem();
+  if (listing.value) {
+    void attachDirMediaMetadata(listing.value, removeLastDir(state.req.path) || "/", isStale);
+  }
 }
 
 async function loadLyrics(outcome: { failed: boolean }): Promise<LyricLines> {

@@ -502,6 +502,7 @@ const {
   releaseFile,
   resumeFile,
   getReleasedFile,
+  routeShowsMountedFile,
   reapplyPlaybackRate,
   destroyPlayer,
 } = useMediaPlayer({
@@ -608,7 +609,7 @@ function destroy(): void {
 /** The offer's accept button. The player is still alive, so HLS starts on it */
 async function onStartTranscodeClick(): Promise<void> {
   const generation = swapGeneration;
-  const isCurrent = () => generation === swapGeneration && !lifecycle.unmounted;
+  const isCurrent = () => generation === swapGeneration && !lifecycle.unmounted && routeShowsMountedFile();
   if (!(await startVideoTranscode(isCurrent)) || !isCurrent()) {
     return;
   }

@@ -285,38 +285,41 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
     void options.restoreSource?.();
   }
 
-  function stopIfRouteLeftThisFile(): void {
-    if (lifecycle.tornDown) {
-      return;
-    }
+  function getRouteCheckFile(): { source?: string; path?: string } {
     const requested = options.getRequestedFile();
     const mounted = lifecycle.mountedFile;
-    const source = mounted?.source ?? requested?.source;
-    const path = mounted?.path ?? requested?.path;
-    if (!path) {
-      options.destroy();
-      return;
-    }
+    return { source: mounted?.source ?? requested?.source, path: mounted?.path ?? requested?.path };
+  }
+
+  function routeShowsMountedFile(): boolean {
+    const { source, path } = getRouteCheckFile();
+    if (!path) return false;
     const expected = buildItemUrl(source as string, path);
     const current = state.route.path as string;
     const normalizedCurrent = removeTrailingSlash(current);
     const normalizedExpected = removeTrailingSlash(expected);
-    if (
+    return (
       normalizedCurrent === normalizedExpected ||
       current === expected ||
-      current.startsWith(`${expected}#`)
-    ) {
-      restoreSourceIfReleased();
-      return;
-    }
-    if (
+      current.startsWith(`${expected}#`) ||
       decodePathSafely(normalizedCurrent) === decodePathSafely(normalizedExpected) ||
       decodePathSafely(current).startsWith(`${decodePathSafely(expected)}#`)
-    ) {
+    );
+  }
+
+  function stopIfRouteLeftThisFile(): void {
+    if (lifecycle.tornDown) {
+      return;
+    }
+    if (!getRouteCheckFile().path) {
+      options.destroy();
+      return;
+    }
+    if (routeShowsMountedFile()) {
       restoreSourceIfReleased();
       return;
     }
-    if (releasedFor && releasedFor === mounted) {
+    if (releasedFor && releasedFor === lifecycle.mountedFile) {
       return;
     }
     releaseFile();
@@ -381,5 +384,6 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
     reapplyPlaybackRate,
     destroyPlayer,
     stopIfRouteLeftThisFile,
+    routeShowsMountedFile,
   };
 }
