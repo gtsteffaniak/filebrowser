@@ -402,11 +402,7 @@ func TestOidcPKCEAndClientAuth(t *testing.T) {
 			if pending == nil {
 				t.Fatal("missing signed pending cookie")
 			}
-			_, _, storedVerifier, ok := parseOidcPendingLogin(func() *http.Request {
-				r := httptest.NewRequest(http.MethodGet, "/", nil)
-				r.AddCookie(pending)
-				return r
-			}())
+			_, _, storedVerifier, ok := parseOidcPendingCookieValue(pending)
 			if !ok || storedVerifier == "" || oauth2.S256ChallengeFromVerifier(storedVerifier) != challenge {
 				t.Fatalf("pending cookie verifier mismatch: ok=%v verifier=%q", ok, storedVerifier)
 			}
@@ -438,7 +434,7 @@ func TestOidcPKCEAndClientAuth(t *testing.T) {
 			} else if !strings.HasPrefix(gotAuth, "Basic ") {
 				t.Fatalf("confidential client Authorization = %q, want Basic ...", gotAuth)
 			}
-			if cleared := findPendingCookie(cbRec.Result().Cookies()); cleared == nil || cleared.MaxAge >= 0 {
+			if cleared := findClearedPendingCookie(cbRec.Result().Cookies()); cleared == nil {
 				t.Fatal("expected pending cookie cleared on callback")
 			}
 		})
