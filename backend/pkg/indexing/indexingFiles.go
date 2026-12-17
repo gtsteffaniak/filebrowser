@@ -1938,9 +1938,45 @@ func (idx *Index) MakeIndexPath(path string, isDir bool) utils.IndexPath {
 	if path == "." || strings.HasPrefix(path, "./") {
 		path = strings.TrimPrefix(path, ".")
 	}
-	path = strings.TrimPrefix(path, idx.Path)
+	path = idx.trimSourcePrefix(path)
 	path = idx.MakeIndexPathPlatform(path)
 	return utils.IndexPathFromNormalized(path, isDir)
+}
+
+// isWindowsDrivePath reports whether s begins with a drive-absolute prefix:
+// an ASCII letter, a colon and a slash or backslash (e.g. "D:\").
+func isWindowsDrivePath(s string) bool {
+	if len(s) < 3 || s[1] != ':' || (s[2] != '/' && s[2] != '\\') {
+		return false
+	}
+	c := s[0]
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+// trimWindowsSourcePrefix removes the source root from a resolved Windows host
+// path. Resolved paths may differ from the configured source in drive letter
+// case and separator style, so a drive-rooted prefix is compared
+// case-insensitively with separators normalized, at a directory boundary.
+// Non-drive roots and non-drive inputs keep the exact prefix semantics.
+func trimWindowsSourcePrefix(root, p string) string {
+	if !isWindowsDrivePath(root) {
+		return strings.TrimPrefix(p, root)
+	}
+	if !isWindowsDrivePath(p) {
+		return p
+	}
+	root = strings.TrimRight(root, "/\\")
+	n := len(root)
+	if len(p) < n || (len(p) > n && p[n] != '/' && p[n] != '\\') {
+		return p
+	}
+	if p[:n] == root {
+		return p[n:]
+	}
+	if strings.EqualFold(strings.ReplaceAll(p[:n], "\\", "/"), strings.ReplaceAll(root, "\\", "/")) {
+		return p[n:]
+	}
+	return p
 }
 
 // MakeAbsolutePath converts a relative index path to an absolute path by combining
