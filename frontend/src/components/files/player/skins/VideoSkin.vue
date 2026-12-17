@@ -1005,7 +1005,7 @@ defineSlots<{
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-status-indicators {
     pointer-events: none;
-    z-index: 2;
+    z-index: 7;
     color: var(--media-controls-foreground);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     place-items: center;
