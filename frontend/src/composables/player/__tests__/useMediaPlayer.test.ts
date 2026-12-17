@@ -6,7 +6,7 @@ import { withSetup } from "./mediaTestUtils.ts";
 
 const hoisted = vi.hoisted(() => ({
   state: {
-    route: { path: "/files/src/a.mp4" },
+    route: { path: "/files/src/a.mp4", name: "Files" },
     sources: { current: "src" },
     playbackQueue: { queue: [], currentIndex: -1, loop: "off", shouldTogglePlayPause: false },
   },
@@ -60,8 +60,9 @@ function setup(kind: "audio" | "video" = "video") {
   return { media, store, player, hooks, ...result };
 }
 
-async function navigateTo(path: string) {
+async function navigateTo(path: string, name = "Files") {
   state.route.path = path;
+  state.route.name = name;
   await nextTick();
 }
 
@@ -69,6 +70,7 @@ describe(useMediaPlayer, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.route.path = "/files/src/a.mp4";
+    state.route.name = "Files";
   });
 
   describe("releaseFile", () => {
@@ -138,6 +140,13 @@ describe(useMediaPlayer, () => {
       const { hooks, setMountedFile } = setup();
       setMountedFile("a", "/b/c.mp4");
       await navigateTo("/files/a%2Fb/c.mp4");
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
+    });
+
+    it("releases on a non-file route that parses to the mounted source and path", async () => {
+      const { hooks, setMountedFile } = setup();
+      setMountedFile("settings", "/src/a.mp4");
+      await navigateTo("/settings/src/a.mp4", "Settings");
       expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
     });
 

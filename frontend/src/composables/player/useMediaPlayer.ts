@@ -295,12 +295,14 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
     if (!mountedPath) return false;
     const { source, path } = resolveMountedFileKey(mountedSource, mountedPath);
     const current = (state.route.path as string).split("#", 1)[0] ?? "";
-    if (current.startsWith("/public/share")) {
+    const routeName = state.route.name;
+    if (routeName === "PublicShare") {
       return (
         decodePathSafely(removeTrailingSlash(current)) ===
         decodePathSafely(removeTrailingSlash(buildItemUrl(source, path)))
       );
     }
+    if (routeName !== "Files") return false;
     const route = extractSourceFromPath(current, Object.keys(state.sources?.info ?? {}));
     return (
       decodePathSafely(route.source) === source &&
