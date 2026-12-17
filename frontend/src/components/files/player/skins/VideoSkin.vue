@@ -1939,6 +1939,11 @@ defineSlots<{
     }
   }
 
+  .media-skin[data-preset="video"]:has(media-controls:not([data-started]))
+    :is(.media-title, .media-artist, .media-artwork, .video-controls-queue) {
+    visibility: var(--media-controls-before-start, hidden);
+  }
+
   .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-title,
   .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-artist {
     padding-inline-end: calc(var(--media-spacing) * 25);
