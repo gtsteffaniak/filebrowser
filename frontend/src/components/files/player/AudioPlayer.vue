@@ -22,17 +22,6 @@
           @open-speed="showPlaybackSpeedPrompt"
         />
       </template>
-      <!-- Desktop panel button, will auto‑hide only when panel is closed -->
-      <FloatingActionButton
-        v-if="!isMobile"
-        :icon="showDesktopPanel ? 'close' : 'queue_music'"
-        :badge="showDesktopPanel ? undefined : queueCount"
-        :auto-hide="!showDesktopPanel"
-        :offset="{ zIndex: '9999' }"
-        @press="showDesktopPanel = !showDesktopPanel"
-        :label="desktopPanelToggleLabel"
-      />
-      <!-- Two‑column layout -->
       <div class="audio-player-content" :class="{ 'panel-open': !isMobile && showDesktopPanel }">
         <!-- Left column: art + meta -->
         <div class="audio-left-column">
@@ -83,14 +72,6 @@
         </Transition>
       </div>
       <template v-if="isMobile && lyrics.length">
-        <FloatingActionButton
-          icon="lyrics"
-          position="top-left"
-          zone-height="8.5em"
-          group="media-controls"
-          :label="t('player.toggleLyrics')"
-          @press="showMobileLyrics = !showMobileLyrics"
-        />
         <div v-if="showMobileLyrics" class="lyrics-mobile">
           <LyricsList v-model:scroll-locked="mobileLyricsScrollLocked" compact :lyrics="lyrics" :player="player" />
         </div>
@@ -99,6 +80,24 @@
     </AudioSkin>
     </audio-player>
     </media-i18n>
+    <FloatingActionButton
+      v-if="!isMobile"
+      :icon="showDesktopPanel ? 'close' : 'queue_music'"
+      :badge="showDesktopPanel ? undefined : queueCount"
+      :auto-hide="!showDesktopPanel"
+      :offset="{ zIndex: '9999' }"
+      @press="showDesktopPanel = !showDesktopPanel"
+      :label="desktopPanelToggleLabel"
+    />
+    <FloatingActionButton
+      v-if="isMobile && lyrics.length"
+      icon="lyrics"
+      position="top-left"
+      zone-height="8.5em"
+      group="media-controls"
+      :label="t('player.toggleLyrics')"
+      @press="showMobileLyrics = !showMobileLyrics"
+    />
     <FloatingActionButton
       v-if="isMobile"
       icon="queue_music"
@@ -508,6 +507,7 @@ defineExpose({ destroy });
 .audio-player-container--gestures {
   position: relative;
   touch-action: manipulation;
+  -webkit-touch-callout: none;
 }
 
 .audio-player-content {

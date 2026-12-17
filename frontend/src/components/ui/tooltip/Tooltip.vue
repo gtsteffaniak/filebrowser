@@ -1,4 +1,5 @@
 <template>
+  <Teleport :to="fullscreenHost || 'body'" :disabled="!fullscreenHost">
   <div
     ref="tooltipRef"
     v-show="tooltip.show"
@@ -16,12 +17,14 @@
     />
     <div v-else>{{ tooltip.content }}</div>
   </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import type { CSSProperties } from "vue";
 import { useRoute } from "vue-router";
+import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { state } from "@/store/index.ts";
 import { hideInteractiveTooltip } from "@/utils/ui/tooltipHelp.ts";
 
@@ -30,6 +33,7 @@ const adjustedX = ref(0);
 const adjustedY = ref(0);
 const tooltipRef = useTemplateRef<HTMLElement>("tooltipRef");
 const route = useRoute();
+const fullscreenHost = useFullscreen();
 
 const tooltip = computed(() => state.tooltip);
 const hasComponent = computed(() => Boolean(tooltip.value.component));
@@ -110,9 +114,9 @@ watch(
   z-index: 9999;
   pointer-events: none;
   max-width: 20em;
-  /* Preserve newlines from i18n strings (e.g. search help) while still wrapping long lines */
   white-space: pre-line;
   overflow-wrap: break-word;
+  text-align: start;
 }
 
 .floating-tooltip--component {

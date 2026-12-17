@@ -1021,6 +1021,7 @@ defineExpose({ destroy });
 }
 
 .video-player-container {
+  -webkit-touch-callout: none;
   position: relative;
   width: 100%;
   height: 100%;

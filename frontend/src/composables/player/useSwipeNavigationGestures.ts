@@ -643,10 +643,15 @@ export function useSwipeNavigationGestures({
     surface.addEventListener('touchend', onSwipeTouchEnd, touchOpts);
     surface.addEventListener('touchcancel', onSwipeTouchCancel, touchOpts);
     surface.addEventListener('mousedown', onSwipeMouseDown);
+    const onContextMenu = (event: Event) => {
+      if (swipeActiveTouchId !== null) event.preventDefault();
+    };
+    surface.addEventListener('contextmenu', onContextMenu);
     let pressStart: { x: number; y: number } | null = null;
     let pressMaxDistance = 0;
     const onPressDown = (event: PointerEvent) => {
-      pressStart = event.isPrimary && !isControlOrMenuTarget(event.target) ? { x: event.clientX, y: event.clientY } : null;
+      const ignored = isControlOrMenuTarget(event.target) && !(event.target as Element).closest('.nav-button');
+      pressStart = event.isPrimary && !ignored ? { x: event.clientX, y: event.clientY } : null;
       pressMaxDistance = 0;
     };
     const onPressMove = (event: PointerEvent) => {
@@ -678,6 +683,7 @@ export function useSwipeNavigationGestures({
       surface.removeEventListener('touchend', onSwipeTouchEnd, touchOpts);
       surface.removeEventListener('touchcancel', onSwipeTouchCancel, touchOpts);
       surface.removeEventListener('mousedown', onSwipeMouseDown);
+      surface.removeEventListener('contextmenu', onContextMenu);
       teardownSwipeMouseDocListeners();
     };
   }

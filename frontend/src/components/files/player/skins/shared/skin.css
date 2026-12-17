@@ -40,12 +40,7 @@ media-container [slot="poster"] {
   font-family: inherit;
 }
 
-.vjs-skin-host:focus-visible {
-  outline: 2px solid var(--media-focus-ring-color);
-  outline-offset: 2px;
-}
-
-.vjs-skin-host:focus:not(:focus-visible) {
+.vjs-skin-host:focus {
   outline: none;
 }
 
@@ -118,9 +113,6 @@ media-container [slot="poster"] {
     --media-control-radius: calc(var(--media-spacing) * 2);
     --media-control-size: calc(var(--media-spacing) * 9);
     --media-controls-radius: calc(var(--media-spacing) * 3);
-    --media-popover: oklch(0% 0 0 / 0.5);
-    --media-border: oklch(100% 0 0 / 0.1);
-    --media-shadow-surface: 0 1px 2px oklch(0% 0 0 / 0.2);
     --media-shadow-thumb:
       0 0 0 1px #00000026, 0 1px 3px 0 #00000026, 0 1px 2px -1px #00000026;
     --media-text-shadow-dialog: 0 1px 0 #00000080;
@@ -146,13 +138,23 @@ media-container [slot="poster"] {
     --media-video-border-radius: var(--media-border-radius, 12px);
   }
 
-  .media-skin {
+  .media-skin,
+  .media-skin .media-menu-popup {
     --media-background: #000;
     --media-foreground: #fff;
+    --media-popover: oklch(0% 0 0 / 0.5);
+    --media-popover-foreground: var(--media-foreground);
+    --media-muted: #ffffff26;
+    --media-muted-foreground: #ffffffa6;
+    --media-border: oklch(100% 0 0 / 0.1);
+    --media-surface-border: var(--media-border);
+    --media-ring: #fff;
+    --media-shadow-surface: 0 1px 2px oklch(0% 0 0 / 0.2);
+  }
+
+  .media-skin {
     --media-controls: #00000059;
     --media-controls-foreground: var(--media-foreground);
-    --media-popover: #ffffff1a;
-    --media-popover-foreground: var(--media-foreground);
     --media-primary: var(
       --media-accent-color,
       var(--media-default-accent-color)
@@ -163,13 +165,8 @@ media-container [slot="poster"] {
     );
     --media-accent: var(--media-accent-color, #ffffff1a);
     --media-accent-foreground: var(--media-accent-text-color, currentColor);
-    --media-muted: #ffffff26;
-    --media-muted-foreground: #ffffffa6;
-    --media-border: #0000001a;
-    --media-ring: #fff;
     --media-backdrop: #000;
     --media-live-color: #f9423d;
-    --media-shadow-surface: 0 1px 3px 0 #00000026, 0 1px 2px -1px #00000026;
     --media-shadow-surface-inset:
       inset 0 1px 0 0 #ffffff1a, inset 0 0 0 1px #ffffff0d;
     --media-shadow-thumb:
@@ -357,7 +354,8 @@ media-container [slot="poster"] {
   }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    .media-skin {
+    .media-skin,
+    .media-skin .media-menu-popup {
       --media-popover: var(--media-background);
       --media-scrollbar-thumb-color: currentColor;
       --media-backdrop-filter-surface: none;
@@ -386,7 +384,8 @@ media-container [slot="poster"] {
   }
 
   @media (forced-colors: active) {
-    .media-skin {
+    .media-skin,
+    .media-skin .media-menu-popup {
       --media-border: CanvasText;
       --media-frame-border: CanvasText;
       --media-popover: Canvas;
@@ -1175,7 +1174,9 @@ media-container [slot="poster"] {
   :where(.media-skin[data-theme="neutral"]) .media-tooltip-shortcut {
     border-radius: var(--media-spacing);
     background-color: var(--media-muted);
-    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-width: 1.5em;
     font-family: inherit;
     font-size: calc(var(--media-spacing) * 2.75);

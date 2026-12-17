@@ -20,6 +20,12 @@ defineSlots<{ default(): unknown }>();
 const isTransitioning = computed(() => state.navigation.isTransitioning);
 </script>
 
+<style>
+html:has(#previewer) {
+  overscroll-behavior-y: none;
+}
+</style>
+
 <style scoped>
 #previewer {
   background-color: rgb(0 0 0 / 90%);
