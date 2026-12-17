@@ -302,7 +302,7 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
       current === expected ||
       current.startsWith(`${expected}#`) ||
       decodePathSafely(normalizedCurrent) === decodePathSafely(normalizedExpected) ||
-      decodePathSafely(current).startsWith(`${decodePathSafely(expected)}#`)
+      decodePathSafely(removeTrailingSlash(current.split("#", 1)[0])) === decodePathSafely(normalizedExpected)
     );
   }
 
