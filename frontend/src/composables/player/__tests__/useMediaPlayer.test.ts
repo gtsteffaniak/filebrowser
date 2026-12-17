@@ -120,6 +120,13 @@ describe(useMediaPlayer, () => {
       expect(hooks.destroy).not.toHaveBeenCalled();
     });
 
+    it("treats an encoded reserved character as the same file", async () => {
+      const { hooks, setMountedFile } = setup();
+      setMountedFile("src", "/a,b.mp4");
+      await navigateTo("/files/src/a%2Cb.mp4");
+      expect(hooks.onReleaseFile).not.toHaveBeenCalled();
+    });
+
     it("releases only once per mounted file", async () => {
       const { hooks, setMountedFile } = setup();
       await navigateTo("/files/src/");

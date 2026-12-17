@@ -589,6 +589,7 @@ export const mutations = {
       if (idx === -1) return;
       closed = state.prompts[idx];
       state.prompts.splice(idx, 1);
+      mutations.hideTooltip();
     }
     if (!options?.skipCancel) {
       const onCancel = closed?.cancel;

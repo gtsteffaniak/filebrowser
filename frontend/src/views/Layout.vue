@@ -2,10 +2,10 @@
   <div :class="{ 'sidebar-overlay': floatingSidebar }" @dragover.prevent @drop.prevent>
     <Teleport :to="fullscreenHost" :disabled="!fullscreenHost">
       <transition name="overlay-fade">
-        <div v-show="showOverlay" @contextmenu.prevent="resetItems" @click="resetItems" @pointermove.stop class="overlay" data-interactive :class="{ 'overlay-menu': menuOnlyOpen }"></div>
+        <div v-show="showOverlay" @contextmenu.prevent="resetItems" @click="resetItems" tabindex="-1" @pointermove.stop @pointerup.stop @focusin.stop class="overlay" data-interactive :class="{ 'overlay-menu': menuOnlyOpen }"></div>
       </transition>
       <transition name="overlay-fade">
-        <div v-if="overlayOverPrompt" @contextmenu.prevent="closeContextMenu" @click="closeContextMenu" @pointermove.stop class="overlay overlay-prompt" data-interactive></div>
+        <div v-if="overlayOverPrompt" @contextmenu.prevent="closeContextMenu" @click="closeContextMenu" tabindex="-1" @pointermove.stop @pointerup.stop @focusin.stop class="overlay overlay-prompt" data-interactive></div>
       </transition>
     </Teleport>
     <AppHeader />

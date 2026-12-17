@@ -14,6 +14,8 @@
       }"
       @mousedown="makeTopPrompt(prompt.id)"
       @pointermove.stop
+      @pointerup.stop
+      @focusin.stop
       @contextmenu="isBlocked(prompt) && $event.preventDefault()"
       :style="{
         transform: `translate(calc(-50% + ${(dragOffsets[prompt.id]?.x || 0)}px), calc(-50% + ${(dragOffsets[prompt.id]?.y || 0)}px))`,

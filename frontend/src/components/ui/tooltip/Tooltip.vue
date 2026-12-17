@@ -112,6 +112,7 @@ watch(
   border-radius: var(--borderRadius);
   box-shadow: 0 0.25em 1em rgb(0 0 0 / 20%);
   z-index: 9999;
+  font: 1rem/1.15 Roboto, sans-serif;
   pointer-events: none;
   max-width: 20em;
   white-space: pre-line;

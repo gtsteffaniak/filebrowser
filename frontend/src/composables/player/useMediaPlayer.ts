@@ -6,10 +6,9 @@ import { buildPlaybackQueryPatch, playbackQueryChanged } from "@/player/playback
 import { getEndOfMediaAction, navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import { buildItemUrl, removeTrailingSlash } from "@/utils/files/url.js";
 
-/** Vue Router and buildItemUrl do not always encode the same characters, so route-leave checks compare both forms. */
 function decodePathSafely(path: string): string {
   try {
-    return decodeURI(path);
+    return decodeURIComponent(path);
   } catch (_) {
     return path;
   }
