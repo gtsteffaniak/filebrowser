@@ -4,7 +4,7 @@ import { router } from "@/router/index.ts";
 import { mutations, state } from "@/store/index.ts";
 import { buildPlaybackQueryPatch, playbackQueryChanged } from "@/player/playback/playbackQuery.ts";
 import { getEndOfMediaAction, navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
-import { buildItemUrl, removeTrailingSlash } from "@/utils/files/url.js";
+import { buildItemUrl, extractSourceFromPath, removeTrailingSlash } from "@/utils/files/url.js";
 
 function decodePathSafely(path: string): string {
   try {
@@ -291,18 +291,20 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
   }
 
   function routeShowsMountedFile(): boolean {
-    const { source, path } = getRouteCheckFile();
-    if (!path) return false;
-    const expected = buildItemUrl(source as string, path);
-    const current = state.route.path as string;
-    const normalizedCurrent = removeTrailingSlash(current);
-    const normalizedExpected = removeTrailingSlash(expected);
+    const { source: mountedSource, path: mountedPath } = getRouteCheckFile();
+    if (!mountedPath) return false;
+    const { source, path } = resolveMountedFileKey(mountedSource, mountedPath);
+    const current = (state.route.path as string).split("#", 1)[0] ?? "";
+    if (current.startsWith("/public/share")) {
+      return (
+        decodePathSafely(removeTrailingSlash(current)) ===
+        decodePathSafely(removeTrailingSlash(buildItemUrl(source, path)))
+      );
+    }
+    const route = extractSourceFromPath(current, Object.keys(state.sources?.info ?? {}));
     return (
-      normalizedCurrent === normalizedExpected ||
-      current === expected ||
-      current.startsWith(`${expected}#`) ||
-      decodePathSafely(normalizedCurrent) === decodePathSafely(normalizedExpected) ||
-      decodePathSafely(removeTrailingSlash(current.split("#", 1)[0])) === decodePathSafely(normalizedExpected)
+      decodePathSafely(route.source) === source &&
+      removeTrailingSlash(decodePathSafely(route.path)) === removeTrailingSlash(path)
     );
   }
 

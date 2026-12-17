@@ -127,6 +127,19 @@ describe(useMediaPlayer, () => {
       expect(hooks.onReleaseFile).not.toHaveBeenCalled();
     });
 
+    it("does not treat an encoded # in a filename as a fragment", async () => {
+      const { hooks } = setup();
+      await navigateTo("/files/src/a.mp4%23extra.mp4");
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps an encoded slash in a source name apart from the file path", async () => {
+      const { hooks, setMountedFile } = setup();
+      setMountedFile("a", "/b/c.mp4");
+      await navigateTo("/files/a%2Fb/c.mp4");
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
+    });
+
     it("releases only once per mounted file", async () => {
       const { hooks, setMountedFile } = setup();
       await navigateTo("/files/src/");
