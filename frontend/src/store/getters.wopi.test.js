@@ -76,3 +76,18 @@ describe('getters.isWopiFile', () => {
     expect(getters.isWopiFile('budget.xlsx')).toBe(false);
   });
 });
+
+describe('getters.officeViewingDisabled', () => {
+  it('uses the default office exclusions for anonymous visitors', () => {
+    globalVarsMock.disableOnlyOfficeExt = '.txt .pdf';
+    stateMock.user = getters.anonymous();
+    expect(getters.officeViewingDisabled('notes.txt')).toBe(true);
+    expect(getters.officeViewingDisabled('report.docx')).toBe(false);
+  });
+
+  it('disables all office extensions for anonymous visitors when the default is *', () => {
+    globalVarsMock.disableOnlyOfficeExt = '*';
+    stateMock.user = getters.anonymous();
+    expect(getters.officeViewingDisabled('report.docx')).toBe(true);
+  });
+});

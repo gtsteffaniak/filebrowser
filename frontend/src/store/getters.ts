@@ -661,7 +661,7 @@ export const getters = {
       darkMode: normalizeDarkMode(globalVars.darkMode),
       dateFormat: false,
       disableViewingExt: "",
-      disableOfficePreviewExt: "",
+      disableOnlyOfficeExt: globalVars.disableOnlyOfficeExt || "",
       disablePreviewExt: "",
       preferEditorForMarkdown: false,
       preferEditorForHtml: false,
