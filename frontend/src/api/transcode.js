@@ -1,4 +1,4 @@
-import { fetchURL, adjustedData } from './utils.ts';
+import { fetchURL, adjustedData, requestTimeoutSignal } from './utils.ts';
 import { getApiPath } from '@/utils/url.js';
 
 /** POST /api/media/transcode/sessions */
@@ -56,4 +56,15 @@ export function getTranscodePlaylistURL(session) {
 
 export function transcodeEventsURL() {
   return getApiPath('media/transcode/sessions/events');
+}
+
+/** Read the first video configuration for a Quality HLS start. */
+export async function probeHlsVideo(body) {
+  const res = await fetchURL(getApiPath('media/transcode/video'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: requestTimeoutSignal(2000),
+  });
+  return adjustedData(await res.json());
 }

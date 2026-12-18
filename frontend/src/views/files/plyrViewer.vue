@@ -2204,6 +2204,7 @@ export default {
           path: this.req.path,
           viewToken,
           mode: activeMode,
+          videoCodec: this.transcodeProbeParams().videoCodec,
           clientId: this.transcodeClientId,
           replaceSessionId: effectiveReplaceSessionId,
           startSec: seekSec,

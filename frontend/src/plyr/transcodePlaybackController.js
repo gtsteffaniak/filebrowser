@@ -1,3 +1,4 @@
+import { canNegotiateVideo, supportedVideoRevision } from '@/plyr/hlsVideoSupport.js';
 import { attachDeadlineMs, attachHlsToVideo } from '@/plyr/hlsAdapter.js';
 import { continuePlay } from '@/plyr/playbackIntent.js';
 import { TranscodeSessionController } from '@/plyr/transcodeSession.js';
@@ -101,6 +102,7 @@ export class TranscodePlaybackController {
     path,
     viewToken,
     mode,
+    videoCodec,
     clientId,
     replaceSessionId,
     startSec,
@@ -196,6 +198,10 @@ export class TranscodePlaybackController {
     };
 
     try {
+      if (canNegotiateVideo(mode, videoCodec)) {
+        controller.copyVideoRevision = await supportedVideoRevision({ source, path, viewToken });
+        if (!this.isCurrentAttempt(attempt)) return { ok: false, reason: 'stale' };
+      }
       await controller.start({ replaceSessionId, startSec });
       if (!this.isCurrentAttempt(attempt)) {
         transcodeLog('discarding stale session start response', {

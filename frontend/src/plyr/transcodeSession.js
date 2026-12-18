@@ -21,6 +21,7 @@ export class TranscodeSessionController {
     this.path = path;
     this.viewToken = viewToken;
     this.profile = profile;
+    this.copyVideoRevision = undefined;
     this.clientId = clientId || createTranscodeClientId();
     this.session = null;
     this.heartbeatTimer = null;
@@ -55,6 +56,7 @@ export class TranscodeSessionController {
       source: this.source,
       path: this.path,
       viewToken: this.viewToken,
+      copyVideoRevision: this.copyVideoRevision,
       profile: this.profile,
       replaceSessionId,
       clientId: this.clientId,
