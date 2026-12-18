@@ -12,6 +12,7 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/ffmpeg"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/mediacache"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -52,7 +53,7 @@ type VODJob interface {
 // Engine performs probe/plan/start operations for tests and production.
 type Engine interface {
 	Available() bool
-	BuildPlan(ctx context.Context, realPath string, profile Profile) (hlsPlan, error)
+	BuildPlan(ctx context.Context, realPath string, profile Profile, copyVideoRevision string) (hlsPlan, error)
 	StartVODJob(ctx context.Context, realPath, outputDir string, plan hlsPlan, startIndex int, session *ffmpeg.HLSVODSession) (VODJob, error)
 }
 
@@ -74,7 +75,7 @@ func (e *MediaEngine) ProbeFile(ctx context.Context, path string) (ffmpeg.Stream
 	return svc.ProbeMediaStream(ctx, path)
 }
 
-func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Profile) (plan hlsPlan, err error) {
+func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Profile, copyVideoRevision string) (plan hlsPlan, err error) {
 	info, err := e.ProbeFile(ctx, realPath)
 	if err != nil {
 		return plan, err
@@ -90,6 +91,11 @@ func (e *MediaEngine) BuildPlan(ctx context.Context, realPath string, profile Pr
 
 	pipeline := ffmpeg.HLSPipelineOptions{
 		MaxHeight: maxHeightForProfile(profile),
+	}
+	// Recheck after probing in case the file changed during startup.
+	if profile == ProfileQuality && copyVideoRevision != "" && copyVideoRevision == videoRevision(mediacache.FromFileInfo(realPath, stat)) {
+		supported := true
+		pipeline.VideoSupported = &supported
 	}
 	mustTranscode := profileForcesVideoTranscode(profile) ||
 		profileRequiresBitrateTranscode(profile, info) ||

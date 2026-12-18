@@ -75,3 +75,12 @@ func TestTranscodeErrorStatusNeedsRestartIsConflict(t *testing.T) {
 		t.Fatalf("ErrNeedsRestart status = %d, want 409", got)
 	}
 }
+
+func TestTranscodeVideoRequiresViewGrant(t *testing.T) {
+	_, cleanup := setupTranscodeHandlerTest(t)
+	defer cleanup()
+	req := httptest.NewRequest(http.MethodPost, "/api/media/transcode/video", strings.NewReader(`{"source":"s","path":"/movie.mkv"}`))
+	if status, _ := transcodeVideoHandler(httptest.NewRecorder(), req, &Context{}); status != http.StatusForbidden {
+		t.Fatalf("probe without grant: %d", status)
+	}
+}

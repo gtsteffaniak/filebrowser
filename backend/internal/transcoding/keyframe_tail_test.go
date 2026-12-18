@@ -113,7 +113,7 @@ func TestHLSSubtitleInflatedDuration(t *testing.T) {
 	previousCacheDir := settings.Config.Server.CacheDir
 	settings.Config.Server.CacheDir = dir
 	t.Cleanup(func() { settings.Config.Server.CacheDir = previousCacheDir })
-	plan, err := NewMediaEngine().BuildPlan(ctx, path, ProfileQuality)
+	plan, err := NewMediaEngine().BuildPlan(ctx, path, ProfileQuality, "")
 	if err != nil {
 		t.Fatal(err)
 	}
