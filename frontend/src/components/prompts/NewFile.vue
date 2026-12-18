@@ -44,7 +44,6 @@
     <button
       type="button"
       class="button button--flat"
-      :disabled="creating"
       @click="submit" :aria-label="$t('general.create')"
       :title="$t('general.create')">
       {{ $t("general.create") }}
@@ -159,9 +158,7 @@ export default {
     async submit(event) {
       try {
         event.preventDefault();
-        // Guard here (not in createFile) so the replace-rename
-        // overwrite retry, which calls createFile directly, still works.
-        if (this.creating || this.name === "") return;
+        if (this.name === "") return;
         await this.createFile(false);
       } catch (error) {
         console.error(error);

@@ -29,7 +29,6 @@
       type="button"
       class="button button--flat" :aria-label="$t('general.create')"
       :title="$t('general.create')"
-      :disabled="creating"
       @click="submit">
       {{ $t("general.create") }}
     </button>
@@ -113,9 +112,7 @@ export default {
     async submit(event) {
       try {
         event.preventDefault();
-        // Guard here (not in createDirectory) so the replace-rename
-        // overwrite retry, which calls createDirectory directly, still works.
-        if (this.creating || this.name === "") return;
+        if (this.name === "") return;
         await this.createDirectory(false);
       } catch (error) {
         console.error(error);
