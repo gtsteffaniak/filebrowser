@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, defineComponent, h, ref, type App } from "vue";
+import { createApp, defineComponent, h, nextTick, ref, type App } from "vue";
 import type { fileListItemIndex } from "@/store/types.ts";
 import type { VirtualListingHandle } from "@/utils/listing/virtualListing.ts";
 
@@ -164,6 +164,19 @@ describe("useListingKeyboard", () => {
     expect(router.push).toHaveBeenCalledWith({ path: "/files/data/a/x" });
   });
 
+  it.each(["a", "button"])("leaves Enter to a focused <%s> outside the listing items", (tag) => {
+    state.selected = [0];
+    getters.getFirstSelected.mockReturnValue(items[0]);
+    mount();
+    const control = document.createElement(tag);
+    if (control instanceof HTMLAnchorElement) control.href = "/";
+    host.appendChild(control);
+    control.focus();
+
+    expect(press("Enter", control).defaultPrevented).toBe(false);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("lets the view consume Escape before clearing the selection", () => {
     mount({ onEscape: () => true });
     press("Escape");
@@ -241,31 +254,47 @@ describe("useListingKeyboard", () => {
       expect(virtual.moveVertical).not.toHaveBeenCalled();
     });
 
-    it("scrolls to the item type-ahead found even when it is far away", () => {
+    function selectedRow() {
+      const row = document.createElement("a");
+      row.className = "listing-item";
+      row.dataset.index = "1";
+      row.tabIndex = 0;
+      row.setAttribute("aria-selected", "true");
+      row.scrollIntoView = vi.fn();
+      return row;
+    }
+
+    it("focuses the item type-ahead found after virtual scrolling renders it", async () => {
       typeAhead.process.mockReturnValueOnce({ matches: [{ index: 1 }], nextPos: 0 });
-      const virtual = makeVirtual();
-      mount({ virtual });
+      const row = selectedRow();
+      const virtual = makeVirtual({
+        scrollToIndex: vi.fn(() => {
+          void nextTick().then(() => host.appendChild(row));
+          return true;
+        }),
+      });
+      mount({ virtual, container: ref(host) });
       press("b");
       expect(mutations.addSelected).toHaveBeenCalledWith(1);
-      vi.advanceTimersByTime(60);
+      await vi.advanceTimersByTimeAsync(60);
       expect(virtual.scrollToIndex).toHaveBeenCalledWith(1, { behavior: "smooth", block: "nearest" });
+      expect(document.activeElement).toBe(row);
     });
 
-    it("uses the DOM when the listing renders everything", () => {
+    it("moves focus from a link to the selected row when the listing renders everything", async () => {
       state.selected = [0];
-      const scrollIntoView = vi.fn();
-      Element.prototype.scrollIntoView = scrollIntoView;
-      const selected = document.createElement("div");
-      selected.className = "listing-item";
-      selected.setAttribute("aria-selected", "true");
-      document.body.appendChild(selected);
       const virtual = makeVirtual({ isActive: () => false });
-      mount({ virtual });
-      press("ArrowDown");
-      vi.advanceTimersByTime(60);
+      mount({ virtual, container: ref(host) });
+      const home = host.appendChild(document.createElement("a"));
+      home.href = "/";
+      const row = host.appendChild(selectedRow());
+      home.focus();
+
+      press("ArrowDown", home);
+      await vi.advanceTimersByTimeAsync(60);
       expect(virtual.scrollToIndex).not.toHaveBeenCalled();
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest", inline: "nearest" });
-      selected.remove();
+      expect(row.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      expect(document.activeElement).toBe(row);
     });
 
     it("select all does not depend on what is rendered", () => {

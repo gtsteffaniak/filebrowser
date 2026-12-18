@@ -18,7 +18,15 @@
     </div>
     <div v-if="showPwaInstall" class="button release-banner">
       <a @click="installPwa">{{ $t("pwa.install") }}</a>
-      <i @click="dismissPwaInstall" role="button" tabindex="0" aria-label="close-banner" class="material-symbols">close</i>
+      <i
+        @click="dismissPwaInstall"
+        @keydown.enter.stop.prevent="dismissPwaInstall"
+        @keydown.space.stop.prevent="dismissPwaInstall"
+        role="button"
+        tabindex="0"
+        aria-label="close-banner"
+        class="material-symbols"
+      >close</i>
     </div>
     <SidebarSettings v-if="isSettings"></SidebarSettings>
     <SidebarGeneral v-if="!isSettings"></SidebarGeneral>
