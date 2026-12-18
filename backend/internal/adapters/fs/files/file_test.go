@@ -14,6 +14,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
@@ -852,5 +853,71 @@ func startScannerStatusPoll(t *testing.T, idx *indexing.Index, iter int) func() 
 			<-done
 			t.Logf("iteration %d: poll watcher stopped", iter)
 		})
+	}
+}
+
+// Regression (#3449): a folder created after startup and then filled through a new
+// subfolder must report its new size in the parent listing, not the 4096 placeholder.
+func TestWriteFileIntoNewSubfolderUpdatesParentListing(t *testing.T) {
+	cacheDir := t.TempDir()
+	originalCache := settings.Config.Server.CacheDir
+	settings.Config.Server.CacheDir = cacheDir
+	t.Cleanup(func() { settings.Config.Server.CacheDir = originalCache })
+
+	fileutils.SetFsPermissions(0o644, 0o755)
+
+	if indexing.GetIndexDB() == nil {
+		db, _, err := dbsql.NewIndexDB("test_new_folder_size", "OFF", 1000, 32, false)
+		if err != nil {
+			t.Fatalf("Failed to create test database: %v", err)
+		}
+		indexing.SetIndexDBForTesting(db)
+	}
+
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Unique per run: the shared index DB would otherwise restore the previous
+	// run's folder sizes and hide the missing propagation.
+	sourceName := fmt.Sprintf("test_new_folder_size_%d", time.Now().UnixNano())
+	indexing.Initialize(&settings.Source{
+		Name: sourceName,
+		Path: root,
+	}, false, false)
+	t.Cleanup(func() {
+		indexing.StopAllScanners()
+		time.Sleep(50 * time.Millisecond)
+		indexing.ClearTestIndices()
+	})
+
+	idx := indexing.GetIndex(sourceName)
+	if idx == nil {
+		t.Fatal("Failed to get test index")
+	}
+	stopPoll := startScannerStatusPoll(t, idx, 1)
+	defer stopPoll()
+	waitForScannerReady(t, idx)
+
+	if err = WriteDirectory("", utils.FileOptions{Source: sourceName, Path: "/sizetest"}); err != nil {
+		t.Fatalf("WriteDirectory: %v", err)
+	}
+	const blobSize = 2_000_000
+	if err = WriteFile(sourceName, "", "/sizetest/sub/blob.bin", strings.NewReader(strings.Repeat("x", blobSize))); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	info, err := idx.GetFileInfo(indexing.FileInfoRequest{IndexPath: "/", Expand: true})
+	if err != nil {
+		t.Fatalf("GetFileInfo: %v", err)
+	}
+	var got int64 = -1
+	for _, folder := range info.Folders {
+		if folder.Name == "sizetest" {
+			got = folder.Size
+		}
+	}
+	if got < blobSize {
+		t.Fatalf("parent listing size for sizetest = %d, want at least %d", got, blobSize)
 	}
 }
