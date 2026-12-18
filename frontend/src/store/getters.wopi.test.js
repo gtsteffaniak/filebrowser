@@ -21,9 +21,6 @@ vi.mock('@/utils/url.js', () => ({
   removePrefix: vi.fn((value) => value),
 }));
 vi.mock('@/utils', () => ({}));
-vi.mock('@/utils/files.js', () => ({
-  getFileExtension: (name) => name.slice(name.lastIndexOf('.')),
-}));
 vi.mock('@/utils/mimetype', () => ({
   getTypeInfo: vi.fn(),
   isHtmlMimeType: vi.fn(),
@@ -74,5 +71,28 @@ describe('getters.isWopiFile', () => {
     expect(getters.isWopiFile('budget.xlsx')).toBe(true);
     stateMock.user.disableOnlyOfficeExt = '*';
     expect(getters.isWopiFile('budget.xlsx')).toBe(false);
+  });
+});
+
+describe('getters.officeViewingDisabled', () => {
+  it('uses the default office exclusions for anonymous visitors', () => {
+    globalVarsMock.disableOnlyOfficeExt = '.txt .pdf';
+    stateMock.user = getters.anonymous();
+    expect(getters.officeViewingDisabled('notes.txt')).toBe(true);
+    expect(getters.officeViewingDisabled('notes.v1.txt')).toBe(true);
+    expect(getters.officeViewingDisabled('report.docx')).toBe(false);
+  });
+
+  it('matches complete office extensions regardless of case', () => {
+    globalVarsMock.disableOnlyOfficeExt = '.txt .docx';
+    stateMock.user = getters.anonymous();
+    expect(getters.officeViewingDisabled('report.DOCX')).toBe(true);
+    expect(getters.officeViewingDisabled('report.doc')).toBe(false);
+  });
+
+  it('disables all office extensions for anonymous visitors when the default is *', () => {
+    globalVarsMock.disableOnlyOfficeExt = '*';
+    stateMock.user = getters.anonymous();
+    expect(getters.officeViewingDisabled('report.docx')).toBe(true);
   });
 });

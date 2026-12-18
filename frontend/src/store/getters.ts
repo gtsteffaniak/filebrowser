@@ -599,18 +599,13 @@ export const getters = {
     return !getters.officeViewingDisabled(name)
   },
   officeViewingDisabled: (filename: string) => {
-    const ext = ` ${getFileExtension(filename)}`;
-    const disabledList = state.user.disableOnlyOfficeExt || ''
-    if (disabledList === '*') {
-      return true
-    }
-    if (disabledList !== '') {
-      const disabledExts = ` ${disabledList.toLowerCase()}`;
-      if (disabledExts.includes(ext.toLowerCase())) {
-        return true
-      }
-    }
-    return false
+    const disabledList = state.user.disableOnlyOfficeExt?.trim()
+    if (!disabledList) return false
+    if (disabledList === '*') return true
+    const dot = filename.lastIndexOf('.')
+    if (dot === -1) return false
+    const ext = filename.slice(dot).toLowerCase()
+    return disabledList.toLowerCase().split(/\s+/).includes(ext)
   },
   shouldFetchFileContent: (fileInfo: { name: string; source?: string; onlyOfficeId?: string }) => {
     if (getters.fileViewingDisabled(fileInfo.name)) return false
@@ -661,7 +656,7 @@ export const getters = {
       darkMode: normalizeDarkMode(globalVars.darkMode),
       dateFormat: false,
       disableViewingExt: "",
-      disableOfficePreviewExt: "",
+      disableOnlyOfficeExt: globalVars.disableOnlyOfficeExt || "",
       disablePreviewExt: "",
       preferEditorForMarkdown: false,
       preferEditorForHtml: false,

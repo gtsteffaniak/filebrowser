@@ -299,6 +299,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"disableExternal":        settings.Config.Frontend.DisableDefaultLinks,
 		"darkMode":               settings.DefaultDarkModePreference(),
 		"singleClick":            settings.Config.UserDefaults.Listing.SingleClick,
+		"disableOnlyOfficeExt":   settings.Config.UserDefaults.FileViewer.DisableOnlyOfficeExt,
 		"lightBackground":        settings.Config.Frontend.Styling.LightBackground,
 		"darkBackground":         settings.Config.Frontend.Styling.DarkBackground,
 		"baseURL":                settings.Config.Http.BaseURL,
