@@ -196,6 +196,7 @@
     "copyUrl": "URLをコピー",
     "copyWebdavUrl": "WebDAV URLをコピー",
     "copyToClipboard": "クリップボードにコピー",
+    "copyDownloadLink": "ダウンロードリンクをクリップボードにコピーする",
     "copyDownloadLinkToClipboard": "ダウンロードリンクをクリップボードにコピーする",
     "moveFile": "ファイルを移動",
     "selectMultiple": "複数選択",

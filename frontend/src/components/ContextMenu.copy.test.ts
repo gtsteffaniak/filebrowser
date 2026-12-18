@@ -9,8 +9,9 @@ const { store } = vi.hoisted(() => ({
   store: {
     share: false,
     loggedIn: true,
+    shareType: "normal",
     creatable: [] as string[],
-    scopes: [{ name: "data" }, { name: "inbox" }],
+    scopes: [{ name: "data", scope: "/team" }, { name: "inbox", scope: "/" }],
     permissions: { view: true, download: true, modify: false, create: false, delete: false },
   },
 }));
@@ -20,7 +21,7 @@ vi.mock("@/store", () => ({
     selected: [],
     multiple: false,
     isSearchActive: false,
-    shareInfo: { hash: "test-share" },
+    shareInfo: { hash: "test-share", get shareType() { return store.shareType; } },
     navigation: {},
     sources: { current: "data" },
     req: { items: [], source: "data", path: "/" },
@@ -57,7 +58,11 @@ vi.mock("@/i18n/index.ts", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("@/api", () => ({ resourcesApi: { getDownloadURLPublic: vi.fn() }, shareApi: {}, usersApi: {} }));
+vi.mock("@/api", () => ({
+  resourcesApi: { getDownloadURLPublic: vi.fn(), getSourceDownloadURL: vi.fn() },
+  shareApi: {},
+  usersApi: {},
+}));
 vi.mock("@/notify", () => ({ notify: {} }));
 vi.mock("@/utils/ui/tooltipHelp.js", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
 vi.mock("@/utils/files/url.js", () => ({ default: {} }));
@@ -91,7 +96,10 @@ describe("ContextMenu Copy", () => {
   beforeEach(() => {
     store.share = false;
     store.loggedIn = true;
+    store.shareType = "normal";
     vi.clearAllMocks();
+    vi.mocked(resourcesApi.getDownloadURLPublic).mockReturnValue("https://example.org/public");
+    vi.mocked(resourcesApi.getSourceDownloadURL).mockReturnValue("https://example.org/private");
     store.creatable = ["inbox"];
   });
 
@@ -106,28 +114,37 @@ describe("ContextMenu Copy", () => {
     expect(offeredIcons({ download: true, modify: false })).toContain("file_copy");
   });
 
-  const linkSelector = '[aria-label="buttons.copyDownloadLinkToClipboard"]';
-  it("copies the public download URL without downloading the file", () => {
+  const linkSelector = '[aria-label="buttons.copyDownloadLink"]';
+  it.each([false, true])("uses the share URL even when logged in: %s", (loggedIn) => {
     store.share = true;
-    store.loggedIn = false;
+    store.loggedIn = loggedIn;
     const path = "/nested/文件 #&+%.txt";
-    const url = "https://example.org/base/public/api/resources/download?hash=test-share&file=example";
-    vi.mocked(resourcesApi.getDownloadURLPublic).mockReturnValue(url);
     offeredIcons({ download: true }, [{ ...file, path }]);
     document.querySelector<HTMLButtonElement>(linkSelector)?.click();
-    expect(resourcesApi.getDownloadURLPublic).toHaveBeenCalledWith({ hash: "test-share" }, [path]);
-    expect(copyToClipboard).toHaveBeenCalledWith(url);
+    expect(resourcesApi.getDownloadURLPublic).toHaveBeenCalledWith(expect.objectContaining({ hash: "test-share" }), [path]);
+    expect(copyToClipboard).toHaveBeenCalledWith("https://example.org/public");
+    expect(downloadFiles).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("copies a directory link without downloading it (share: %s)", (share) => {
+    store.share = share;
+    offeredIcons({ download: true }, [{ ...file, path: "/docs/", type: "directory" }]);
+    document.querySelector<HTMLButtonElement>(linkSelector)?.click();
+    expect(copyToClipboard).toHaveBeenCalledWith(share ? "https://example.org/public" : "https://example.org/private");
+    if (!share) expect(resourcesApi.getSourceDownloadURL).toHaveBeenCalledWith("data", "/team", "/docs/");
     expect(downloadFiles).not.toHaveBeenCalled();
   });
 
   it.each([
-    { name: "folder", items: [{ ...file, type: "directory" }] },
+    { name: "upload only", shareType: "upload" },
     { name: "multiple files", items: [file, { ...file, path: "/b.txt" }] },
     { name: "download disabled", download: false },
-    { name: "signed-in share", loggedIn: true },
-    { name: "normal listing", loggedIn: true, share: false },
-  ])("hides the download link for $name", ({ items, download = true, loggedIn = false, share = true }) => {
+    { name: "private listing without login", share: false },
+    { name: "private download disabled", loggedIn: true, share: false, download: false },
+    { name: "missing source scope", loggedIn: true, share: false, items: [{ ...file, source: "unknown" }] },
+  ])("hides the download link for $name", ({ items, download = true, loggedIn = false, share = true, shareType = "normal" }) => {
     store.share = share;
+    store.shareType = shareType;
     store.loggedIn = loggedIn;
     offeredIcons({ download }, items);
     expect(document.querySelector(linkSelector)).toBeNull();

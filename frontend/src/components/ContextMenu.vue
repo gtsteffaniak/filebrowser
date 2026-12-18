@@ -297,10 +297,19 @@ const showDownload = computed(() => {
   return !showCreate.value && !!permissions.value.download && selectedCount.value > 0;
 });
 
-const downloadLinkItem = computed(() => {
-  if (!showDownload.value || !getters.isShare() || isLoggedIn.value || selectedCount.value !== 1) return null;
+const downloadLink = computed(() => {
+  if (!showDownload.value || selectedCount.value !== 1) return null;
   const item = firstSelected.value;
-  return item?.path && !isFolderItem(item) ? item : null;
+  if (!item?.path) return null;
+  if (getters.isShare()) {
+    if (!state.shareInfo?.hash || state.shareInfo.shareType === "upload") return null;
+    return resourcesApi.getDownloadURLPublic(state.shareInfo, [item.path]);
+  }
+  if (!isLoggedIn.value) return null;
+  const source = item.source || state.req?.source || state.sources.current;
+  const scope = state.user.scopes?.find((entry) => entry.name === source);
+  if (!scope || typeof scope.scope !== "string") return null;
+  return resourcesApi.getSourceDownloadURL(scope.name, scope.scope, item.path);
 });
 
 const showUnarchive = computed(() => {
@@ -701,8 +710,7 @@ async function copyAndClose(text: string) {
 const copyPathToClipboard = () => copyAndClose(firstSelected.value?.path || "");
 
 async function copyDownloadLink() {
-  const item = downloadLinkItem.value;
-  if (item) await copyAndClose(resourcesApi.getDownloadURLPublic(state.shareInfo, [item.path]));
+  if (downloadLink.value) await copyAndClose(downloadLink.value);
 }
 
 const copyUrlToClipboard = () =>
@@ -814,7 +822,7 @@ const mainActions = computed<MenuAction[]>(() => {
   addAction(list, showArchive.value, "archive", "archive", t("prompts.archive"), showArchivePrompt);
   addAction(list, showInfo.value, "info", "info", t("general.info"), showInfoPrompt);
   addAction(list, showDownload.value, "download", "file_download", t("general.download"), startDownload);
-  addAction(list, !!downloadLinkItem.value, "copy-download-link", "link", t("buttons.copyDownloadLinkToClipboard"), copyDownloadLink);
+  addAction(list, !!downloadLink.value, "copy-download-link", "link", t("buttons.copyDownloadLink"), copyDownloadLink);
   addAction(list, showSendToApp.value, "send-to-app", "ios_share", t("buttons.sendToApp"), sendToApp);
   addAction(list, showUnarchive.value, "unarchive", "unarchive", t("prompts.unarchive"), showUnarchivePrompt);
   addAction(list, showShareAction.value, "share", "share", t("general.share"), showSharePrompt);

@@ -7,7 +7,7 @@ import {
   notifyDownloadError,
 } from "@/notify/appNotifications.js"
 import { renew } from "@/utils/users/auth.js"
-import { getApiPath, getPublicApiPath } from '@/utils/files/url.js'
+import { getApiPath, getPublicApiPath, joinPath } from '@/utils/files/url.js'
 import { adjustedData, fetchURL } from "./utils.ts"
 import { rememberViewToken } from "./viewToken.js"
 import { isMediaFile } from "@/utils/files/mimetype.js"
@@ -1198,6 +1198,12 @@ export function getViewURL(source, path, viewToken, shareInfo = null, allowDownl
     return getDownloadURLPublic(shareInfo, [path], true)
   }
   return getDownloadURL(source, path, true)
+}
+
+// Unlike a normal download, a copied link may be opened under a different user scope.
+export function getSourceDownloadURL(source, scope, path) {
+  const sourceFile = joinPath(scope, path)
+  return window.origin + getApiPath('resources/download', { source, sourceFile })
 }
 
 export function getDownloadURL(source, path, inline, useExternal) {
