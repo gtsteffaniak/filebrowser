@@ -54,7 +54,8 @@ export async function enableTranscodeUi(page: Page) {
 
   await page.route("**/api/settings/media", async (route) => {
     if (route.request().method() !== "GET") {
-      return route.continue();
+      await route.continue();
+      return;
     }
     await route.fulfill({
       status: 200,

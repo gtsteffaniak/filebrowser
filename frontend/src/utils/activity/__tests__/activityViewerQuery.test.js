@@ -8,7 +8,7 @@ import {
   normalizeEventTypeQueryValue,
 } from "../activityViewerQuery.js";
 
-describe("normalizeEventTypeQueryValue", () => {
+describe(normalizeEventTypeQueryValue, () => {
   it("parses comma-separated strings", () => {
     expect(normalizeEventTypeQueryValue("tokenCreate,tokenDelete")).toEqual([
       "tokenCreate",
@@ -37,7 +37,7 @@ describe("normalizeEventTypeQueryValue", () => {
 
 });
 
-describe("formatEventTypeQueryValue", () => {
+describe(formatEventTypeQueryValue, () => {
   it("joins types with commas", () => {
     expect(formatEventTypeQueryValue(["tokenCreate", "tokenDelete"])).toBe(
       "tokenCreate,tokenDelete",
@@ -49,7 +49,7 @@ describe("formatEventTypeQueryValue", () => {
   });
 });
 
-describe("filterEventTypesForScope", () => {
+describe(filterEventTypesForScope, () => {
   it("keeps only types allowed for the current scope", () => {
     expect(
       filterEventTypesForScope(
@@ -60,7 +60,7 @@ describe("filterEventTypesForScope", () => {
   });
 });
 
-describe("formatActivityViewerQueryString", () => {
+describe(formatActivityViewerQueryString, () => {
   it("keeps commas in eventType values readable", () => {
     expect(
       formatActivityViewerQueryString({
@@ -78,7 +78,7 @@ describe("formatActivityViewerQueryString", () => {
   });
 });
 
-describe("encodeActivityViewerQueryValue", () => {
+describe(encodeActivityViewerQueryValue, () => {
   it("encodes each comma-separated event type segment", () => {
     expect(encodeActivityViewerQueryValue("eventType", "userCreate,userUpdate")).toBe(
       "userCreate,userUpdate",

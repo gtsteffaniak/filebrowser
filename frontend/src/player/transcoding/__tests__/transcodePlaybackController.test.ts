@@ -35,7 +35,7 @@ function deferred<T>() {
 
 const attachment = (): HlsAttachment => ({ cleanup: vi.fn() });
 
-describe("TranscodePlaybackController", () => {
+describe(TranscodePlaybackController, () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -70,7 +70,7 @@ describe("TranscodePlaybackController", () => {
     const result = await pending;
     expect(result).toMatchObject({ ok: false, reason: "stale" });
     expect(controller.active).toBe(false);
-    expect(cleanup).toHaveBeenCalledOnce();
+    expect(cleanup).toHaveBeenCalledTimes(1);
   });
 
   it("marks playback active after successful attach", async () => {
@@ -90,7 +90,7 @@ describe("TranscodePlaybackController", () => {
 
     expect(result.ok).toBe(true);
     expect(controller.active).toBe(true);
-    expect(attachHlsToVideo).toHaveBeenCalledOnce();
+    expect(attachHlsToVideo).toHaveBeenCalledTimes(1);
   });
 
   it("works when Vue wraps the controller in a reactive proxy", async () => {
@@ -110,7 +110,7 @@ describe("TranscodePlaybackController", () => {
 
     expect(result.ok).toBe(true);
     expect(controller.active).toBe(true);
-    expect(attachHlsToVideo).toHaveBeenCalledOnce();
+    expect(attachHlsToVideo).toHaveBeenCalledTimes(1);
   });
 
   it("is active before first-buffered playback emits play", async () => {
@@ -218,7 +218,7 @@ describe("TranscodePlaybackController", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(attachHlsToVideo).toHaveBeenCalledOnce();
+    expect(attachHlsToVideo).toHaveBeenCalledTimes(1);
   });
 
   it("clears startInProgress when disposed", async () => {
@@ -259,7 +259,7 @@ describe("TranscodePlaybackController", () => {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0);
     });
-    expect(attachHlsToVideo).toHaveBeenCalledOnce();
+    expect(attachHlsToVideo).toHaveBeenCalledTimes(1);
 
     controller.teardownLocal();
     expect(controller.startInProgress).toBe(false);
@@ -565,7 +565,7 @@ describe("TranscodePlaybackController", () => {
       reason: "decode failed",
     });
     expect(controller.active).toBe(false);
-    expect(onFatal).toHaveBeenCalledOnce();
+    expect(onFatal).toHaveBeenCalledTimes(1);
   });
 
   it("keeps attempt ids monotonic across reset", () => {

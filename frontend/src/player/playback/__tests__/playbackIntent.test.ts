@@ -43,7 +43,7 @@ describe("playbackIntent", () => {
     const play = vi.fn(() => Promise.resolve());
     const video = videoStub({ play });
     expect(primePlay(video)).toBeInstanceOf(Promise);
-    expect(play).toHaveBeenCalledOnce();
+    expect(play).toHaveBeenCalledTimes(1);
   });
 
   it("isPlaybackProgressing requires unpaused, unended and buffered media", () => {
@@ -59,7 +59,7 @@ describe("playbackIntent", () => {
     const playCall = vi.fn(() => Promise.resolve());
     const video = videoStub({ readyState: HTMLMediaElement.HAVE_FUTURE_DATA, paused: true });
     void resumeWhenReady(video, { playCall });
-    expect(playCall).toHaveBeenCalledOnce();
+    expect(playCall).toHaveBeenCalledTimes(1);
   });
 
   it("resumeWhenReady reports blocked when play is denied", async () => {
@@ -104,7 +104,7 @@ describe("playbackIntent", () => {
     const onPlaying = vi.fn();
     const video = videoStub({ readyState: HTMLMediaElement.HAVE_FUTURE_DATA, paused: false });
     const result = await continuePlay(video, Promise.resolve(), { onPlaying });
-    expect(onPlaying).toHaveBeenCalledOnce();
+    expect(onPlaying).toHaveBeenCalledTimes(1);
     expect(result.played).toBe(true);
   });
 
@@ -113,8 +113,8 @@ describe("playbackIntent", () => {
     const onPlaying = vi.fn();
     const video = videoStub({ readyState: HTMLMediaElement.HAVE_FUTURE_DATA, paused: true });
     const result = await continuePlay(video, Promise.resolve(), { playCall, onPlaying });
-    expect(playCall).toHaveBeenCalledOnce();
-    expect(onPlaying).toHaveBeenCalledOnce();
+    expect(playCall).toHaveBeenCalledTimes(1);
+    expect(onPlaying).toHaveBeenCalledTimes(1);
     expect(result.played).toBe(true);
   });
 
@@ -126,7 +126,7 @@ describe("playbackIntent", () => {
       Promise.reject(namedError("NotSupportedError", "no source")),
       { playCall },
     );
-    expect(playCall).toHaveBeenCalledOnce();
+    expect(playCall).toHaveBeenCalledTimes(1);
   });
 
   it("continuePlay does not retry when autoplay is blocked", async () => {
@@ -230,7 +230,7 @@ describe("playbackIntent cancellation and single-attempt", () => {
   });
 });
 
-describe("appendMediaFragment", () => {
+describe(appendMediaFragment, () => {
   it("adds #t= seek hint to stream URL", () => {
     expect(appendMediaFragment("https://example.com/v.mp4", 90)).toBe(
       "https://example.com/v.mp4#t=90",

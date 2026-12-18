@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseDelimited } from "../csv.ts";
 
-describe("parseDelimited", () => {
+describe(parseDelimited, () => {
   it("parses simple CSV rows", () => {
     expect(parseDelimited("name,age\nann,30\nbob,41\n", ",")).toEqual([
       ["name", "age"],

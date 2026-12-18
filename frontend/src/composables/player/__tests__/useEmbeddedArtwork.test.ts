@@ -3,7 +3,7 @@ import { type EmbeddedMetadata, useEmbeddedArtwork } from "../useEmbeddedArtwork
 
 type Meta = EmbeddedMetadata & { albumArt?: string };
 
-describe("useEmbeddedArtwork", () => {
+describe(useEmbeddedArtwork, () => {
   let created: string[];
   let revoke: ReturnType<typeof vi.fn>;
 

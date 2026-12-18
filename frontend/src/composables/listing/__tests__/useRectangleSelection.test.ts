@@ -31,7 +31,7 @@ const box = (left: number, top: number, size: number) =>
 const mouse = (target: EventTarget, type: string, x: number, y: number, init: MouseEventInit = {}) =>
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y, ...init }));
 
-describe("useMouseSelection", () => {
+describe(useMouseSelection, () => {
   let host: HTMLElement;
   let app: App;
   let container: HTMLElement;
@@ -98,7 +98,7 @@ describe("useMouseSelection", () => {
 
   it("clears the selection on a click outside the items", () => {
     mouse(document.body, "click", 5, 5);
-    expect(mutations.resetSelected).toHaveBeenCalledOnce();
+    expect(mutations.resetSelected).toHaveBeenCalledTimes(1);
 
     mutations.resetSelected.mockClear();
     mouse(item0, "click", 20, 20);

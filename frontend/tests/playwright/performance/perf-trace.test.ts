@@ -11,7 +11,7 @@ async function writeTrace(events: unknown[]): Promise<string> {
   return file;
 }
 
-describe("analyzeTrace", () => {
+describe(analyzeTrace, () => {
   it("returns null for a missing file", async () => {
     expect(await analyzeTrace("/nonexistent/trace.json")).toBeNull();
   });

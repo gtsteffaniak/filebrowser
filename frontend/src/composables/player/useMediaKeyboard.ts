@@ -28,7 +28,7 @@ export function useMediaKeyboard(options: MediaKeyboardOptions) {
       event.stopPropagation();
       event.preventDefault();
       if (key === "p") options.cyclePlaybackModes();
-      if (key === "l") options.toggleSingleLoop();
+      else options.toggleSingleLoop();
       return;
     }
     // left/right arrows for seek feedback

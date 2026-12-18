@@ -411,10 +411,8 @@ export function buildContributors(
         evidence: { documentElementCount: Math.round(docNodes), resizeDurationMs: ms },
       });
     }
-  }
-
-  // --- Selection reactivity ----------------------------------------------
-  if (scenario === "select") {
+  } else if (scenario === "select") {
+    // --- Selection reactivity --------------------------------------------
     const selected = Number(metrics.selectedCount ?? 0);
     out.push({
       factor: "Multi-select reactivity",

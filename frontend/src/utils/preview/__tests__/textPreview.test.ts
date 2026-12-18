@@ -38,7 +38,7 @@ import {
   textPreviewCacheKey,
 } from "../textPreview.ts";
 
-describe("languageFromPreviewUrl", () => {
+describe(languageFromPreviewUrl, () => {
   it("reads the lowercase extension from the path parameter", () => {
     expect(languageFromPreviewUrl("http://localhost/api/resources/preview/text?path=%2Fsrc%2FMain.GO&source=a")).toBe("go");
   });
@@ -49,7 +49,7 @@ describe("languageFromPreviewUrl", () => {
   });
 });
 
-describe("languageFromPath", () => {
+describe(languageFromPath, () => {
   it("derives the extension without parsing a URL", () => {
     expect(languageFromPath("/src/Main.GO")).toBe("go");
     expect(languageFromPath("data.TSV")).toBe("tsv");
@@ -59,7 +59,7 @@ describe("languageFromPath", () => {
   });
 });
 
-describe("isTextPreviewableType", () => {
+describe(isTextPreviewableType, () => {
   it("is true for text/* mimetypes, with or without parameters", () => {
     for (const mt of ["text/markdown", "text/lyrics", "text/plain; charset=utf-8", "text/x-go"]) {
       expect(isTextPreviewableType(mt), mt).toBe(true);
@@ -96,7 +96,7 @@ describe("isTextPreviewableType", () => {
   });
 });
 
-describe("MIN_TEXT_PREVIEW_WIDTH_PX", () => {
+describe("MIN_TEXT_PREVIEW_WIDTH_PX constant", () => {
   it("is the tile width below which no inline preview is rendered", () => {
     expect(MIN_TEXT_PREVIEW_WIDTH_PX).toBe(60);
   });
@@ -154,7 +154,7 @@ describe("fetchTextPreview cache", () => {
   });
 });
 
-describe("releaseTextPreview", () => {
+describe(releaseTextPreview, () => {
   afterEach(() => {
     clearTextPreviewCache();
     vi.unstubAllGlobals();

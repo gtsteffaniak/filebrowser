@@ -62,7 +62,7 @@ async function navigateTo(path: string) {
   await nextTick();
 }
 
-describe("useMediaPlayer", () => {
+describe(useMediaPlayer, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.route.path = "/files/src/a.mp4";
@@ -72,11 +72,11 @@ describe("useMediaPlayer", () => {
     it("stops the media but keeps the instance", () => {
       const { releaseFile, media, plyr, player, hooks } = setup();
       releaseFile();
-      expect(hooks.beforeStopMedia).toHaveBeenCalledOnce();
+      expect(hooks.beforeStopMedia).toHaveBeenCalledTimes(1);
       expect(media.pause).toHaveBeenCalled();
       expect(media.hasAttribute("src")).toBe(false);
       expect(media.load).toHaveBeenCalled();
-      expect(hooks.onReleaseFile).toHaveBeenCalledOnce();
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
       expect(player.value).toBe(plyr);
       expect(plyr.destroy).not.toHaveBeenCalled();
       expect(hooks.destroy).not.toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe("useMediaPlayer", () => {
       const { hooks, media, plyr } = setup();
       await navigateTo("/files/src/");
       expect(hooks.destroy).not.toHaveBeenCalled();
-      expect(hooks.onReleaseFile).toHaveBeenCalledOnce();
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
       expect(media.hasAttribute("src")).toBe(false);
       expect(plyr.destroy).not.toHaveBeenCalled();
     });
@@ -131,7 +131,7 @@ describe("useMediaPlayer", () => {
       const { hooks, setMountedFile } = setup();
       await navigateTo("/files/src/");
       await navigateTo("/files/src/b.mp4");
-      expect(hooks.onReleaseFile).toHaveBeenCalledOnce();
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
       setMountedFile("src", "/b.mp4");
       await navigateTo("/files/src/c.mp4");
       expect(hooks.onReleaseFile).toHaveBeenCalledTimes(2);
@@ -151,7 +151,7 @@ describe("useMediaPlayer", () => {
         }),
       );
       result.stopIfRouteLeftThisFile();
-      expect(destroy).toHaveBeenCalledOnce();
+      expect(destroy).toHaveBeenCalledTimes(1);
     });
 
     it("does nothing after the final teardown", async () => {

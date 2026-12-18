@@ -257,8 +257,7 @@ async function loadSlides() {
   if (cfg.shuffle && start > 0) {
     const picked = nextSlides[start];
     if (picked) {
-      nextSlides = [...nextSlides.slice(0, start), ...nextSlides.slice(start + 1)];
-      nextSlides.unshift(picked);
+      nextSlides = [picked, ...nextSlides.slice(0, start), ...nextSlides.slice(start + 1)];
       start = 0;
     }
   }

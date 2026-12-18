@@ -45,7 +45,7 @@ const previewPermsComputed = computed<Readonly<PreviewPerms>>(() => {
     motionVideoPreview: preview?.motionVideoPreview ?? false,
     disableHideSidebar: preview?.disableHideSidebar ?? false,
     autoplayMedia: preview?.autoplayMedia ?? true,
-    showHidden: isShare ? (state.shareInfo?.showHidden !== undefined ? state.shareInfo?.showHidden : false) : false,
+    showHidden: isShare && Boolean(state.shareInfo?.showHidden),
   };
 });
 
@@ -647,8 +647,7 @@ export const getters = {
       if (getters.isMobile()) {
         return "menu";
       }
-    }
-    if (cv === "listingView") {
+    } else if (cv === "listingView") {
       return "menu";
     }
     return "close";

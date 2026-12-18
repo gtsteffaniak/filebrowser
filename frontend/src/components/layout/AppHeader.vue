@@ -215,9 +215,12 @@ export default {
       this.performNavigation(cv);
     },
     performNavigation(cv) {
-      if (cv === "listingView" || ( getters.isShare() && getters.multibuttonState() !== "close") || cv === "tools") {
-        mutations.toggleSidebar();
-      } else if (cv === "settings" && getters.isMobile()) {
+      if (
+        cv === "listingView" ||
+        (getters.isShare() && getters.multibuttonState() !== "close") ||
+        cv === "tools" ||
+        (cv === "settings" && getters.isMobile())
+      ) {
         mutations.toggleSidebar();
       } else {
         mutations.closeHovers();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getFileExtension, getHumanReadableFilesize } from '../files.js';
 
-describe('getFileExtension', () => {
+describe(getFileExtension, () => {
 
   it('get extension from file', () => {
     const tests = [
@@ -18,7 +18,7 @@ describe('getFileExtension', () => {
   });
 });
 
-describe('getHumanReadableFilesize', () => {
+describe(getHumanReadableFilesize, () => {
 
   it('validate human readable sizes', () => {
     const tests = [

@@ -103,7 +103,7 @@ describe('TOTP login and enrollment', () => {
       .mockResolvedValueOnce(response(200, user));
 
     await submitLogin();
-    expect(store.mutations.showPrompt).toHaveBeenCalledOnce();
+    expect(store.mutations.showPrompt).toHaveBeenCalledTimes(1);
     const prompt = mountPrompt(store.mutations.showPrompt.mock.calls[0][0].props);
     prompt.code = '123456';
     await prompt.verifyCode();
@@ -121,7 +121,7 @@ describe('TOTP login and enrollment', () => {
     expect(notify.queueToastForNextPage).toHaveBeenCalledWith('success', 'otp.verificationSucceed');
     expect(notify.showSuccessToast).not.toHaveBeenCalled();
     expect(prompt.succeeded).toBe(true);
-    expect(store.mutations.closeTopPrompt).toHaveBeenCalledOnce();
+    expect(store.mutations.closeTopPrompt).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to the default path when the prompt redirect contains a control character', async () => {

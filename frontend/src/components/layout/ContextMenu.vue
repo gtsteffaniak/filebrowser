@@ -61,8 +61,8 @@
             @mouseenter="onCreateToggleMouseEnter"
             @mouseleave="hideInteractiveTooltip()"
           >
-            <i v-if="!showCreate" class="material-symbols">add</i>
-            <i v-else class="material-symbols">arrow_back</i>
+            <i v-if="showCreate" class="material-symbols">arrow_back</i>
+            <i v-else class="material-symbols">add</i>
           </button>
           <div
             v-if="selectedCount > 0"

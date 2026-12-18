@@ -3,8 +3,7 @@
     "lib": [ "ESNext", "DOM", "DOM.Iterable" ],
     "types": [
       "vite/client",
-      "vitest/globals",
-      "@intlify/unplugin-vue-i18n/messages"
+      "vitest/globals"
     ],
     "paths": {
       "@/*": ["./src/*"]
