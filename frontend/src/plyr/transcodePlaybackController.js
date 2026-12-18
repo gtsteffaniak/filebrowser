@@ -19,6 +19,10 @@ function profileFromTranscodeMode(mode) {
   return TRANSCODE_PROFILES[mode] ?? TRANSCODE_PROFILES.quality;
 }
 
+function playbackKey(source, path) {
+  return JSON.stringify([source, path]);
+}
+
 /**
  * The media-time range a session's synthetic VOD playlist can serve: the full
  * [0, durationSec]. Every session serves the on-demand playlist — a segment
@@ -50,6 +54,7 @@ export class TranscodePlaybackController {
     this.active = false;
     this.disposed = false;
     this.startInProgress = false;
+    this.encodeFallbackKey = null;
     this._startChain = Promise.resolve();
   }
 
@@ -59,6 +64,7 @@ export class TranscodePlaybackController {
     this._cancelInFlight({ stopSession, keepalive });
     this.active = false;
     this.startInProgress = false;
+    this.encodeFallbackKey = null;
   }
 
   isCurrentAttempt(attempt) {
@@ -90,16 +96,35 @@ export class TranscodePlaybackController {
       this.attempt += 1;
       this.attachAbort?.abort();
     }
+    const key = playbackKey(params.source, params.path);
+    const fallbackUsed = this.encodeFallbackKey === key;
+    const startParams = fallbackUsed
+      ? { ...params, videoCodec: undefined }
+      : params;
     this.startInProgress = true;
     this._startChain = this._startChain
       .catch(() => {})
       .then(async () => {
-        const result = await this._startOnce(params);
+        const result = await this._startOnce(startParams);
         if (result.reason !== 'retry-encode' || !this.isCurrentAttempt(result.attempt)) return result;
         // Retry once without negotiation, preserving the original seek and client.
         // Let the server replace the lease rather than deleting a shared session.
+        transcodeLog('queueing encode replacement after negotiated startup failure', {
+          source: params.source,
+          path: params.path,
+          sessionId: result.sessionId,
+          errorName: result.error?.name,
+          errorType: result.error?.type,
+          errorStatus: result.error?.status,
+        });
+        this.encodeFallbackKey = key;
         this.startInProgress = true;
-        return this._startOnce({ ...params, videoCodec: undefined, replaceSessionId: result.sessionId });
+        return this._startOnce({
+          ...startParams,
+          videoCodec: undefined,
+          replaceSessionId: result.sessionId,
+          isEncodeReplacement: true,
+        });
       });
     return this._startChain;
   }
@@ -125,6 +150,7 @@ export class TranscodePlaybackController {
     onCapacityStatus,
     onShowError,
     onAttachNative,
+    isEncodeReplacement = false,
   }) {
     if (!source || !path || !viewToken || !isTranscodeHlsMode(mode)) {
       transcodeWarn('transcode playback start skipped — invalid preconditions', {
@@ -270,6 +296,7 @@ export class TranscodePlaybackController {
       // Retry the attach a bounded number of times before giving up, so a slow
       // first fragment does not force a fallback that cannot decode the source.
       let hlsAttach = null;
+      let lastAttachErr = null;
       for (let attachAttempt = 0; attachAttempt <= MAX_ATTACH_RETRIES; attachAttempt += 1) {
         const remainingMs = attachDeadlineAt - performance.now();
         if (attachAttempt > 0 && remainingMs <= 0) {
@@ -349,6 +376,7 @@ export class TranscodePlaybackController {
           });
           break;
         } catch (attachErr) {
+          lastAttachErr = attachErr;
           const retryable = attachErr?.name === 'AttachTimeoutError'
             && attachAttempt < MAX_ATTACH_RETRIES
             && this.isCurrentAttempt(attempt);
@@ -363,7 +391,9 @@ export class TranscodePlaybackController {
         }
       }
       if (!hlsAttach) {
-        // Every retry threw; the last error was re-thrown and handled below.
+        if (lastAttachErr) {
+          throw lastAttachErr;
+        }
         throw new Error('HLS attach failed');
       }
       if (!this.isCurrentAttempt(attempt)) {
@@ -384,7 +414,13 @@ export class TranscodePlaybackController {
         return { ok: false, reason: 'cancelled' };
       }
       if (retryEncode(err)) {
-        return { ok: false, reason: 'retry-encode', sessionId: controller.session?.id ?? replaceSessionId, attempt };
+        return {
+          ok: false,
+          reason: 'retry-encode',
+          sessionId: controller.session?.id ?? replaceSessionId,
+          attempt,
+          error: err,
+        };
       }
       if (err?.name === 'TranscodeRecoverError') {
         return { ok: false, reason: 'recovered' };
@@ -408,6 +444,10 @@ export class TranscodePlaybackController {
         return { ok: false, reason: 'capacity', error: err };
       }
 
+      if (isEncodeReplacement) {
+        return { ok: false, reason: 'error', error: err };
+      }
+
       if (onAttachNative) {
         onAttachNative(err);
         return { ok: false, reason: 'fallback', error: err };
@@ -428,6 +468,7 @@ export class TranscodePlaybackController {
     // Invalidate any in-flight start: its finally block compares attempts and
     // would otherwise leave the flag set, blocking every future start.
     this.startInProgress = false;
+    this.encodeFallbackKey = null;
   }
 
   updatePlayback({ currentTime, paused }) {
