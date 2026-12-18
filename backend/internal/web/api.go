@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gtsteffaniak/filebrowser/backend/internal/auth"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/auth"
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
@@ -155,7 +155,7 @@ func deleteApiTokenHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	}
 
 	// Revoke the token (adds to RevokedTokens set)
-	if err := state.RevokeToken( tokenInfo.Token); err != nil {
+	if err := state.RevokeToken(tokenInfo.Token); err != nil {
 		logger.Errorf("Failed to revoke token: %v", err)
 	}
 	if err := state.RemoveApiToken(tokenInfo.Token); err != nil {
@@ -175,6 +175,7 @@ type AuthTokenFrontend struct {
 	IssuedAt    int64             `json:"issuedAt"`
 	ExpiresAt   int64             `json:"expiresAt"`
 	Minimal     bool              `json:"minimal"`
+	Revoked     bool              `json:"revoked"`
 	Permissions users.Permissions `json:"Permissions,omitempty"`
 }
 
@@ -190,6 +191,7 @@ func authTokenForFrontend(name string, token users.AuthToken, owner *users.User)
 		IssuedAt:    authTokenIssuedUnix(token),
 		ExpiresAt:   authTokenExpiresUnix(token),
 		Minimal:     minimal,
+		Revoked:     state.IsTokenRevoked(token.Token),
 		Permissions: perms,
 	}
 }
