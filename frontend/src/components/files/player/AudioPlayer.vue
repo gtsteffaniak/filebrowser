@@ -1,10 +1,27 @@
 <template>
   <div class="media-player">
-    <div
-      ref="gestureRoot"
+    <media-i18n :lang="mediaLang">
+    <!-- @vue-ignore -->
+    <audio-player ref="playerElement" class="audio-player-element" default-playback-rates="0.25 0.5 0.75 1 1.25 1.5 2">
+    <AudioSkin
       class="audio-player-container audio-player-container--gestures"
       :class="{ 'audio-player-container--lyrics-open': mobileLyricsActive }"
     >
+      <template #indicators>
+        <PlayerToast :toast="playerToast" />
+      </template>
+      <template #time-slider>
+        <PlayerTimeSlider :store="player" variant="audio" />
+      </template>
+      <template #settings>
+        <PlayerSettingsMenu
+          :playback-mode="playbackMode"
+          :loop="loop"
+          @playback-mode="setPlaybackMode"
+          @loop="setLoop"
+          @speed="onSpeed"
+        />
+      </template>
       <!-- Desktop panel button, will auto‑hide only when panel is closed -->
       <FloatingActionButton
         v-if="!isMobile"
@@ -78,25 +95,10 @@
           <LyricsList v-model:scroll-locked="mobileLyricsScrollLocked" compact :lyrics="lyrics" :player="player" />
         </div>
       </template>
-      <!-- Audio controls -->
-      <div class="audio-controls-container">
-        <div class="media-audio-container">
-          <audio :src="raw" :type="req.type" :autoplay="shouldAutoplay" @play="handlePlay" ref="audioElement"></audio>
-        </div>
-      </div>
-      <PlayerOverlays
-        :skip-visible="skipFeedbackVisible"
-        :skip-side="skipFeedbackSide"
-        :skip-icon="skipFeedbackIcon"
-        :skip-key="skipFeedbackKey"
-        :toast-visible="toastVisible"
-        :toast-icon="toastIcon"
-        :toast-message="playbackModeMessage"
-        :toast-loop-state="toastType === 'loop' ? (loop !== 'off' ? 'on' : 'off') : undefined"
-        :speed-toast-visible="speedToastVisible"
-        :speed-toast-message="speedToastMessage"
-      />
-    </div>
+      <audio :src="raw" :type="req.type" :autoplay="shouldAutoplay" @play="handlePlay" ref="audioElement"></audio>
+    </AudioSkin>
+    </audio-player>
+    </media-i18n>
     <FloatingActionButton
       v-if="isMobile"
       icon="queue_music"
@@ -109,13 +111,17 @@
 </template>
 
 <script setup lang="ts">
-import type Plyr from "plyr";
+import "@videojs/html/audio/player";
+import type { AudioPlayerStore } from "@videojs/html";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
-import AudioPanel from "@/components/files/player/AudioPanel.vue";
-import LyricsList from "@/components/files/player/LyricsList.vue";
+import AudioPanel from "@/components/files/player/controls/AudioPanel.vue";
+import LyricsList from "@/components/files/player/controls/LyricsList.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
-import PlayerOverlays from "@/components/files/player/PlayerOverlays.vue";
-import { getSettingsElements, isSettingsMenuOpen } from "@/composables/player/settingsElements.ts";
+import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
+import PlayerToast from "@/components/files/player/controls/PlayerToast.vue";
+import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSettingsMenu.vue";
+import AudioSkin from "@/components/files/player/skins/AudioSkin.vue";
+import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
 import {
   readAlbumArtSize,
   readDesktopPanelOpen,
@@ -124,9 +130,10 @@ import {
   writeDesktopPanelOpen,
   writeMobileLyricsOpen,
 } from "@/composables/player/playerStorage.ts";
+import { createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";
 import { useAudioVisualizer } from "@/composables/player/useAudioVisualizer.ts";
 import { useEmbeddedArtwork } from "@/composables/player/useEmbeddedArtwork.ts";
-import { useDoubleTapSeek } from "@/composables/player/useDoubleTapSeek.ts";
+import { isControlOrMenuTarget, useNavChromePeek } from "@/composables/player/useNavChromePeek.ts";
 import { useGestureState } from "@/composables/player/useGestureState.ts";
 import { useMediaKeyboard } from "@/composables/player/useMediaKeyboard.ts";
 import {
@@ -139,8 +146,7 @@ import {
 import { buildMediaSessionInfo, useMediaSession } from "@/composables/player/useMediaSession.ts";
 import { usePlaybackQueue } from "@/composables/player/usePlaybackQueue.ts";
 import { useSwipeNavigationGestures } from "@/composables/player/useSwipeNavigationGestures.ts";
-import { useI18n } from "@/i18n/index.ts";
-import { enableSeekOnRelease, type SeekablePlayer } from "@/player/ui/seekOnRelease.ts";
+import { toStandardLocale, useI18n } from "@/i18n/index.ts";
 import { getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { getTypeFromMime } from "@/utils/files/files.js";
@@ -176,15 +182,15 @@ const props = withDefaults(
 
 const emit = defineEmits<PlayerEmits>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const mediaLang = computed(() => toStandardLocale(locale.value));
 
-// The Plyr instance is held in a shallow ref, it's a third-party object and must not be deep-proxied.
-const player = shallowRef<Plyr | null>(null);
+// The Video.js store is held in a shallow ref, it's a third-party object and must not be deep-proxied.
+const player = shallowRef<AudioPlayerStore | null>(null);
+const playerElement = useTemplateRef<HTMLElement & { readonly store: AudioPlayerStore }>("playerElement");
 const audioElement = useTemplateRef<HTMLAudioElement>("audioElement");
-const gestureRoot = useTemplateRef<HTMLElement>("gestureRoot");
 
 // --- Metadata and album art ---
-// Storage keys (plyrAlbumArtSize, plyrShowDesktopPanel, plyrShowMobileLyrics)
 const albumArtSize = ref(readAlbumArtSize());
 const isHovering = ref(false);
 const showDesktopPanel = ref(readDesktopPanelOpen());
@@ -240,66 +246,51 @@ const playbackQueueState = usePlaybackQueue({
   getReq: () => props.req,
   getListing: () => props.listing,
   onQueueChange: updateMediaSessionNavHandlers,
-  applyMenus: ensurePlaybackModeApplied,
 });
 const {
   queueCount,
   loop,
+  playbackMode,
+  setPlaybackMode,
+  setLoop,
   toastVisible,
+  toastCount,
   toastType,
   toastIcon,
   playbackModeMessage,
   showQueuePrompt,
   toggleSingleLoop,
   cyclePlaybackModes,
-  playbackMenuInitialized,
-  loopMenuInitialized,
-  applyPlaybackMenu,
-  applyLoopMenu,
-  resetPlaybackMenuState,
 } = playbackQueueState;
 
 const shouldAutoplay = computed(() => props.autoPlayEnabled);
 
-let seekOnReleaseCleanup: (() => void) | null = null;
-
-const doubleTap = useDoubleTapSeek({
-  player,
-  gestures,
-  getPreviewType: () => "audio",
-  getAudioGestureRoot: () => gestureRoot.value,
-  requestPlay: () => {
-    void Promise.resolve(player.value?.play()).catch(() => {});
-  },
-});
-const {
-  skipFeedbackVisible,
-  skipFeedbackSide,
-  skipFeedbackIcon,
-  skipFeedbackKey,
-  flashSkipFeedback,
-  setupDoubleTapSeek,
-  teardownDoubleTapSeek,
-  setupRewindForwardFeedback,
-  clearRewindForwardFeedback,
-} = doubleTap;
+const { setupNavChromePeek, teardownNavChromePeek } = useNavChromePeek({ getSurface: () => getContainerElement() });
 const swipe = useSwipeNavigationGestures({
   player,
   gestures,
   getPreviewType: () => "audio",
   isMobileLyricsActive: () => mobileLyricsActive.value,
-  getGestureSurface: doubleTap.getGestureSurface,
-  isControlOrMenuTarget: doubleTap.isControlOrMenuTarget,
+  getGestureSurface: () => getContainerElement(),
+  isControlOrMenuTarget,
   onNavigatePrevious: () => emit("navigate-previous"),
   onNavigateNext: () => emit("navigate-next"),
   onClosePreview: () => emit("close-preview"),
 });
 const { speedToastVisible, speedToastMessage, setupSwipeGestures, teardownSwipeGestures, clearDismissAnimTimers } = swipe;
+const { playerToast, showPlayerToast } = usePlayerToast({ toastVisible, toastCount, toastType, toastIcon, playbackModeMessage, loop, speedToastVisible, speedToastMessage });
+
+function onSpeed(rate: number): void {
+  showPlayerToast({ icon: "speed", message: `${rate}x` });
+}
 const {
   lifecycle,
   createPlayer,
   setupSharedEvents,
+  subscribeStore,
+  setupVolumeSliderFeedback,
   getActiveMediaElement,
+  getContainerElement,
   stopMediaElement,
   releaseFile,
   setMountedFile,
@@ -308,6 +299,7 @@ const {
 } = useMediaPlayer({
   kind: "audio",
   player,
+  getPlayerElement: () => playerElement.value,
   getMediaElement: () => audioElement.value,
   getRequestedFile: () => props.req,
   onPlaybackState: updateMediaSessionPlaybackState,
@@ -315,51 +307,30 @@ const {
   restoreSource: restoreFileSource,
 });
 const { attachKeyboard, detachKeyboard } = useMediaKeyboard({
-  player,
   getPreviewType: () => "audio",
   cyclePlaybackModes,
   toggleSingleLoop,
   showQueuePrompt,
-  flashSkipFeedback,
   toggleDesktopPanel: () => {
     showDesktopPanel.value = !showDesktopPanel.value;
   },
+  getContainer: () => getContainerElement(),
 });
-
-/** Plyr-specific: builds the hand-made playback and loop menus (innerHTML); rewritten with the Video.js 10 migration. */
-function applyPlayerSettings(plyr: Plyr): void {
-  try {
-    applyPlaybackMenu(plyr);
-    applyLoopMenu(plyr);
-  } catch (error) {
-    console.error("Error applying custom settings:", error);
-  }
-}
-
-/** Rebuilds the custom menus when Plyr re-rendered them or a mode changed while a menu is open. */
-function ensurePlaybackModeApplied(): void {
-  if (!player.value) return;
-  try {
-    const settings = getSettingsElements(player.value);
-    const menuOpen = isSettingsMenuOpen(player.value);
-    const needPlayback = settings?.buttons?.playback && !playbackMenuInitialized.value;
-    const needLoop = settings?.buttons?.loop && !loopMenuInitialized.value;
-    if (menuOpen || needPlayback || needLoop) {
-      applyPlayerSettings(player.value);
-    }
-  } catch (error) {
-    console.error("Error ensuring playback mode applied:", error);
-  }
-}
 
 // --- Mount / teardown ---
 function setupPlayerEvents(): void {
   if (!player.value) return;
   setupSharedEvents();
-  ensurePlaybackModeApplied();
-  setupDoubleTapSeek();
+  const syncPlaybackPreferences = createPlaybackPreferenceSync(
+    player.value,
+    getActiveMediaElement,
+    () => gestures.longPressTriggered.value,
+  );
+  syncPlaybackPreferences();
+  subscribeStore(syncPlaybackPreferences);
+  setupVolumeSliderFeedback();
+  setupNavChromePeek();
   setupSwipeGestures();
-  setupRewindForwardFeedback();
 }
 
 const mediaSessionInfo = () => buildMediaSessionInfo(metadata.value, fileName.value, artworkUrl.value);
@@ -380,7 +351,6 @@ function restoreFileSource(): void {
 async function onFileSwap(newKey?: string, oldKey?: string): Promise<void> {
   if (!newKey || newKey === oldKey || lifecycle.tornDown) return;
   const generation = ++swapGeneration;
-  doubleTap.cancelPendingEdgeClick();
   releaseFile(swipe.resetEdgeGestureImmediate());
   setMountedFile(props.req?.source, props.req?.path);
   refreshMetadata();
@@ -419,11 +389,10 @@ async function mountPlayer(): Promise<void> {
     lifecycle.mountedFile = resolveMountedFileKey(props.req?.source, props.req?.path);
     await stripPlaybackTimeFromUrl();
     if (!audioElement.value || lifecycle.tornDown || player.value) return;
-    createPlayer();
+    await createPlayer();
     if (!player.value) return;
     setupMediaSession(mediaSessionInfo());
     setupPlayerEvents();
-    seekOnReleaseCleanup = enableSeekOnRelease(player.value as Plyr & SeekablePlayer);
   } finally {
     lifecycle.mountInProgress = false;
   }
@@ -447,10 +416,6 @@ function destroy(): void {
   if (lifecycle.tornDown) return;
   lifecycle.tornDown = true;
   cleanupAlbumArt();
-  if (seekOnReleaseCleanup) {
-    seekOnReleaseCleanup();
-    seekOnReleaseCleanup = null;
-  }
   lifecycle.mountedFile = null;
   const media = getActiveMediaElement();
 
@@ -459,13 +424,11 @@ function destroy(): void {
   }
   if (player.value) {
     teardownSwipeGestures();
-    teardownDoubleTapSeek();
-    clearRewindForwardFeedback();
+    teardownNavChromePeek();
     cleanupAudioVisualizer();
     clearMediaSession();
   }
   destroyPlayer(media);
-  resetPlaybackMenuState();
 }
 
 function onPageHide(event: PageTransitionEvent): void {
@@ -533,6 +496,8 @@ defineExpose({ destroy });
 }
 
 .audio-player-content {
+  font-size: 1rem;
+  line-height: 1.15;
   width: 100%;
   max-width: 1500px;
   margin: 0 auto;
@@ -681,12 +646,6 @@ defineExpose({ destroy });
   vertical-align: middle;
 }
 
-.audio-controls-container {
-  width: 100%;
-  border-radius: var(--borderRadius);
-  margin: -2px;
-}
-
 /* For small tablets and phones with big screen */
 @media (width <= 740px) {
   .audio-player-container {
@@ -716,55 +675,6 @@ defineExpose({ destroy });
     height: min(100px, 30vh);
     margin: 0;
     flex-shrink: 0;
-  }
-}
-</style>
-
-<style>
-.plyr.plyr--audio {
-  border-radius: var(--borderRadius);
-  backdrop-filter: var(--panel-blur);
-  background-color: var(--alt-background);
-}
-
-.audio-controls-container .plyr .plyr__controls {
-  color: var(--textPrimary);
-}
-
-@media (width <= 768px) {
-  .plyr--audio .plyr__control {
-    min-width: 44px;
-    min-height: 44px;
-  }
-  .plyr--audio .plyr__progress__container {
-    margin: 10px 0;
-  }
-  .plyr--audio .plyr__controls__items {
-    justify-content: center;
-    gap: 12px;
-  }
-  .plyr--audio .plyr__control--play {
-    transform: scale(1.25);
-  }
-}
-
-/* For small tablets and phones with big screen */
-@media (width <= 740px) {
-  .plyr.plyr--audio {
-    padding: 1em;
-    border-radius: 0;
-  }
-  .plyr--audio .plyr__controls {
-    padding: 0;
-    gap: 5px;
-  }
-}
-
-@media (width <= 550px) {
-  /* Time playing */
-  .plyr--audio .plyr__time {
-    font-size: 14px;
-    margin: 0 5px;
   }
 }
 </style>

@@ -29,11 +29,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import type Plyr from "plyr";
+import type { PlaybackStore } from "@/composables/player/useMediaPlayer.ts";
+import { readSidePanelTab, writeSidePanelTab } from "@/composables/player/playerStorage.ts";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import PlaybackQueue from "@/components/prompts/viewers/PlaybackQueue.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
-import LyricsList from "@/components/files/player/LyricsList.vue";
+import LyricsList from "@/components/files/player/controls/LyricsList.vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations, state } from "@/store/index.ts";
 import type { LyricLines } from "@/player/tracks/lyrics.ts";
@@ -43,7 +44,7 @@ import type { VisualizerConfig } from "@/utils/config/visualizerConfig.ts";
 const props = withDefaults(
   defineProps<{
     lyrics?: LyricLines;
-    player?: Plyr | null;
+    player?: PlaybackStore | null;
     audioContext?: AudioContext | null;
     /** MediaElementAudioSourceNode, see https://developer.mozilla.org/en-US/docs/Web/API/MediaElementAudioSourceNode */
     audioSource?: MediaElementAudioSourceNode | null;
@@ -88,8 +89,6 @@ type AnalyserSettings = Pick<VisualizerConfig, "fftSize" | "smoothing" | "minDec
 const createFftBuffer = (length: number) => new Float32Array(length);
 type FftBuffer = ReturnType<typeof createFftBuffer>;
 
-// Keeps the legacy "plyr" prefix so saved preferences survive.
-const LAST_TAB_KEY = "plyrSidePanelActiveTab";
 const PANEL_TAB_IDS: readonly PanelTab[] = ["queue", "lyrics", "visualizer"];
 const VIS_PAD_LEFT = 34; // px reserved on the left for Y-axis (dB) labels
 const VIS_PAD_BOTTOM = 18; // px reserved at the bottom for X-axis (Hz) labels
@@ -120,7 +119,7 @@ const FREQ_LABELS: readonly { hz: number; label: string }[] = [
 const isPanelTab = (id: string): id is PanelTab => (PANEL_TAB_IDS as readonly string[]).includes(id);
 
 function readStoredTab(): PanelTab {
-  const stored = localStorage.getItem(LAST_TAB_KEY);
+  const stored = readSidePanelTab();
   return stored && isPanelTab(stored) ? stored : "queue";
 }
 
@@ -487,7 +486,7 @@ function drawVisualizer(runId: number) {
     return;
   }
   // idle while paused, once the bars and peaks have settled
-  const playing = props.player ? props.player.playing : true;
+  const playing = props.player ? !props.player.paused : true;
   if (!playing && settledFrames >= 3) {
     scheduleFrame(runId);
     return;
@@ -713,8 +712,7 @@ function resizeVisualizer() {
 }
 
 watch(activeTab, (val) => {
-  // Persist to localStorage
-  localStorage.setItem(LAST_TAB_KEY, val);
+  writeSidePanelTab(val);
   if (val === "visualizer") {
     if (!props.audioContext || !props.audioSource) {
       emit("needs-audio-graph");

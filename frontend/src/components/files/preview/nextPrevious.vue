@@ -4,6 +4,7 @@
   <div
     v-if="enabled && hasPrevious"
     class="nav-zone nav-zone-left"
+    data-interactive
     :style="leftZoneStyle"
     @touchstart="(e) => { handleTouchStart(e); toggleNavigation(e); }"
     @touchmove="handleTouchMove"
@@ -13,6 +14,7 @@
   <div
     v-if="enabled && hasNext"
     class="nav-zone nav-zone-right"
+    data-interactive
     @touchstart="(e) => { handleTouchStart(e); toggleNavigation(e); }"
     @touchmove="handleTouchMove"
   ></div>
@@ -32,6 +34,7 @@
     @focus="setHoverNav(true)"
     @blur="setHoverNav(false)"
     class="nav-button nav-previous"
+    data-interactive
     :class="{
       disabled: !hasPrevious,
       dragging: dragState.type === 'previous',
@@ -63,6 +66,7 @@
     @focus="setHoverNav(true)"
     @blur="setHoverNav(false)"
     class="nav-button nav-next"
+    data-interactive
     :class="{ dragging: dragState.type === 'next', active: (dragState.atFullExtent && dragState.type === 'next') || (gestureHint === 'next' && gestureHintCommitReady), 'media-mode': isMediaQueueMode, 'nav-button--hidden': !showNav }"
     :style="nextButtonStyle"
     :aria-label="$t('general.next')"
@@ -80,11 +84,13 @@
     :tabindex="showCloseNavChrome ? 0 : -1"
     @click.prevent="handleClosePreviewClick"
     class="nav-button nav-close"
+    data-interactive
     :class="{
       active: gestureHint === 'close' && gestureHintCommitReady,
       'media-mode': isMediaQueueMode,
       'gesture-flash': gestureHintFlashClose,
       'nav-button--hidden': !showCloseNavChrome,
+      'nav-close--fullscreen': !!fullscreenHost,
     }"
     :style="closeButtonStyle"
   >
@@ -581,7 +587,7 @@ export default {
         return;
       }
 
-      // If we're in plyr, only handle arrow keys if Ctrl is pressed
+      // In the media player the arrows seek, so navigation needs Ctrl
       if (this.isMediaFile && !event.ctrlKey || event.repeat) {
         return;
       }
@@ -1071,6 +1077,10 @@ export default {
   right: auto;
   margin-top: 0;
   transform: translateX(-50%);
+}
+
+.nav-button.nav-close.nav-close--fullscreen {
+  top: calc(1.25em + env(safe-area-inset-top, 0px));
 }
 
 .nav-button.nav-close:hover,

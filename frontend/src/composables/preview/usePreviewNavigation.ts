@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, toRaw } from "vue";
 import { resourcesApi } from "@/api/index.js";
 import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.js";
 import { router } from "@/router/index.ts";
@@ -17,6 +17,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
   const listing = ref<FileListItem[] | null>(null);
   const listingKey = ref<string | null>(null);
   const listingIsFailureFallback = ref(false);
+  let adoptedParentItems: FileListItem[] | null = null;
   let unmounted = false;
   let previewGeneration = 0;
 
@@ -51,13 +52,16 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
       }
     }
     if (unmounted || isStale?.()) return;
-    if (!listing.value || listingIsFailureFallback.value) {
+    const parentItems = state.req.parentDirItems;
+    const hasNewParentItems = Boolean(parentItems) && toRaw(parentItems) !== adoptedParentItems;
+    if (!listing.value || listingIsFailureFallback.value || hasNewParentItems) {
       // The request may have moved to another directory while the token refresh was pending.
       if (listingContextKey(removeLastDir(state.req.path) || "/") !== currentListingKey) {
         return;
       }
-      if (state.req.parentDirItems) {
-        listing.value = state.req.parentDirItems;
+      if (parentItems) {
+        listing.value = parentItems;
+        adoptedParentItems = toRaw(parentItems);
         listingKey.value = currentListingKey;
         listingIsFailureFallback.value = false;
       } else if (!listing.value && state.req.items) {

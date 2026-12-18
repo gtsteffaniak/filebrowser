@@ -155,7 +155,7 @@ func scanSidecarSubtitles(videoName string, names []string, want func(lowerExt s
 		track := utils.SubtitleTrack{Name: name, Codec: strings.TrimPrefix(lowerExt, "."), Embedded: false}
 		// Language from names like "video.en.srt"
 		parts := strings.Split(fileBaseWithoutExt, ".")
-		if len(parts) > 1 {
+		if len(parts) > 1 && fileBaseWithoutExt != baseWithoutExt {
 			if last := parts[len(parts)-1]; len(last) == 2 || len(last) == 3 {
 				track.Language = last
 			}

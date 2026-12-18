@@ -3,6 +3,7 @@
     <div
       ref="promptWindow"
       class="floating-window"
+      data-interactive
       :class="{
         'is-dragging': isDragging(prompt.id),
         'is-resizing': resizingId === prompt.id,

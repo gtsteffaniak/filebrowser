@@ -172,8 +172,9 @@ test("anonymous visitor can stream video from myfolder share", async ({ page, ch
   await page.locator('a[aria-label="sample-640x480.mp4"]').dblclick();
   await expect(page).toHaveTitle(/sample-640x480\.mp4/);
 
-  const playButton = page.locator(".media-player .plyr__control--overlaid, .media-player button.plyr__control[data-plyr='play']");
-  await playButton.first().click({ timeout: 15_000 });
+  // The toolbar control keeps accepting clicks once playback has started (autoplay can start it first); the center one does not.
+  const playButton = page.locator(".media-player media-play-button.video-controls-play-button");
+  await playButton.click({ timeout: 15_000 });
 
   const stream = await streamResponse;
   expect(stream.status(), await stream.text()).not.toBe(403);

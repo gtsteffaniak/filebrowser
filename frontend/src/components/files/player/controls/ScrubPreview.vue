@@ -1,13 +1,42 @@
-import type Plyr from "plyr";
+<template>
+  <Teleport :to="fullscreenHost" :disabled="!fullscreenHost">
+    <div ref="popup" class="fb-scrub-preview" aria-hidden="true">
+      <div ref="frame" class="fb-scrub-preview__frame">
+        <img ref="img" alt="" decoding="async" />
+        <div ref="loadingEl" class="fb-scrub-preview__loading" hidden>
+          <LoadingSpinner size="small" />
+        </div>
+        <span ref="timeEl" class="fb-scrub-preview__time" aria-hidden="true"></span>
+      </div>
+      <div ref="arrowEl" class="fb-scrub-preview__arrow" aria-hidden="true"></div>
+    </div>
+  </Teleport>
+</template>
+
+<script setup lang="ts">
+import { onBeforeUnmount, useTemplateRef } from "vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
+import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { errorName, type PlayerError } from "@/player/playerErrors.ts";
 import { getters } from "@/store/index.ts";
+import { formatDuration } from "@/utils/files/files.js";
 import { fetchPreviewImage } from "@/utils/preview/previewRequests.ts";
 
-const SCRUB_PREVIEW_CLASS = "fb-scrub-preview";
+const props = defineProps<{
+  getMedia: () => HTMLMediaElement | null | undefined;
+  getSlider: () => HTMLElement | null | undefined;
+  getContainer: () => HTMLElement | null | undefined;
+  buildPreviewUrl: (atPercentage: number) => string;
+  getDuration?: () => number;
+}>();
+
 const SCRUB_PREVIEW_VISIBLE_CLASS = "fb-scrub-preview--visible";
 const DEFAULT_MIN_INTERVAL_MS = 500;
 const DEFAULT_PREVIEW_WIDTH_PX = 600;
 const DEFAULT_MAX_PREVIEW_HEIGHT_PX = 600;
+const MOBILE_LANDSCAPE_PREVIEW_WIDTH_PX = 280;
+const MOBILE_LANDSCAPE_MAX_PREVIEW_HEIGHT_PX = 160;
+const MOBILE_LANDSCAPE_QUERY = "(pointer: coarse) and (orientation: landscape)";
 const DEFAULT_PLACEHOLDER_ASPECT = 16 / 9;
 const DEFAULT_SCRUB_PERCENT_STEP = 1;
 const MAX_SCRUB_FETCH_PERCENT = 99; // 99 to never request a preview at the exact end of the media, it was causing an error.
@@ -17,33 +46,36 @@ const VIEWPORT_MARGIN_PX = 16;
 const GAP_ABOVE_PROGRESS_PX = 14;
 const ARROW_EDGE_MARGIN_PX = 14;
 
-export interface ScrubPreviewViewport {
+const fullscreenHost = useFullscreen();
+
+const popupRef = useTemplateRef<HTMLDivElement>("popup");
+const frameRef = useTemplateRef<HTMLDivElement>("frame");
+const imgRef = useTemplateRef<HTMLImageElement>("img");
+const loadingRef = useTemplateRef<HTMLDivElement>("loadingEl");
+const timeRef = useTemplateRef<HTMLSpanElement>("timeEl");
+const arrowRef = useTemplateRef<HTMLDivElement>("arrowEl");
+
+interface ScrubPreviewViewport {
   progressTop?: number;
   viewportWidth?: number;
   viewportHeight?: number;
 }
 
-export interface ScrubPreviewSize {
+interface ScrubPreviewSize {
   width: number;
   height: number;
 }
 
-export interface ScrubPreviewHorizontalBounds {
+interface ScrubPreviewHorizontalBounds {
   left: number;
   right: number;
 }
 
-export interface ScrubPreviewOptions {
-  buildPreviewUrl: (atPercentage: number) => string;
-  formatTime?: (seconds: number) => string;
-  getDuration?: () => number;
-  previewWidthPx?: number;
-  previewMaxHeightPx?: number;
-  minIntervalMs?: number;
-  scrubPercentStep?: number;
+function formatTime(seconds: number): string {
+  return formatDuration(seconds) || "0:00";
 }
 
-export function quantizeScrubPercent(percent: number, step = DEFAULT_SCRUB_PERCENT_STEP): number {
+function quantizeScrubPercent(percent: number, step = DEFAULT_SCRUB_PERCENT_STEP): number {
   if (!Number.isFinite(percent)) {
     return 0;
   }
@@ -55,24 +87,9 @@ export function quantizeScrubPercent(percent: number, step = DEFAULT_SCRUB_PERCE
   return Math.max(0, Math.min(100, bucket));
 }
 
-export function scrubPreviewDelayMs(lastFetchAt: number, now: number, minIntervalMs = DEFAULT_MIN_INTERVAL_MS): number {
+function scrubPreviewDelayMs(lastFetchAt: number, now: number, minIntervalMs = DEFAULT_MIN_INTERVAL_MS): number {
   const elapsed = now - lastFetchAt;
   return elapsed >= minIntervalMs ? 0 : minIntervalMs - elapsed;
-}
-
-export function formatScrubPreviewTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) {
-    return "0:00";
-  }
-  const total = Math.floor(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  if (h > 0) {
-    return `${h}:${pad(m)}:${pad(s)}`;
-  }
-  return `${m}:${pad(s)}`;
 }
 
 function isMouseEvent(event: Event): event is MouseEvent {
@@ -83,7 +100,7 @@ function isTouchEvent(event: Event): event is TouchEvent {
   return "touches" in event || "changedTouches" in event;
 }
 
-export function scrubClientXFromEvent(event?: Event | null): number | null {
+function scrubClientXFromEvent(event?: Event | null): number | null {
   if (!event) {
     return null;
   }
@@ -94,33 +111,19 @@ export function scrubClientXFromEvent(event?: Event | null): number | null {
   return touch && Number.isFinite(touch.clientX) ? touch.clientX : null;
 }
 
-export function scrubPercentFromEvent(
-  progress: HTMLElement,
-  seek: HTMLInputElement,
-  event: Event,
-  step = DEFAULT_SCRUB_PERCENT_STEP,
-): number {
-  return quantizeScrubPercent(scrubRawPercentFromEvent(progress, seek, event), step);
-}
-
-export function scrubRawPercentFromEvent(progress: HTMLElement, seek: HTMLInputElement, event: Event): number {
+function scrubRawPercentFromEvent(slider: HTMLElement, event: Event): number {
   const clientX = scrubClientXFromEvent(event);
-  if (progress && clientX !== null) {
-    const rect = progress.getBoundingClientRect();
-    if (rect.width > 0) {
-      const raw = ((clientX - rect.left) / rect.width) * 100;
-      return Math.max(0, Math.min(100, raw));
-    }
-  }
-  if (!seek) {
+  if (clientX === null) {
     return 0;
   }
-  const attr = seek.getAttribute("seek-value");
-  const raw = attr !== null && attr !== "" ? Number(attr) : Number(seek.value);
-  return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
+  const rect = slider.getBoundingClientRect();
+  if (!(rect.width > 0)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
 }
 
-export function fitScrubPreviewImageSize(
+function fitScrubPreviewImageSize(
   imageWidth: number,
   imageHeight: number,
   viewport: ScrubPreviewViewport = {},
@@ -151,31 +154,21 @@ export function fitScrubPreviewImageSize(
   };
 }
 
-export function getScrubPreviewMount(player: Plyr): HTMLElement {
-  const doc = document as Document & { webkitFullscreenElement?: Element | null };
-  const fsEl = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
-  const container = player?.elements?.container;
-  if (fsEl instanceof HTMLElement) {
-    if (container instanceof HTMLElement && (fsEl === container || fsEl.contains(container))) {
-      return fsEl;
-    }
-    return fsEl;
-  }
-  if (container instanceof HTMLElement && player?.fullscreen?.active) {
-    return container;
-  }
-  return container instanceof HTMLElement ? container : document.body;
-}
-
 let cachedRemPx: number | null = null;
 let isResizeBound = false;
 
+function invalidateRemPx(): void {
+  cachedRemPx = null;
+}
+
 /** bounds for the popup accounting for the sidebar width if open */
-export function getScrubPreviewHorizontalBounds(player: Plyr): ScrubPreviewHorizontalBounds {
+function getScrubPreviewHorizontalBounds(
+  container: HTMLElement | null | undefined,
+  isFullscreen: boolean,
+): ScrubPreviewHorizontalBounds {
   let left = 0;
   let right = window.innerWidth;
 
-  const container = player?.elements?.container;
   if (container instanceof HTMLElement) {
     const rect = container.getBoundingClientRect();
     if (rect.width > 0) {
@@ -183,11 +176,11 @@ export function getScrubPreviewHorizontalBounds(player: Plyr): ScrubPreviewHoriz
       right = rect.right;
     }
   }
-  if (getters.isSidebarVisible() && !player?.fullscreen?.active) {
+  if (getters.isSidebarVisible() && !isFullscreen) {
     if (!cachedRemPx) {
       cachedRemPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       if (!isResizeBound) {
-        window.addEventListener("resize", () => { cachedRemPx = null; }, { passive: true });
+        window.addEventListener("resize", invalidateRemPx, { passive: true });
         isResizeBound = true;
       }
     }
@@ -200,7 +193,7 @@ export function getScrubPreviewHorizontalBounds(player: Plyr): ScrubPreviewHoriz
   return { left, right };
 }
 
-export function positionScrubPreviewArrow(arrowEl: HTMLElement, popup: HTMLElement, clientX: number): void {
+function positionScrubPreviewArrow(arrowEl: HTMLElement, popup: HTMLElement, clientX: number): void {
   const popupRect = popup.getBoundingClientRect();
   const width = popupRect.width || 1;
   const margin = ARROW_EDGE_MARGIN_PX;
@@ -208,7 +201,7 @@ export function positionScrubPreviewArrow(arrowEl: HTMLElement, popup: HTMLEleme
   arrowEl.style.left = `${offset}px`;
 }
 
-export function positionScrubPreviewPopup(
+function positionScrubPreviewPopup(
   popup: HTMLElement,
   progressRect: DOMRect,
   clientX: number,
@@ -227,78 +220,28 @@ export function positionScrubPreviewPopup(
   popup.style.top = `${progressRect.top}px`;
 }
 
-interface ScrubPlayerInternals {
-  media: HTMLMediaElement;
-  elements: {
-    progress?: HTMLElement | null;
-    inputs?: { seek?: HTMLInputElement };
-  };
-}
-
-export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): () => void {
-  const {
-    buildPreviewUrl,
-    formatTime = formatScrubPreviewTime,
-    previewWidthPx = DEFAULT_PREVIEW_WIDTH_PX,
-    previewMaxHeightPx = DEFAULT_MAX_PREVIEW_HEIGHT_PX,
-    minIntervalMs = DEFAULT_MIN_INTERVAL_MS,
-    scrubPercentStep = DEFAULT_SCRUB_PERCENT_STEP,
-  } = options;
-
-  const player = plyr as Plyr & ScrubPlayerInternals;
-  const { elements } = player;
-  const progress = elements?.progress;
-  const seek = elements?.inputs?.seek;
-  if (!progress || !seek || typeof buildPreviewUrl !== "function") {
-    return () => {};
+function bind(media: HTMLMediaElement, slider: HTMLElement): (() => void) | null {
+  const popup = popupRef.value;
+  const frame = frameRef.value;
+  const img = imgRef.value;
+  const loadingEl = loadingRef.value;
+  const timeEl = timeRef.value;
+  const arrowEl = arrowRef.value;
+  if (!popup || !frame || !img || !loadingEl || !timeEl || !arrowEl) {
+    return null;
   }
-
-  const popup = document.createElement("div");
-  popup.className = SCRUB_PREVIEW_CLASS;
-  popup.setAttribute("aria-hidden", "true");
-
-  const frame = document.createElement("div");
-  frame.className = "fb-scrub-preview__frame";
-
-  const img = document.createElement("img");
-  img.alt = "";
-  img.decoding = "async";
-
-  const loadingEl = document.createElement("div");
-  loadingEl.className = "fb-scrub-preview__loading";
-  loadingEl.hidden = true;
-  loadingEl.innerHTML = '<span class="loader loader--small" aria-hidden="true"><span class="loader__comet"></span></span>';
-
-  const timeEl = document.createElement("span");
-  timeEl.className = "fb-scrub-preview__time";
-  timeEl.setAttribute("aria-hidden", "true");
-
-  // small arrow below the frame that tracks the cursor
-  const arrowEl = document.createElement("div");
-  arrowEl.className = "fb-scrub-preview__arrow";
-  arrowEl.setAttribute("aria-hidden", "true");
-
-  frame.append(img, loadingEl, timeEl);
-  popup.append(frame, arrowEl);
-
-  const ensurePopupMounted = () => {
-    const mount = getScrubPreviewMount(player);
-    if (popup.parentElement !== mount) {
-      mount.appendChild(popup);
-    }
-  };
-
-  ensurePopupMounted();
+  const container = props.getContainer();
+  const isFullscreen = () => fullscreenHost.value !== null;
+  const isMobileLandscape = () => window.matchMedia(MOBILE_LANDSCAPE_QUERY).matches;
+  const minIntervalMs = DEFAULT_MIN_INTERVAL_MS;
+  const scrubPercentStep = DEFAULT_SCRUB_PERCENT_STEP;
 
   const onFullscreenChange = () => {
-    ensurePopupMounted();
     if (lastPositionEvent) {
       positionPopup(lastPositionEvent);
     }
   };
 
-  player.on("enterfullscreen", onFullscreenChange);
-  player.on("exitfullscreen", onFullscreenChange);
   document.addEventListener("fullscreenchange", onFullscreenChange);
   document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 
@@ -307,7 +250,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   let scrubbing = false;
   let hovering = false;
   let pendingPercent: number | null = null;
-  /** Percent bucket currently shown in the popup frame. */
+  /** Percent bucket currently shown in the popup */
   let displayedPercent: number | null = null;
   /** Uncached bucket we're loading toward (spinner shown once per bucket). */
   let pendingVisualPercent: number | null = null;
@@ -315,7 +258,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   let inFlightPercent: number | null = null;
   let lastFetchAt = 0;
   let debounceTimer: ReturnType<typeof setTimeout> | undefined;
-  /** True while a throttle timer is already scheduled (do not reset on every mousemove). */
   let fetchScheduled = false;
   let abortController: AbortController | null = null;
   let lastPositionEvent: Event | null = null;
@@ -328,8 +270,8 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   };
 
   const getViewport = () => {
-    const progressRect = progress.getBoundingClientRect();
-    const bounds = getScrubPreviewHorizontalBounds(player);
+    const progressRect = slider.getBoundingClientRect();
+    const bounds = getScrubPreviewHorizontalBounds(container, isFullscreen());
     return {
       progressTop: progressRect.top,
       viewportWidth: bounds.right - bounds.left,
@@ -349,7 +291,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
 
   let lastKnownAspect: number | null = null;
   const getPlaceholderAspect = () => {
-    const media = player.media;
     if (media instanceof HTMLVideoElement) {
       const w = media.videoWidth;
       const h = media.videoHeight;
@@ -360,8 +301,12 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     return lastKnownAspect ?? DEFAULT_PLACEHOLDER_ASPECT;
   };
 
-  /** Fit the frame from an aspect ratio alone */
+  /** Fit the frame from aspect ratio */
   const applyFrameSizeForAspect = (aspect: number) => {
+    const previewWidthPx = isMobileLandscape() ? MOBILE_LANDSCAPE_PREVIEW_WIDTH_PX : DEFAULT_PREVIEW_WIDTH_PX;
+    const previewMaxHeightPx = isMobileLandscape()
+      ? MOBILE_LANDSCAPE_MAX_PREVIEW_HEIGHT_PX
+      : DEFAULT_MAX_PREVIEW_HEIGHT_PX;
     const fitted = fitScrubPreviewImageSize(
       previewWidthPx,
       Math.round(previewWidthPx / aspect),
@@ -388,7 +333,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     setLoading(true);
   };
 
-  /** Spinner over existing frame, or placeholder when nothing loaded yet. */
+  /** Spinner over existing frame, or placeholder when nothing loaded yet */
   const setPendingLoading = () => {
     if (hasFrameImage()) {
       setLoading(true);
@@ -437,11 +382,12 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
       setLoading(false);
     }
   };
+  const onImageError = () => {
+    setLoading(false);
+  };
 
   img.addEventListener("load", onImageLoad);
-  img.addEventListener("error", () => {
-    setLoading(false);
-  });
+  img.addEventListener("error", onImageError);
 
   const hide = () => {
     popup.classList.remove(SCRUB_PREVIEW_VISIBLE_CLASS);
@@ -453,18 +399,16 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   };
 
   const show = () => {
-    ensurePopupMounted();
     popup.classList.add(SCRUB_PREVIEW_VISIBLE_CLASS);
   };
 
   const positionPopup = (event: Event) => {
-    ensurePopupMounted();
     const clientX = scrubClientXFromEvent(event);
     if (clientX === null) {
       return;
     }
-    const progressRect = progress.getBoundingClientRect();
-    const bounds = getScrubPreviewHorizontalBounds(player);
+    const progressRect = slider.getBoundingClientRect();
+    const bounds = getScrubPreviewHorizontalBounds(container, isFullscreen());
     positionScrubPreviewPopup(popup, progressRect, clientX, bounds);
     // clamp to the progress bar edges
     const arrowClientX = Math.max(progressRect.left, Math.min(progressRect.right, clientX));
@@ -472,9 +416,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   };
 
   const updateTimeLabel = (percent: number) => {
-    const duration = typeof options.getDuration === "function"
-      ? options.getDuration()
-      : player.duration;
+    const duration = props.getDuration ? props.getDuration() : media.duration;
     if (!Number.isFinite(duration) || duration <= 0) {
       timeEl.textContent = formatTime(0);
       return;
@@ -600,7 +542,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
       return;
     }
 
-    const url = buildPreviewUrl(percentInt);
+    const url = props.buildPreviewUrl(percentInt);
     abortController?.abort();
     const controller = new AbortController();
     abortController = controller;
@@ -642,7 +584,7 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
   };
 
   const handlePreviewPosition = (event: Event) => {
-    const rawPercent = scrubRawPercentFromEvent(progress, seek, event);
+    const rawPercent = scrubRawPercentFromEvent(slider, event);
     const percentInt = Math.max(
       MIN_SCRUB_FETCH_PERCENT,
       Math.min(quantizeScrubPercent(rawPercent, scrubPercentStep), MAX_SCRUB_FETCH_PERCENT),
@@ -652,7 +594,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     show();
     updateTimeLabel(rawPercent);
 
-    // Same bucket - only reposition the popup, no image/time churn.
     if (percentInt === displayedPercent) {
       const displayedSrc = cache.get(displayedPercent);
       if (displayedSrc) {
@@ -692,20 +633,6 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     scheduleFetch();
   };
 
-  const onDocumentMove = (event: Event) => {
-    if (!scrubbing) {
-      return;
-    }
-    handlePreviewPosition(event);
-  };
-
-  const onScrubMove = (event: Event) => {
-    if (!scrubbing) {
-      return;
-    }
-    handlePreviewPosition(event);
-  };
-
   const cancelHoverPreview = () => {
     hovering = false;
     if (scrubbing) {
@@ -718,8 +645,12 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     hide();
   };
 
-  const onProgressHoverMove = (event: Event) => {
+  const onPointerMove = (event: PointerEvent) => {
     if (scrubbing) {
+      handlePreviewPosition(event);
+      return;
+    }
+    if (event.pointerType === "touch") {
       return;
     }
     hovering = true;
@@ -730,23 +661,16 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     cancelHoverPreview();
   };
 
-  const onScrubStart = (event: Event) => {
+  const onScrubStart = (event: PointerEvent) => {
+    if (slider.hasAttribute("data-disabled")) {
+      return;
+    }
     scrubbing = true;
-    document.addEventListener("mousemove", onDocumentMove);
-    document.addEventListener("touchmove", onDocumentMove, { passive: true });
-    document.addEventListener("mouseup", onScrubEnd);
-    document.addEventListener("touchend", onScrubEnd);
-    document.addEventListener("touchcancel", onScrubEnd);
     handlePreviewPosition(event);
   };
 
   const onScrubEnd = () => {
     scrubbing = false;
-    document.removeEventListener("mousemove", onDocumentMove);
-    document.removeEventListener("touchmove", onDocumentMove);
-    document.removeEventListener("mouseup", onScrubEnd);
-    document.removeEventListener("touchend", onScrubEnd);
-    document.removeEventListener("touchcancel", onScrubEnd);
     if (!hovering) {
       pendingPercent = null;
       clearFetchSchedule();
@@ -756,28 +680,24 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     }
   };
 
-  seek.addEventListener("mousedown", onScrubStart);
-  seek.addEventListener("touchstart", onScrubStart, { passive: true });
-  seek.addEventListener("input", onScrubMove);
-  seek.addEventListener("mouseup", onScrubEnd);
-  seek.addEventListener("touchend", onScrubEnd);
-  seek.addEventListener("change", onScrubEnd);
-  progress.addEventListener("mousemove", onProgressHoverMove);
-  progress.addEventListener("mouseleave", onProgressHoverLeave);
+  slider.addEventListener("pointerdown", onScrubStart);
+  slider.addEventListener("pointermove", onPointerMove);
+  slider.addEventListener("pointerup", onScrubEnd);
+  slider.addEventListener("pointercancel", onScrubEnd);
+  slider.addEventListener("lostpointercapture", onScrubEnd);
+  slider.addEventListener("drag-end", onScrubEnd);
+  slider.addEventListener("pointerleave", onProgressHoverLeave);
 
   return () => {
     onScrubEnd();
     cancelHoverPreview();
-    seek.removeEventListener("mousedown", onScrubStart);
-    seek.removeEventListener("touchstart", onScrubStart);
-    seek.removeEventListener("input", onScrubMove);
-    seek.removeEventListener("mouseup", onScrubEnd);
-    seek.removeEventListener("touchend", onScrubEnd);
-    seek.removeEventListener("change", onScrubEnd);
-    progress.removeEventListener("mousemove", onProgressHoverMove);
-    progress.removeEventListener("mouseleave", onProgressHoverLeave);
-    player.off("enterfullscreen", onFullscreenChange);
-    player.off("exitfullscreen", onFullscreenChange);
+    slider.removeEventListener("pointerdown", onScrubStart);
+    slider.removeEventListener("pointermove", onPointerMove);
+    slider.removeEventListener("pointerup", onScrubEnd);
+    slider.removeEventListener("pointercancel", onScrubEnd);
+    slider.removeEventListener("lostpointercapture", onScrubEnd);
+    slider.removeEventListener("drag-end", onScrubEnd);
+    slider.removeEventListener("pointerleave", onProgressHoverLeave);
     document.removeEventListener("fullscreenchange", onFullscreenChange);
     document.removeEventListener("webkitfullscreenchange", onFullscreenChange);
     for (const url of cache.values()) {
@@ -785,6 +705,146 @@ export function enableScrubPreview(plyr: Plyr, options: ScrubPreviewOptions): ()
     }
     cache.clear();
     lastFailedPercent = null;
-    popup.remove();
+    hide();
+    img.removeEventListener("load", onImageLoad);
+    img.removeEventListener("error", onImageError);
   };
 }
+
+let cleanup: (() => void) | null = null;
+
+/** Attaches the popup to the time slider */
+function start(): void {
+  stop();
+  const media = props.getMedia();
+  const slider = props.getSlider();
+  if (!media || !slider) {
+    return;
+  }
+  cleanup = bind(media, slider);
+}
+
+function stop(): void {
+  cleanup?.();
+  cleanup = null;
+}
+
+onBeforeUnmount(stop);
+onBeforeUnmount(() => window.removeEventListener("resize", invalidateRemPx));
+
+defineExpose({ start, stop });
+</script>
+
+<style scoped>
+.fb-scrub-preview {
+  position: fixed;
+  z-index: 2147483646;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 14px));
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease;
+}
+
+.fb-scrub-preview--visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.fb-scrub-preview__frame {
+  overflow: hidden;
+  position: relative;
+  max-height: 600px;
+  max-width: 600px;
+  border-radius: 14px;
+  background: #000;
+  border: 2px solid var(--primaryColor);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 35%),
+    0 6px 20px rgb(0 0 0 / 55%),
+    0 0 12px color-mix(in srgb, var(--primaryColor) 35%, transparent);
+}
+
+.fb-scrub-preview__frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44%;
+  background: linear-gradient(to top, rgb(0 0 0 / 60%), rgb(0 0 0 / 0%));
+  pointer-events: none;
+}
+
+.fb-scrub-preview__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fb-scrub-preview__loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 45%);
+}
+
+.fb-scrub-preview__loading[hidden] {
+  display: none;
+}
+
+.fb-scrub-preview__frame--loading:not(.fb-scrub-preview__frame--empty) .fb-scrub-preview__loading {
+  background: rgb(0 0 0 / 50%);
+}
+
+.fb-scrub-preview__frame--loading:not(.fb-scrub-preview__frame--empty) img {
+  opacity: 1;
+}
+
+.fb-scrub-preview__loading .loader {
+  position: relative;
+  z-index: 1;
+}
+
+.fb-scrub-preview__time {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 1;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 3px rgb(0 0 0 / 90%),
+    0 0 8px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
+.fb-scrub-preview__arrow {
+  position: absolute;
+  top: calc(100% - 2px);
+  transform: translateX(-50%);
+  width: 14px;
+  height: 8px;
+  pointer-events: none;
+}
+
+.fb-scrub-preview__arrow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 8px solid var(--primaryColor);
+}
+</style>

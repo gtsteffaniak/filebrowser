@@ -4,7 +4,6 @@ import {
   continuePlay,
   isPlayBlockedError,
   isPlaybackProgressing,
-  isPlayTeardownError,
   primePlay,
   resumeWhenReady,
 } from "@/player/playback/playbackIntent.ts";
@@ -34,8 +33,6 @@ const blockedError = () => namedError("NotAllowedError", "blocked");
 describe("playbackIntent", () => {
   it("classifies play errors", () => {
     expect(isPlayBlockedError(namedError("NotAllowedError"))).toBe(true);
-    expect(isPlayTeardownError(namedError("AbortError"))).toBe(true);
-    expect(isPlayTeardownError(namedError("NotSupportedError"))).toBe(true);
     expect(isPlayBlockedError(namedError("AbortError"))).toBe(false);
   });
 

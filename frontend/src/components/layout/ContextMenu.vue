@@ -4,6 +4,7 @@
     <div
       v-if="showContext"
       id="context-menu"
+      data-interactive
       :key="menuKey"
       :style="centered ? undefined : menuPosition"
       class="no-select floating-window"
@@ -92,6 +93,7 @@
     <div
       v-else-if="showOverflow"
       id="context-menu"
+      data-interactive
       key="overflow"
       class="no-select floating-window overflow-menu"
     >
