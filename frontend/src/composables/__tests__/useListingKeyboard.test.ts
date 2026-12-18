@@ -164,6 +164,19 @@ describe("useListingKeyboard", () => {
     expect(router.push).toHaveBeenCalledWith({ path: "/files/data/a/x" });
   });
 
+  it.each(["a", "button"])("leaves Enter to a focused <%s> outside the listing items", (tag) => {
+    state.selected = [0];
+    getters.getFirstSelected.mockReturnValue(items[0]);
+    mount();
+    const control = document.createElement(tag);
+    if (control instanceof HTMLAnchorElement) control.href = "/";
+    host.appendChild(control);
+    control.focus();
+
+    expect(press("Enter", control).defaultPrevented).toBe(false);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("lets the view consume Escape before clearing the selection", () => {
     mount({ onEscape: () => true });
     press("Escape");

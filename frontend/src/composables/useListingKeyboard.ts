@@ -290,7 +290,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
 
       case "Alt+ArrowDown":
       case "Enter": {
-        if (options.ignoreEditableTargets && isOtherControl(event.target)) break;
+        if ((key === "Enter" || options.ignoreEditableTargets) && isOtherControl(event.target)) break;
         event.preventDefault();
         if (state.selected.length === 1) {
           const selected = getters.getFirstSelected();
