@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -530,18 +531,30 @@ func setupUrls() {
 	} else {
 		Config.Http.BaseURL = "/" + baseurl + "/"
 	}
-	if Config.Http.BaseURL != "/" {
-		if Config.Http.ExternalUrl != "" {
-			Config.Http.ExternalUrl = strings.TrimSuffix(Config.Http.ExternalUrl, "/") + "/"
-			Config.Http.ExternalUrl = strings.TrimSuffix(Config.Http.ExternalUrl, Config.Http.BaseURL)
-		}
-		if Config.Http.InternalUrl != "" {
-			Config.Http.InternalUrl = strings.TrimSuffix(Config.Http.InternalUrl, "/") + "/"
-			Config.Http.InternalUrl = strings.TrimSuffix(Config.Http.InternalUrl, Config.Http.BaseURL)
-		}
-	}
+	Config.Http.ExternalUrl = normalizeServiceRootURL(Config.Http.ExternalUrl, Config.Http.BaseURL)
+	Config.Http.InternalUrl = normalizeServiceRootURL(Config.Http.InternalUrl, Config.Http.BaseURL)
 	Config.Integrations.OnlyOffice.Url = strings.Trim(Config.Integrations.OnlyOffice.Url, "/")
 	Config.Integrations.OnlyOffice.InternalUrl = strings.Trim(Config.Integrations.OnlyOffice.InternalUrl, "/")
+}
+
+// normalizeServiceRootURL strips trailing slashes from an external/internal
+// root URL and removes a duplicated baseURL subpath without leaving a trailing slash.
+func normalizeServiceRootURL(raw, baseURL string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" || baseURL == "/" {
+		return trimmed
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return strings.TrimRight(strings.TrimSuffix(trimmed+"/", baseURL), "/")
+	}
+	normalizedPath := strings.TrimRight(u.Path, "/") + "/"
+	if strings.HasSuffix(normalizedPath, baseURL) {
+		u.Path = strings.TrimRight(strings.TrimSuffix(normalizedPath, baseURL), "/")
+	} else {
+		u.Path = strings.TrimRight(u.Path, "/")
+	}
+	return strings.TrimRight(u.String(), "/")
 }
 
 func setupAuth(generate bool) {
