@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, h, type App } from "vue";
+import type { FileListItem } from "@/types/files.ts";
+import { resourcesApi } from "@/api/index.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import downloadFiles from "@/utils/transfer/download.js";
 
 const { store } = vi.hoisted(() => ({
   store: {
     share: false,
+    loggedIn: true,
     creatable: [] as string[],
     scopes: [{ name: "data" }, { name: "inbox" }],
     permissions: { view: true, download: true, modify: false, create: false, delete: false },
@@ -15,7 +20,7 @@ vi.mock("@/store", () => ({
     selected: [],
     multiple: false,
     isSearchActive: false,
-    shareInfo: {},
+    shareInfo: { hash: "test-share" },
     navigation: {},
     sources: { current: "data" },
     req: { items: [], source: "data", path: "/" },
@@ -42,7 +47,7 @@ vi.mock("@/store", () => ({
     currentView: () => "listingView",
     isMobile: () => false,
     isAdmin: () => false,
-    isLoggedIn: () => true,
+    isLoggedIn: () => store.loggedIn,
     isPreviewView: () => false,
     isSplitViewActive: () => false,
   },
@@ -52,7 +57,7 @@ vi.mock("@/i18n/index.ts", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("@/api", () => ({ resourcesApi: {}, shareApi: {}, usersApi: {} }));
+vi.mock("@/api", () => ({ resourcesApi: { getDownloadURLPublic: vi.fn() }, shareApi: {}, usersApi: {} }));
 vi.mock("@/notify", () => ({ notify: {} }));
 vi.mock("@/utils/ui/tooltipHelp.js", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
 vi.mock("@/utils/files/url.js", () => ({ default: {} }));
@@ -70,13 +75,13 @@ import ContextMenu from "./ContextMenu.vue";
 let app: App | null = null;
 let host: HTMLElement | null = null;
 
-/** Mounts the menu on one selected item and returns the icons of the actions it offers. */
-function offeredIcons(permissions: Partial<typeof store.permissions>): string[] {
+const file = { name: "a.txt", path: "/a.txt", source: "data" };
+function offeredIcons(permissions: Partial<typeof store.permissions>, items: FileListItem[] = [file]): string[] {
   store.permissions = { view: true, download: false, modify: false, create: false, delete: false, ...permissions };
   host = document.createElement("div");
   document.body.append(host);
   app = createApp({
-    render: () => h(ContextMenu, { items: [{ name: "a.txt", path: "/a.txt", source: "data" }] }),
+    render: () => h(ContextMenu, { items }),
   });
   app.mount(host);
   return [...host.querySelectorAll("#context-menu .action > i")].map((el) => el.textContent ?? "");
@@ -85,6 +90,8 @@ function offeredIcons(permissions: Partial<typeof store.permissions>): string[] 
 describe("ContextMenu Copy", () => {
   beforeEach(() => {
     store.share = false;
+    store.loggedIn = true;
+    vi.clearAllMocks();
     store.creatable = ["inbox"];
   });
 
@@ -97,6 +104,33 @@ describe("ContextMenu Copy", () => {
 
   it("is offered in a read-only source, since copying only reads it", () => {
     expect(offeredIcons({ download: true, modify: false })).toContain("file_copy");
+  });
+
+  const linkSelector = '[aria-label="buttons.copyDownloadLinkToClipboard"]';
+  it("copies the public download URL without downloading the file", () => {
+    store.share = true;
+    store.loggedIn = false;
+    const path = "/nested/文件 #&+%.txt";
+    const url = "https://example.org/base/public/api/resources/download?hash=test-share&file=example";
+    vi.mocked(resourcesApi.getDownloadURLPublic).mockReturnValue(url);
+    offeredIcons({ download: true }, [{ ...file, path }]);
+    document.querySelector<HTMLButtonElement>(linkSelector)?.click();
+    expect(resourcesApi.getDownloadURLPublic).toHaveBeenCalledWith({ hash: "test-share" }, [path]);
+    expect(copyToClipboard).toHaveBeenCalledWith(url);
+    expect(downloadFiles).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: "folder", items: [{ ...file, type: "directory" }] },
+    { name: "multiple files", items: [file, { ...file, path: "/b.txt" }] },
+    { name: "download disabled", download: false },
+    { name: "signed-in share", loggedIn: true },
+    { name: "normal listing", loggedIn: true, share: false },
+  ])("hides the download link for $name", ({ items, download = true, loggedIn = false, share = true }) => {
+    store.share = share;
+    store.loggedIn = loggedIn;
+    offeredIcons({ download }, items);
+    expect(document.querySelector(linkSelector)).toBeNull();
   });
 
   it("is hidden when no source accepts the copy", () => {
