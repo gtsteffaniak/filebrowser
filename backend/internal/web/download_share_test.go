@@ -806,6 +806,57 @@ func TestRawFilesHandler_TwoFilesAllDeniedReturns404(t *testing.T) {
 
 // TestRawFilesHandler_SingleAllowedFileStillRaw verifies that a single-file download
 // for an allowed path is still served as a raw file (not wrapped in an archive).
+func TestDownloadSourceFile(t *testing.T) {
+	root, source, _ := setupShareArchiveDownloadTest(t)
+	for _, tc := range []struct {
+		name, scope, query string
+		download           bool
+		want               int
+	}{
+		{"parent scope", "/", "sourceFile=/shared/hello.txt", true, 200},
+		{"same scope", "/shared/", "sourceFile=/shared/hello.txt", true, 200},
+		{"scope root zip", "/shared", "sourceFile=/shared", true, 200},
+		{"different scope", "/other", "sourceFile=/shared/hello.txt", true, 404},
+		{"prefix collision", "/share", "sourceFile=/shared/hello.txt", true, 404},
+		{"outside after cleaning", "/shared", "sourceFile=/shared/../other/hello.txt", true, 404},
+		{"no download", "/shared", "sourceFile=/shared/hello.txt", false, 403},
+		{"mixed paths", "/", "sourceFile=/shared&file=/shared", true, 400},
+		{"repeated path", "/", "sourceFile=/shared&sourceFile=/shared", true, 400},
+		{"relative path", "/", "sourceFile=shared", true, 400},
+		{"legacy client path", "/shared", "file=/hello.txt", true, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			user := &users.User{
+				FrontendUser: users.FrontendUser{Username: "owner"},
+				BackendScopes: []users.BackendScope{{
+					Path: root, Scope: tc.scope,
+					Permissions: users.SourceFilePermissions{View: true, Download: tc.download},
+				}},
+			}
+			users.SyncBackendSourcePermissionsMap(user)
+			req := httptest.NewRequest(http.MethodGet, "/api/resources/download?source="+source+"&"+tc.query, nil)
+			rec := httptest.NewRecorder()
+			status, err := downloadHandler(rec, req, &Context{User: user})
+			if status == 0 && err == nil {
+				status = rec.Code
+			}
+			if status != tc.want {
+				t.Fatalf("got %d (%v), want %d", status, err, tc.want)
+			}
+			if tc.want != http.StatusOK {
+				return
+			}
+			if tc.query == "sourceFile=/shared" {
+				if len(readZipFileNames(rec.Body.Bytes())) == 0 {
+					t.Fatal("expected a non-empty ZIP")
+				}
+			} else if rec.Body.String() != "share-zip-contents" {
+				t.Fatal("wrong file contents")
+			}
+		})
+	}
+}
+
 func TestRawFilesHandler_SingleAllowedFileStillRaw(t *testing.T) {
 	sourceRoot, sourceName, _ := setupShareArchiveDownloadTest(t)
 	settings.Config.Server.NameToSource[sourceName].Path = sourceRoot

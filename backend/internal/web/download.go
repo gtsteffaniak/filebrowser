@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/errors"
@@ -104,7 +105,8 @@ func (r *throttledReadSeeker) Seek(offset int64, whence int) (int64, error) {
 // @Tags Resources
 // @Accept json
 // @Param source query string true "Source name for the files (required)"
-// @Param file query []string true "File path (can be repeated for multiple files)"
+// @Param file query []string false "Scope-relative file paths (required unless sourceFile is used)"
+// @Param sourceFile query string false "One source-relative path for a copied link, subject to the recipient's scope and permissions. Cannot be combined with file."
 // @Param inline query bool false "If true, sets 'Content-Disposition' to 'inline'. Otherwise, defaults to 'attachment'."
 // @Param algo query string false "Compression algorithm for archiving multiple files or directories. Options: 'zip' and 'tar.gz'. Default is 'zip'."
 // @Success 200 {file} file "Raw file or directory content, or archive for multiple files"
@@ -114,8 +116,32 @@ func (r *throttledReadSeeker) Seek(offset int64, whence int) (int64, error) {
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /api/resources/download [get]
 func downloadHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	source := r.URL.Query().Get("source")
-	fileList := r.URL.Query()["file"]
+	query := r.URL.Query()
+	source := query.Get("source")
+	fileList := query["file"]
+
+	// A copied link must identify the same item even when the recipient has
+	// a different scope. Convert it back to the recipient's usual client path
+	// before applying the standard download permissions and access rules.
+	if paths, ok := query["sourceFile"]; ok {
+		if len(paths) != 1 || len(fileList) != 0 {
+			return http.StatusBadRequest, fmt.Errorf("sourceFile requires a single path and cannot be combined with file")
+		}
+		target, err := utils.SanitizePath(paths[0])
+		if err != nil || !strings.HasPrefix(target, "/") {
+			return http.StatusBadRequest, fmt.Errorf("invalid sourceFile path")
+		}
+		scope, err := d.User.GetScopeForSourceName(source)
+		if err != nil {
+			return http.StatusForbidden, errors.ErrDownloadNotAllowed
+		}
+		root := strings.TrimSuffix("/"+utils.CleanIndexPathSegment(scope), "/")
+		if target != root && !strings.HasPrefix(target, root+"/") {
+			return http.StatusNotFound, errors.ErrNotExist
+		}
+		relative := strings.TrimPrefix(target, root)
+		return RawFilesHandler(w, r, d, source, []string{utils.JoinScopedIndexPath("/", relative)})
+	}
 
 	// Rule 1: Validate all user-provided file paths to prevent path traversal
 	for i, filePath := range fileList {

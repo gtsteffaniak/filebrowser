@@ -4351,13 +4351,17 @@ paths:
         required: true
         type: string
       - collectionFormat: csv
-        description: File path (can be repeated for multiple files)
+        description: Scope-relative file paths (required unless sourceFile is used)
         in: query
         items:
           type: string
         name: file
-        required: true
         type: array
+      - description: One source-relative path for a copied link, subject to the recipient's
+          scope and permissions. Cannot be combined with file.
+        in: query
+        name: sourceFile
+        type: string
       - description: If true, sets 'Content-Disposition' to 'inline'. Otherwise, defaults
           to 'attachment'.
         in: query
