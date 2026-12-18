@@ -88,13 +88,13 @@ export default {
         this.selectionId = null;
       }
     });
-    window.addEventListener('pointerup', this.handleWindowPointerEnd);
-    window.addEventListener('pointercancel', this.handleWindowPointerEnd);
+    window.addEventListener('pointerup', this.handleWindowPointerEnd, true);
+    window.addEventListener('pointercancel', this.handleWindowPointerEnd, true);
     document.addEventListener('selectionchange', this.handleSelectionChange);
   },
   beforeUnmount() {
-    window.removeEventListener('pointerup', this.handleWindowPointerEnd);
-    window.removeEventListener('pointercancel', this.handleWindowPointerEnd);
+    window.removeEventListener('pointerup', this.handleWindowPointerEnd, true);
+    window.removeEventListener('pointercancel', this.handleWindowPointerEnd, true);
     document.removeEventListener('selectionchange', this.handleSelectionChange);
   },
   methods: {

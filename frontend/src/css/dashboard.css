@@ -84,6 +84,7 @@ body.rtl .card-title > *:first-child {
 }
 
 .overlay {
+  cursor: auto;
   background-color: var(--overlay);
   position: fixed;
   height: 100%;

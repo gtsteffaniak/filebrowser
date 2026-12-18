@@ -25,7 +25,10 @@
       @update:model-value="setPlaybackSpeedState({ manualPitch: $event })"
     />
     <div v-if="manualPitchActive" class="speed-block">
-      <span class="speed-value">{{ pitchPercent }}%</span>
+      <span class="speed-value">
+        <template v-if="pitchShiftFailed"><del class="requested-pitch">{{ pitchPercent }}%</del> {{ unshiftedPercent }}%</template>
+        <template v-else>{{ pitchPercent }}%</template>
+      </span>
       <div class="slider-row">
         <button type="button" class="button button--flat" :aria-label="t('general.decrease')" :title="t('general.decrease')" @click="stepPitch(-1)">−</button>
         <input type="range" :min="PITCH_MIN" :max="PITCH_MAX" :step="PITCH_STEP" :value="pitchPercent" :aria-label="t('player.playbackSpeed.pitch')" @input="onPitchInput" @wheel.prevent="onPitchWheel" />
@@ -60,6 +63,7 @@ import {
   stepPlaybackSpeed,
 } from "@/composables/player/usePlaybackSpeed.ts";
 import { useI18n } from "@/i18n/index.ts";
+import { unshiftedElement } from "@/player/audio/mediaAudioGraph.ts";
 import { isPitchShiftSupported } from "@/player/audio/pitchShifter.ts";
 import { mutations } from "@/store/index.ts";
 
@@ -72,6 +76,9 @@ const { speed, changePitch, manualPitch, pitchPercent } = toRefs(playbackSpeed);
 
 const pitchShiftSupported = isPitchShiftSupported();
 const manualPitchActive = computed(() => changePitch.value && manualPitch.value && pitchShiftSupported);
+
+const pitchShiftFailed = computed(() => unshiftedElement.value !== null);
+const unshiftedPercent = computed(() => Math.round(speed.value * 100));
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -122,6 +129,10 @@ function close(): void {
   color: var(--textPrimary);
   font-size: 1.6em;
   font-variant-numeric: tabular-nums;
+}
+
+.requested-pitch {
+  color: var(--textSecondary);
 }
 
 .slider-row {

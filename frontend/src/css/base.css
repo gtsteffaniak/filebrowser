@@ -70,6 +70,7 @@ video {
 }
 
 .floating-window {
+  cursor: auto;
   background-color: var(--background);
   border: var(--borderWidth) solid var(--surfaceSecondary);
   box-shadow:

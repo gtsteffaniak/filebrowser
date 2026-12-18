@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
 import { useAudioVisualizer } from "../useAudioVisualizer.ts";
 
 class FakeSource {
@@ -41,7 +42,11 @@ class FakeAudioContext {
 function setup(element: HTMLMediaElement | null = document.createElement("audio")) {
   let el = element;
   const visualizer = useAudioVisualizer({ getMediaElement: () => el });
-  return { ...visualizer, setElement: (next: HTMLMediaElement | null) => (el = next) };
+  const close = () => {
+    visualizer.cleanupAudioVisualizer();
+    closeMediaAudioGraph(el);
+  };
+  return { ...visualizer, close, setElement: (next: HTMLMediaElement | null) => (el = next) };
 }
 
 describe(useAudioVisualizer, () => {
@@ -87,11 +92,11 @@ describe(useAudioVisualizer, () => {
     expect(v.audioContext.value).toBe(FakeAudioContext.at(0));
   });
 
-  it("closes the graph on cleanup with close and builds a new one for a fresh element", () => {
+  it("builds a new graph for a fresh element after the graph is closed", () => {
     const v = setup();
     v.setupAudioVisualizer();
     const first = FakeAudioContext.at(0);
-    v.cleanupAudioVisualizer({ close: true });
+    v.close();
     expect(first.close).toHaveBeenCalled();
     v.setElement(document.createElement("audio"));
     v.setupAudioVisualizer();
@@ -104,7 +109,7 @@ describe(useAudioVisualizer, () => {
     const v = setup();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     v.setupAudioVisualizer();
-    v.cleanupAudioVisualizer({ close: true });
+    v.close();
     v.setupAudioVisualizer();
     expect(v.audioContext.value).toBeNull();
     expect(v.audioSource.value).toBeNull();

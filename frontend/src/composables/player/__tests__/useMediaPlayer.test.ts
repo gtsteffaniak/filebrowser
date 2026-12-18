@@ -6,7 +6,7 @@ import { withSetup } from "./mediaTestUtils.ts";
 
 const hoisted = vi.hoisted(() => ({
   state: {
-    route: { path: "/files/src/a.mp4" },
+    route: { path: "/files/src/a.mp4", name: "Files" },
     sources: { current: "src" },
     playbackQueue: { queue: [], currentIndex: -1, loop: "off", shouldTogglePlayPause: false },
   },
@@ -20,7 +20,8 @@ vi.mock("@/store/index.ts", async () => {
 });
 vi.mock("@/utils/config/constants.ts", () => ({ globalVars: { baseURL: "/" } }));
 vi.mock("@/player/playback/playbackQueue.ts", () => ({ getEndOfMediaAction: vi.fn(), navigatePlaybackQueue: vi.fn() }));
-vi.mock("@/utils/files/url.js", () => ({
+vi.mock("@/utils/files/url.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/files/url.js")>()),
   buildItemUrl: (source: string, path: string) => `/files/${source}${path}`,
   removeTrailingSlash: (path: string) => path.replace(/\/$/, ""),
 }));
@@ -59,8 +60,9 @@ function setup(kind: "audio" | "video" = "video") {
   return { media, store, player, hooks, ...result };
 }
 
-async function navigateTo(path: string) {
+async function navigateTo(path: string, name = "Files") {
   state.route.path = path;
+  state.route.name = name;
   await nextTick();
 }
 
@@ -68,6 +70,7 @@ describe(useMediaPlayer, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.route.path = "/files/src/a.mp4";
+    state.route.name = "Files";
   });
 
   describe("releaseFile", () => {
@@ -118,6 +121,33 @@ describe(useMediaPlayer, () => {
       await navigateTo("/files/src/a.mp4#t=1");
       expect(hooks.onReleaseFile).not.toHaveBeenCalled();
       expect(hooks.destroy).not.toHaveBeenCalled();
+    });
+
+    it("treats an encoded reserved character as the same file", async () => {
+      const { hooks, setMountedFile } = setup();
+      setMountedFile("src", "/a,b.mp4");
+      await navigateTo("/files/src/a%2Cb.mp4");
+      expect(hooks.onReleaseFile).not.toHaveBeenCalled();
+    });
+
+    it("does not treat an encoded # in a filename as a fragment", async () => {
+      const { hooks } = setup();
+      await navigateTo("/files/src/a.mp4%23extra.mp4");
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps an encoded slash in a source name apart from the file path", async () => {
+      const { hooks, setMountedFile } = setup();
+      setMountedFile("a", "/b/c.mp4");
+      await navigateTo("/files/a%2Fb/c.mp4");
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
+    });
+
+    it("releases on a non-file route that parses to the mounted source and path", async () => {
+      const { hooks, setMountedFile } = setup();
+      setMountedFile("settings", "/src/a.mp4");
+      await navigateTo("/settings/src/a.mp4", "Settings");
+      expect(hooks.onReleaseFile).toHaveBeenCalledTimes(1);
     });
 
     it("releases only once per mounted file", async () => {

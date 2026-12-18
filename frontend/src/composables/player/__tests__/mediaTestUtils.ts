@@ -82,6 +82,7 @@ export const fakePlayers: FakePlayer[] = [];
 export const reapplyPlaybackRate: Mock = vi.fn();
 const stopMediaElement: Mock = vi.fn();
 const stopIfRouteLeftThisFile: Mock = vi.fn();
+export const routeShowsMountedFile: Mock = vi.fn(() => true);
 
 export const resolveMountedFileKey = (source?: string, path?: string) => ({
   source: source || "src",
@@ -129,6 +130,7 @@ export function useMediaPlayer(options: Options) {
       options.player.value = null;
     },
     stopIfRouteLeftThisFile,
+    routeShowsMountedFile,
   };
 }
 

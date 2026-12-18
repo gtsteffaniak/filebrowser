@@ -13,6 +13,9 @@
         'editor-prompt': isEditorPrompt(prompt),
       }"
       @mousedown="makeTopPrompt(prompt.id)"
+      @pointermove.stop
+      @pointerup.stop
+      @focusin.stop
       @contextmenu="isBlocked(prompt) && $event.preventDefault()"
       :style="{
         transform: `translate(calc(-50% + ${(dragOffsets[prompt.id]?.x || 0)}px), calc(-50% + ${(dragOffsets[prompt.id]?.y || 0)}px))`,
@@ -858,9 +861,8 @@ export default {
   animation: .1s show forwards;
   display: flex !important;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
   color: var(--textPrimary);
-  /* Inside the fullscreen player this would inherit the preview's centered text. */
   text-align: start;
 }
 
@@ -882,7 +884,6 @@ export default {
   }
 }
 
-/* New prompt: soft border highlight (~0.5s); keep existing show fade */
 .floating-window.prompt-open-flash {
   animation: show 0.20s forwards, prompt-border-flash 0.60s ease-out forwards;
 }
@@ -901,7 +902,6 @@ export default {
   overscroll-behavior: contain;
 }
 
-/* No buttons variant - removes bottom padding */
 .floating-window > :deep(.card-content.no-buttons) {
   padding-bottom: 0.5em;
 }

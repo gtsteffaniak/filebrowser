@@ -4,12 +4,11 @@ import { router } from "@/router/index.ts";
 import { mutations, state } from "@/store/index.ts";
 import { buildPlaybackQueryPatch, playbackQueryChanged } from "@/player/playback/playbackQuery.ts";
 import { getEndOfMediaAction, navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
-import { buildItemUrl, removeTrailingSlash } from "@/utils/files/url.js";
+import { buildItemUrl, extractSourceFromPath, removeTrailingSlash } from "@/utils/files/url.js";
 
-/** Vue Router and buildItemUrl do not always encode the same characters, so route-leave checks compare both forms. */
 function decodePathSafely(path: string): string {
   try {
-    return decodeURI(path);
+    return decodeURIComponent(path);
   } catch (_) {
     return path;
   }
@@ -285,38 +284,45 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
     void options.restoreSource?.();
   }
 
+  function getRouteCheckFile(): { source?: string; path?: string } {
+    const requested = options.getRequestedFile();
+    const mounted = lifecycle.mountedFile;
+    return { source: mounted?.source ?? requested?.source, path: mounted?.path ?? requested?.path };
+  }
+
+  function routeShowsMountedFile(): boolean {
+    const { source: mountedSource, path: mountedPath } = getRouteCheckFile();
+    if (!mountedPath) return false;
+    const { source, path } = resolveMountedFileKey(mountedSource, mountedPath);
+    const current = (state.route.path as string).split("#", 1)[0] ?? "";
+    const routeName = state.route.name;
+    if (routeName === "PublicShare") {
+      return (
+        decodePathSafely(removeTrailingSlash(current)) ===
+        decodePathSafely(removeTrailingSlash(buildItemUrl(source, path)))
+      );
+    }
+    if (routeName !== "Files") return false;
+    const route = extractSourceFromPath(current, Object.keys(state.sources?.info ?? {}));
+    return (
+      decodePathSafely(route.source) === source &&
+      removeTrailingSlash(decodePathSafely(route.path)) === removeTrailingSlash(path)
+    );
+  }
+
   function stopIfRouteLeftThisFile(): void {
     if (lifecycle.tornDown) {
       return;
     }
-    const requested = options.getRequestedFile();
-    const mounted = lifecycle.mountedFile;
-    const source = mounted?.source ?? requested?.source;
-    const path = mounted?.path ?? requested?.path;
-    if (!path) {
+    if (!getRouteCheckFile().path) {
       options.destroy();
       return;
     }
-    const expected = buildItemUrl(source as string, path);
-    const current = state.route.path as string;
-    const normalizedCurrent = removeTrailingSlash(current);
-    const normalizedExpected = removeTrailingSlash(expected);
-    if (
-      normalizedCurrent === normalizedExpected ||
-      current === expected ||
-      current.startsWith(`${expected}#`)
-    ) {
+    if (routeShowsMountedFile()) {
       restoreSourceIfReleased();
       return;
     }
-    if (
-      decodePathSafely(normalizedCurrent) === decodePathSafely(normalizedExpected) ||
-      decodePathSafely(current).startsWith(`${decodePathSafely(expected)}#`)
-    ) {
-      restoreSourceIfReleased();
-      return;
-    }
-    if (releasedFor && releasedFor === mounted) {
+    if (releasedFor && releasedFor === lifecycle.mountedFile) {
       return;
     }
     releaseFile();
@@ -381,5 +387,6 @@ export function useMediaPlayer<Store extends PlaybackStore>(options: MediaPlayer
     reapplyPlaybackRate,
     destroyPlayer,
     stopIfRouteLeftThisFile,
+    routeShowsMountedFile,
   };
 }

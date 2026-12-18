@@ -1,3 +1,4 @@
+import { shallowRef } from "vue";
 import { createPitchShifter, type PitchShifter } from "./pitchShifter.ts";
 import { MUSIC_SHIFTER, VIDEO_SHIFTER } from "./pitchShifterProfile.ts";
 
@@ -17,6 +18,7 @@ export interface MediaAudioGraph {
 type AudioContextConstructor = typeof AudioContext;
 
 let current: MediaAudioGraph | null = null;
+export const unshiftedElement = shallowRef<HTMLMediaElement | null>(null);
 const unwrappableElements = new WeakSet<HTMLMediaElement>();
 const DISCONTINUITY_EVENTS = ["seeking", "emptied", "loadstart"] as const;
 
@@ -89,9 +91,11 @@ export function acquireMediaAudioGraph(element: HTMLMediaElement): MediaAudioGra
   }
 }
 
-/** Closes the audio graph only when the graph belongs to it */
-export function closeMediaAudioGraph(element?: HTMLMediaElement | null): void {
-  if (!current || (element && current.element !== element)) return;
+/** Closes the audio graph only when it belongs to the element */
+export function closeMediaAudioGraph(element: HTMLMediaElement | null | undefined): void {
+  if (!element) return;
+  if (unshiftedElement.value === element) unshiftedElement.value = null;
+  if (current?.element !== element) return;
   closeGraph(current);
   current = null;
 }
@@ -130,11 +134,13 @@ function applyWantedRatio(graph: MediaAudioGraph): void {
   if (!shifter || wantedRatio === null) return;
   shifter.setRatio(wantedRatio);
   setShifted(graph, true);
+  unshiftedElement.value = null;
   resumeMediaAudioGraph();
 }
 
 function dropFailedShifter(graph: MediaAudioGraph, failed: PitchShifter): void {
   if (current !== graph || graph.shifter !== failed) return;
+  if (graph.wantedRatio !== null) unshiftedElement.value = graph.element;
   graph.wantedRatio = null;
   try {
     setShifted(graph, false);
@@ -155,6 +161,9 @@ async function loadShifter(graph: MediaAudioGraph): Promise<void> {
     }
     graph.shifter = shifter;
     applyWantedRatio(graph);
+  } catch (err) {
+    if (current === graph && graph.wantedRatio !== null) unshiftedElement.value = graph.element;
+    throw err;
   } finally {
     graph.shifterLoading = false;
   }
@@ -164,6 +173,7 @@ async function loadShifter(graph: MediaAudioGraph): Promise<void> {
 export function setMediaPitchRatio(element: HTMLMediaElement, ratio: number | null): void {
   try {
     if (ratio === null) {
+      unshiftedElement.value = null;
       const existing = getExistingGraph(element);
       if (!existing) return;
       existing.wantedRatio = null;
@@ -171,7 +181,10 @@ export function setMediaPitchRatio(element: HTMLMediaElement, ratio: number | nu
       return;
     }
     const graph = acquireMediaAudioGraph(element);
-    if (!graph) return;
+    if (!graph) {
+      unshiftedElement.value = element;
+      return;
+    }
     graph.wantedRatio = ratio;
     if (graph.shifter) {
       applyWantedRatio(graph);
@@ -181,6 +194,7 @@ export function setMediaPitchRatio(element: HTMLMediaElement, ratio: number | nu
     }
     resumeMediaAudioGraph();
   } catch (err) {
+    unshiftedElement.value = element;
     console.warn("Pitch shift failed:", err);
   }
 }

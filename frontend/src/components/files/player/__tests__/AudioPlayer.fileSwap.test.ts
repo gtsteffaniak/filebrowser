@@ -8,6 +8,7 @@ import {
   settle,
   type Writable,
 } from "@/composables/player/__tests__/mediaTestUtils.ts";
+import { acquireMediaAudioGraph, closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
 import AudioPlayer from "../AudioPlayer.vue";
 
 vi.mock("@/composables/player/useMediaPlayer.ts", () => import("@/composables/player/__tests__/mediaTestUtils.ts"));
@@ -184,5 +185,43 @@ describe("AudioPlayer file swap", () => {
     expect(revoke).toHaveBeenCalledWith("blob:art-0");
     expect(session.metadata).toMatchObject({ title: "Song B", artwork: [{ src: "blob:art-1" }] });
     expect(session.setActionHandler).toHaveBeenCalledTimes(handlers);
+  });
+
+  function stubAudioContext() {
+    const close = vi.fn(() => Promise.resolve());
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "running";
+        destination = {};
+        close = close;
+        createMediaElementSource = () => ({ connect: vi.fn() });
+      },
+    );
+    return close;
+  }
+
+  it("closes its audio graph on unmount", async () => {
+    const close = stubAudioContext();
+    await mountPlayer({});
+    acquireMediaAudioGraph(container.querySelector("audio") as HTMLAudioElement);
+
+    app.unmount();
+    unmounted = true;
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it("leaves a graph owned by another element open on unmount", async () => {
+    const close = stubAudioContext();
+    await mountPlayer({});
+    const other = document.createElement("audio");
+    acquireMediaAudioGraph(other);
+
+    app.unmount();
+    unmounted = true;
+
+    expect(close).not.toHaveBeenCalled();
+    closeMediaAudioGraph(other);
   });
 });

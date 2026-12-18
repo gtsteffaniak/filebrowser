@@ -37,14 +37,17 @@
         >expand_more</i>
       </button>
     </div>
-
-    <Teleport to="body">
+    <Teleport :to="fullscreenHost || 'body'">
       <div
         v-if="open"
         ref="overlay"
         class="expand-dropdown expand-dropdown--open expand-dropdown-overlay"
         :class="overlayRootClasses"
         :style="overlayStyle"
+        tabindex="-1"
+        @pointermove.stop
+        @pointerup.stop
+        @focusin.stop
       >
         <div
           v-if="transparent"
@@ -142,6 +145,7 @@
 
 <script>
 import MenuOptionList from "@/components/ui/controls/MenuOptionList.vue";
+import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { popEnter, popLeave } from "@/utils/ui/transitions.ts";
 
 let expandDropdownIdCounter = 0;
@@ -154,6 +158,10 @@ export default {
 
   components: {
     MenuOptionList,
+  },
+
+  setup() {
+    return { fullscreenHost: useFullscreen() };
   },
 
   props: {
@@ -742,6 +750,7 @@ export default {
   background: transparent;
   overflow: visible;
   z-index: 1000;
+  font: 1rem/1.15 Roboto, sans-serif;
 }
 
 .expand-dropdown-overlay.expand-upward {

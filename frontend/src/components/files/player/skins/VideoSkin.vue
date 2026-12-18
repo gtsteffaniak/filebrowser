@@ -1005,7 +1005,7 @@ defineSlots<{
   :where(.media-skin[data-theme="neutral"][data-preset="video"])
     .video-status-indicators {
     pointer-events: none;
-    z-index: 2;
+    z-index: 7;
     color: var(--media-controls-foreground);
     grid-template-columns: repeat(3, minmax(0, 1fr));
     place-items: center;
@@ -1937,6 +1937,11 @@ defineSlots<{
       .video-controls-queue {
       display: none;
     }
+  }
+
+  .media-skin[data-preset="video"]:has(media-controls:not([data-started]))
+    :is(.media-title, .media-artist, .media-artwork, .video-controls-queue) {
+    visibility: var(--media-controls-before-start, hidden);
   }
 
   .media-skin[data-preset="video"]:has(.video-controls-queue .media-button) .media-title,

@@ -6,9 +6,11 @@ import {
   installMediaSession,
   reapplyPlaybackRate,
   removeMediaSession,
+  routeShowsMountedFile,
   settle,
   type Writable,
 } from "@/composables/player/__tests__/mediaTestUtils.ts";
+import { state } from "@/store/index.ts";
 import VideoPlayer from "../VideoPlayer.vue";
 
 const hoisted = vi.hoisted(() => ({
@@ -24,6 +26,7 @@ const hoisted = vi.hoisted(() => ({
   startTranscode: vi.fn(),
   attachStream: vi.fn(),
   acceptOffer: true,
+  statusGate: null as null | Promise<void>,
   loadingCleanup: vi.fn(),
   enableLoading: vi.fn(),
 }));
@@ -202,8 +205,9 @@ vi.mock("@/composables/player/useTranscodePlayback.ts", async () => {
         clearAttachVideoStreamWait: vi.fn(),
         cancelNativeAttach: vi.fn(),
         disarmResumeOnNextGesture: vi.fn(),
-        startVideoTranscode: async () => {
-          if (!hoisted.acceptOffer) return false;
+        startVideoTranscode: async (isCurrent: () => boolean) => {
+          await hoisted.statusGate;
+          if (!isCurrent() || !hoisted.acceptOffer) return false;
           transcodeOffer.value = null;
           startRequested.value = true;
           return true;
@@ -261,6 +265,7 @@ describe("VideoPlayer file swap", () => {
     hoisted.urlMode.clear();
     hoisted.offerGate = null;
     hoisted.acceptOffer = true;
+    hoisted.statusGate = null;
     hoisted.videoPreviews = false;
     unmounted = false;
     vi.clearAllMocks();
@@ -365,6 +370,20 @@ describe("VideoPlayer file swap", () => {
       expect(container.querySelector(".offer-notice")).toBeNull();
     });
 
+    it("does not start a file the route left while the status request was pending", async () => {
+      hoisted.needsTranscode.add("/a.mp4");
+      let release = () => {};
+      hoisted.statusGate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await mountPlayer();
+      container.querySelector<HTMLButtonElement>(".offer-notice button")?.click();
+      routeShowsMountedFile.mockReturnValueOnce(false);
+      release();
+      await settle();
+      expect(hoisted.startTranscode).not.toHaveBeenCalled();
+    });
+
     it("keeps the offer when it cannot be accepted", async () => {
       await mountPlayer();
       hoisted.needsTranscode.add("/b.mp4");
@@ -447,6 +466,16 @@ describe("VideoPlayer file swap", () => {
   });
 
   describe("subtitles", () => {
+    it("labels tracks by format, adding the scanned name only where format and language match", async () => {
+      const track = (name: string, srclang: string) => ({ name, srclang, embedded: false });
+      await mountPlayer(
+        withSubtitles("a", track("a.en.srt", "en"), track("a.en.SRT", "en"), track("a.fr.srt", "fr"), track("a.en.vtt", "en")),
+      );
+
+      const labels = [...container.querySelectorAll("track")].map((t) => t.getAttribute("label"));
+      expect(labels).toEqual([".en.srt", ".en.SRT", ".srt", ".vtt"]);
+    });
+
     it("adds and removes the tracks with the file", async () => {
       await mountPlayer();
       expect(container.querySelectorAll("track")).toHaveLength(0);
@@ -471,6 +500,23 @@ describe("VideoPlayer file swap", () => {
       expect(second).not.toBe(first);
       expect(second?.dataset.subtitleName).toBe("b1.srt");
       expect(container.contains(first)).toBe(false);
+    });
+  });
+
+  describe("artwork", () => {
+    afterEach(() => {
+      Object.assign(state, { user: undefined });
+    });
+    it.each([
+      [".mp4", false],
+      [".mkv .MP4", false],
+      [".mp4x", true],
+    ])("with previews disabled for %s, shows the poster: %s", async (disablePreviewExt, shown) => {
+      hoisted.videoPreviews = true;
+      Object.assign(state, { user: { disablePreviewExt } });
+      const base = file("a");
+      await mountPlayer({ req: { ...base.req, hasPreview: true } });
+      expect(video().hasAttribute("poster")).toBe(shown);
     });
   });
 
