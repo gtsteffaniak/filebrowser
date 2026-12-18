@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## v2.1.1-stable
+
+Note: this release also contains all changes from v2.1.6-beta (and earlier 2.1.x-beta notes). Additional share and search access-control work from later 2.2.x remains under review for a follow-up.
+
+ **Security**:
+ - [Moderate] Password accounts can no longer be promoted or demoted by a mismatched SSO login: the stored login method is checked before group/admin sync (#3547)
+ - [Moderate] Search results now evaluate access rules against the indexed file or directory path, so scoped users no longer see denied items (#3548)
+ - [Low] HTML preview CSS `url()` rewriting no longer backtracks excessively on unterminated or whitespace-padded values (#3496)
+
+ **Bug Fixes**:
+ - fix(settings): preserve persisted backend scope quotas during merge (#3472)
+ - fix(archive): refuse `deleteAfter` when the new archive would be written inside an item that is about to be deleted (#3480)
+ - fix(archive): skip tar.gz root-directory entries during preflight and extraction (#3462)
+ - fix(indexing): cached directory sizes of zero override stale stored sizes (#3460)
+ - fix(indexing): a new folder's first computed size is propagated to ancestors (#3542)
+ - fix(indexing): bind batch folder-size SQL parameters in placeholder order (#3458)
+ - fix(frontend): saving default sidebar links no longer creates a share (#3450)
+ - fix(frontend): overwrite, rename, or skip confirmation is not shown repeatedly for the same operation (#3459)
+ - fix(frontend): Enter in new file/folder prompts submits once (#3630)
+ - fix(frontend): user edits stay reactive across dialogs (#3581)
+ - fix(frontend): users with no theme selection receive the default theme (#3490)
+ - fix(share): normalize public share, download, banner, and favicon URLs when FileBrowser is served under a subpath (`http.baseURL` / `http.externalUrl`) (#3485)
+
 ## v2.1.6
 
  **Security**:
