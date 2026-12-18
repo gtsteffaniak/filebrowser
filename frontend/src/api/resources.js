@@ -83,6 +83,29 @@ async function fetchMockDataListing(numDirs, numFiles, seed) {
   return res.json();
 }
 
+function onUploadResponse(request, headers, handleResponse) {
+  if (headers["X-File-Chunk-Offset"] === undefined) {
+    request.onload = handleResponse;
+    return;
+  }
+
+  // A chunk can reach DONE without a load event. Handle the response only once,
+  // even when a 401 starts asynchronous session renewal before load fires.
+  let handled = false;
+  const complete = () => {
+    if (handled) return;
+    handled = true;
+    handleResponse();
+  };
+  request.onload = complete;
+  request.onreadystatechange = () => {
+    // Leave status zero to the network error and abort handlers.
+    if (request.readyState === XMLHttpRequest.DONE && request.status !== 0) {
+      complete();
+    }
+  };
+}
+
 function chunkUploadApiPath(apiPath, headers) {
   if (headers["X-File-Chunk-Offset"] === undefined) {
     return apiPath;
@@ -868,9 +891,6 @@ export function post(
         for (const [header, value] of Object.entries(headers)) {
           request.setRequestHeader(header, value);
         }
-        if (headers["X-File-Chunk-Offset"] !== undefined) {
-          request.setRequestHeader("Connection", "close");
-        }
 
         if (typeof onupload === "function") {
           request.upload.onprogress = (event) => {
@@ -887,7 +907,7 @@ export function post(
           request.upload.onload = () => onsent();
         }
 
-        request.onload = () => {
+        onUploadResponse(request, headers, () => {
           if (request.status >= 200 && request.status < 300) {
             resolve(request.responseText);
             return;
@@ -948,7 +968,7 @@ export function post(
             notify.showError(errorMessage);
           }
           reject(error);
-        };
+        });
 
         request.onerror = () => reject(new Error("Network error"));
         request.onabort = () => reject(new Error("Upload aborted"));
@@ -1480,9 +1500,6 @@ export function postPublic(
     for (const [header, value] of Object.entries(headers)) {
       request.setRequestHeader(header, value);
     }
-    if (headers["X-File-Chunk-Offset"] !== undefined) {
-      request.setRequestHeader("Connection", "close");
-    }
 
     if (typeof onupload === "function") {
       request.upload.onprogress = (event) => {
@@ -1500,7 +1517,7 @@ export function postPublic(
     }
 
     const promise = new Promise((resolve, reject) => {
-      request.onload = () => {
+      onUploadResponse(request, headers, () => {
         if (request.status >= 200 && request.status < 300) {
           resolve(request.responseText);
         } else if (request.status === 409) {
@@ -1524,7 +1541,7 @@ export function postPublic(
           }
           reject(error);
         }
-      };
+      });
 
       request.onerror = () => {
         const error = new Error("Network error");
