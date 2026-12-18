@@ -63,7 +63,6 @@
               <i class="material-symbols">info</i>
             </button>
             <button
-              v-if="!row.revoked"
               type="button"
               class="action"
               @click.stop="copyToClipboard(row.token)"

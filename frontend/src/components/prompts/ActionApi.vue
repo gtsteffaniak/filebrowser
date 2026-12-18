@@ -13,7 +13,6 @@
         <i class="material-symbols">content_paste</i>
       </button>
       <button
-        v-if="!info.revoked"
         type="button"
         class="action api-key-value-button"
         @click.stop="copyToClipboard(info.token)"
@@ -23,7 +22,7 @@
         <span class="api-key-value">{{ $t('api.clickToCopyKey') }}</span>
         <i class="material-symbols">content_paste</i>
       </button>
-      <strong v-else>{{ $t("api.revoked") }}</strong>
+      <strong v-if="info.revoked">{{ $t("api.revoked") }}</strong>
     </div>
 
     <!-- Information Section -->
