@@ -128,7 +128,7 @@ import { globalVars } from "@/utils/config/constants.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.js";
 import downloadFiles from "@/utils/transfer/download.js";
 import { canNativeShare, nativeShareFile } from "@/utils/browser/nativeShare.js";
-import { isRichTextPreviewMimeType, getTypeInfoFromExt, isMediaRequest } from "@/utils/files/mimetype.js";
+import { isRichTextPreviewMimeType, getTypeInfoFromExt, isMediaRequest } from "@/utils/files/mimetype.ts";
 import { actionIconClass } from "@/components/layout/Action.vue";
 import { popEnter, popLeave } from "@/utils/ui/transitions.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getHumanReadableTime } from "../IndexInfo.vue";
 
-describe("getHumanReadableTime", () => {
+describe(getHumanReadableTime, () => {
   afterEach(() => {
     vi.useRealTimers();
   });

@@ -632,7 +632,7 @@ function getSelectedStats() {
   }
 
   const chars = text.length;
-  const validWord = text.split(/\s+/).filter((word: string) => /[a-zA-Z0-9]/.test(word));
+  const validWord = text.split(/\s+/).filter((word: string) => /[a-z0-9]/i.test(word));
   const words = validWord.length;
 
   return { lines, words, chars };

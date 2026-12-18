@@ -6,7 +6,7 @@ import url from "@/utils/files/url.js";
 import { globalVars, previewViews, tools } from "@/utils/config/constants.ts";
 import { hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
 import { getFileExtension } from '@/utils/files/files.js';
-import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/files/mimetype.js";
+import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/files/mimetype.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { getNestedProperty } from '@/utils/browser/object.js';
 import { buildItemUrl, removeLeadingSlash, removePrefix } from '@/utils/files/url.js';

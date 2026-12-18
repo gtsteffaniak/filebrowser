@@ -1,5 +1,5 @@
 // Raw camera image MIME types (must match backend iteminfo.rawImageMimeType)
-const RAW_IMAGE_MIME_TYPES = new Set([
+const RAW_IMAGE_MIME_TYPES = new Set<string>([
   "image/x-canon-cr2", "image/x-canon-cr3", "image/x-nikon-nef",
   "image/x-sony-arw", "image/x-olympus-orf", "image/x-panasonic-rw2",
   "image/x-panasonic-raw", "image/x-adobe-dng", "image/x-fuji-raf",
@@ -9,19 +9,18 @@ const RAW_IMAGE_MIME_TYPES = new Set([
   "image/x-phaseone-iiq", "image/x-kodak-nkc", "image/x-red-r3d",
 ]);
 
-export function isRawImageMimeType(mimeType) {
+export function isRawImageMimeType(mimeType: string | null | undefined): boolean {
   return typeof mimeType === "string" && RAW_IMAGE_MIME_TYPES.has(mimeType);
 }
-const MEDIA_EXTENSIONS = new Set([
+const MEDIA_EXTENSIONS = new Set<string>([
   ".mp3", ".mp4", ".m4a", ".flac", ".wav", ".ogg", ".oga", ".opus",
   ".webm", ".mkv", ".avi", ".mov", ".wmv", ".m4v", ".aac", ".wma",
 ]);
 
 /**
- * @param {string | null | undefined} typeOrName MIME type or file name
- * @returns {boolean}
+ * @param typeOrName MIME type or file name
  */
-export function isMediaFile(typeOrName) {
+export function isMediaFile(typeOrName: string | null | undefined): boolean {
   if (!typeOrName || typeof typeOrName !== "string") {
     return false;
   }
@@ -35,29 +34,27 @@ export function isMediaFile(typeOrName) {
   return MEDIA_EXTENSIONS.has(typeOrName.slice(dot).toLowerCase());
 }
 
-/**
- * @param {{ type?: string; name?: string; path?: string } | null | undefined} req
- * @returns {boolean}
- */
-export function isMediaRequest(req) {
+export function isMediaRequest(
+  req: { type?: string; name?: string; path?: string } | null | undefined,
+): boolean {
   if (!req) {
     return false;
   }
   return isMediaFile(req.type) || isMediaFile(req.name) || isMediaFile(req.path);
 }
 
-const RICH_TEXT_PREVIEW_MIME_TYPES = new Set([
+const RICH_TEXT_PREVIEW_MIME_TYPES = new Set<string>([
   "text/markdown",
   "text/x-markdown",
   "text/html",
   "application/xhtml+xml",
 ]);
 
-export function isRichTextPreviewMimeType(mimeType) {
+export function isRichTextPreviewMimeType(mimeType: string | null | undefined): boolean {
   return typeof mimeType === "string" && RICH_TEXT_PREVIEW_MIME_TYPES.has(mimeType);
 }
 
-export function isHtmlMimeType(mimeType) {
+export function isHtmlMimeType(mimeType: string | null | undefined): boolean {
   return mimeType === "text/html" || mimeType === "application/xhtml+xml";
 }
 
@@ -66,7 +63,36 @@ export function isHtmlMimeType(mimeType) {
 // Each entry lists mimeType, extensions, and/or a prefix (as a fallback)
 // and earlier entries take priority over later ones, so the order matters (basically that stills the same as before)
 // Icon.vue uses only mimetype (with getTypeInfo)
-const TYPE_TABLE = [
+export type SimpleType =
+  | "3d-model"
+  | "archive"
+  | "audio"
+  | "binary"
+  | "blob"
+  | "directory"
+  | "document"
+  | "ebook"
+  | "file"
+  | "file_download"
+  | "font"
+  | "image"
+  | "invalid_link"
+  | "text"
+  | "video";
+
+export interface TypeInfo {
+  classes: string;
+  materialSymbol: string;
+  simpleType: SimpleType;
+}
+
+interface TypeTableEntry extends TypeInfo {
+  mimeTypes?: string[];
+  extensions?: string[];
+  prefix?: string;
+}
+
+const TYPE_TABLE: TypeTableEntry[] = [
   {
     mimeTypes: ["directory", "application/vnd.google-apps.folder"],
     classes: "primary-icons material-symbols",
@@ -601,26 +627,26 @@ const TYPE_TABLE = [
 ];
 
 // fallback when nothing in TYPE_TABLE matches at all
-const DEFAULT_TYPE_INFO = {
+const DEFAULT_TYPE_INFO: TypeInfo = {
   classes: "lightgray-icons material-symbols-outlined",
   materialSymbol: "description",
   simpleType: "blob",
 };
 
 // Fallback for missing mimeTypes
-const EMPTY_MIME_TYPE_INFO = {
+const EMPTY_MIME_TYPE_INFO: TypeInfo = {
   classes: "material-symbols-outlined",
   materialSymbol: "file",
   simpleType: "file",
 };
 
-function toTypeInfo(entry) {
+function toTypeInfo(entry: TypeInfo): TypeInfo {
   return { classes: entry.classes, materialSymbol: entry.materialSymbol, simpleType: entry.simpleType };
 }
 
-const MIME_EXACT_INDEX = new Map();
-const EXTENSION_INDEX = new Map();
-const PREFIX_RULES = [];
+const MIME_EXACT_INDEX = new Map<string, TypeTableEntry>();
+const EXTENSION_INDEX = new Map<string, TypeTableEntry>();
+const PREFIX_RULES: (TypeTableEntry & { prefix: string })[] = [];
 
 for (const entry of TYPE_TABLE) {
   for (const mimeType of entry.mimeTypes || []) {
@@ -634,11 +660,11 @@ for (const entry of TYPE_TABLE) {
     }
   }
   if (entry.prefix) {
-    PREFIX_RULES.push(entry);
+    PREFIX_RULES.push({ ...entry, prefix: entry.prefix });
   }
 }
 
-function extensionOf(filename) {
+function extensionOf(filename: string | null | undefined): string {
   if (typeof filename !== "string") {
     return "";
   }
@@ -649,10 +675,10 @@ function extensionOf(filename) {
   return filename.slice(dot).toLowerCase();
 }
 
-const TYPE_INFO_CACHE = new Map();
+const TYPE_INFO_CACHE = new Map<string, TypeInfo>();
 const TYPE_INFO_CACHE_MAX = 1000;
 
-function resolveTypeInfo(mimeType) {
+function resolveTypeInfo(mimeType: string): TypeInfo {
   const exact = MIME_EXACT_INDEX.get(mimeType);
   if (exact) {
     return toTypeInfo(exact);
@@ -666,7 +692,7 @@ function resolveTypeInfo(mimeType) {
   return DEFAULT_TYPE_INFO;
 }
 
-export function getTypeInfo(mimeType) {
+export function getTypeInfo(mimeType: string | null | undefined): TypeInfo {
   if (!mimeType) {
     return EMPTY_MIME_TYPE_INFO;
   }
@@ -681,7 +707,7 @@ export function getTypeInfo(mimeType) {
   return info;
 }
 
-export function getTypeInfoFromExt(filename) {
+export function getTypeInfoFromExt(filename: string | null | undefined): TypeInfo {
   const entry = EXTENSION_INDEX.get(extensionOf(filename));
   return entry ? toTypeInfo(entry) : DEFAULT_TYPE_INFO;
 }
@@ -699,9 +725,17 @@ export const KIND_ORDER = [
   "3d-model",
   "other",
   "invalid_link",
-];
+] as const;
 
-export function getKindKey(mimeType) {
-  const kind = getTypeInfo(mimeType)?.simpleType ?? "file";
-  return KIND_ORDER.includes(kind) ? kind : "other";
+export type KindKey = (typeof KIND_ORDER)[number];
+
+const KIND_KEYS: ReadonlySet<string> = new Set(KIND_ORDER);
+
+function isKindKey(kind: string): kind is KindKey {
+  return KIND_KEYS.has(kind);
+}
+
+export function getKindKey(mimeType: string | null | undefined): KindKey {
+  const kind = getTypeInfo(mimeType).simpleType;
+  return isKindKey(kind) ? kind : "other";
 }

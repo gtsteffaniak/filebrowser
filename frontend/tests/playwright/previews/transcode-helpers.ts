@@ -30,7 +30,7 @@ export async function enableTranscodeUi(page: Page) {
     const patchAppConfig = (el: HTMLElement | null) => {
       if (el?.textContent && !el.dataset.transcodeUiPatched) {
         try {
-          const cfg = JSON.parse(el.textContent);
+          const cfg: Record<string, unknown> = JSON.parse(el.textContent);
           cfg.ffmpegAvailable = true;
           el.textContent = JSON.stringify(cfg);
           el.dataset.transcodeUiPatched = "1";

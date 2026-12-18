@@ -34,6 +34,7 @@ export async function changeRequiredPassword(username, currentPassword, newPassw
     body = { message: bodyText };
   }
   if (res.status !== 200) {
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     const msg = body.message || "Forbidden";
     throw new Error(msg);
   }
@@ -73,6 +74,7 @@ export async function login(username, password, recaptcha, otp) {
     }
 
     if (res.status !== 200) {
+      // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
       const msg = body.message || 'Forbidden';
       throw new Error(msg);
     }

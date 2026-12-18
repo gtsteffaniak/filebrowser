@@ -741,9 +741,9 @@ function toggleTaskList() {
   if (!editor) return;
   const { startRow, endRow } = selectedLineRange();
   const session = editor.session;
-  const taskPrefix = /^- \[[ xX]\] /;
+  const taskPrefix = /^- \[[ x]\] /i;
   const unchecked = /^- \[ \] /;
-  const checked = /^- \[[xX]\] /;
+  const checked = /^- \[[x]\] /i;
   const lines = [];
   for (let row = startRow; row <= endRow; row++) {
     lines.push(session.getLine(row));

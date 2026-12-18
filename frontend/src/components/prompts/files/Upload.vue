@@ -199,7 +199,7 @@ import {
 } from "@/utils/transfer/upload.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.js";
 import type { UploadConflictResolution, UploadEntry, UploadItem, UploadStatus } from "@/utils/transfer/upload.ts";
-import { getTypeInfo, getTypeInfoFromExt } from "@/utils/files/mimetype.js";
+import { getTypeInfo, getTypeInfoFromExt } from "@/utils/files/mimetype.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";

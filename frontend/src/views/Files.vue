@@ -25,7 +25,7 @@ import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { globalVars } from "@/utils/config/constants.ts";
 import { syncEventTheme } from "@/utils/ui/theme.js";
-import { isRichTextPreviewMimeType } from "@/utils/files/mimetype.js";
+import { isRichTextPreviewMimeType } from "@/utils/files/mimetype.ts";
 import { invalidateDirMetadataCache } from "@/utils/cache/metadataCache.ts";
 import { clearImageCache } from "@/utils/cache/imageCache.ts";
 import { markRaw, toRaw } from "vue";

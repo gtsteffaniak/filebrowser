@@ -99,6 +99,7 @@ describe("password changes in user edit preferences", () => {
 
     app.unmount();
     root.remove();
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     fetchJSON.mockResolvedValue({ ...user, ...body.data });
     openPreferences(await get(user.username));
     await nextTick();

@@ -118,6 +118,7 @@ function parseMessage(message) {
       Object.hasOwn(apiMessage, 'status') &&
       Object.hasOwn(apiMessage, 'message')
     ) {
+      // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
       return `${apiMessage.status}: ${apiMessage.message}`
     } else {
       // Fallback to showing the normalized message if it is not an API error shape
