@@ -29,7 +29,7 @@ import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
 import { removeLastDir } from "@/utils/files/url.js";
 import { wopiApi } from "@/api/index.js";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 
 // Opens the current file in a WOPI editor (Collabora Online, OnlyOffice in
 // WOPI mode...). The backend hands out the editor URL and an access token; the

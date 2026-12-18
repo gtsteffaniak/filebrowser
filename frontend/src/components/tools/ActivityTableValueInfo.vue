@@ -10,7 +10,7 @@
 </template>
 
 <script>
-import SettingsTable from "@/components/settings/Table.vue";
+import SettingsTable from "@/components/ui/Table.vue";
 
 export default {
   name: "ActivityTableValueInfo",

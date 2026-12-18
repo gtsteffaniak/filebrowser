@@ -21,7 +21,7 @@
 </template>
 
 <script>
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 
 export default {
   name: "QuotaCustomLimitInput",

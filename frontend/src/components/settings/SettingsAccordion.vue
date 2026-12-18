@@ -5,7 +5,7 @@
 </template>
 
 <script>
-import { SETTINGS_ACCORDION_KEY } from "./settingsAccordion.js";
+export const SETTINGS_ACCORDION_KEY = Symbol("settingsAccordion");
 
 export default {
   name: "SettingsAccordion",

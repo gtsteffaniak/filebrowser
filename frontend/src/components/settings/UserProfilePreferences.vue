@@ -766,21 +766,23 @@ import { globalVars } from "@/utils/config/constants.ts";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/ui/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.ts";
 import { getters, mutations } from "@/store/index.ts";
 import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
 import { normalizeDarkMode } from "@/utils/ui/theme.js";
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import ProfilePreferenceToggle from "@/components/settings/ProfilePreferenceToggle.vue";
 import ProfileEnforceSwitch from "@/components/settings/ProfileEnforceSwitch.vue";
 import ProfileEnforceableField from "@/components/settings/ProfileEnforceableField.vue";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
 import SettingsAccordion from "@/components/settings/SettingsAccordion.vue";
 import Languages from "@/components/settings/Languages.vue";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
-import ButtonGroup from "@/components/ButtonGroup.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
+import ButtonGroup from "@/components/ui/controls/ButtonGroup.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
+
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").TooltipEventSource} TooltipEventSource */
 
 export default {
   name: "UserProfilePreferences",
@@ -1128,6 +1130,12 @@ export default {
       }
       return this.enforcedFlag(section, field);
     },
+    /**
+     * @param {TooltipEventSource} event
+     * @param {string} section
+     * @param {string} field
+     * @returns {void}
+     */
     showEnforcedTooltipIfLocked(event, section, field) {
       if (!this.fieldDisabled(section, field) || !this.isEnforcementLocked(section, field)) {
         return;

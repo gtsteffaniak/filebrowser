@@ -11,7 +11,7 @@
 <script>
 import { defineComponent } from "vue";
 import { locales } from "@/i18n/locales.ts";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 
 export default defineComponent({
   name: "Languages",

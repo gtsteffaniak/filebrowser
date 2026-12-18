@@ -55,8 +55,8 @@ import { mutations } from "@/store/index.ts";
 import { accessApi } from "@/api/index.js";
 import { notify } from "@/notify/index.ts";
 import Errors from "@/views/Errors.vue";
-import SettingsTable from "@/components/settings/Table.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import SettingsTable from "@/components/ui/Table.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { eventBus } from "@/store/eventBus.ts";
 
 export default {

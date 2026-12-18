@@ -8,7 +8,7 @@
         <div v-if="overlayOverPrompt" @contextmenu.prevent="closeContextMenu" @click="closeContextMenu" class="overlay overlay-prompt"></div>
       </transition>
     </Teleport>
-    <defaultBar></defaultBar>
+    <AppHeader />
     <sidebar v-if="!invalidShare"></sidebar>
     <Scrollbar id="main" :class="{
       moveWithSidebar: moveWithSidebar.shouldMove,
@@ -31,18 +31,18 @@
 </template>
 
 <script>
-import defaultBar from "./bars/Default.vue";
+import AppHeader from "@/components/layout/AppHeader.vue";
 import Prompts from "@/components/prompts/Prompts.vue";
 import Sidebar from "@/components/sidebar/Sidebar.vue";
-import ContextMenu from "@/components/ContextMenu.vue";
-import Notifications from "@/components/Notifications.vue";
-import Toast from "@/components/Toast.vue";
-import StatusBar from "@/components/StatusBar.vue";
-import Scrollbar from "@/components/files/Scrollbar.vue";
-import Tooltip from "@/components/Tooltip.vue";
-import NextPrevious from "@/components/files/nextPrevious.vue";
-import PopupPreview from "@/components/files/PopupPreview.vue";
-import Shelf from "@/components/Shelf.vue";
+import ContextMenu from "@/components/layout/ContextMenu.vue";
+import Notifications from "@/components/ui/Notifications.vue";
+import Toast from "@/components/ui/Toast.vue";
+import StatusBar from "@/components/layout/StatusBar.vue";
+import Scrollbar from "@/components/ui/Scrollbar.vue";
+import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
+import NextPrevious from "@/components/files/preview/nextPrevious.vue";
+import PopupPreview from "@/components/files/preview/PopupPreview.vue";
+import Shelf from "@/components/layout/Shelf.vue";
 import { settingsApi } from "@/api/index.js";
 import { state, getters, mutations } from "@/store/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
@@ -50,7 +50,7 @@ import { events, notify } from "@/notify/index.ts";
 import { generateRandomCode } from "@/utils/users/auth.js";
 import { globalVars } from "@/utils/config/constants.ts";
 import { syncDocumentTheme, syncEventTheme } from "@/utils/ui/theme.js";
-import Search from "@/components/Search.vue";
+import Search from "@/components/layout/Search.vue";
 
 export default {
   name: "layout",
@@ -62,7 +62,7 @@ export default {
     Notifications,
     Toast,
     StatusBar,
-    defaultBar,
+    AppHeader,
     Sidebar,
     Prompts,
     Scrollbar,

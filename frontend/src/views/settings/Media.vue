@@ -68,11 +68,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getMediaSettings } from "@/api/settings.ts";
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import { useI18n } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { httpStatusOf } from "@/player/playerErrors.ts";
