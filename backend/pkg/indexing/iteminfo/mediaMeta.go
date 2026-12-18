@@ -105,7 +105,7 @@ func IsDirectory(fileInfo os.FileInfo) bool {
 		return false
 	}
 
-	if !hasBundleExtension(fileInfo.Name()) {
+	if !HasBundleExtension(fileInfo.Name()) {
 		return true
 	}
 

@@ -478,8 +478,8 @@ func (i *ItemInfo) DetectType(realPath string, saveContent bool) {
 	}
 }
 
-// hasBundleExtension checks if a file has a known bundle-style extension.
-func hasBundleExtension(name string) bool {
+// HasBundleExtension checks if a file has a known bundle-style extension.
+func HasBundleExtension(name string) bool {
 	ext := strings.ToLower(filepath.Ext(name))
 	return BundleExtensions[ext]
 }
