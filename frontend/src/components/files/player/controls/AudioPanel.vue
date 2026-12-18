@@ -173,8 +173,14 @@ function selectTab(id: string) {
   if (isPanelTab(id)) activeTab.value = id;
 }
 
+let resizeFrame = 0;
+
 function onResize() {
-  if (activeTab.value === "visualizer" && analyserLeft) resizeVisualizer();
+  if (resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0;
+    if (activeTab.value === "visualizer" && analyserLeft) resizeVisualizer();
+  });
 }
 
 function onVisibilityChange() {
@@ -502,6 +508,8 @@ function drawVisualizer(runId: number) {
   const ease = 1 - Math.exp(-Math.min(frameDelta, 100) / VIS_EASE_MS);
   let hasSignal = false;
 
+  ctx.fillStyle = primaryColor;
+  ctx.beginPath();
   for (let i = 0; i < halfCount; i++) {
     const leftBar = barPositions.at(i);
     const rightBar = barPositions.at(halfCount + i);
@@ -516,14 +524,15 @@ function drawVisualizer(runId: number) {
     const barHeightL = Math.max(2, levelL * drawH);
     const barHeightR = Math.max(2, levelR * drawH);
 
-    drawBar(ctx, leftBar.x, drawY + drawH - barHeightL, leftBar.width, barHeightL);
-    drawBar(ctx, rightBar.x, drawY + drawH - barHeightR, rightBar.width, barHeightR);
+    addBar(ctx, leftBar.x, drawY + drawH - barHeightL, leftBar.width, barHeightL);
+    addBar(ctx, rightBar.x, drawY + drawH - barHeightR, rightBar.width, barHeightR);
     updatePeak(i, levelL, "left", frameDelta);
     updatePeak(i, levelR, "right", frameDelta);
     if (levelL > 0.002 || levelR > 0.002 || (peaksLeft.at(i) ?? 0) > 0.01 || (peaksRight.at(i) ?? 0) > 0.01) {
       hasSignal = true;
     }
   }
+  ctx.fill();
   settledFrames = hasSignal ? 0 : settledFrames + 1;
   drawPeaks(ctx);
   scheduleFrame(runId);
@@ -537,10 +546,12 @@ function drawAxesCached(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement
   let cache = axesCache;
   if (!cache || cache.key !== key) {
     const layer = cache?.canvas ?? document.createElement("canvas");
-    layer.width = canvas.width;
-    layer.height = canvas.height;
+    if (layer.width !== canvas.width) layer.width = canvas.width;
+    if (layer.height !== canvas.height) layer.height = canvas.height;
     const layerCtx = layer.getContext("2d");
     if (!layerCtx) return;
+    layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+    layerCtx.clearRect(0, 0, layer.width, layer.height);
     const dpr = window.devicePixelRatio || 1;
     layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawAxes(layerCtx);
@@ -644,17 +655,10 @@ function drawAxes(ctx: CanvasRenderingContext2D) {
   ctx.restore();
 }
 
-function drawBar(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) {
+function addBar(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) {
   if (height <= 1) return;
-  ctx.fillStyle = primaryColor;
-  const radius = Math.min(3, width / 2);
-  if (ctx.roundRect) {
-    ctx.beginPath();
-    ctx.roundRect(x, y, width, height, radius);
-    ctx.fill();
-  } else {
-    ctx.fillRect(x, y, width, height);
-  }
+  if (ctx.roundRect) ctx.roundRect(x, y, width, height, Math.min(3, width / 2));
+  else ctx.rect(x, y, width, height);
 }
 
 function updatePeak(index: number, currentNorm: number, side: "left" | "right", frameDelta: number) {
@@ -670,6 +674,8 @@ function drawPeaks(ctx: CanvasRenderingContext2D) {
   if (!showPeaks) return;
   const { y: drawY, h: drawH } = drawArea;
   const halfCount = peaksLeft.length;
+  ctx.fillStyle = "rgba(255,255,255,0.85)"; // white peak indicators
+  ctx.beginPath();
   for (let i = 0; i < halfCount; i++) {
     const peakL = peaksLeft.at(i) ?? 0;
     const peakR = peaksRight.at(i) ?? 0;
@@ -677,19 +683,18 @@ function drawPeaks(ctx: CanvasRenderingContext2D) {
       const leftBar = barPositions.at(i);
       if (leftBar) {
         const peakY = drawY + drawH - peakL * drawH;
-        ctx.fillStyle = "rgba(255,255,255,0.85)"; // white peak indicators
-        ctx.fillRect(leftBar.x, peakY - 1, leftBar.width, 2);
+        ctx.rect(leftBar.x, peakY - 1, leftBar.width, 2);
       }
     }
     if (peakR > 0.01) {
       const rightBar = barPositions.at(halfCount + i);
       if (rightBar) {
         const peakY = drawY + drawH - peakR * drawH;
-        ctx.fillStyle = "rgba(255,255,255,0.85)"; // white peak indicators
-        ctx.fillRect(rightBar.x, peakY - 1, rightBar.width, 2);
+        ctx.rect(rightBar.x, peakY - 1, rightBar.width, 2);
       }
     }
   }
+  ctx.fill();
 }
 
 function resizeVisualizer() {
@@ -702,8 +707,10 @@ function resizeVisualizer() {
   const w = rect.width;
   const h = rect.height;
   if (w > 0 && h > 0) {
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+    const pixelWidth = Math.floor(w * dpr);
+    const pixelHeight = Math.floor(h * dpr);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     canvas.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -752,6 +759,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("keydown", onKeyDown);
   window.removeEventListener("resize", onResize);
   document.removeEventListener("visibilitychange", onVisibilityChange);
+  cancelAnimationFrame(resizeFrame);
   fullCleanup();
   resizeObserver = null;
 });

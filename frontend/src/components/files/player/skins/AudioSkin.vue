@@ -143,10 +143,6 @@
 </media-hotkey>
 <media-hotkey keys="End" action="seekToPercent" :value="100">
 </media-hotkey>
-<media-hotkey keys="&gt;" action="speedUp">
-</media-hotkey>
-<media-hotkey keys="&lt;" action="speedDown">
-</media-hotkey>
 <media-gesture type="doubletap" action="seekStep" :value="-10" region="left">
 </media-gesture>
 <media-gesture type="doubletap" action="seekStep" :value="10" region="right">
@@ -514,7 +510,6 @@ defineSlots<{
       --media-icon-size: calc(var(--media-spacing) * 5.4);
       padding: calc(var(--media-spacing) * 1.4);
       border-radius: 0;
-      backdrop-filter: var(--panel-blur);
     }
   }
 

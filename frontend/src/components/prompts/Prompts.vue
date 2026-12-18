@@ -112,6 +112,7 @@ import RequirePasswordChange from "./users/RequirePasswordChange.vue";
 import Access from "./users/Access.vue";
 import Password from "./users/Password.vue";
 import PlaybackQueue from "./viewers/PlaybackQueue.vue";
+import PlaybackSpeed from "./viewers/PlaybackSpeed.vue";
 import VisualizerSettings from "./viewers/VisualizerSettings.vue";
 import SlideshowOptions from "./viewers/SlideshowOptions.vue";
 import EditorSettings from "./viewers/EditorSettings.vue";
@@ -179,6 +180,7 @@ export default {
     Access,
     Password,
     PlaybackQueue,
+    PlaybackSpeed,
     VisualizerSettings,
     SlideshowOptions,
     EditorSettings,
@@ -471,6 +473,8 @@ export default {
           return this.$t("general.password");
         case "playbackqueue":
           return this.$t("player.QueuePlayback");
+        case "playbackspeed":
+          return this.$t("player.playbackSpeed.title");
         case "visualizersettings":
           return this.$t("player.visualizer.settings");
         case "slideshowoptions":
