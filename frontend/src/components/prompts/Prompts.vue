@@ -143,6 +143,7 @@ import MediaConversionFormats from "./MediaConversionFormats.vue";
 import MediaTranscodeSettings from "./MediaTranscodeSettings.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import { getObjectProperty, omitObjectProperty, setObjectProperty } from "@/utils/object.js";
+import { isEditableTarget } from "@/utils/editableTarget.ts";
 
 export default {
   name: "Prompts",
@@ -516,6 +517,12 @@ export default {
         return;
       }
       if (event.defaultPrevented) {
+        return;
+      }
+      // Prompts with their own Enter handling on the input (e.g. NewDir/NewFile
+      // submit on keyup) would otherwise submit twice: once from this click
+      // on keydown, once from the input's keyup. Let the input handle Enter.
+      if (isEditableTarget(event.target)) {
         return;
       }
 
