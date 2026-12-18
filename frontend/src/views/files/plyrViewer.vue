@@ -1669,16 +1669,8 @@ export default {
       void this.preparePlyrMount();
     },
     async preparePlyrMount() {
-      // For videos with subtitle metadata, wait for subtitles to load before initializing Plyr
-      // This prevents Plyr from trying to access tracks before they have valid blob URLs
-      const hasSubtitleMetadata = this.req?.subtitles?.length > 0;
-      const subtitlesNotLoaded = !this.subtitlesList || this.subtitlesList.length === 0;
-
-      if (this.previewType === 'video' && hasSubtitleMetadata && subtitlesNotLoaded) {
-        // Wait for subtitles to be loaded (watcher will call initializePlyr)
-        return;
-      }
-
+      // Captions are optional. Initialize even if all subtitle requests fail;
+      // the subtitlesList watcher updates Plyr when valid tracks arrive.
       void this.initializePlyr();
     },
     async initializePlyr() {

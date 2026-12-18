@@ -104,13 +104,13 @@ func TestShadowLatencyExcludesSemaphoreWait(t *testing.T) {
 
 	done := make(chan struct{}, 2)
 	go func() {
-		runShadow("holder", fixtureMP4, time.Millisecond, 0.0, holder, nil, 0, 0)
+		runShadow("holder", fixtureMP4, time.Millisecond, 0.0, holder, nil, nil, 0, 0)
 		done <- struct{}{}
 	}()
 	<-holding
 
 	go func() {
-		runShadow("queued", fixtureMP4, time.Millisecond, 0.0, queued, nil, 0, 0)
+		runShadow("queued", fixtureMP4, time.Millisecond, 0.0, queued, nil, nil, 0, 0)
 		done <- struct{}{}
 	}()
 	// The queued comparison waits behind the holder for about 100ms.

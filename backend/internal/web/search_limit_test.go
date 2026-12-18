@@ -38,13 +38,19 @@ func TestSearchHandlerConfiguredLimit(t *testing.T) {
 		}
 	})
 	indexing.SetIndexDBForTesting(db)
-	user := &users.User{FrontendUser: users.FrontendUser{Username: "search-user"}}
+	searchPerms := users.SourceFilePermissions{View: true, Download: true}
+	user := &users.User{
+		FrontendUser:             users.FrontendUser{Username: "search-user"},
+		BackendSourcePermissions: map[string]users.SourceFilePermissions{},
+		Version:                  users.SourcePermissionsMigrationVersion,
+	}
 	for _, name := range []string{"limit-a", "limit-b"} {
 		source := &settings.Source{Name: name, Path: filepath.Join(t.TempDir(), name)}
 		source.Config.ResolvedRules.IndexingDisabled = true
 		settings.Config.Server.NameToSource[name] = source
 		settings.Config.Server.SourceMap[source.Path] = source
-		user.BackendScopes = append(user.BackendScopes, users.BackendScope{Path: source.Path, Scope: "/"})
+		user.BackendScopes = append(user.BackendScopes, users.BackendScope{Path: source.Path, Scope: "/", Permissions: searchPerms})
+		user.BackendSourcePermissions[source.Path] = searchPerms
 		indexing.Initialize(source, true, false)
 		files := make([]iteminfo.ExtendedItemInfo, 600)
 		for i := range files {

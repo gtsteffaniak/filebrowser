@@ -49,6 +49,12 @@ var FileInfoFasterFunc = func(opts utils.FileOptions, user *users.User) (*itemin
 
 type handleFunc = HandleFunc
 
+// uploadShareReadNotFound is the answer for read routes on an upload share. It uses the status and
+// message withHashFileHelper gives a path that does not exist, so a client cannot tell the two apart.
+func uploadShareReadNotFound() (int, error) {
+	return http.StatusNotFound, errors.ErrShareNotFound
+}
+
 // Middleware to handle file requests by hash and pass it to the handler
 func withHashFileHelper(fn handleFunc) handleFunc {
 	return withOrWithoutUserHelper(func(w http.ResponseWriter, r *http.Request, data *requestContext) (int, error) {
@@ -62,7 +68,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		link, err := state.GetShare(hash)
 		if err != nil {
 			data.Share = share.Share{}
-			return http.StatusNotFound, fmt.Errorf("share hash not found")
+			return http.StatusNotFound, state.PublicShareLookupErr(err)
 		}
 		// Defensive check: data.User should be set by withOrWithoutUserHelper
 		if data.User == nil {
@@ -97,19 +103,27 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		if source.Config.Private {
 			return http.StatusForbidden, fmt.Errorf("the target source is private")
 		}
-		// Get file information with options
+		userValue, err := state.UserForShareOwner(link)
+		if err != nil {
+			logger.Errorf("share owner lookup failed for public share hash=%s: %v", hash, err)
+			return http.StatusNotFound, errors.ErrShareNotFound
+		}
+		data.ShareUser = &userValue
+		// Re-check IsDisabled after owner resolution to catch TOCTOU scope/permission changes since GetShare.
+		if data.Share.IsDisabled() {
+			return http.StatusNotFound, state.PublicShareLookupErr(errors.ErrShareDisabled)
+		}
+		// Validate the owner snapshot used for path resolution (IsDisabled resolves the owner again).
+		if !share.OwnerAllowsPublicShareAccess(&userValue, &data.Share, source.Name) {
+			return http.StatusNotFound, state.PublicShareLookupErr(errors.ErrShareDisabled)
+		}
+		share.ClampShareInPlace(&userValue, &data.Share, source.Name)
+		// Get file information with options (after clamp so permission flags are current).
 		getContent := r.URL.Query().Get("content") == "true"
 		getMetadata := r.URL.Query().Get("metadata") == "true"
-		reachedDownloadsLimit := link.Downloads >= link.DownloadsLimit && link.DownloadsLimit > 0
-		if link.DisableFileViewer || reachedDownloadsLimit {
+		reachedDownloadsLimit := data.Share.Downloads >= data.Share.DownloadsLimit && data.Share.DownloadsLimit > 0
+		if data.Share.DisableFileViewer || reachedDownloadsLimit {
 			getContent = false
-		}
-		userValue, err := state.UserForShareOwner(link)
-		if err == nil {
-			data.ShareUser = &userValue
-		}
-		if err != nil {
-			return http.StatusNotFound, fmt.Errorf("user for share no longer exists")
 		}
 		// get user scope path from share
 		userScope, err := data.ShareUser.GetScopeForSourceName(source.Name)
@@ -117,11 +131,18 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			return http.StatusForbidden, err
 		}
 		// so trim user scope from link.Path
-		pathWithoutUserScope := utils.JoinPathAsUnix("/", strings.TrimPrefix(link.Path, userScope), path)
+		pathWithoutUserScope := utils.JoinPathAsUnix("/", strings.TrimPrefix(data.Share.Path, userScope), path)
 		if !strings.HasSuffix(pathWithoutUserScope, "/") {
 			pathWithoutUserScope = pathWithoutUserScope + "/"
 		}
 		data.IndexPath = pathWithoutUserScope
+		// Upload shares never show what is inside them. Answer these read routes here, after the
+		// share password check and before the path lookup, so no lookup error (access rules,
+		// symlinks, permissions, index errors) can tell an existing path from a missing one, and
+		// content is never read.
+		if data.Share.ShareType == "upload" && isUploadShareReadRoute(r) {
+			return uploadShareReadNotFound()
+		}
 		// Skip FileInfoFaster prefetch for performance; handlers must apply equivalent
 		// checks (access rules + GetRealPathScoped with d.Share.Path where bytes are read).
 		// TODO: align all skipped public-share routes on one bound (Share.Path) or stop
@@ -143,19 +164,19 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			Content:                  getContent,
 			Metadata:                 getMetadata,
 			AlbumArt:   strings.Contains(r.URL.Path, "/preview"),
-			ShowHidden: link.ShowHidden,
-			HideFileExt:              link.HideFileExt,
+			ShowHidden: data.Share.ShowHidden,
+			HideFileExt:              data.Share.HideFileExt,
 			FollowSymlinks:           true,
 			ShowPinnedItems:          true,
 			ShareHash:                hash,
 		}, data.ShareUser)
 		if err != nil {
 			logger.Errorf("error fetching file info for share. hash=%v path=%v error=%v", hash, path, err)
-			return ErrToStatus(err), fmt.Errorf("error fetching share from server")
+			return ErrToStatus(err), errors.ErrShareNotFound
 		}
-		file.Source = link.Hash
-		file.Hash = link.Hash
-		if !link.EnableOnlyOffice || link.DisableFileViewer || reachedDownloadsLimit {
+		file.Source = data.Share.Hash
+		file.Hash = data.Share.Hash
+		if !data.Share.EnableOnlyOffice || data.Share.DisableFileViewer || reachedDownloadsLimit {
 			file.OnlyOfficeId = ""
 		}
 		if file.Type != "directory" {
@@ -169,6 +190,21 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		// Call the next handler with the data
 		return fn(w, r, data)
 	})
+}
+
+// isUploadShareReadRoute reports whether the request is a public share read route that must
+// answer 404 for upload shares: listing, items listing, preview, text preview, raw download and lyrics.
+func isUploadShareReadRoute(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	p := strings.TrimSuffix(r.URL.Path, "/")
+	for _, route := range []string{"/resources", "/resources/items", "/resources/preview", "/resources/preview/text", "/raw", "/media/lyrics"} {
+		if strings.HasSuffix(p, route) {
+			return true
+		}
+	}
+	return false
 }
 
 // Middleware to ensure the user is an admin
@@ -839,9 +875,52 @@ func withTimeout(timeout time.Duration, fn handleFunc) http.HandlerFunc {
 	return wrapHandler(withTimeoutHelper(timeout, fn))
 }
 
+// headAllowedRouteSuffixes are the only routes whose handlers intentionally
+// implement HEAD: the archive download probe (frontend checks MaxArchiveSize
+// before spooling) and the media stream header branch. stdlib ServeMux answers
+// HEAD on every "GET ..." pattern, so without this guard a HEAD on any other
+// GET route reaches a handler that never opted into HEAD semantics — for
+// public shares that leaked an existence oracle (GHSA-fxmc-p684-h63x, M4).
+// WebDAV is method-less mount pattern and is intentionally not matched here:
+// its HEAD handling stays with webDAVMethodPermission downstream.
+var headAllowedRouteSuffixes = []string{"/resources/download", "/media/stream"}
+
+func isHEADAllowedRoute(path string) bool {
+	p := strings.TrimSuffix(path, "/")
+	// WebDAV mounts (method-less patterns, see configureHTTPRouter) are
+	// served by the WebDAV permission layer, which handles HEAD itself; the
+	// guard must not 405 them. Match the dav segment under the configured
+	// base URL so non-root deployments exempt the right prefix.
+	rel := strings.TrimPrefix(p, settings.Config.Http.BaseURL)
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "dav" || strings.HasPrefix(rel, "dav/") {
+		return true
+	}
+	for _, suffix := range headAllowedRouteSuffixes {
+		if strings.HasSuffix(p, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// headGuardMiddleware rejects HEAD on every route except the allow-listed
+// ones above. It installs outermost (before LoggingMiddleware) so no handler,
+// share gate, or mux pattern can be reached by an implicit HEAD.
+func headGuardMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && !isHEADAllowedRoute(r.URL.Path) {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func muxWithMiddleware(mux *http.ServeMux) *http.ServeMux {
 	wrappedMux := http.NewServeMux()
-	wrappedMux.Handle("/", LoggingMiddleware(mux))
+	wrappedMux.Handle("/", headGuardMiddleware(LoggingMiddleware(mux)))
 	return wrappedMux
 }
 func LoggingMiddleware(next http.Handler) http.Handler {

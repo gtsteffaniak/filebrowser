@@ -153,3 +153,27 @@ func TestMapSubtitleTracks_nameFormats(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildSubtitleTracksSkipsBitmap(t *testing.T) {
+	streams := []SubtitleStream{
+		{Index: 2, Codec: "hdmv_pgs_subtitle", Language: "eng"},
+		{Index: 3, Codec: "S_HDMV/PGS"},
+		{Index: 4, Codec: "dvd_subtitle"},
+		{Index: 5, Codec: "S_VOBSUB"},
+		{Index: 6, Codec: "dvb_subtitle"},
+		{Index: 7, Codec: "xsub"},
+		{Index: 8, Codec: "subrip", Language: "eng"},
+		{Index: 9, Codec: "ass", Language: "eng"},
+		{Index: 10, Codec: ""},
+	}
+	got := BuildSubtitleTracks(streams)
+	if len(got) != 3 {
+		t.Fatalf("len(tracks) = %d, want 3", len(got))
+	}
+	if got[0].Name != "Track 8" || got[0].Srclang != "eng" || got[1].Name != "Track 9" || got[2].Name != "Track 10" {
+		t.Fatalf("unexpected surviving tracks: %+v", got)
+	}
+	if got := BuildSubtitleTracks(streams[:6]); len(got) != 0 {
+		t.Fatalf("bitmap-only input returned %d tracks", len(got))
+	}
+}

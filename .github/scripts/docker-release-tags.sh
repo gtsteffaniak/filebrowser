@@ -4,8 +4,8 @@
 # Usage: docker-release-tags.sh <metadata.json> <variant> <update_track> <update_major>
 #   metadata.json  JSON output of docker/metadata-action (uses .tags)
 #   variant        default | slim | gpu
-#                  default and gpu: floating tags include latest
-#                  slim: every tag gets a -slim suffix and latest is not added
+#                  default: floating tags include latest
+#                  slim and gpu: every tag gets a -slim/-gpu suffix and latest is not added
 #   update_track   true when the semver policy allows floating beta/stable/latest tags
 #   update_major   true when the semver policy allows major-only version tags
 #
@@ -34,9 +34,9 @@ slim)
   repos=(gtstef/filebrowser ghcr.io/gtsteffaniak/filebrowser)
   ;;
 gpu)
-  suffix=""
-  add_latest=true
-  repos=(gtstef/filebrowser-gpu ghcr.io/gtsteffaniak/filebrowser-gpu)
+  suffix="-gpu"
+  add_latest=false
+  repos=(gtstef/filebrowser ghcr.io/gtsteffaniak/filebrowser)
   ;;
 *)
   echo "unknown variant: $variant" >&2
