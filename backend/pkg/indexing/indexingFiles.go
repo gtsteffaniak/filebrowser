@@ -1459,15 +1459,12 @@ func (idx *Index) RefreshDirectory(indexPath string, recursive bool) error {
 
 // updateFolderSizeDelta atomically records a folder's newly computed size and
 // propagates the delta to all ancestors in the in-memory folderSizes map.
+// A folder without an entry yet (created after the last scan) counts as 0, so
+// its first size still reaches its ancestors.
 func (idx *Index) updateFolderSizeDelta(indexPath string, newSize uint64) {
 	idx.folderSizesMu.Lock()
 	defer idx.folderSizesMu.Unlock()
-	previousSize, exists := idx.folderSizes[indexPath]
-	if !exists {
-		idx.folderSizes[indexPath] = newSize
-		idx.folderSizesUnsynced[indexPath] = struct{}{}
-		return
-	}
+	previousSize := idx.folderSizes[indexPath]
 	idx.updateFolderSizeAndParentsLocked(indexPath, newSize, previousSize, true)
 }
 

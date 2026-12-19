@@ -12,7 +12,7 @@ import (
 // attempt, no legacy shadow run, no regression.
 func TestDeclinedContainerSkipsShadowEntirely(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 	get := captureRegressions(t)
 
 	var calls atomic.Int32
@@ -33,7 +33,7 @@ func TestDeclinedContainerSkipsShadowEntirely(t *testing.T) {
 // result is expected: it must not be recorded as an error regression.
 func TestUnsupportedOutcomeIsNotARegression(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 	get := captureRegressions(t)
 
 	const path = "/tmp/unsupported-outcome.mkv"
@@ -59,7 +59,7 @@ func TestUnsupportedOutcomeIsNotARegression(t *testing.T) {
 // still a real error regression.
 func TestPlainMissIsStillAnErrorRegression(t *testing.T) {
 	withGate(t, false)
-	withDevMode(t, true)
+	withShadow(t, true)
 	get := captureRegressions(t)
 
 	done := make(chan struct{})
@@ -82,12 +82,12 @@ func TestPlainMissIsStillAnErrorRegression(t *testing.T) {
 // The unsupported mark is consumed by the call that set it, even when shadow
 // is off, so it cannot leak into a later call on the same path.
 func TestUnsupportedMarkIsConsumed(t *testing.T) {
-	withDevMode(t, true)
+	withShadow(t, true)
 	markUnsupported("probe", "/tmp/x.mkv")
 	require.True(t, takeUnsupported("probe", "/tmp/x.mkv"))
 	require.False(t, takeUnsupported("probe", "/tmp/x.mkv"))
 
-	withDevMode(t, false)
+	withShadow(t, false)
 	markUnsupported("probe", "/tmp/x.mkv")
-	require.False(t, takeUnsupported("probe", "/tmp/x.mkv"), "no mark is stored outside dev mode")
+	require.False(t, takeUnsupported("probe", "/tmp/x.mkv"), "no mark is stored when ffmpeg is unavailable")
 }

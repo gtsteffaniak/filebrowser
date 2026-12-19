@@ -450,6 +450,10 @@ body.rtl .listing-items {
   width: 100%;
   max-width: 100%;
   margin: 0;
+  /* Proportional override of the shared list/compact icon tokens above:
+     compact rows are shorter, so their icon scales down with them. */
+  --icon-size: 1.75em;
+  --icon-font-size: 1.3em;
 }
 
 .listing-items.compact h2 {

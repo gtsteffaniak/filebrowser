@@ -278,6 +278,7 @@ async function updateUploadSettings() {
     const data = {
       ...state.user,
       fileLoading: {
+        ...state.user.fileLoading,
         maxConcurrentUpload: maxConcurrentUpload.value,
         uploadChunkSizeMb: uploadChunkSizeMb.value,
         clearAll: clearAll.value,

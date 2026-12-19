@@ -46,9 +46,9 @@ func TestKeyframeDiskCacheRoundTrip(t *testing.T) {
 	if _, ok := readKeyframeDiskCache(key); ok {
 		t.Fatal("empty cache must miss")
 	}
-	writeKeyframeDiskCache(key, []float64{0, 4, 8})
+	writeKeyframeDiskCache(key, keyframeIndex{times: []float64{0, 4, 8}, durationSec: 9.5})
 	got, ok := readKeyframeDiskCache(key)
-	if !ok || len(got) != 3 {
+	if !ok || len(got.times) != 3 || got.durationSec != 9.5 {
 		t.Fatalf("round trip failed: %v ok=%v", got, ok)
 	}
 	// A different file version (size/mtime) must not serve the cached index.
@@ -65,15 +65,15 @@ func TestKeyframeCacheReadsFromDiskWithoutProbing(t *testing.T) {
 	t.Cleanup(func() { settings.Config.Server.CacheDir = "" })
 
 	key := keyframeKey{path: "/persisted.mkv", size: 1, modTime: 2}
-	writeKeyframeDiskCache(key, []float64{0, 2, 4})
+	writeKeyframeDiskCache(key, keyframeIndex{times: []float64{0, 2, 4}, durationSec: 5.5})
 
 	c := &keyframeCache{entries: map[keyframeKey]*keyframeEntry{}}
 	var probes atomic.Int32
-	got, err := c.get(context.Background(), key, func(context.Context) ([]float64, error) {
+	got, err := c.get(context.Background(), key, func(context.Context) (keyframeIndex, error) {
 		probes.Add(1)
-		return nil, errors.New("must not probe")
+		return keyframeIndex{}, errors.New("must not probe")
 	})
-	if err != nil || len(got) != 3 {
+	if err != nil || len(got.times) != 3 || got.durationSec != 5.5 {
 		t.Fatalf("expected disk hit, got %v err=%v", got, err)
 	}
 	if probes.Load() != 0 {
@@ -142,9 +142,9 @@ func TestKeyframesWithPreflightProbeErrorRunsFullProbe(t *testing.T) {
 func TestKeyframeCacheProbesOncePerFileVersion(t *testing.T) {
 	c := &keyframeCache{entries: map[keyframeKey]*keyframeEntry{}}
 	var calls atomic.Int32
-	probe := func(context.Context) ([]float64, error) {
+	probe := func(context.Context) (keyframeIndex, error) {
 		calls.Add(1)
-		return []float64{0, 4}, nil
+		return keyframeIndex{times: []float64{0, 4}}, nil
 	}
 	key := keyframeKey{path: "/a.mkv", size: 10, modTime: 1}
 	var wg sync.WaitGroup
@@ -152,7 +152,7 @@ func TestKeyframeCacheProbesOncePerFileVersion(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if got, err := c.get(context.Background(), key, probe); err != nil || len(got) != 2 {
+			if got, err := c.get(context.Background(), key, probe); err != nil || len(got.times) != 2 {
 				t.Errorf("got %v, %v", got, err)
 			}
 		}()
@@ -169,11 +169,11 @@ func TestKeyframeCacheProbesOncePerFileVersion(t *testing.T) {
 func TestKeyframeCacheDoesNotCacheFailures(t *testing.T) {
 	c := &keyframeCache{entries: map[keyframeKey]*keyframeEntry{}}
 	key := keyframeKey{path: "/b.mkv"}
-	if _, err := c.get(context.Background(), key, func(context.Context) ([]float64, error) { return nil, errors.New("boom") }); err == nil {
+	if _, err := c.get(context.Background(), key, func(context.Context) (keyframeIndex, error) { return keyframeIndex{}, errors.New("boom") }); err == nil {
 		t.Fatal("expected error")
 	}
-	got, err := c.get(context.Background(), key, func(context.Context) ([]float64, error) { return []float64{0}, nil })
-	if err != nil || len(got) != 1 {
+	got, err := c.get(context.Background(), key, func(context.Context) (keyframeIndex, error) { return keyframeIndex{times: []float64{0}}, nil })
+	if err != nil || len(got.times) != 1 {
 		t.Fatalf("retry after failure: %v, %v", got, err)
 	}
 }

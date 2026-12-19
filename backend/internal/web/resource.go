@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/copymove"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/errors"
@@ -163,17 +165,17 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	getMetadata := r.URL.Query().Get("metadata") == "true"
 	skipExtendedAttrs := r.URL.Query().Get("skipExtendedAttrs") == "true"
 	fileInfo, err := files.FileInfoFaster(utils.FileOptions{
-		FollowSymlinks:           true,
-		Path:                     path,
-		Source:                   source,
-		Expand:                   true,
-		Content:                  getContent,
-		Metadata:   getMetadata,
-		ShowHidden: d.User.ShowHidden,
-		HideFileExt:              d.User.HideFileExt,
-		SkipExtendedAttrs:        skipExtendedAttrs,
-		ShowSharedAttr:           true,
-		ShowPinnedItems:          true,
+		FollowSymlinks:    true,
+		Path:              path,
+		Source:            source,
+		Expand:            true,
+		Content:           getContent,
+		Metadata:          getMetadata,
+		ShowHidden:        d.User.ShowHidden,
+		HideFileExt:       d.User.HideFileExt,
+		SkipExtendedAttrs: skipExtendedAttrs,
+		ShowSharedAttr:    true,
+		ShowPinnedItems:   true,
 	}, d.User)
 	if err != nil {
 		return ErrToStatus(err), err
@@ -213,13 +215,12 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 // @Success 200 {object} iteminfo.FileInfo "File or directory metadata"
 // @Failure 401 {object} map[string]string "Login required for checksum generation"
 // @Failure 403 {object} map[string]string "Share unavailable or access denied"
-// @Failure 404 {object} map[string]string "Share not found or file not found"
+// @Failure 404 {object} map[string]string "Share not found, file not found, or share is an upload share"
 // @Failure 500 {object} map[string]string "Internal server error"
-// @Failure 501 {object} map[string]string "Browsing disabled for upload shares"
 // @Router /public/api/resources [get]
 func publicGetResourceHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	if d.Share.ShareType == "upload" {
-		return http.StatusNotImplemented, fmt.Errorf("browsing is disabled for upload shares")
+		return uploadShareReadNotFound()
 	}
 	if algo := r.URL.Query().Get("checksum"); algo != "" {
 		if d.User == nil || d.User.Username == "" || d.User.Username == "anonymous" {
@@ -295,6 +296,13 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		return http.StatusForbidden, err
 	}
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, path)
+	isDir := fileInfo.Type == "directory"
+	if descErr := checkDescendantAccessForRemoval(d, idx, userScope, fullIndexPath, isDir); descErr != nil {
+		if stderrors.Is(descErr, errDescendantAccessDenied) {
+			return http.StatusForbidden, descErr
+		}
+		return ErrToStatus(descErr), descErr
+	}
 
 	// delete thumbnails
 	preview.DelThumbs(r.Context(), *fileInfo)
@@ -336,6 +344,17 @@ func publicDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, d.IndexPath)
 	boundIndexPath := utils.JoinScopedIndexPath(userScope, shareRelPath)
 	sourceName := d.Share.GetSourceName()
+	idx := indexing.GetIndex(sourceName)
+	if idx == nil {
+		return http.StatusNotFound, fmt.Errorf("source %s not found", sourceName)
+	}
+	isDir := fileInfo.Type == "directory"
+	if descErr := checkDescendantAccessForRemoval(d, idx, boundIndexPath, fullIndexPath, isDir); descErr != nil {
+		if stderrors.Is(descErr, errDescendantAccessDenied) {
+			return http.StatusForbidden, descErr
+		}
+		return ErrToStatus(descErr), descErr
+	}
 	adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
 	err = files.DeleteFiles(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
 	if err != nil {
@@ -508,9 +527,18 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			// indexPath is scope-relative; rebuild full index paths for the bound and target.
 			boundIndexPath := utils.JoinScopedIndexPath(userScope, withoutUserScope)
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, indexPath)
+			isDir := fileInfo.Type == "directory"
+			if descErr := checkDescendantAccessForRemoval(d, idx, boundIndexPath, fullIndexPath, isDir); descErr != nil {
+				response.Failed = append(response.Failed, BulkDeleteItem{
+					Source:  item.Source,
+					Path:    rawPath,
+					Message: descErr.Error(),
+				})
+				continue
+			}
 
 			adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(sourceName, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
+			err = files.DeleteFiles(sourceName, boundIndexPath, fullIndexPath, isDir)
 			if err != nil {
 				logger.Errorf("resource bulk delete handler: error deleting file/directory: %v", err)
 				response.Failed = append(response.Failed, BulkDeleteItem{
@@ -590,8 +618,17 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 				continue
 			}
 			fullIndexPath := utils.JoinScopedIndexPath(userScope, sanitizedPath)
+			isDir := fileInfo.Type == "directory"
+			if descErr := checkDescendantAccessForRemoval(d, idx, userScope, fullIndexPath, isDir); descErr != nil {
+				response.Failed = append(response.Failed, BulkDeleteItem{
+					Source:  item.Source,
+					Path:    rawPath,
+					Message: descErr.Error(),
+				})
+				continue
+			}
 			adjustments := prepareDeleteQuotaAdjustments(d, item.Source, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(item.Source, userScope, fullIndexPath, fileInfo.Type == "directory")
+			err = files.DeleteFiles(item.Source, userScope, fullIndexPath, isDir)
 			if err != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,
@@ -715,8 +752,8 @@ func resourcePauseHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 // @Failure 404 {object} map[string]string "Source not found"
 // @Router /public/api/resources/pause [post]
 func PublicPauseHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
-		return http.StatusForbidden, fmt.Errorf("pausing uploads is not allowed for this share")
+	if !d.Share.AllowCreate {
+		return http.StatusForbidden, errors.ErrUploadNotAllowed
 	}
 	src, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {
@@ -1025,6 +1062,7 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 			}
 			// close file before moving
 			outFile.Close()
+			applyUploadMtime(r, tempFilePath)
 			// Move the completed file from the temp location to the final destination
 			err = files.MoveResource(false, source, source, tempFilePath, realPath)
 			if err != nil {
@@ -1160,6 +1198,7 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		return http.StatusBadRequest, err
 	}
 
+	applyUploadMtime(r, tempFilePath)
 	err = files.MoveResource(false, source, source, tempFilePath, realPath)
 	if err != nil {
 		_ = os.Remove(tempFilePath)
@@ -1199,12 +1238,14 @@ func ResourcePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 // @Failure 501 {object} map[string]string "Uploading disabled for non-upload shares"
 // @Router /public/api/resources [post]
 func publicUploadHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
-		return http.StatusForbidden, fmt.Errorf("uploading is disabled for this share")
+	if !d.Share.AllowCreate {
+		return http.StatusForbidden, errors.ErrUploadNotAllowed
 	}
 	q := r.URL.Query()
-	if !d.Share.AllowReplacements && (q.Get("action") == "override" || q.Get("override") == "true") {
-		return http.StatusForbidden, fmt.Errorf("cannot overwrite files for this share")
+	if q.Get("action") == "override" || q.Get("override") == "true" {
+		if !d.Share.AllowReplacements {
+			return http.StatusForbidden, errors.ErrShareReplaceNotAllowed
+		}
 	}
 	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {
@@ -1594,6 +1635,10 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		// Auto-rename if requested
 		if req.Rename {
 			realDest = addVersionSuffix(realDest)
+			// The engine's ToIndexPath must be the VERSIONED lexical
+			// destination: Finalize relocates access rules under the lexical
+			// path, and the unversioned sibling must not inherit them (M10).
+			fullDstIndexPath = path.Join(path.Dir(fullDstIndexPath), filepath.Base(realDest))
 			if !state.AccessPermittedAtRealPath(dstIdx, d.User.Username, realDest, isSrcDir) {
 				item.Message = "access denied to destination path"
 				if d.Share.Hash != "" {
@@ -1620,29 +1665,48 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			}
 		}
 
-		overwriteBytes := int64(0)
-		if !req.Rename {
-			overwriteBytes = quota.OverwriteBytesAtPath(item.ToSource, fullDstIndexPath, isSrcDir)
+		// Admission (descendant matrix + quota reservation with per-meter
+		// credit) is owned by the copymove engine; this handler only resolves
+		// paths and executes. The descendant matrix now covers source and
+		// destination × lexical and resolved for every action (M5/M6/M7).
+		shareLimit := int64(0)
+		if d.Share.Hash != "" {
+			shareLimit = d.Share.QuotaLimitBytes
 		}
-		patchSessionID := newQuotaSessionID()
-		quotaCtx := copyMoveQuotaContext(
-			d,
-			req.Action,
-			item.FromSource,
-			item.ToSource,
-			srcIdx.Path,
-			dstIdx.Path,
-			fullSrcIndexPath,
-			fullDstIndexPath,
-			isSrcDir,
-			overwriteBytes,
-			patchSessionID,
-		)
-		if quotaErr := checkCopyMoveQuota(quotaCtx); quotaErr != nil {
-			if qe, ok := quota.AsError(quotaErr); ok {
+		engineReq := &copymove.Request{
+			Principal:       quota.PrincipalForUpload(d.User, d.Share.UserID, d.Share.Hash),
+			PermUsername:    accessCheckUsername(d),
+			Action:          req.Action,
+			FromSourceName:  item.FromSource,
+			ToSourceName:    item.ToSource,
+			FromSourcePath:  srcIdx.Path,
+			ToSourcePath:    dstIdx.Path,
+			FromIndexPath:   fullSrcIndexPath,
+			ToIndexPath:     fullDstIndexPath,
+			FromRealPath:    realSrc,
+			ToRealPath:      realDest,
+			IsSrcDir:        isSrcDir,
+			Overwrite:       !req.Rename,
+			ShareHash:       d.Share.Hash,
+			ShareLimitBytes: shareLimit,
+			SessionID:       newQuotaSessionID(),
+		}
+		admission, admitErr := copymove.Admit(engineReq)
+		if admitErr != nil {
+			if stderrors.Is(admitErr, copymove.ErrDescendantDenied) {
+				item.Message = errDescendantAccessDenied.Error()
+				appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
+				continue
+			}
+			if qe, ok := quota.AsError(admitErr); ok {
 				item.Message = qe.DisplayMessage()
+			} else if d.Share.Hash != "" {
+				// Shares surface Message verbatim (paths hidden only by
+				// omission): never forward raw engine/filesystem errors,
+				// which can embed absolute paths.
+				item.Message = "operation not permitted"
 			} else {
-				item.Message = quotaErr.Error()
+				item.Message = admitErr.Error()
 			}
 			if d.Share.Hash != "" {
 				response.Failed = append(response.Failed, MoveCopyItem{
@@ -1665,7 +1729,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			isSrcDir: isSrcDir,
 		})
 		if err != nil {
-			releaseCopyMoveQuota(patchSessionID)
+			copymove.Abort(admission)
 			logger.Errorf("Could not run patch action. src=%v dst=%v err=%v", realSrc, realDest, err)
 			if d.Share.Hash != "" {
 				item.Message = "could not run patch action"
@@ -1679,10 +1743,14 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			continue
 		}
 
-		if commitErr := commitCopyMoveQuota(patchSessionID); commitErr != nil {
-			logger.Warningf("quota commit after patch failed, retrying: %v", commitErr)
-			if retryErr := state.ForceCommitSessionQuota(patchSessionID, 0); retryErr != nil {
-				logger.Warningf("quota commit after patch failed: %v", retryErr)
+		// Finalize: commit-time re-measure, source debit, dual rule
+		// relocation, share reconciliation (engine-owned). One bounded retry:
+		// a failed re-measure/commit retains the reservation, and Finalize
+		// is idempotent across legs, so a transient failure can still
+		// reconcile the operation that already executed.
+		if finalizeErr := copymove.Finalize(admission); finalizeErr != nil {
+			if retryErr := copymove.Finalize(admission); retryErr != nil {
+				logger.Warningf("copymove finalize after patch failed: %v (retry: %v)", finalizeErr, retryErr)
 			}
 		}
 
@@ -1855,7 +1923,8 @@ func patchAction(ctx context.Context, params patchActionParams) error {
 		if err != nil {
 			return err
 		}
-		reconcileSharesAfterMove(params.isSrcDir, params.srcIndex, params.dstIndex, params.src, params.dst)
+		// Share reconciliation is owned by copymove.Finalize (called by the
+		// patch handler after patchAction succeeds).
 		return nil
 	default:
 		return fmt.Errorf("unsupported action %s: %w", params.action, errors.ErrInvalidRequestParams)
@@ -1949,6 +2018,9 @@ func itemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, e
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /public/api/resources/items [get]
 func publicItemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+	if d.Share.ShareType == "upload" {
+		return uploadShareReadNotFound()
+	}
 	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]
 	if !ok {
 		return http.StatusNotFound, fmt.Errorf("source not found")

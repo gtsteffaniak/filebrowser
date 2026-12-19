@@ -227,6 +227,7 @@ userDefaults:                             # optional signup/CLI defaults; per-us
     clearAll: false
     downloadChunkSizeMb: 0
     uploadStallTimeoutSeconds: 10         # seconds without progress before an upload is paused, 0 uses the default (10)
+    preserveModTime: false                # keep the original modification time of uploaded files instead of the upload time
   account:
     permissions:
       api: false                          # allow api access

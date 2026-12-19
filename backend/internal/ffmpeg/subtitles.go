@@ -68,9 +68,26 @@ func BuildSubtitleTracks(streams []SubtitleStream) []utils.SubtitleTrack {
 		seenLang: make(map[string]int),
 	}
 	for _, stream := range streams {
+		if IsBitmapSubtitleCodec(stream.Codec) {
+			continue
+		}
 		subtitles = append(subtitles, mapper.track(stream))
 	}
 	return subtitles
+}
+
+// IsBitmapSubtitleCodec reports subtitle formats that cannot be converted to
+// WebVTT without optical character recognition. Both ffprobe and go-media
+// codec identifiers are accepted.
+func IsBitmapSubtitleCodec(codec string) bool {
+	switch strings.ToLower(strings.TrimSpace(codec)) {
+	case "hdmv_pgs_subtitle", "pgssub", "pgs", "s_hdmv/pgs",
+		"dvd_subtitle", "dvdsub", "vobsub", "s_vobsub",
+		"dvb_subtitle", "dvbsub", "s_dvbsub", "s_dvb/sub", "xsub":
+		return true
+	default:
+		return false
+	}
 }
 
 func mapSubtitleTracks(tracks []goffmpeg.SubtitleTrack) []utils.SubtitleTrack {

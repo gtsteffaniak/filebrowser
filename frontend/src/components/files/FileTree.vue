@@ -965,18 +965,13 @@ onBeforeUnmount(() => {
 }
 
 .node-icon {
+  /* Icon.vue sizes .image-preview from --icon-size/--icon-font-size;
+     scope the small-icon tokens here so the glyph scales with the box
+     like listing/search small icons instead of overflowing it. */
+  --icon-size: 1.75em;
+  --icon-font-size: 1.3em;
   margin-right: 0.3em;
-  font-size: 1.2em;
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  width: 1.5em;
-  height: 1.5em;
-  justify-content: center;
-}
-
-.node-icon :deep(i) {
-  font-size: 1.2em;
 }
 
 .node-name {
