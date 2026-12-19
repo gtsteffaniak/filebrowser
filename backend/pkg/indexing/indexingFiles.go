@@ -1900,16 +1900,16 @@ func (idx *Index) IsNeverWatchPath(adjustedPath string) bool {
 }
 
 func (idx *Index) SetUsage(aggregate, rootOnly fileutils.PartitionUsage, UsedAsIndexed uint64) {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+	idx.DiskTotalRoot = rootOnly.Total
+	idx.UsedDiskRoot = rootOnly.Used
 	if settings.Config.Frontend.DisableUsedPercentage {
 		return
 	}
-	idx.mu.Lock()
-	defer idx.mu.Unlock()
 	idx.DiskTotal = aggregate.Total
 	idx.UsedAsIndexed = UsedAsIndexed
 	idx.UsedDisk = aggregate.Used
-	idx.DiskTotalRoot = rootOnly.Total
-	idx.UsedDiskRoot = rootOnly.Used
 }
 
 func (idx *Index) SetStatus(status IndexStatus) error {

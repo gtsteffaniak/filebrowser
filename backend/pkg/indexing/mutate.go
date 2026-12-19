@@ -253,7 +253,6 @@ func GetIndexInfo(sourceName string, forceCacheRefresh bool) (ReducedIndex, erro
 	// Only update disk total if cache is missing or explicitly forced.
 	// Indexed "used" sums root-level files from SQLite; top-level folders use idx.folderSizes (scanned rollup)
 	// because directory size columns in SQLite can lag folderSizes/SyncFolderSizesToDB.
-	sourcePath := idx.Path
 	cacheKey := "usageCache-" + sourceName
 	if forceCacheRefresh {
 		// Invalidate cache to force update
@@ -261,34 +260,13 @@ func GetIndexInfo(sourceName string, forceCacheRefresh bool) (ReducedIndex, erro
 	}
 	_, ok = utils.DiskUsageCache.Get(cacheKey)
 	if !ok {
-		// Only fetch disk total and used if not cached (this is expensive, so we cache it)
-		aggregate, rootOnly, err := fileutils.GetPartitionUsageVariants(sourcePath)
-		if err != nil {
-			logger.Errorf("Failed to get partition usage for index %s: %v", sourceName, err)
-		}
-		itemInfo, dbErr := idx.db.GetDirectoryChildren(idx.Name, "/")
-		if dbErr != nil {
-			logger.Debugf("GetIndexInfo: could not read root listing from index DB for %s: %v", sourceName, dbErr)
-		}
-		var indexedSizeFromDB uint64
-		for _, item := range itemInfo {
-			isFolder := item.IsDir || item.Type == "directory"
-			if !isFolder {
-				indexedSizeFromDB += uint64(item.Size)
-				continue
-			}
-			folderKey := utils.AddTrailingSlashIfNotExists(item.Path)
-			if agg, ok := idx.GetFolderSize(folderKey); ok {
-				indexedSizeFromDB += agg
-			} else {
-				indexedSizeFromDB += uint64(item.Size)
-			}
-		}
-		idx.SetUsage(aggregate, rootOnly, indexedSizeFromDB)
-		utils.DiskUsageCache.Set(cacheKey, true)
-		if metaStoreConfigured() {
-			if err := idx.writePersistedIndexInfo(); err != nil {
-				logger.Warningf("GetIndexInfo: failed to persist index disk stats for %s: %v", sourceName, err)
+		// Only cache a successful disk probe. On failure, retain the last valid
+		// usage and retry on the next request.
+		if refreshIndexUsage(idx, sourceName, fileutils.GetPartitionUsageVariants) {
+			if metaStoreConfigured() {
+				if err := idx.writePersistedIndexInfo(); err != nil {
+					logger.Warningf("GetIndexInfo: failed to persist index disk stats for %s: %v", sourceName, err)
+				}
 			}
 		}
 	}
@@ -337,6 +315,39 @@ func GetIndexInfo(sourceName string, forceCacheRefresh bool) (ReducedIndex, erro
 	reducedIdx.IndexingDisabled = idx.Config.ResolvedRules.IndexingDisabled
 	idx.mu.RUnlock()
 	return reducedIdx, nil
+}
+
+func refreshIndexUsage(idx *Index, sourceName string, probe func(string) (fileutils.PartitionUsage, fileutils.PartitionUsage, error)) bool {
+	aggregate, rootOnly, err := probe(idx.Path)
+	if err != nil {
+		logger.Errorf("Failed to get partition usage for index %s: %v", sourceName, err)
+		return false
+	}
+	var itemInfo []*iteminfo.FileInfo
+	if idx.db != nil {
+		var dbErr error
+		itemInfo, dbErr = idx.db.GetDirectoryChildren(idx.Name, "/")
+		if dbErr != nil {
+			logger.Debugf("GetIndexInfo: could not read root listing from index DB for %s: %v", sourceName, dbErr)
+		}
+	}
+	var indexedSizeFromDB uint64
+	for _, item := range itemInfo {
+		isFolder := item.IsDir || item.Type == "directory"
+		if !isFolder {
+			indexedSizeFromDB += uint64(item.Size)
+			continue
+		}
+		folderKey := utils.AddTrailingSlashIfNotExists(item.Path)
+		if agg, ok := idx.GetFolderSize(folderKey); ok {
+			indexedSizeFromDB += agg
+		} else {
+			indexedSizeFromDB += uint64(item.Size)
+		}
+	}
+	idx.SetUsage(aggregate, rootOnly, indexedSizeFromDB)
+	utils.DiskUsageCache.Set("usageCache-"+sourceName, true)
+	return true
 }
 
 // SetFolderSize sets the size for a directory in the in-memory map

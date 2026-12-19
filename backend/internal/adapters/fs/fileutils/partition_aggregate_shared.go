@@ -10,6 +10,14 @@ type rawUsage struct {
 	avail uint64
 }
 
+func partitionUsageFromRaw(raw rawUsage) PartitionUsage {
+	used := uint64(0)
+	if raw.total > raw.avail {
+		used = raw.total - raw.avail
+	}
+	return PartitionUsage{Total: raw.total, Used: used}
+}
+
 // combineGroupUsage folds statfs results for mounts that share one capacity pool
 // into a single total/used pair. Per-mount used (total-avail) is summed, while
 // shared free space is counted once via the largest reported avail. This keeps
