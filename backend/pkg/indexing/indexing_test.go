@@ -188,6 +188,34 @@ func TestMakeIndexPath(t *testing.T) {
 	}
 }
 
+func TestMakeIndexPath_WindowsSource(t *testing.T) {
+	tests := []struct {
+		name     string
+		source   string
+		subPath  string
+		isDir    bool
+		expected string
+	}{
+		{"File under source with different drive case", `d:\SharedDir`, `D:\SharedDir\MyFile`, false, "/MyFile"},
+		{"Dir under source with mixed separators", `d:\SharedDir`, `D:/SharedDir\SubFolder`, true, "/SubFolder/"},
+		{"Source root with different drive case", `d:\SharedDir`, `D:\SharedDir`, true, "/"},
+		{"Sibling dir sharing source prefix", `d:\SharedDir`, `d:\SharedDir2\MyFile`, false, "/d:/SharedDir2/MyFile"},
+		{"Different drive is not the source", `d:\SharedDir`, `E:\SharedDir\MyFile`, false, "/E:/SharedDir/MyFile"},
+		{"Non-windows path passes through", `d:\SharedDir`, `/SharedDir/MyFile`, false, "/SharedDir/MyFile"},
+		{"Drive root source", `d:\`, `D:\MyFile`, false, "/MyFile"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			idx := &Index{Source: settings.Source{Path: tt.source}, mock: true}
+			result := idx.MakeIndexPath(tt.subPath, tt.isDir).String()
+			if result != tt.expected {
+				t.Errorf("MakeIndexPath(%q)\ngot %q\nwant %q", tt.subPath, result, tt.expected)
+			}
+		})
+	}
+}
+
 func TestMakeIndexPath_File(t *testing.T) {
 	idx := &Index{Source: settings.Source{Path: "/srv"}, mock: true}
 	got := idx.MakeIndexPath("/srv/docs/readme.txt", false)
