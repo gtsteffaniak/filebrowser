@@ -1010,7 +1010,8 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 	settings.Config.Frontend.DisableUsedPercentage = true
 	t.Cleanup(func() { settings.Config.Frontend.DisableUsedPercentage = oldDisable })
 	idx.SetUsage(fileutils.PartitionUsage{Total: 900, Used: 700}, fileutils.PartitionUsage{Total: 220_000_000_000, Used: 39_000_000_000}, 500)
-	utils.DiskUsageCache.Set("usageCache-source1", true)
+	utils.DiskUsageCache.SetWithExp("usageCache-source1", true, 24*time.Hour)
+	t.Cleanup(func() { utils.DiskUsageCache.Delete("usageCache-source1") })
 
 	user := &users.User{
 		ID:                       1,
@@ -1144,6 +1145,7 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 		t.Errorf("file mtime = %d, want %d", mtimeInfo.ModTime().Unix(), mtime)
 	}
 	mtimeBeforeRejectedPatch := mtimeInfo.ModTime()
+	atimeBeforeRejectedPatch, hasOriginalAtime := webDAVFileAccessTime(mtimeInfo)
 	patchMtime := func(user *users.User, value string, extra string) *httptest.ResponseRecorder {
 		props := fmt.Sprintf(`<d:lastmodified>%s</d:lastmodified>%s`, value, extra)
 		body := `<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:"><d:set><d:prop>` + props + `</d:prop></d:set></d:propertyupdate>`
@@ -1170,13 +1172,13 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 			t.Errorf("%s changed mtime: got %v, want %v", label, info.ModTime(), mtimeBeforeRejectedPatch)
 		}
 	}
-	for _, seconds := range []int64{
-		-2147483648,
-		-1,
-		0,
-		9223372036,
-	} {
+	for _, seconds := range []int64{-1, 0, mtime, 2_000_000_000} {
 		t.Run(fmt.Sprintf("supported timestamp %d", seconds), func(t *testing.T) {
+			before, err := os.Stat(filepath.Join(source1Path, "public", "readme.txt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			atimeBefore, hasAtime := webDAVFileAccessTime(before)
 			response := patchMtime(user, strconv.FormatInt(seconds, 10), "")
 			if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 200 OK") {
 				t.Fatalf("DAV:lastmodified %d = %d %s, want property 200", seconds, response.Code, response.Body.String())
@@ -1187,6 +1189,9 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 			}
 			if info.ModTime().Unix() != seconds {
 				t.Errorf("file mtime after setting %d = %d", seconds, info.ModTime().Unix())
+			}
+			if atime, ok := webDAVFileAccessTime(info); hasAtime && (!ok || !atime.Equal(atimeBefore)) {
+				t.Errorf("file atime after setting timestamp %d = %v, want unchanged %v", seconds, atime, atimeBefore)
 			}
 			reset := patchMtime(user, strconv.FormatInt(mtime, 10), "")
 			if reset.Code != 207 || !strings.Contains(reset.Body.String(), "HTTP/1.1 200 OK") {
@@ -1220,67 +1225,169 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 	}
 	assertMtimeUnchanged("invalid timestamp PROPPATCH")
 
-	realStat := webDAVOSStat
-	realChtimes := webDAVOSChtimes
+	realStat := webDAVFileStat
+	realSetMtime := webDAVSetFileMtime
 	t.Run("verification stat failure restores original mtime", func(t *testing.T) {
 		statCalls := 0
-		webDAVOSStat = func(name string) (os.FileInfo, error) {
+		webDAVFileStat = func(file *os.File) (os.FileInfo, error) {
 			statCalls++
 			if statCalls == 2 {
 				return nil, errors.New("verification stat failed")
 			}
-			return realStat(name)
+			return realStat(file)
 		}
-		t.Cleanup(func() { webDAVOSStat = realStat })
+		t.Cleanup(func() { webDAVFileStat = realStat })
 
 		response := patchMtime(user, "2000000001", "")
 		if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 500 Internal Server Error") {
 			t.Fatalf("verification Stat failure = %d %s, want property 500", response.Code, response.Body.String())
 		}
-		info, err := realStat(filepath.Join(source1Path, "public", "readme.txt"))
+		info, err := os.Stat(filepath.Join(source1Path, "public", "readme.txt"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if !info.ModTime().Equal(mtimeBeforeRejectedPatch) {
 			t.Errorf("mtime after verification Stat failure = %v, want restored %v", info.ModTime(), mtimeBeforeRejectedPatch)
 		}
+		if atime, ok := webDAVFileAccessTime(info); hasOriginalAtime && (!ok || !atime.Equal(atimeBeforeRejectedPatch)) {
+			t.Errorf("atime after verification Stat failure = %v, want unchanged %v", atime, atimeBeforeRejectedPatch)
+		}
 	})
 
 	t.Run("failed rollback is reported and may leave mtime changed", func(t *testing.T) {
-		chtimesCalls := 0
-		webDAVOSChtimes = func(name string, atime, mtime time.Time) error {
-			chtimesCalls++
-			if chtimesCalls == 1 {
-				return realChtimes(name, atime, mtime)
+		setCalls := 0
+		webDAVSetFileMtime = func(file *os.File, mtime time.Time) error {
+			setCalls++
+			if setCalls == 1 {
+				return realSetMtime(file, mtime)
 			}
 			return errors.New("rollback chtimes failed")
 		}
 		statCalls := 0
-		webDAVOSStat = func(name string) (os.FileInfo, error) {
+		webDAVFileStat = func(file *os.File) (os.FileInfo, error) {
 			statCalls++
 			if statCalls == 2 {
 				return nil, errors.New("verification stat failed")
 			}
-			return realStat(name)
+			return realStat(file)
 		}
 		t.Cleanup(func() {
-			webDAVOSChtimes = realChtimes
-			webDAVOSStat = realStat
+			webDAVSetFileMtime = realSetMtime
+			webDAVFileStat = realStat
 		})
 
 		response := patchMtime(user, "2000000002", "")
 		if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 500 Internal Server Error") {
 			t.Fatalf("rollback failure = %d %s, want property 500", response.Code, response.Body.String())
 		}
-		info, err := realStat(filepath.Join(source1Path, "public", "readme.txt"))
+		info, err := os.Stat(filepath.Join(source1Path, "public", "readme.txt"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if info.ModTime().Unix() != 2000000002 {
 			t.Errorf("mtime after failed rollback = %d, want simulated changed mtime 2000000002", info.ModTime().Unix())
 		}
-		if err := realChtimes(filepath.Join(source1Path, "public", "readme.txt"), time.Now(), mtimeBeforeRejectedPatch); err != nil {
+		if err := os.Chtimes(filepath.Join(source1Path, "public", "readme.txt"), time.Now(), mtimeBeforeRejectedPatch); err != nil {
 			t.Fatalf("restore test file after failed rollback simulation: %v", err)
+		}
+	})
+
+	t.Run("unrestorable original mtime is rejected before write", func(t *testing.T) {
+		writeCalls := 0
+		webDAVFileStat = func(file *os.File) (os.FileInfo, error) {
+			info, err := realStat(file)
+			if err != nil {
+				return nil, err
+			}
+			return webDAVFileInfoWithModTime{
+				FileInfo: info,
+				modTime:  time.Date(2500, 1, 1, 0, 0, 0, 1, time.UTC),
+			}, nil
+		}
+		webDAVSetFileMtime = func(*os.File, time.Time) error {
+			writeCalls++
+			return nil
+		}
+		t.Cleanup(func() {
+			webDAVFileStat = realStat
+			webDAVSetFileMtime = realSetMtime
+		})
+
+		response := patchMtime(user, "2000000003", "")
+		if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 409 Conflict") {
+			t.Fatalf("unrestorable original mtime = %d %s, want property 409", response.Code, response.Body.String())
+		}
+		if writeCalls != 0 {
+			t.Errorf("timestamp writes = %d, want no writes", writeCalls)
+		}
+		assertMtimeUnchanged("unrestorable original mtime")
+	})
+
+	t.Run("inexact write rolls back opened file, not replacement", func(t *testing.T) {
+		targetPath := filepath.Join(source1Path, "public", "readme.txt")
+		originalPath := targetPath + ".original"
+		replacementMtime := time.Date(2020, 2, 3, 4, 5, 6, 0, time.UTC)
+		var replacementAtime time.Time
+		hasReplacementAtime := false
+		originalMoved := false
+		t.Cleanup(func() {
+			if originalMoved {
+				_ = os.Remove(targetPath)
+				_ = os.Rename(originalPath, targetPath)
+			}
+		})
+
+		setCalls := 0
+		webDAVSetFileMtime = func(file *os.File, value time.Time) error {
+			setCalls++
+			if setCalls > 1 {
+				return realSetMtime(file, value)
+			}
+			if err := realSetMtime(file, time.Unix(2_000_000_001, 0)); err != nil {
+				return err
+			}
+			if err := os.Rename(targetPath, originalPath); err != nil {
+				return err
+			}
+			originalMoved = true
+			if err := os.WriteFile(targetPath, []byte("replacement"), 0600); err != nil {
+				return err
+			}
+			if err := os.Chtimes(targetPath, replacementMtime, replacementMtime); err != nil {
+				return err
+			}
+			info, err := os.Stat(targetPath)
+			if err != nil {
+				return err
+			}
+			replacementAtime, hasReplacementAtime = webDAVFileAccessTime(info)
+			return nil
+		}
+		t.Cleanup(func() { webDAVSetFileMtime = realSetMtime })
+
+		response := patchMtime(user, "2000000000", "")
+		if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 409 Conflict") {
+			t.Fatalf("inexact timestamp write = %d %s, want property 409", response.Code, response.Body.String())
+		}
+		originalInfo, err := os.Stat(originalPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !originalInfo.ModTime().Equal(mtimeBeforeRejectedPatch) {
+			t.Errorf("opened file mtime after rollback = %v, want %v", originalInfo.ModTime(), mtimeBeforeRejectedPatch)
+		}
+		if atime, ok := webDAVFileAccessTime(originalInfo); hasOriginalAtime && (!ok || !atime.Equal(atimeBeforeRejectedPatch)) {
+			t.Errorf("opened file atime after rollback = %v, want %v", atime, atimeBeforeRejectedPatch)
+		}
+		replacementInfo, err := os.Stat(targetPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !replacementInfo.ModTime().Equal(replacementMtime) {
+			t.Errorf("replacement mtime = %v, want unchanged %v", replacementInfo.ModTime(), replacementMtime)
+		}
+		if atime, ok := webDAVFileAccessTime(replacementInfo); hasReplacementAtime && (!ok || !atime.Equal(replacementAtime)) {
+			t.Errorf("replacement atime = %v, want unchanged %v", atime, replacementAtime)
 		}
 	})
 
@@ -1324,6 +1431,15 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 	}
 }
 
+type webDAVFileInfoWithModTime struct {
+	os.FileInfo
+	modTime time.Time
+}
+
+func (info webDAVFileInfoWithModTime) ModTime() time.Time {
+	return info.modTime
+}
+
 func TestWebDAVLastModifiedTimestampRange(t *testing.T) {
 	const maxUnixNanoSeconds int64 = (1<<63 - 1) / int64(time.Second)
 	const minUnixSeconds int64 = -1 << 31
@@ -1332,8 +1448,8 @@ func TestWebDAVLastModifiedTimestampRange(t *testing.T) {
 		seconds int64
 		wantOK  bool
 	}{
-		{name: "lower Chtimes boundary", seconds: minUnixSeconds, wantOK: true},
-		{name: "upper Chtimes boundary", seconds: maxUnixNanoSeconds, wantOK: true},
+		{name: "lower validator boundary", seconds: minUnixSeconds, wantOK: true},
+		{name: "upper validator boundary", seconds: maxUnixNanoSeconds, wantOK: true},
 		{name: "negative timestamp", seconds: -1, wantOK: true},
 		{name: "Unix epoch", seconds: 0, wantOK: true},
 		{name: "time.Time zero", seconds: -62_135_596_800},
@@ -1349,8 +1465,33 @@ func TestWebDAVLastModifiedTimestampRange(t *testing.T) {
 			if ok != tt.wantOK {
 				t.Fatalf("webDAVLastModifiedTime(%d) accepted = %t, want %t", tt.seconds, ok, tt.wantOK)
 			}
-			if ok && (got.IsZero() || got.UnixNano()/int64(time.Second) != tt.seconds) {
+			nanoseconds, representable := webDAVUnixNano(got)
+			if ok && (!representable || got.IsZero() || nanoseconds/int64(time.Second) != tt.seconds) {
 				t.Errorf("webDAVLastModifiedTime(%d) = %v, not exactly representable", tt.seconds, got)
+			}
+		})
+	}
+}
+
+func TestWebDAVUnixNanoTimestampRange(t *testing.T) {
+	tests := []struct {
+		name string
+		time time.Time
+		want bool
+	}{
+		{name: "minimum representable", time: time.Unix(minWebDAVUnixNanoSeconds, minWebDAVUnixNanoRemainder), want: true},
+		{name: "below minimum", time: time.Unix(minWebDAVUnixNanoSeconds, minWebDAVUnixNanoRemainder-1)},
+		{name: "maximum representable", time: time.Unix(maxWebDAVUnixNanoSeconds, maxWebDAVUnixNanoRemainder), want: true},
+		{name: "above maximum", time: time.Unix(maxWebDAVUnixNanoSeconds, maxWebDAVUnixNanoRemainder+1)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			nanoseconds, ok := webDAVUnixNano(test.time)
+			if ok != test.want {
+				t.Fatalf("webDAVUnixNano(%v) accepted = %t, want %t", test.time, ok, test.want)
+			}
+			if ok && time.Unix(0, nanoseconds).Unix() != test.time.Unix() {
+				t.Errorf("webDAVUnixNano(%v) did not round-trip", test.time)
 			}
 		})
 	}

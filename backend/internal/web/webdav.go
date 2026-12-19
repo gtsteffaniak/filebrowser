@@ -414,6 +414,8 @@ func (ff *filteredFile) Patch(patches []webdav.Proppatch) ([]webdav.Propstat, er
 					status = http.StatusConflict
 				} else if value, ok := webDAVLastModifiedTime(seconds); !ok {
 					status = http.StatusConflict
+				} else if !webDAVFileMtimeRepresentable(value) {
+					status = http.StatusConflict
 				} else {
 					mtime = &value
 					status = http.StatusOK
@@ -447,23 +449,29 @@ func (ff *filteredFile) Patch(patches []webdav.Proppatch) ([]webdav.Propstat, er
 			if err != nil {
 				valid = false
 				operationStatus = webDAVPropertyErrorStatus(err)
-			} else if originalInfo, err := webDAVOSStat(realPath); err != nil {
-				valid = false
-				operationStatus = webDAVPropertyErrorStatus(err)
-			} else if err := webDAVOSChtimes(realPath, time.Now(), *mtime); err != nil {
-				valid = false
-				operationStatus = webDAVChtimesErrorStatus(err)
-			} else if updatedInfo, err := webDAVOSStat(realPath); err != nil {
+			} else if openedFile, ok := ff.File.(*os.File); !ok {
 				valid = false
 				operationStatus = http.StatusInternalServerError
-				if restoreErr := restoreWebDAVModificationTime(realPath, originalInfo.ModTime()); restoreErr != nil {
+			} else if originalInfo, err := webDAVFileStat(openedFile); err != nil {
+				valid = false
+				operationStatus = webDAVPropertyErrorStatus(err)
+			} else if !webDAVFileMtimeRepresentable(originalInfo.ModTime()) {
+				valid = false
+				operationStatus = http.StatusConflict
+			} else if err := webDAVSetFileMtime(openedFile, *mtime); err != nil {
+				valid = false
+				operationStatus = webDAVChtimesErrorStatus(err)
+			} else if updatedInfo, err := webDAVFileStat(openedFile); err != nil {
+				valid = false
+				operationStatus = http.StatusInternalServerError
+				if restoreErr := restoreWebDAVModificationTime(openedFile, originalInfo.ModTime()); restoreErr != nil {
 					logger.Errorf("failed to restore mtime after WebDAV timestamp verification error for %s: %v", realPath, restoreErr)
 					operationStatus = http.StatusInternalServerError
 				}
 			} else if !updatedInfo.ModTime().Equal(*mtime) {
 				valid = false
 				operationStatus = http.StatusConflict
-				if restoreErr := restoreWebDAVModificationTime(realPath, originalInfo.ModTime()); restoreErr != nil {
+				if restoreErr := restoreWebDAVModificationTime(openedFile, originalInfo.ModTime()); restoreErr != nil {
 					logger.Errorf("failed to restore mtime after unsupported WebDAV timestamp for %s: %v", realPath, restoreErr)
 					operationStatus = http.StatusInternalServerError
 				}
@@ -494,13 +502,14 @@ func (ff *filteredFile) Patch(patches []webdav.Proppatch) ([]webdav.Propstat, er
 	return propstats, nil
 }
 
-var webDAVOSStat = os.Stat
-var webDAVOSChtimes = os.Chtimes
+var webDAVFileStat = func(file *os.File) (os.FileInfo, error) {
+	return file.Stat()
+}
 
-// These bounds are Go representability boundaries. The lower signed-32-bit
-// boundary is also the minimum this implementation currently selects for its
-// Linux target; a filesystem may reject timestamps through Chtimes or Stat
-// verification, in which case the property is rejected and the mtime restored.
+var webDAVSetFileMtime = setWebDAVFileMtime
+
+// The accepted seconds are bounded both by the Linux 32-bit timespec minimum
+// and by time.Time.UnixNano's documented range.
 const minWebDAVLastModifiedUnixSeconds int64 = -1 << 31
 const maxWebDAVLastModifiedUnixSeconds int64 = (1<<63 - 1) / int64(time.Second)
 
@@ -509,19 +518,44 @@ func webDAVLastModifiedTime(seconds int64) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	value := time.Unix(seconds, 0)
-	if value.IsZero() || value.Unix() != seconds || value.UnixNano()/int64(time.Second) != seconds {
+	if value.IsZero() || value.Unix() != seconds {
+		return time.Time{}, false
+	}
+	if _, ok := webDAVUnixNano(value); !ok {
 		return time.Time{}, false
 	}
 	return value, true
 }
 
-func restoreWebDAVModificationTime(realPath string, original time.Time) error {
-	if err := webDAVOSChtimes(realPath, time.Now(), original); err != nil {
-		return fmt.Errorf("Chtimes restore failed: %w", err)
+const (
+	minWebDAVUnixNanoSeconds   int64 = -9_223_372_037
+	minWebDAVUnixNanoRemainder       = 145_224_192
+	maxWebDAVUnixNanoSeconds   int64 = 9_223_372_036
+	maxWebDAVUnixNanoRemainder       = 854_775_807
+)
+
+func webDAVUnixNano(value time.Time) (int64, bool) {
+	seconds := value.Unix()
+	nanoseconds := int64(value.Nanosecond())
+	if seconds < minWebDAVUnixNanoSeconds || seconds > maxWebDAVUnixNanoSeconds {
+		return 0, false
 	}
-	info, err := webDAVOSStat(realPath)
+	if seconds == minWebDAVUnixNanoSeconds && nanoseconds < minWebDAVUnixNanoRemainder {
+		return 0, false
+	}
+	if seconds == maxWebDAVUnixNanoSeconds && nanoseconds > maxWebDAVUnixNanoRemainder {
+		return 0, false
+	}
+	return value.UnixNano(), true
+}
+
+func restoreWebDAVModificationTime(file *os.File, original time.Time) error {
+	if err := webDAVSetFileMtime(file, original); err != nil {
+		return fmt.Errorf("file descriptor timestamp restore failed: %w", err)
+	}
+	info, err := webDAVFileStat(file)
 	if err != nil {
-		return fmt.Errorf("Stat restore verification failed: %w", err)
+		return fmt.Errorf("file descriptor restore verification failed: %w", err)
 	}
 	if !info.ModTime().Equal(original) {
 		return fmt.Errorf("mtime restore verification got %v, want %v", info.ModTime(), original)
@@ -714,13 +748,12 @@ func (ffs *filteredFileSystem) Mkdir(ctx context.Context, name string, perm os.F
 }
 
 func (ffs *filteredFileSystem) OpenFile(ctx context.Context, requestPath string, flag int, perm os.FileMode) (webdav.File, error) {
-	// PROPPATCH is handled by filteredFile.Patch. Open the target read-only so
-	// property updates never use the file content write path.
-	if ffs.httpReq != nil && ffs.httpReq.Method == "PROPPATCH" && flag&os.O_RDWR != 0 {
-		flag = flag&^os.O_RDWR | os.O_RDONLY
+	isProppatch := ffs.httpReq != nil && ffs.httpReq.Method == "PROPPATCH"
+	if isProppatch && flag&os.O_RDWR != 0 {
+		flag = webDAVProppatchOpenFlags(flag)
 	}
 	// Check if this is a write operation
-	isWrite := (flag&os.O_WRONLY) != 0 || (flag&os.O_RDWR) != 0 || (flag&os.O_CREATE) != 0
+	isWrite := !isProppatch && ((flag&os.O_WRONLY) != 0 || (flag&os.O_RDWR) != 0 || (flag&os.O_CREATE) != 0)
 	isReplaceWrite := isWrite && ((flag&os.O_TRUNC) != 0 || (flag&os.O_CREATE) != 0)
 
 	if isWrite {
