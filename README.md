@@ -135,3 +135,19 @@ Can browse archive files      | :construction: | ❌ | ✅ | ❌ | ❌ | ✅ |
 Can convert documents         | :construction: | ❌ | ✅ | ❌ | ❌ | ✅ |
 Can convert videos            | :construction: | ❌ | ✅ | ❌ | ❌ | ❌ |
 Can convert photos            | :construction: | ❌ | ✅ | ❌ | ❌ | ❌ |
+
+## Fork-specific changes
+
+This repository contains custom changes on top of [FileBrowser Quantum](https://github.com/gtsteffaniak/filebrowser). The first documented custom feature is **WebDAV filesystem quota reporting**.
+
+### WebDAV filesystem quota
+
+The WebDAV endpoint exposes the standard `DAV:quota-used-bytes` and `DAV:quota-available-bytes` properties at the source root. Compatible WebDAV clients, including Rclone, can therefore report the capacity of the backing filesystem rather than estimating capacity from the files visible over WebDAV.
+
+The properties are read-only and are not exposed for child directories or users whose access scope does not include the source root.
+
+See [WebDAV Filesystem Quota](docs/fork/webdav-filesystem-quota.md) for implementation details, access behavior, PROPPATCH handling, Rclone compatibility, build instructions, tests, and deployment notes.
+
+### Custom build
+
+Custom builds use a dedicated image tag (for example, `filebrowser:nas-quota-v3.0.0`) rather than replacing the upstream `stable` image. The initial deployment was built for `linux/arm64` from commit `3ce23f5d5`.

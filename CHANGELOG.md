@@ -1,5 +1,35 @@
 # Changelog
 
+## Fork release: `nas-quota-v3.0.0` (2026-12-19)
+
+This is a custom fork build, not an upstream FileBrowser Quantum release.
+
+### Added
+
+- Expose backing-filesystem capacity through WebDAV `DAV:quota-used-bytes` and `DAV:quota-available-bytes` at the source root.
+- Derive quota values from Linux filesystem statistics maintained by the indexing layer.
+- Cache filesystem usage measurements with a 2-second refresh interval.
+
+### Changed
+
+- Keep filesystem quota properties read-only; attempts to modify them through PROPPATCH are rejected.
+- Preserve WebDAV `DAV:lastmodified` updates with validation of permissions, scope, read-only state, target path, and Unix timestamp format.
+- Restrict quota visibility to requests at the source root when the user's scope includes that root.
+- Retain the last valid usage measurement when a filesystem usage probe fails.
+
+### Verification
+
+- Full backend Go test suite passed with `go test ./...`.
+- WebDAV root and child-directory PROPFIND behavior was checked.
+- PROPPATCH rejection of quota-property changes and `DAV:lastmodified` behavior were tested.
+- Rclone 1.76.0 was tested against an isolated WebDAV instance with `rclone about`, listing, upload, deletion, directory creation, and server-side rename.
+- The custom ARM64 Docker image was deployed as `filebrowser:nas-quota-v3.0.0` and production `rclone about` returned filesystem capacity.
+
+### References
+
+- Implementation commit: `3ce23f5d5`
+- Detailed documentation: [`docs/fork/webdav-filesystem-quota.md`](docs/fork/webdav-filesystem-quota.md)
+
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
 ## v2.2.1
