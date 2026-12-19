@@ -22,7 +22,13 @@ func GetPartitionUsageVariants(root string) (aggregate, rootOnly PartitionUsage,
 	}
 	root = filepath.Clean(root)
 
-	rootOnly, rootErr := singlePathPartitionUsage(root)
+	rootOnly, rootErr := rootPartitionUsage(root)
+	// Root-only capacity is used for quota responses. Treat its failed
+	// measurement as a failed probe even if nested mount aggregation succeeds,
+	// so callers retain their last valid root values and retry next time.
+	if rootErr != nil {
+		return aggregate, rootOnly, rootErr
+	}
 
 	groups, parseErr := mountGroupsUnder(root)
 	if parseErr != nil || len(groups) == 0 {
@@ -82,9 +88,29 @@ func partitionStatfs(path string) (rawUsage, error) {
 	if err := syscall.Statfs(path, &stat); err != nil {
 		return rawUsage{}, err
 	}
-	bsize := blockSize(&stat)
+	return rawUsageFromStatfs(&stat), nil
+}
+
+func rootPartitionUsage(path string) (PartitionUsage, error) {
+	return rootPartitionUsageWith(path, syscall.Statfs)
+}
+
+func rootPartitionUsageWith(path string, statfs func(string, *syscall.Statfs_t) error) (PartitionUsage, error) {
+	var stat syscall.Statfs_t
+	if err := statfs(path, &stat); err != nil {
+		return PartitionUsage{}, err
+	}
+	return partitionUsageFromRaw(rawUsageFromStatfs(&stat)), nil
+}
+
+func rawUsageFromStatfs(stat *syscall.Statfs_t) rawUsage {
+	bsize := blockSize(stat)
+	avail := uint64(0)
+	if stat.Bavail > 0 {
+		avail = uint64(stat.Bavail) * bsize
+	}
 	return rawUsage{
 		total: uint64(stat.Blocks) * bsize,
-		avail: uint64(stat.Bavail) * bsize,
-	}, nil
+		avail: avail,
+	}
 }

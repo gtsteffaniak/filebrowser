@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/gtsteffaniak/go-logger/logger"
@@ -280,6 +282,15 @@ func (ffs *filteredFileSystem) checkScopePath(requestPath string, forRemoval boo
 	if err != nil {
 		return err
 	}
+	scopeRoot, _, err := idx.GetRealPath(strings.TrimPrefix(userScope, "/"))
+	if err != nil {
+		return err
+	}
+	resolvedPath := filepath.Clean(filepath.Join(scopeRoot, requestPath))
+	relativePath, err := filepath.Rel(scopeRoot, resolvedPath)
+	if err != nil || relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(os.PathSeparator)) {
+		return os.ErrPermission
+	}
 	fullIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(requestPath, "/"))
 	if forRemoval {
 		_, err = idx.GetRealPathForRemoval(userScope, fullIndexPath)
@@ -348,6 +359,226 @@ type filteredFile struct {
 	requestPath  string    // The request path (without user scope)
 	isDir        bool      // Whether this is a directory
 	desiredMtime time.Time // client-requested mtime (with X-OC-Mtime header)
+}
+
+// DeadProps exposes filesystem quota as server-owned properties on the WebDAV root.
+func (ff *filteredFile) DeadProps() (map[xml.Name]webdav.Property, error) {
+	props := make(map[xml.Name]webdav.Property)
+	if ff.requestPath != "" && ff.requestPath != "/" {
+		return props, nil
+	}
+	userScope, err := ff.fs.user.GetScopeForSourceName(ff.fs.source)
+	if err != nil || path.Clean(userScope) != "/" {
+		return props, nil
+	}
+	info, err := indexing.GetIndexInfo(ff.fs.source, false)
+	if err != nil {
+		logger.Debugf("webdav quota: unable to load index info for %s: %v", ff.fs.source, err)
+		return props, nil
+	}
+	if info.DiskTotalRoot == 0 || info.UsedDiskRoot > info.DiskTotalRoot {
+		return props, nil
+	}
+	used := strconv.FormatUint(info.UsedDiskRoot, 10)
+	available := strconv.FormatUint(info.DiskTotalRoot-info.UsedDiskRoot, 10)
+	for _, value := range []struct {
+		name  string
+		value string
+	}{{"quota-used-bytes", used}, {"quota-available-bytes", available}} {
+		name := xml.Name{Space: "DAV:", Local: value.name}
+		props[name] = webdav.Property{XMLName: name, InnerXML: []byte(value.value)}
+	}
+	return props, nil
+}
+
+// Patch allows Rclone's DAV:lastmodified property while keeping server quota
+// properties read-only. Property values are validated before any mutation.
+func (ff *filteredFile) Patch(patches []webdav.Proppatch) ([]webdav.Propstat, error) {
+	type result struct {
+		prop   webdav.Property
+		status int
+	}
+	var results []result
+	var mtime *time.Time
+	valid := true
+	operationStatus := 0
+	for _, patch := range patches {
+		for _, prop := range patch.Props {
+			status := http.StatusForbidden
+			if prop.XMLName.Space == "DAV:" && prop.XMLName.Local == "lastmodified" {
+				if !ff.fs.filePerms.Modify {
+					status = http.StatusForbidden
+				} else if _, err := denyIfSourceReadOnly(ff.fs.source); err != nil {
+					status = http.StatusForbidden
+				} else if seconds, err := strconv.ParseInt(strings.TrimSpace(string(prop.InnerXML)), 10, 64); err != nil {
+					status = http.StatusConflict
+				} else if value, ok := webDAVLastModifiedTime(seconds); !ok {
+					status = http.StatusConflict
+				} else if !webDAVFileMtimeRepresentable(value) {
+					status = http.StatusConflict
+				} else {
+					mtime = &value
+					status = http.StatusOK
+				}
+			}
+			results = append(results, result{prop: webdav.Property{XMLName: prop.XMLName}, status: status})
+			if status != http.StatusOK {
+				valid = false
+			}
+		}
+	}
+	if len(results) == 0 {
+		return nil, nil
+	}
+	if valid && mtime != nil {
+		idx := indexing.GetIndex(ff.fs.source)
+		userScope, err := ff.fs.user.GetScopeForSourceName(ff.fs.source)
+		if err != nil {
+			valid = false
+			operationStatus = http.StatusForbidden
+		} else if idx == nil {
+			valid = false
+			operationStatus = http.StatusNotFound
+		} else {
+			fullIndexPath := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(ff.requestPath, "/"))
+			err := ff.fs.checkResolvedAccess(ff.requestPath, false)
+			var realPath string
+			if err == nil {
+				realPath, err = idx.GetRealPathForMutation(userScope, fullIndexPath)
+			}
+			if err != nil {
+				valid = false
+				operationStatus = webDAVPropertyErrorStatus(err)
+			} else if openedFile, ok := ff.File.(*os.File); !ok {
+				valid = false
+				operationStatus = http.StatusInternalServerError
+			} else if originalInfo, err := webDAVFileStat(openedFile); err != nil {
+				valid = false
+				operationStatus = webDAVPropertyErrorStatus(err)
+			} else if !webDAVFileMtimeRepresentable(originalInfo.ModTime()) {
+				valid = false
+				operationStatus = http.StatusConflict
+			} else if err := webDAVSetFileMtime(openedFile, *mtime); err != nil {
+				valid = false
+				operationStatus = webDAVChtimesErrorStatus(err)
+			} else if updatedInfo, err := webDAVFileStat(openedFile); err != nil {
+				valid = false
+				operationStatus = http.StatusInternalServerError
+				if restoreErr := restoreWebDAVModificationTime(openedFile, originalInfo.ModTime()); restoreErr != nil {
+					logger.Errorf("failed to restore mtime after WebDAV timestamp verification error for %s: %v", realPath, restoreErr)
+					operationStatus = http.StatusInternalServerError
+				}
+			} else if !updatedInfo.ModTime().Equal(*mtime) {
+				valid = false
+				operationStatus = http.StatusConflict
+				if restoreErr := restoreWebDAVModificationTime(openedFile, originalInfo.ModTime()); restoreErr != nil {
+					logger.Errorf("failed to restore mtime after unsupported WebDAV timestamp for %s: %v", realPath, restoreErr)
+					operationStatus = http.StatusInternalServerError
+				}
+			} else if shouldRefreshIndexAfterPut(ff.fs.source) {
+				go files.RefreshIndex(ff.fs.source, filepath.Dir(realPath), true, false) //nolint:errcheck
+			}
+		}
+	}
+	propStats := make(map[int][]webdav.Property)
+	for _, result := range results {
+		status := result.status
+		if valid && status == http.StatusOK {
+			propStats[http.StatusOK] = append(propStats[http.StatusOK], result.prop)
+		} else if !valid && status == http.StatusOK {
+			if operationStatus != 0 {
+				propStats[operationStatus] = append(propStats[operationStatus], result.prop)
+			} else {
+				propStats[http.StatusFailedDependency] = append(propStats[http.StatusFailedDependency], result.prop)
+			}
+		} else {
+			propStats[status] = append(propStats[status], result.prop)
+		}
+	}
+	var propstats []webdav.Propstat
+	for status, props := range propStats {
+		propstats = append(propstats, webdav.Propstat{Props: props, Status: status})
+	}
+	return propstats, nil
+}
+
+var webDAVFileStat = func(file *os.File) (os.FileInfo, error) {
+	return file.Stat()
+}
+
+var webDAVSetFileMtime = setWebDAVFileMtime
+
+// The accepted seconds are bounded both by the Linux 32-bit timespec minimum
+// and by time.Time.UnixNano's documented range.
+const minWebDAVLastModifiedUnixSeconds int64 = -1 << 31
+const maxWebDAVLastModifiedUnixSeconds int64 = (1<<63 - 1) / int64(time.Second)
+
+func webDAVLastModifiedTime(seconds int64) (time.Time, bool) {
+	if seconds < minWebDAVLastModifiedUnixSeconds || seconds > maxWebDAVLastModifiedUnixSeconds {
+		return time.Time{}, false
+	}
+	value := time.Unix(seconds, 0)
+	if value.IsZero() || value.Unix() != seconds {
+		return time.Time{}, false
+	}
+	if _, ok := webDAVUnixNano(value); !ok {
+		return time.Time{}, false
+	}
+	return value, true
+}
+
+const (
+	minWebDAVUnixNanoSeconds   int64 = -9_223_372_037
+	minWebDAVUnixNanoRemainder       = 145_224_192
+	maxWebDAVUnixNanoSeconds   int64 = 9_223_372_036
+	maxWebDAVUnixNanoRemainder       = 854_775_807
+)
+
+func webDAVUnixNano(value time.Time) (int64, bool) {
+	seconds := value.Unix()
+	nanoseconds := int64(value.Nanosecond())
+	if seconds < minWebDAVUnixNanoSeconds || seconds > maxWebDAVUnixNanoSeconds {
+		return 0, false
+	}
+	if seconds == minWebDAVUnixNanoSeconds && nanoseconds < minWebDAVUnixNanoRemainder {
+		return 0, false
+	}
+	if seconds == maxWebDAVUnixNanoSeconds && nanoseconds > maxWebDAVUnixNanoRemainder {
+		return 0, false
+	}
+	return value.UnixNano(), true
+}
+
+func restoreWebDAVModificationTime(file *os.File, original time.Time) error {
+	if err := webDAVSetFileMtime(file, original); err != nil {
+		return fmt.Errorf("file descriptor timestamp restore failed: %w", err)
+	}
+	info, err := webDAVFileStat(file)
+	if err != nil {
+		return fmt.Errorf("file descriptor restore verification failed: %w", err)
+	}
+	if !info.ModTime().Equal(original) {
+		return fmt.Errorf("mtime restore verification got %v, want %v", info.ModTime(), original)
+	}
+	return nil
+}
+
+func webDAVChtimesErrorStatus(err error) int {
+	if errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.EOVERFLOW) || errors.Is(err, syscall.ERANGE) {
+		return http.StatusConflict
+	}
+	return webDAVPropertyErrorStatus(err)
+}
+
+func webDAVPropertyErrorStatus(err error) int {
+	switch {
+	case errors.Is(err, os.ErrPermission), errors.Is(err, commonerrors.ErrPathEscapesScope), errors.Is(err, commonerrors.ErrAccessDenied), errors.Is(err, commonerrors.ErrNotViewable):
+		return http.StatusForbidden
+	case errors.Is(err, os.ErrNotExist), errors.Is(err, commonerrors.ErrNotIndexed):
+		return http.StatusNotFound
+	default:
+		return http.StatusInternalServerError
+	}
 }
 
 // closes the file and if a client-requested mtime was captured for a new file, applies it after the write completes
@@ -517,8 +748,12 @@ func (ffs *filteredFileSystem) Mkdir(ctx context.Context, name string, perm os.F
 }
 
 func (ffs *filteredFileSystem) OpenFile(ctx context.Context, requestPath string, flag int, perm os.FileMode) (webdav.File, error) {
+	isProppatch := ffs.httpReq != nil && ffs.httpReq.Method == "PROPPATCH"
+	if isProppatch && flag&os.O_RDWR != 0 {
+		flag = webDAVProppatchOpenFlags(flag)
+	}
 	// Check if this is a write operation
-	isWrite := (flag&os.O_WRONLY) != 0 || (flag&os.O_RDWR) != 0 || (flag&os.O_CREATE) != 0
+	isWrite := !isProppatch && ((flag&os.O_WRONLY) != 0 || (flag&os.O_RDWR) != 0 || (flag&os.O_CREATE) != 0)
 	isReplaceWrite := isWrite && ((flag&os.O_TRUNC) != 0 || (flag&os.O_CREATE) != 0)
 
 	if isWrite {
@@ -1087,9 +1322,9 @@ func writeWebDAVOptions(w http.ResponseWriter, r *http.Request, ffs *filteredFil
 	if err != nil {
 		candidates = []string{http.MethodPut, "MKCOL"}
 	} else if fi.IsDir() {
-		candidates = []string{"PROPFIND", http.MethodDelete, "COPY", "MOVE"}
+		candidates = []string{"PROPFIND", "PROPPATCH", http.MethodDelete, "COPY", "MOVE"}
 	} else {
-		candidates = []string{http.MethodGet, http.MethodHead, "PROPFIND", http.MethodPut, http.MethodDelete, "COPY", "MOVE"}
+		candidates = []string{http.MethodGet, http.MethodHead, "PROPFIND", "PROPPATCH", http.MethodPut, http.MethodDelete, "COPY", "MOVE"}
 	}
 
 	_, roErr := denyIfSourceReadOnly(ffs.source)
@@ -1121,7 +1356,7 @@ func isWebDAVWriteMethod(method string) bool {
 
 func webDAVMethodPermission(method string, perms users.SourceFilePermissions) (int, error) {
 	switch method {
-	case "PROPFIND", http.MethodOptions:
+	case "PROPFIND", "PROPPATCH", http.MethodOptions:
 		if !perms.View {
 			return http.StatusForbidden, fmt.Errorf("view permission required")
 		}
