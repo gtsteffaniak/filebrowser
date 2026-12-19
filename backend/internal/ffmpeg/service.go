@@ -155,6 +155,14 @@ func (s *Service) ResolveVideoEncoder(profile goffmpeg.VideoProfile) (capabiliti
 	return s.inner.ResolveVideoEncoder(profile)
 }
 
+// ResolveVideoDecoder returns the selected input decoder independently of the encoder.
+func (s *Service) ResolveVideoDecoder(profile goffmpeg.VideoDecodeProfile) (capabilities.DecoderSelection, error) {
+	if s == nil || s.inner == nil {
+		return capabilities.DecoderSelection{}, fmt.Errorf("ffmpeg service unavailable")
+	}
+	return s.inner.ResolveVideoDecoder(profile)
+}
+
 // Capabilities exposes the detected ffmpeg capability matrix, or nil when the
 // service is unavailable.
 func (s *Service) Capabilities() *capabilities.Capabilities {
