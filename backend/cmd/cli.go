@@ -244,6 +244,9 @@ func loadUserAndSource(username, sourceKey string) (users.User, users.SourceInfo
 	if err != nil {
 		return users.User{}, users.SourceInfo{}, fmt.Errorf("user %s not found", username)
 	}
+	// Applies the startup default-source merge; an unmerged source would otherwise be saved as declined.
+	updateUserScopes(&user)
+	updateSourcePermissions(&user)
 	source, ok := users.ResolveSourceKey(sourceKey)
 	if !ok {
 		return users.User{}, users.SourceInfo{}, fmt.Errorf("invalid source name: %s", sourceKey)

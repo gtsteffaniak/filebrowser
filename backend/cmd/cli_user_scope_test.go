@@ -189,3 +189,26 @@ func TestListUserScopes(t *testing.T) {
 
 	require.ErrorContains(t, listUserScopes(&out, "nobody"), "not found")
 }
+
+func TestSetUserScopeKeepsUnmergedDefaultSource(t *testing.T) {
+	createScopeTestUser(t)
+	dockerPath := sourcePath(t, "docker")
+
+	user, err := state.GetUserByUsername("graham")
+	require.NoError(t, err)
+	user.BackendScopes = slices.DeleteFunc(user.BackendScopes, func(s users.BackendScope) bool { return s.Path == dockerPath })
+	require.NoError(t, state.UpdateUser(&user, "", "backendScopes"))
+	_, ok := frontendScopeFor(t, "graham", "docker")
+	require.False(t, ok, "fixture: docker stands in for a defaultEnabled source added after the user was saved")
+
+	require.NoError(t, setUserScope("graham", "access", "/shared", nil))
+
+	updated, err := state.GetUserByUsername("graham")
+	require.NoError(t, err)
+	assert.NotContains(t, updated.DeclinedDefaultSources, dockerPath)
+	got, ok := frontendScopeFor(t, "graham", "docker")
+	require.True(t, ok, "a CLI edit must not decline a defaultEnabled source it never removed")
+	assert.Equal(t,
+		settings.GrantedSourcePermissionFlags(settings.DefaultSourceFilePermissions()),
+		settings.GrantedSourcePermissionFlags(*got.Permissions))
+}
