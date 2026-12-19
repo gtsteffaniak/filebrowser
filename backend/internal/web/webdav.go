@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/gtsteffaniak/go-logger/logger"
@@ -411,8 +412,9 @@ func (ff *filteredFile) Patch(patches []webdav.Proppatch) ([]webdav.Propstat, er
 					status = http.StatusForbidden
 				} else if seconds, err := strconv.ParseInt(strings.TrimSpace(string(prop.InnerXML)), 10, 64); err != nil {
 					status = http.StatusConflict
+				} else if value, ok := webDAVLastModifiedTime(seconds); !ok {
+					status = http.StatusConflict
 				} else {
-					value := time.Unix(seconds, 0)
 					mtime = &value
 					status = http.StatusOK
 				}
@@ -445,9 +447,26 @@ func (ff *filteredFile) Patch(patches []webdav.Proppatch) ([]webdav.Propstat, er
 			if err != nil {
 				valid = false
 				operationStatus = webDAVPropertyErrorStatus(err)
-			} else if err := os.Chtimes(realPath, time.Now(), *mtime); err != nil {
+			} else if originalInfo, err := webDAVOSStat(realPath); err != nil {
 				valid = false
 				operationStatus = webDAVPropertyErrorStatus(err)
+			} else if err := webDAVOSChtimes(realPath, time.Now(), *mtime); err != nil {
+				valid = false
+				operationStatus = webDAVChtimesErrorStatus(err)
+			} else if updatedInfo, err := webDAVOSStat(realPath); err != nil {
+				valid = false
+				operationStatus = http.StatusInternalServerError
+				if restoreErr := restoreWebDAVModificationTime(realPath, originalInfo.ModTime()); restoreErr != nil {
+					logger.Errorf("failed to restore mtime after WebDAV timestamp verification error for %s: %v", realPath, restoreErr)
+					operationStatus = http.StatusInternalServerError
+				}
+			} else if !updatedInfo.ModTime().Equal(*mtime) {
+				valid = false
+				operationStatus = http.StatusConflict
+				if restoreErr := restoreWebDAVModificationTime(realPath, originalInfo.ModTime()); restoreErr != nil {
+					logger.Errorf("failed to restore mtime after unsupported WebDAV timestamp for %s: %v", realPath, restoreErr)
+					operationStatus = http.StatusInternalServerError
+				}
 			} else if shouldRefreshIndexAfterPut(ff.fs.source) {
 				go files.RefreshIndex(ff.fs.source, filepath.Dir(realPath), true, false) //nolint:errcheck
 			}
@@ -473,6 +492,48 @@ func (ff *filteredFile) Patch(patches []webdav.Proppatch) ([]webdav.Propstat, er
 		propstats = append(propstats, webdav.Propstat{Props: props, Status: status})
 	}
 	return propstats, nil
+}
+
+var webDAVOSStat = os.Stat
+var webDAVOSChtimes = os.Chtimes
+
+// These bounds are Go representability boundaries. The lower signed-32-bit
+// boundary is also the minimum this implementation currently selects for its
+// Linux target; a filesystem may reject timestamps through Chtimes or Stat
+// verification, in which case the property is rejected and the mtime restored.
+const minWebDAVLastModifiedUnixSeconds int64 = -1 << 31
+const maxWebDAVLastModifiedUnixSeconds int64 = (1<<63 - 1) / int64(time.Second)
+
+func webDAVLastModifiedTime(seconds int64) (time.Time, bool) {
+	if seconds < minWebDAVLastModifiedUnixSeconds || seconds > maxWebDAVLastModifiedUnixSeconds {
+		return time.Time{}, false
+	}
+	value := time.Unix(seconds, 0)
+	if value.IsZero() || value.Unix() != seconds || value.UnixNano()/int64(time.Second) != seconds {
+		return time.Time{}, false
+	}
+	return value, true
+}
+
+func restoreWebDAVModificationTime(realPath string, original time.Time) error {
+	if err := webDAVOSChtimes(realPath, time.Now(), original); err != nil {
+		return fmt.Errorf("Chtimes restore failed: %w", err)
+	}
+	info, err := webDAVOSStat(realPath)
+	if err != nil {
+		return fmt.Errorf("Stat restore verification failed: %w", err)
+	}
+	if !info.ModTime().Equal(original) {
+		return fmt.Errorf("mtime restore verification got %v, want %v", info.ModTime(), original)
+	}
+	return nil
+}
+
+func webDAVChtimesErrorStatus(err error) int {
+	if errors.Is(err, syscall.EINVAL) || errors.Is(err, syscall.EOVERFLOW) || errors.Is(err, syscall.ERANGE) {
+		return http.StatusConflict
+	}
+	return webDAVPropertyErrorStatus(err)
 }
 
 func webDAVPropertyErrorStatus(err error) int {

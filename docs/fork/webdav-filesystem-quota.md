@@ -17,7 +17,7 @@ These values describe the backing filesystem, not a per-user storage allowance.
 
 ## Scope and access behavior
 
-Quota properties are returned only for requests at the source root and only when the authenticated user's scope includes that root. They are not returned for child directories or for users restricted to a subdirectory. This prevents a limited-scope user from learning the capacity and usage of the entire backing filesystem.
+Quota properties are returned only for requests at the source root and only when the authenticated user's WebDAV scope includes that root. They are not returned for child directories or for users restricted to a subdirectory. This prevents these WebDAV quota properties from exposing backing-filesystem capacity and usage to users whose WebDAV scope is limited to a subdirectory. Other API endpoints may expose separate filesystem information according to their own access controls.
 
 ## Usage data and refresh behavior
 

@@ -1047,6 +1047,21 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 		t.Errorf("quota-available-bytes = %q, want 181000000000", got)
 	}
 
+	idx.SetUsage(fileutils.PartitionUsage{Total: 901, Used: 701}, fileutils.PartitionUsage{Total: 220_000_000_123, Used: 40_000_000_123}, 501)
+	updatedRoot := request("PROPFIND", "/", "")
+	if updatedRoot.Code != 207 {
+		t.Fatalf("updated root PROPFIND status = %d, want 207", updatedRoot.Code)
+	}
+	updatedQuota := parseWebDAVQuota(t, updatedRoot.Body.Bytes())
+	if got := updatedQuota[xml.Name{Space: "DAV:", Local: "quota-used-bytes"}]; got != "40000000123" {
+		t.Errorf("updated quota-used-bytes = %q, want 40000000123", got)
+	}
+	if got := updatedQuota[xml.Name{Space: "DAV:", Local: "quota-available-bytes"}]; got != "180000000000" {
+		t.Errorf("updated quota-available-bytes = %q, want 180000000000", got)
+	}
+
+	idx.SetUsage(fileutils.PartitionUsage{Total: 900, Used: 700}, fileutils.PartitionUsage{Total: 220_000_000_000, Used: 39_000_000_000}, 500)
+
 	child := request("PROPFIND", "/public/", "")
 	if child.Code != 207 {
 		t.Fatalf("child PROPFIND status = %d, want 207", child.Code)
@@ -1115,39 +1130,6 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 	if after := parseWebDAVQuota(t, root.Body.Bytes()); after[xml.Name{Space: "DAV:", Local: "quota-used-bytes"}] != rootQuota[xml.Name{Space: "DAV:", Local: "quota-used-bytes"}] || after[xml.Name{Space: "DAV:", Local: "quota-available-bytes"}] != rootQuota[xml.Name{Space: "DAV:", Local: "quota-available-bytes"}] {
 		t.Errorf("PROPPATCH changed server quota values: before=%v after=%v", rootQuota, after)
 	}
-	quotaFile := filepath.Join(source1Path, "quota-refresh-test.bin")
-	if err := os.WriteFile(quotaFile, make([]byte, 4<<20), 0600); err != nil {
-		t.Fatalf("create quota refresh file: %v", err)
-	}
-	defer os.Remove(quotaFile)
-	utils.DiskUsageCache.Delete("usageCache-source1")
-	refreshed := request("PROPFIND", "/", "")
-	if refreshed.Code != 207 {
-		t.Fatalf("PROPFIND after storage change status = %d, want 207", refreshed.Code)
-	}
-	_, expectedRoot, err := fileutils.GetPartitionUsageVariants(source1Path)
-	if err != nil {
-		t.Fatalf("measure test source quota: %v", err)
-	}
-	refreshedQuota := parseWebDAVQuota(t, refreshed.Body.Bytes())
-	gotUsed, parseErr := strconv.ParseUint(refreshedQuota[xml.Name{Space: "DAV:", Local: "quota-used-bytes"}], 10, 64)
-	if parseErr != nil {
-		t.Fatalf("parse refreshed quota-used-bytes: %v", parseErr)
-	}
-	gotAvailable, parseErr := strconv.ParseUint(refreshedQuota[xml.Name{Space: "DAV:", Local: "quota-available-bytes"}], 10, 64)
-	if parseErr != nil {
-		t.Fatalf("parse refreshed quota-available-bytes: %v", parseErr)
-	}
-	// Other activity in the test process can write to the same filesystem
-	// between the PROPFIND statfs and this independent measurement.
-	withinOneMiB := func(a, b uint64) bool { return a > b && a-b <= 1<<20 || b >= a && b-a <= 1<<20 }
-	if !withinOneMiB(gotUsed, expectedRoot.Used) {
-		t.Errorf("refreshed quota-used-bytes = %d, statfs reports %d", gotUsed, expectedRoot.Used)
-	}
-	if !withinOneMiB(gotAvailable, expectedRoot.Total-expectedRoot.Used) {
-		t.Errorf("refreshed quota-available-bytes = %d, statfs reports %d", gotAvailable, expectedRoot.Total-expectedRoot.Used)
-	}
-
 	mtime := int64(1_234_567_890)
 	mtimePatch := fmt.Sprintf(`<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:"><d:set><d:prop><d:lastmodified>%d</d:lastmodified></d:prop></d:set></d:propertyupdate>`, mtime)
 	mtimeResponse := request("PROPPATCH", "/public/readme.txt", mtimePatch)
@@ -1188,6 +1170,31 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 			t.Errorf("%s changed mtime: got %v, want %v", label, info.ModTime(), mtimeBeforeRejectedPatch)
 		}
 	}
+	for _, seconds := range []int64{
+		-2147483648,
+		-1,
+		0,
+		9223372036,
+	} {
+		t.Run(fmt.Sprintf("supported timestamp %d", seconds), func(t *testing.T) {
+			response := patchMtime(user, strconv.FormatInt(seconds, 10), "")
+			if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 200 OK") {
+				t.Fatalf("DAV:lastmodified %d = %d %s, want property 200", seconds, response.Code, response.Body.String())
+			}
+			info, err := os.Stat(filepath.Join(source1Path, "public", "readme.txt"))
+			if err != nil {
+				t.Fatalf("stat file after setting timestamp %d: %v", seconds, err)
+			}
+			if info.ModTime().Unix() != seconds {
+				t.Errorf("file mtime after setting %d = %d", seconds, info.ModTime().Unix())
+			}
+			reset := patchMtime(user, strconv.FormatInt(mtime, 10), "")
+			if reset.Code != 207 || !strings.Contains(reset.Body.String(), "HTTP/1.1 200 OK") {
+				t.Fatalf("restore mtime after setting timestamp %d = %d %s", seconds, reset.Code, reset.Body.String())
+			}
+		})
+	}
+	assertMtimeUnchanged("supported timestamp boundaries")
 
 	noModify := *user
 	noModify.BackendScopes = append([]users.BackendScope(nil), user.BackendScopes...)
@@ -1213,6 +1220,85 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 	}
 	assertMtimeUnchanged("invalid timestamp PROPPATCH")
 
+	realStat := webDAVOSStat
+	realChtimes := webDAVOSChtimes
+	t.Run("verification stat failure restores original mtime", func(t *testing.T) {
+		statCalls := 0
+		webDAVOSStat = func(name string) (os.FileInfo, error) {
+			statCalls++
+			if statCalls == 2 {
+				return nil, errors.New("verification stat failed")
+			}
+			return realStat(name)
+		}
+		t.Cleanup(func() { webDAVOSStat = realStat })
+
+		response := patchMtime(user, "2000000001", "")
+		if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 500 Internal Server Error") {
+			t.Fatalf("verification Stat failure = %d %s, want property 500", response.Code, response.Body.String())
+		}
+		info, err := realStat(filepath.Join(source1Path, "public", "readme.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !info.ModTime().Equal(mtimeBeforeRejectedPatch) {
+			t.Errorf("mtime after verification Stat failure = %v, want restored %v", info.ModTime(), mtimeBeforeRejectedPatch)
+		}
+	})
+
+	t.Run("failed rollback is reported and may leave mtime changed", func(t *testing.T) {
+		chtimesCalls := 0
+		webDAVOSChtimes = func(name string, atime, mtime time.Time) error {
+			chtimesCalls++
+			if chtimesCalls == 1 {
+				return realChtimes(name, atime, mtime)
+			}
+			return errors.New("rollback chtimes failed")
+		}
+		statCalls := 0
+		webDAVOSStat = func(name string) (os.FileInfo, error) {
+			statCalls++
+			if statCalls == 2 {
+				return nil, errors.New("verification stat failed")
+			}
+			return realStat(name)
+		}
+		t.Cleanup(func() {
+			webDAVOSChtimes = realChtimes
+			webDAVOSStat = realStat
+		})
+
+		response := patchMtime(user, "2000000002", "")
+		if response.Code != 207 || !strings.Contains(response.Body.String(), "HTTP/1.1 500 Internal Server Error") {
+			t.Fatalf("rollback failure = %d %s, want property 500", response.Code, response.Body.String())
+		}
+		info, err := realStat(filepath.Join(source1Path, "public", "readme.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.ModTime().Unix() != 2000000002 {
+			t.Errorf("mtime after failed rollback = %d, want simulated changed mtime 2000000002", info.ModTime().Unix())
+		}
+		if err := realChtimes(filepath.Join(source1Path, "public", "readme.txt"), time.Now(), mtimeBeforeRejectedPatch); err != nil {
+			t.Fatalf("restore test file after failed rollback simulation: %v", err)
+		}
+	})
+
+	for _, seconds := range []int64{
+		-62_135_596_800, // time.Time zero value; rejected explicitly.
+		-2147483649,
+		-9223372037,
+		9223372037,
+		-1 << 63,
+		1<<63 - 1,
+	} {
+		rejected := patchMtime(user, strconv.FormatInt(seconds, 10), "")
+		if rejected.Code != 207 || !strings.Contains(rejected.Body.String(), "HTTP/1.1 409 Conflict") {
+			t.Errorf("out-of-range DAV:lastmodified %d = %d %s, want property 409", seconds, rejected.Code, rejected.Body.String())
+		}
+		assertMtimeUnchanged(fmt.Sprintf("out-of-range timestamp %d", seconds))
+	}
+
 	atomic := patchMtime(user, "2000000000", `<d:quota-used-bytes>1</d:quota-used-bytes>`)
 	if atomic.Code != 207 || !strings.Contains(atomic.Body.String(), "HTTP/1.1 403 Forbidden") {
 		t.Errorf("mixed DAV:lastmodified/quota PROPPATCH = %d %s, want rejected property", atomic.Code, atomic.Body.String())
@@ -1235,6 +1321,38 @@ func TestWebDAV_RootQuotaProperties(t *testing.T) {
 	escape := request("GET", "/../private/secret.txt", "")
 	if escape.Code == http.StatusOK || escape.Code == 207 || strings.Contains(escape.Body.String(), "private secret") {
 		t.Errorf("restricted user traversal exposed an outside path: status=%d body=%s", escape.Code, escape.Body.String())
+	}
+}
+
+func TestWebDAVLastModifiedTimestampRange(t *testing.T) {
+	const maxUnixNanoSeconds int64 = (1<<63 - 1) / int64(time.Second)
+	const minUnixSeconds int64 = -1 << 31
+	tests := []struct {
+		name    string
+		seconds int64
+		wantOK  bool
+	}{
+		{name: "lower Chtimes boundary", seconds: minUnixSeconds, wantOK: true},
+		{name: "upper Chtimes boundary", seconds: maxUnixNanoSeconds, wantOK: true},
+		{name: "negative timestamp", seconds: -1, wantOK: true},
+		{name: "Unix epoch", seconds: 0, wantOK: true},
+		{name: "time.Time zero", seconds: -62_135_596_800},
+		{name: "below lower boundary", seconds: minUnixSeconds - 1},
+		{name: "below UnixNano representable range", seconds: -maxUnixNanoSeconds - 1},
+		{name: "above upper boundary", seconds: maxUnixNanoSeconds + 1},
+		{name: "minimum int64", seconds: -1 << 63},
+		{name: "maximum int64", seconds: 1<<63 - 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := webDAVLastModifiedTime(tt.seconds)
+			if ok != tt.wantOK {
+				t.Fatalf("webDAVLastModifiedTime(%d) accepted = %t, want %t", tt.seconds, ok, tt.wantOK)
+			}
+			if ok && (got.IsZero() || got.UnixNano()/int64(time.Second) != tt.seconds) {
+				t.Errorf("webDAVLastModifiedTime(%d) = %v, not exactly representable", tt.seconds, got)
+			}
+		})
 	}
 }
 
