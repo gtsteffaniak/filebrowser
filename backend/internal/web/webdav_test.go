@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/xml"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1875,5 +1878,273 @@ func TestWebDAV_MoveDestinationOutsidePrefixRefusedBeforeOverwrite(t *testing.T)
 	got, err := os.ReadFile(filepath.Join(sourcePath, "limited", "keep.bin"))
 	if err != nil || string(got) != "dest" {
 		t.Fatalf("existing file was deleted or changed: err=%v got=%q", err, got)
+	}
+}
+
+// quotaProbeStub replaces the filesystem probe and the clock behind webDAVQuota.
+type quotaProbeStub struct {
+	calls int
+	usage webDAVQuotaUsage
+	err   error
+	now   time.Time
+}
+
+// stubWebDAVQuota installs a fresh quota cache for the duration of the test.
+func stubWebDAVQuota(t *testing.T) *quotaProbeStub {
+	t.Helper()
+	stub := &quotaProbeStub{
+		usage: webDAVQuotaUsage{used: 39000, available: 181000},
+		now:   time.Unix(1_700_000_000, 0),
+	}
+	cache := newWebDAVQuotaCache(func(string) (webDAVQuotaUsage, error) {
+		stub.calls++
+		return stub.usage, stub.err
+	})
+	cache.now = func() time.Time { return stub.now }
+	original := webDAVQuota
+	webDAVQuota = cache
+	t.Cleanup(func() { webDAVQuota = original })
+	return stub
+}
+
+func quotaTestUser(sourcePath, scope string) *users.User {
+	return &users.User{
+		ID:                       1,
+		FrontendUser:             users.FrontendUser{Username: "quotauser"},
+		BackendScopes:            []users.BackendScope{{Path: sourcePath, Scope: scope}},
+		BackendSourcePermissions: webDAVPermsForPaths(true, true, true, true, sourcePath),
+		Version:                  users.SourcePermissionsMigrationVersion,
+	}
+}
+
+// propfindQuota asks source1 for both quota properties, as `rclone about` does.
+func propfindQuota(t *testing.T, user *users.User, path, depth string) string {
+	t.Helper()
+	body := `<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:prop><D:quota-available-bytes/><D:quota-used-bytes/></D:prop></D:propfind>`
+	req := httptest.NewRequest("PROPFIND", "/dav/source1"+path, strings.NewReader(body))
+	req.SetPathValue("source", "source1")
+	req.SetPathValue("path", path)
+	req.Header.Set("Depth", depth)
+	w := httptest.NewRecorder()
+	if _, err := webDAVHandler(w, req, &requestContext{User: user}); err != nil {
+		t.Fatalf("PROPFIND %q: %v", path, err)
+	}
+	if w.Code != http.StatusMultiStatus {
+		t.Fatalf("PROPFIND %q: status %d, want 207", path, w.Code)
+	}
+	return w.Body.String()
+}
+
+// assertQuota checks that the response carries exactly one set of quota values.
+func assertQuota(t *testing.T, body string, used, available uint64) {
+	t.Helper()
+	for _, want := range []string{
+		fmt.Sprintf("<D:quota-used-bytes>%d</D:quota-used-bytes>", used),
+		fmt.Sprintf("<D:quota-available-bytes>%d</D:quota-available-bytes>", available),
+	} {
+		if strings.Count(body, want) != 1 {
+			t.Errorf("response should contain %q once: %s", want, body)
+		}
+	}
+}
+
+// assertNoQuota checks that requested quota properties are only reported as
+// not found, i.e. as empty elements.
+func assertNoQuota(t *testing.T, body string) {
+	t.Helper()
+	for _, name := range []string{"quota-used-bytes", "quota-available-bytes"} {
+		for _, part := range strings.Split(body, name)[1:] {
+			if len(part) > 1 && part[0] == '>' && part[1] >= '0' && part[1] <= '9' {
+				t.Errorf("response must not contain a %s value: %s", name, body)
+			}
+		}
+		if !strings.Contains(body, name) {
+			t.Errorf("response should report %s as not found: %s", name, body)
+		}
+	}
+	if !strings.Contains(body, "404 Not Found") {
+		t.Errorf("expected 404 propstat: %s", body)
+	}
+}
+
+func TestWebDAVQuota_Root(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	stubWebDAVQuota(t)
+	user := quotaTestUser(source1Path, "/")
+	for _, path := range []string{"/", ""} {
+		assertQuota(t, propfindQuota(t, user, path, "0"), 39000, 181000)
+	}
+}
+
+func TestWebDAVQuota_NotOnChildren(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	stub := stubWebDAVQuota(t)
+	user := quotaTestUser(source1Path, "/")
+	for _, path := range []string{"/public/", "/public/readme.txt"} {
+		assertNoQuota(t, propfindQuota(t, user, path, "0"))
+	}
+	if stub.calls != 0 {
+		t.Errorf("probe ran %d times for non-root paths, want 0", stub.calls)
+	}
+
+	listing := propfindQuota(t, user, "/", "1")
+	if !strings.Contains(listing, "/dav/source1/public") {
+		t.Fatalf("depth 1 listing has no children: %s", listing)
+	}
+	assertQuota(t, listing, 39000, 181000)
+}
+
+func TestWebDAVQuota_RestrictedScope(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	stub := stubWebDAVQuota(t)
+	assertNoQuota(t, propfindQuota(t, quotaTestUser(source1Path, "/public"), "/", "0"))
+	if stub.calls != 0 {
+		t.Errorf("probe ran %d times for a restricted scope, want 0", stub.calls)
+	}
+}
+
+func TestWebDAVQuota_DisabledUsage(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	stub := stubWebDAVQuota(t)
+	original := settings.Config.Frontend.DisableUsedPercentage
+	t.Cleanup(func() { settings.Config.Frontend.DisableUsedPercentage = original })
+	settings.Config.Frontend.DisableUsedPercentage = true
+
+	assertNoQuota(t, propfindQuota(t, quotaTestUser(source1Path, "/"), "/", "0"))
+	if stub.calls != 0 {
+		t.Errorf("probe ran %d times with usage hidden, want 0", stub.calls)
+	}
+}
+
+func TestWebDAVQuota_Cache(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	stub := stubWebDAVQuota(t)
+	user := quotaTestUser(source1Path, "/")
+
+	assertQuota(t, propfindQuota(t, user, "/", "0"), 39000, 181000)
+	stub.usage = webDAVQuotaUsage{used: 40000, available: 180000}
+	stub.now = stub.now.Add(webDAVQuotaTTL - time.Millisecond)
+	assertQuota(t, propfindQuota(t, user, "/", "0"), 39000, 181000)
+	if stub.calls != 1 {
+		t.Fatalf("probe ran %d times within the TTL, want 1", stub.calls)
+	}
+
+	stub.now = stub.now.Add(time.Millisecond)
+	assertQuota(t, propfindQuota(t, user, "/", "0"), 40000, 180000)
+	if stub.calls != 2 {
+		t.Fatalf("probe ran %d times after the TTL, want 2", stub.calls)
+	}
+}
+
+func TestWebDAVQuota_ProbeFailure(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	user := quotaTestUser(source1Path, "/")
+
+	t.Run("keeps the last valid value and backs off", func(t *testing.T) {
+		stub := stubWebDAVQuota(t)
+		assertQuota(t, propfindQuota(t, user, "/", "0"), 39000, 181000)
+
+		stub.err = os.ErrPermission
+		stub.now = stub.now.Add(webDAVQuotaTTL)
+		assertQuota(t, propfindQuota(t, user, "/", "0"), 39000, 181000)
+		stub.now = stub.now.Add(webDAVQuotaTTL - time.Millisecond)
+		assertQuota(t, propfindQuota(t, user, "/", "0"), 39000, 181000)
+		if stub.calls != 2 {
+			t.Fatalf("probe ran %d times within the back-off, want 2", stub.calls)
+		}
+
+		stub.err = nil
+		stub.usage = webDAVQuotaUsage{used: 40000, available: 180000}
+		stub.now = stub.now.Add(time.Millisecond)
+		assertQuota(t, propfindQuota(t, user, "/", "0"), 40000, 180000)
+		if stub.calls != 3 {
+			t.Fatalf("probe ran %d times after the back-off, want 3", stub.calls)
+		}
+	})
+
+	t.Run("omits quota without a valid value", func(t *testing.T) {
+		stub := stubWebDAVQuota(t)
+		stub.err = os.ErrPermission
+		assertNoQuota(t, propfindQuota(t, user, "/", "0"))
+		assertNoQuota(t, propfindQuota(t, user, "/", "0"))
+		if stub.calls != 1 {
+			t.Fatalf("probe ran %d times within the back-off, want 1", stub.calls)
+		}
+	})
+}
+
+func TestWebDAVQuota_Concurrent(t *testing.T) {
+	var calls atomic.Int32
+	cache := newWebDAVQuotaCache(func(string) (webDAVQuotaUsage, error) {
+		calls.Add(1)
+		time.Sleep(20 * time.Millisecond) // let the other callers pile up
+		return webDAVQuotaUsage{used: 1, available: 2}, nil
+	})
+	frozen := time.Unix(1_700_000_000, 0)
+	cache.now = func() time.Time { return frozen }
+
+	var wg sync.WaitGroup
+	for range 32 {
+		wg.Go(func() {
+			if usage, ok := cache.get("/source"); !ok || usage != (webDAVQuotaUsage{used: 1, available: 2}) {
+				t.Errorf("get = %+v, %v", usage, ok)
+			}
+		})
+	}
+	wg.Wait()
+	if got := calls.Load(); got != 1 {
+		t.Errorf("concurrent callers ran %d probes, want 1", got)
+	}
+}
+
+func TestWebDAVQuota_ProppatchRejected(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	stubWebDAVQuota(t)
+	body := `<?xml version="1.0"?><D:propertyupdate xmlns:D="DAV:"><D:set><D:prop><D:quota-used-bytes>1</D:quota-used-bytes></D:prop></D:set></D:propertyupdate>`
+	req := httptest.NewRequest("PROPPATCH", "/dav/source1/", strings.NewReader(body))
+	req.SetPathValue("source", "source1")
+	req.SetPathValue("path", "/")
+	status, err := webDAVHandler(httptest.NewRecorder(), req, &requestContext{User: quotaTestUser(source1Path, "/")})
+	if status != http.StatusForbidden || err == nil {
+		t.Errorf("PROPPATCH = %d, %v; want 403 with an error", status, err)
+	}
+
+	// The method is blocked before the library, but Patch must refuse on its own too.
+	name := xml.Name{Space: "DAV:", Local: "quota-used-bytes"}
+	propstats, err := (&filteredFile{}).Patch([]webdav.Proppatch{{Props: []webdav.Property{{XMLName: name}}}})
+	if err != nil || len(propstats) != 1 || propstats[0].Status != http.StatusForbidden ||
+		len(propstats[0].Props) != 1 || propstats[0].Props[0].XMLName != name {
+		t.Errorf("Patch = %+v, %v; want one 403 propstat for %v", propstats, err, name)
+	}
+}
+
+// The library's COPY calls Patch on the destination file, so it must not fail.
+func TestWebDAVQuota_CopyStillWorks(t *testing.T) {
+	source1Path, _ := setupWebDAVTestEnv(t)
+	stubWebDAVQuota(t)
+	req := httptest.NewRequest("COPY", "/dav/source1/public/readme.txt", nil)
+	req.SetPathValue("source", "source1")
+	req.SetPathValue("path", "/public/readme.txt")
+	req.Header.Set("Destination", "/dav/source1/public/copy.txt")
+	w := httptest.NewRecorder()
+	if _, err := webDAVHandler(w, req, &requestContext{User: quotaTestUser(source1Path, "/")}); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != http.StatusCreated {
+		t.Fatalf("COPY status = %d, want 201", w.Code)
+	}
+	if got, err := os.ReadFile(filepath.Join(source1Path, "public", "copy.txt")); err != nil || string(got) != "public content" {
+		t.Errorf("copied content = %q, %v", got, err)
+	}
+}
+
+func TestProbeWebDAVQuota(t *testing.T) {
+	dir := t.TempDir()
+	usage, err := probeWebDAVQuota(dir)
+	if err != nil || usage.used+usage.available == 0 {
+		t.Errorf("probe = %+v, %v; want non-zero capacity", usage, err)
+	}
+	if _, err := probeWebDAVQuota(filepath.Join(dir, "missing")); err == nil {
+		t.Error("probe of a missing path should fail")
 	}
 }
