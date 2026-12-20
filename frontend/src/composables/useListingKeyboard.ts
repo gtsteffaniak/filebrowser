@@ -78,7 +78,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
       const row = options.container.value?.querySelector<HTMLElement>(`.listing-item[data-index="${index}"]`);
       if (!row) return;
       if (!isEditableTarget(document.activeElement)) row.focus({ preventScroll: true });
-      if (!virtual) row.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      row.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
     });
   }
 

@@ -281,6 +281,19 @@ describe("useListingKeyboard", () => {
       expect(document.activeElement).toBe(row);
     });
 
+    // The scroll margin comes with the selected style, so the row is aligned again once that applies
+    it("aligns a rendered row again once it is selected", async () => {
+      state.selected = [0];
+      const virtual = makeVirtual();
+      mount({ virtual, container: ref(host) });
+      const row = host.appendChild(selectedRow());
+
+      press("ArrowDown");
+      expect(virtual.scrollToIndex).toHaveBeenCalledWith(1, { behavior: "smooth", block: "nearest" });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(row.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    });
+
     it("moves focus from a link to the selected row when the listing renders everything", async () => {
       state.selected = [0];
       const virtual = makeVirtual({ isActive: () => false });
