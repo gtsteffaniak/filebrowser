@@ -21,7 +21,8 @@
       <i
         @click="dismissPwaInstall"
         @keydown.enter.stop.prevent="dismissPwaInstall"
-        @keydown.space.stop.prevent="dismissPwaInstall"
+        @keydown.space.stop.prevent
+        @keyup.space="dismissPwaInstall"
         role="button"
         tabindex="0"
         aria-label="close-banner"

@@ -52,7 +52,7 @@
         type="button"
         class="material-symbols overlay-icon overlay-icon--bottom clickable"
         aria-label="Download"
-        @keydown.enter.stop
+        @keydown.enter.stop="$event.repeat && $event.preventDefault()"
         @keydown.space.stop
         @click.stop.prevent="downloadFile"
       >file_download</button>
@@ -80,8 +80,9 @@
 
     <Icon
       @click.stop="downloadFile"
-      @keydown.enter="downloadFile"
-      @keydown.space="downloadFile"
+      @keydown.enter.stop.prevent="!$event.repeat && downloadFile($event)"
+      @keydown.space.stop.prevent
+      @keyup.space="downloadFile"
       v-if="isClickable && quickDownloadEnabled && !galleryView"
       :filename="name"
       :hasPreview="hasPreview"
