@@ -2073,27 +2073,117 @@ func TestWebDAVQuota_ProbeFailure(t *testing.T) {
 	})
 }
 
+// waitQuota fails the test if done is not closed within a second.
+func waitQuota(t *testing.T, done <-chan struct{}, what string) {
+	t.Helper()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatalf("timed out waiting for %s", what)
+	}
+}
+
 func TestWebDAVQuota_Concurrent(t *testing.T) {
+	want := webDAVQuotaUsage{used: 1, available: 2}
 	var calls atomic.Int32
+	started, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
 	cache := newWebDAVQuotaCache(func(string) (webDAVQuotaUsage, error) {
-		calls.Add(1)
-		time.Sleep(20 * time.Millisecond) // let the other callers pile up
-		return webDAVQuotaUsage{used: 1, available: 2}, nil
+		if calls.Add(1) == 1 {
+			close(started)
+		}
+		<-release
+		return want, nil
 	})
 	frozen := time.Unix(1_700_000_000, 0)
 	cache.now = func() time.Time { return frozen }
 
-	var wg sync.WaitGroup
-	for range 32 {
-		wg.Go(func() {
-			if usage, ok := cache.get("/source"); !ok || usage != (webDAVQuotaUsage{used: 1, available: 2}) {
-				t.Errorf("get = %+v, %v", usage, ok)
-			}
-		})
+	// getAll calls get from 32 goroutines and checks every result.
+	getAll := func(want webDAVQuotaUsage, wantOK bool, what string) {
+		t.Helper()
+		var wg sync.WaitGroup
+		for range 32 {
+			wg.Go(func() {
+				if usage, ok := cache.get("/source"); ok != wantOK || usage != want {
+					t.Errorf("%s: get = %+v, %v; want %+v, %v", what, usage, ok, want, wantOK)
+				}
+			})
+		}
+		done := make(chan struct{})
+		go func() { wg.Wait(); close(done) }()
+		waitQuota(t, done, what)
 	}
-	wg.Wait()
+
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		if usage, ok := cache.get("/source"); !ok || usage != want {
+			t.Errorf("probing caller: get = %+v, %v", usage, ok)
+		}
+	}()
+	waitQuota(t, started, "the probe to start")
+	getAll(webDAVQuotaUsage{}, false, "callers during the first probe")
+
+	unblock()
+	waitQuota(t, first, "the probing caller")
+	getAll(want, true, "callers after the probe")
 	if got := calls.Load(); got != 1 {
 		t.Errorf("concurrent callers ran %d probes, want 1", got)
+	}
+}
+
+// A hung filesystem must not delay callers that can be served from the cache.
+func TestWebDAVQuota_BlockedProbe(t *testing.T) {
+	older := webDAVQuotaUsage{used: 1, available: 2}
+	newer := webDAVQuotaUsage{used: 3, available: 4}
+	var calls atomic.Int32
+	started, release := make(chan struct{}), make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	cache := newWebDAVQuotaCache(func(string) (webDAVQuotaUsage, error) {
+		switch calls.Add(1) {
+		case 1:
+			return older, nil
+		case 2:
+			close(started)
+		}
+		<-release
+		return newer, nil
+	})
+	now := time.Unix(1_700_000_000, 0)
+	cache.now = func() time.Time { return now }
+
+	if usage, ok := cache.get("/source"); !ok || usage != older {
+		t.Fatalf("initial get = %+v, %v; want %+v", usage, ok, older)
+	}
+	now = now.Add(webDAVQuotaTTL) // no other goroutine is running yet
+
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		if usage, ok := cache.get("/source"); !ok || usage != newer {
+			t.Errorf("probing caller: get = %+v, %v; want %+v", usage, ok, newer)
+		}
+	}()
+	waitQuota(t, started, "the second probe to start")
+
+	second := make(chan struct{})
+	go func() {
+		defer close(second)
+		if usage, ok := cache.get("/source"); !ok || usage != older {
+			t.Errorf("get during the probe = %+v, %v; want %+v", usage, ok, older)
+		}
+	}()
+	waitQuota(t, second, "a cached value during a blocked probe")
+
+	unblock()
+	waitQuota(t, first, "the probing caller")
+	if usage, ok := cache.get("/source"); !ok || usage != newer {
+		t.Errorf("get after the probe = %+v, %v; want %+v", usage, ok, newer)
+	}
+	if got := calls.Load(); got != 2 {
+		t.Errorf("probe ran %d times, want 2", got)
 	}
 }
 

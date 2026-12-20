@@ -33,8 +33,9 @@ type webDAVQuotaUsage struct {
 //	available = Bavail * block size (free to unprivileged users)
 //	used      = (Blocks - Bavail) * block size
 //
-// used therefore includes blocks reserved for root, and used + available is the
-// partition size.
+// used therefore includes blocks reserved for root. The two values come from
+// separate calls and the filesystem may be written to in between, so
+// used + available only approximates the partition size.
 func probeWebDAVQuota(root string) (webDAVQuotaUsage, error) {
 	available, err := fileutils.GetFreeSpace(root)
 	if err != nil {
@@ -60,7 +61,8 @@ type webDAVQuotaCache struct {
 }
 
 type webDAVQuotaEntry struct {
-	mu          sync.Mutex // held across check and probe, so samples are stored in order
+	mu          sync.Mutex // guards the fields below, never held while probing
+	probing     bool       // a probe is running; only one at a time, so samples are stored in order
 	lastAttempt time.Time
 	usage       webDAVQuotaUsage
 	valid       bool
@@ -78,7 +80,8 @@ func newWebDAVQuotaCache(probe func(string) (webDAVQuotaUsage, error)) *webDAVQu
 }
 
 // get returns the usage of root, probing at most once per webDAVQuotaTTL. A
-// failed probe keeps the last valid value; ok is false if there is none.
+// failed probe keeps the last valid value; ok is false if there is none. Callers
+// arriving during a probe get the last valid value without waiting for it.
 func (c *webDAVQuotaCache) get(root string) (usage webDAVQuotaUsage, ok bool) {
 	c.mu.Lock()
 	entry := c.entries[root]
@@ -90,17 +93,28 @@ func (c *webDAVQuotaCache) get(root string) (usage webDAVQuotaUsage, ok bool) {
 
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
-	if entry.lastAttempt.IsZero() || c.now().Sub(entry.lastAttempt) >= webDAVQuotaTTL {
-		measured, err := c.probe(root)
-		entry.lastAttempt = c.now()
-		if err == nil {
-			entry.usage, entry.valid = measured, true
-		} else if !entry.failing {
-			// Log once per outage, not once per request or retry.
-			logger.Warningf("webdav quota: cannot read capacity of %s: %v", root, err)
-		}
-		entry.failing = err != nil
+	fresh := !entry.lastAttempt.IsZero() && c.now().Sub(entry.lastAttempt) < webDAVQuotaTTL
+	if fresh || entry.probing {
+		return entry.usage, entry.valid
 	}
+
+	entry.probing = true
+	// Deferred so that a panicking probe cannot block the source forever.
+	defer func() { entry.probing = false }()
+	measured, err := func() (webDAVQuotaUsage, error) {
+		entry.mu.Unlock()
+		defer entry.mu.Lock()
+		return c.probe(root)
+	}()
+
+	entry.lastAttempt = c.now()
+	if err == nil {
+		entry.usage, entry.valid = measured, true
+	} else if !entry.failing {
+		// Log once per outage, not once per request or retry.
+		logger.Warningf("webdav quota: cannot read capacity of %s: %v", root, err)
+	}
+	entry.failing = err != nil
 	return entry.usage, entry.valid
 }
 
