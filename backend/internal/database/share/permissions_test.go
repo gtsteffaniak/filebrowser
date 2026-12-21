@@ -1,9 +1,11 @@
 package share
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 )
 
 func initPermissionsTestSources(t *testing.T) {
@@ -73,7 +75,9 @@ func TestClampShareEditable(t *testing.T) {
 	editable.DisableFileViewer = false
 	editable.EnableOnlyOffice = true
 
-	ClampShareEditable(ownerPerms, &editable)
+	if err := ClampShareEditable(ownerPerms, &editable); err != nil {
+		t.Fatalf("ClampShareEditable: %v", err)
+	}
 
 	if editable.AllowModify {
 		t.Fatal("expected AllowModify clamped to false")
@@ -90,11 +94,85 @@ func TestClampShareEditable(t *testing.T) {
 
 	noView := users.SourceFilePermissions{View: false, Download: true, Modify: true, Create: true, Delete: true}
 	editable2 := ShareEditable{FrontendShareInfo: FrontendShareInfo{EnableOnlyOffice: true}}
-	ClampShareEditable(noView, &editable2)
+	if err := ClampShareEditable(noView, &editable2); err != nil {
+		t.Fatalf("ClampShareEditable: %v", err)
+	}
 	if !editable2.DisableFileViewer {
 		t.Fatal("expected DisableFileViewer when owner lacks view")
 	}
 	if editable2.EnableOnlyOffice {
 		t.Fatal("expected EnableOnlyOffice false when owner lacks view")
+	}
+}
+
+func TestClampShareEditableUploadRequiresCreate(t *testing.T) {
+	t.Parallel()
+	editable := ShareEditable{FrontendShareInfo: FrontendShareInfo{ShareType: "upload"}}
+	err := ClampShareEditable(users.SourceFilePermissions{View: true, Download: true, Create: false}, &editable)
+	if !errors.Is(err, liberrors.ErrShareOwnerLacksCreate) {
+		t.Fatalf("err = %v, want ErrShareOwnerLacksCreate", err)
+	}
+}
+
+func TestClampShareEditableReplacementsRequiresModify(t *testing.T) {
+	t.Parallel()
+	editable := ShareEditable{FrontendShareInfo: FrontendShareInfo{AllowReplacements: true}}
+	if err := ClampShareEditable(users.SourceFilePermissions{View: true, Modify: false, Create: true}, &editable); err != nil {
+		t.Fatalf("ClampShareEditable: %v", err)
+	}
+	if editable.AllowReplacements {
+		t.Fatal("expected AllowReplacements clamped off without modify")
+	}
+}
+
+func TestOwnerAllowsPublicShareAccessScope(t *testing.T) {
+	t.Parallel()
+	initPermissionsTestSources(t)
+	owner := &users.User{
+		FrontendUser: users.FrontendUser{Username: "alice"},
+		BackendScopes: []users.BackendScope{
+			{Path: "/default", Scope: "/photos"},
+		},
+	}
+	link := &Share{ShareColumns: ShareColumns{Hash: "h", Path: "/docs"}}
+	if OwnerAllowsPublicShareAccess(owner, link, "default") {
+		t.Fatal("expected path outside narrowed scope to be refused")
+	}
+	link.Path = "/photos/vacation"
+	if !OwnerAllowsPublicShareAccess(owner, link, "default") {
+		t.Fatal("expected path inside owner scope to be allowed")
+	}
+}
+
+func TestClampShareInPlaceRevokesReplacementsWithoutModify(t *testing.T) {
+	t.Parallel()
+	initPermissionsTestSources(t)
+	ownerPerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+		View: true, Download: true, Create: true, Modify: false,
+	})
+	owner := &users.User{
+		FrontendUser: users.FrontendUser{Username: "alice"},
+		BackendScopes: []users.BackendScope{
+			{Path: "/default", Scope: "/", Permissions: ownerPerms},
+		},
+		BackendSourcePermissions: map[string]users.SourceFilePermissions{"/default": ownerPerms},
+		Version:                  users.SourcePermissionsMigrationVersion,
+	}
+	link := &Share{
+		ShareColumns: ShareColumns{Hash: "h", Path: "/"},
+		ShareSettings: ShareSettings{
+			FrontendShareInfo: FrontendShareInfo{
+				ShareType:         "upload",
+				AllowCreate:       true,
+				AllowReplacements: true,
+			},
+		},
+	}
+	ClampShareInPlace(owner, link, "default")
+	if !link.AllowCreate {
+		t.Fatal("upload share should keep create baseline")
+	}
+	if link.AllowReplacements {
+		t.Fatal("expected replacements disabled when owner lacks modify")
 	}
 }

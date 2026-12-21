@@ -97,19 +97,21 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 		if source.Config.Private {
 			return http.StatusForbidden, fmt.Errorf("the target source is private")
 		}
-		// Get file information with options
-		getContent := r.URL.Query().Get("content") == "true"
-		getMetadata := r.URL.Query().Get("metadata") == "true"
-		reachedDownloadsLimit := link.Downloads >= link.DownloadsLimit && link.DownloadsLimit > 0
-		if link.DisableFileViewer || reachedDownloadsLimit {
-			getContent = false
-		}
 		userValue, err := state.UserForShareOwner(link)
-		if err == nil {
-			data.ShareUser = &userValue
-		}
 		if err != nil {
 			return http.StatusNotFound, fmt.Errorf("user for share no longer exists")
+		}
+		data.ShareUser = &userValue
+		if !share.OwnerAllowsPublicShareAccess(&userValue, &data.Share, source.Name) {
+			return http.StatusNotFound, fmt.Errorf("share hash not found")
+		}
+		share.ClampShareInPlace(&userValue, &data.Share, source.Name)
+		// Get file information with options (after clamp so permission flags are current).
+		getContent := r.URL.Query().Get("content") == "true"
+		getMetadata := r.URL.Query().Get("metadata") == "true"
+		reachedDownloadsLimit := data.Share.Downloads >= data.Share.DownloadsLimit && data.Share.DownloadsLimit > 0
+		if data.Share.DisableFileViewer || reachedDownloadsLimit {
+			getContent = false
 		}
 		// get user scope path from share
 		userScope, err := data.ShareUser.GetScopeForSourceName(source.Name)
@@ -117,7 +119,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			return http.StatusForbidden, err
 		}
 		// so trim user scope from link.Path
-		pathWithoutUserScope := utils.JoinPathAsUnix("/", strings.TrimPrefix(link.Path, userScope), path)
+		pathWithoutUserScope := utils.JoinPathAsUnix("/", strings.TrimPrefix(data.Share.Path, userScope), path)
 		if !strings.HasSuffix(pathWithoutUserScope, "/") {
 			pathWithoutUserScope = pathWithoutUserScope + "/"
 		}
