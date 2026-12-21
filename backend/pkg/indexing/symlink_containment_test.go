@@ -200,6 +200,37 @@ func TestClearRealPathCaches_ClearsWarmEntries(t *testing.T) {
 	}
 }
 
+func TestGetRealPath_ExpiredIsDirCacheIsMiss(t *testing.T) {
+	sourceRoot, _ := setupSymlinkEscapeFixture(t)
+	idx := symlinkTestIndex(sourceRoot)
+
+	realPath, isDir, err := idx.GetRealPath("/user1")
+	if err != nil {
+		t.Fatalf("warm cache: %v", err)
+	}
+	if !isDir {
+		t.Fatal("expected /user1 to be a directory")
+	}
+
+	joined := realPathCacheJoinedPath(sourceRoot, "/user1")
+	key := fmt.Sprintf("realpath|scoped=%t|bound=%q|path=%q", false, "/", joined)
+	if cached, ok := RealPathCache.Get(key); !ok || cached == "" {
+		t.Fatal("expected RealPathCache hit after warm")
+	}
+	IsDirCache.Delete(key + ":isdir")
+
+	gotPath, gotDir, err := idx.GetRealPath("/user1")
+	if err != nil {
+		t.Fatalf("after IsDirCache miss: %v", err)
+	}
+	if gotPath != realPath {
+		t.Fatalf("path = %q, want %q", gotPath, realPath)
+	}
+	if !gotDir {
+		t.Fatal("expired/missing IsDirCache must recompute; directory must not be treated as a file")
+	}
+}
+
 func TestInvalidateRealPathCache_ClearsGetRealPathEntry(t *testing.T) {
 	sourceRoot, userScope := setupSymlinkEscapeFixture(t)
 	idx := symlinkTestIndex(sourceRoot)
