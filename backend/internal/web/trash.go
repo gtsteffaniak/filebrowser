@@ -108,18 +108,24 @@ func openTrashSession(d *Context, source string) (*trashSession, int, error) {
 	if stderrors.Is(err, trash.ErrDisabled) {
 		return nil, http.StatusBadRequest, err
 	} else if err != nil {
-		return nil, ErrToStatus(err), err
+		status, clientErr := trashStorageError(source, err)
+		return nil, status, clientErr
 	}
 	return &trashSession{Trash: t, d: d, source: source, idx: idx, perms: perms}, 0, nil
 }
 
 // allowed reports whether the user may see and act on an entry. Users can share a scope,
 // and with it a trash, so the access rules of the original path keep applying, including
-// rules for paths inside a trashed folder.
+// rules for paths inside a trashed folder and rules for what a symlinked path led to.
 func (s *trashSession) allowed(e trash.Entry) bool {
-	original := utils.IndexPathFromNormalized(s.OriginalIndexPath(e), e.IsDir)
-	return state.AccessPermitted(s.idx.Path, original, s.d.User.Username) &&
-		checkDescendantAccess(s.d, s.idx.Path, original, e.IsDir) == nil
+	for _, p := range []string{s.OriginalIndexPath(e), s.ResolvedIndexPath(e)} {
+		indexPath := utils.IndexPathFromNormalized(p, e.IsDir)
+		if !state.AccessPermitted(s.idx.Path, indexPath, s.d.User.Username) ||
+			checkDescendantAccess(s.d, s.idx.Path, indexPath, e.IsDir) != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *trashSession) list() ([]trash.Entry, error) {
@@ -153,6 +159,15 @@ func (s *trashSession) restore(e trash.Entry, createParents bool) error {
 	if !state.AccessPermittedAtRealPath(s.idx, s.d.User.Username, target, e.IsDir) {
 		return trash.ErrNotFound
 	}
+	// Charge a symlink what trashing it released, which is the size of its target.
+	var sourceBytes *int64
+	info, err := os.Lstat(s.DataRealPath(e))
+	if err != nil {
+		return err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		sourceBytes = &e.Size
+	}
 	// Trashing released the item's quota, so restoring has to pay for it like a copy. A
 	// move would be free for any quota that covers both the trash and the original path.
 	admission, err := copymove.Admit(&copymove.Request{
@@ -169,6 +184,7 @@ func (s *trashSession) restore(e trash.Entry, createParents bool) error {
 		ToRealPath:     target,
 		IsSrcDir:       e.IsDir,
 		SessionID:      newQuotaSessionID(),
+		SourceBytes:    sourceBytes,
 	})
 	if err != nil {
 		return err
@@ -183,6 +199,14 @@ func (s *trashSession) restore(e trash.Entry, createParents bool) error {
 		}
 	}
 	return nil
+}
+
+// Filesystem errors carry real paths, which users must not see.
+var errTrashOperation = stderrors.New("operation failed, admin must check the logs")
+
+func trashStorageError(source string, err error) (int, error) {
+	logger.Errorf("could not read the trash of source %s: %v", source, err)
+	return ErrToStatus(err), errTrashOperation
 }
 
 func newTrashFailure(id, path string, err error) TrashFailure {
@@ -203,9 +227,8 @@ func newTrashFailure(id, path string, err error) TrashFailure {
 			failure.Message = qe.DisplayMessage()
 			break
 		}
-		// Filesystem errors carry real paths, which users must not see.
 		logger.Errorf("trash operation failed for %s: %v", path, err)
-		failure.Message = "operation failed, admin must check the logs"
+		failure.Message = errTrashOperation.Error()
 	}
 	return failure
 }
@@ -239,7 +262,7 @@ func trashListHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	}
 	entries, err := session.list()
 	if err != nil {
-		return ErrToStatus(err), err
+		return trashStorageError(session.source, err)
 	}
 	return RenderJSON(w, r, TrashListResponse{
 		Items:         entries,
@@ -333,7 +356,7 @@ func trashDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	if req.All {
 		entries, err := session.list()
 		if err != nil {
-			return ErrToStatus(err), err
+			return trashStorageError(session.source, err)
 		}
 		for _, e := range entries {
 			req.IDs = append(req.IDs, e.ID)

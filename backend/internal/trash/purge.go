@@ -50,6 +50,14 @@ func PurgeExpired(now time.Time) {
 			continue
 		}
 		scopes := map[string]bool{"/": true}
+		// A trash stays behind when its last user is deleted or moved to another scope.
+		known, err := state.TrashScopes(source.Path)
+		if err != nil {
+			logger.Errorf("trash cleanup could not load the known scopes of source %s: %v", source.Name, err)
+		}
+		for _, scope := range known {
+			scopes[scope] = true
+		}
 		for i := range users {
 			if scope, err := users[i].GetScopeForSourcePath(source.Path); err == nil && scope != "" {
 				scopes[scope] = true
@@ -62,9 +70,11 @@ func PurgeExpired(now time.Time) {
 				logger.Debugf("trash cleanup skipped scope %s of source %s: %v", scope, source.Name, err)
 				continue
 			}
-			removed, err := t.RemoveExpired(cutoff)
+			removed, left, err := t.RemoveExpired(cutoff)
 			if err != nil {
 				logger.Errorf("trash cleanup failed for scope %s of source %s: %v", scope, source.Name, err)
+			} else if err := state.SetTrashScope(source.Path, scope, left > 0); err != nil {
+				logger.Errorf("trash cleanup could not record scope %s of source %s: %v", scope, source.Name, err)
 			}
 			if removed > 0 {
 				logger.Infof("trash cleanup removed %d expired item(s) from scope %s of source %s", removed, scope, source.Name)

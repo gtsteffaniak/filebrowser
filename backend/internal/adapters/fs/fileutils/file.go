@@ -87,19 +87,29 @@ func MoveFile(src, dst string) error {
 	return nil
 }
 
-// RelocateFile moves src to dst like MoveFile, and also reports whether dst holds the
-// complete item. That is true with a non-nil error when a cross-device copy succeeded but
-// src could not be fully removed: dst may then be the only complete copy. When it is
-// false src is intact and a partial dst has been removed. dst must not exist.
+// RelocateFile moves src to dst without ever replacing an existing dst, which fails with
+// os.ErrExist. The parent of dst must exist. It also reports whether dst holds the complete
+// item. That is true with a non-nil error when a cross-device copy succeeded but src could
+// not be fully removed: dst may then be the only complete copy. When it is false src is
+// intact and nothing was left at dst.
 func RelocateFile(src, dst string) (complete bool, err error) {
-	if err = os.Rename(src, dst); err == nil {
+	if err = renameNoReplace(src, dst); err == nil {
 		return true, nil
 	}
 	if !isCrossDeviceRenameError(err) {
 		return false, err
 	}
-	if err = CopyFile(src, dst); err != nil {
-		_ = os.RemoveAll(dst)
+	// Copy next to dst first, so that the copy also ends in a rename that cannot replace.
+	staging, err := os.MkdirTemp(filepath.Dir(dst), ".fb-move-*")
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = os.RemoveAll(staging) }()
+	staged := filepath.Join(staging, filepath.Base(dst))
+	if err = CopyFile(src, staged); err != nil {
+		return false, err
+	}
+	if err = renameNoReplace(staged, dst); err != nil {
 		return false, err
 	}
 	return true, os.RemoveAll(src)

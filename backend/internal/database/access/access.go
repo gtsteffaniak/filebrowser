@@ -3,6 +3,8 @@ package access
 import (
 	"fmt"
 	"maps"
+	"os"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -411,12 +413,13 @@ func (s *Storage) DenyAll(sourcePath string, indexPath utils.IndexPath) error {
 
 // Permitted checks if a username is permitted for a given sourcePath and indexPath, recursively checking parent directories.
 func (s *Storage) Permitted(sourcePath string, indexPath utils.IndexPath, username string) bool {
+	requested := indexPath.String() // keeps the case, which the lookup key does not
 	indexPath = s.checkPathForSource(sourcePath, indexPath)
 	pathStr := indexPath.String()
 
 	// Trashed items keep the access rules of their original path, which a rule lookup on
 	// the trash folder cannot see. Only the trash API, which checks them, may reach them.
-	if utils.IsTrashPath(pathStr) && trashEnabled(sourcePath) {
+	if isReservedTrash(sourcePath, requested) {
 		return false
 	}
 
@@ -440,9 +443,24 @@ func (s *Storage) Permitted(sourcePath string, indexPath utils.IndexPath, userna
 	return result
 }
 
-func trashEnabled(sourcePath string) bool {
-	source, ok := settings.Config.Server.SourceMap[sourcePath]
-	return ok && source.Config.Trash.Enabled
+// isReservedTrash reports whether a path is off limits because of the trash. While the
+// source has it enabled that is every trash folder. Otherwise it is only those that still
+// hold trashed items, which disabling the trash must not expose.
+func isReservedTrash(sourcePath, indexPath string) bool {
+	if !utils.IsTrashPath(indexPath) {
+		return false
+	}
+	if source, ok := settings.Config.Server.SourceMap[sourcePath]; ok && source.Config.Trash.Enabled {
+		return true
+	}
+	if utils.IsTrashEntryPath(indexPath) {
+		return true
+	}
+	if !utils.IsTrashDirName(path.Base(indexPath)) {
+		return false
+	}
+	entries, err := os.ReadDir(utils.JoinUnderSourceRoot(sourcePath, indexPath))
+	return err == nil && slices.ContainsFunc(entries, func(e os.DirEntry) bool { return utils.IsTrashID(e.Name()) })
 }
 
 func (s *Storage) computePermitted(sourcePath string, indexPath utils.IndexPath, username string) bool {

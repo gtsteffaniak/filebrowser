@@ -169,9 +169,12 @@ var omitList = map[string]bool{
 }
 
 // isOmittedDir reports whether a directory name is never indexed or listed: system
-// folders always, and the trash folder while the source has trash enabled.
-func (idx *Index) isOmittedDir(name string) bool {
-	return omitList[name] || (idx.Config.Trash.Enabled && utils.IsTrashDirName(name))
+// folders and trashed items always, and the trash folder while the source has trash enabled.
+func (idx *Index) isOmittedDir(parentIndexPath, name string) bool {
+	if utils.IsTrashDirName(name) {
+		return idx.Config.Trash.Enabled
+	}
+	return omitList[name] || (utils.IsTrashID(name) && utils.IsTrashEntryPath(parentIndexPath+"/"+name))
 }
 
 func init() {
@@ -907,7 +910,7 @@ func (idx *Index) processDirectoryItem(file os.FileInfo, indexPath string, subdi
 	}
 
 	// Skip non-indexable dirs
-	if idx.isOmittedDir(file.Name()) {
+	if idx.isOmittedDir(strings.TrimSuffix(indexPath, "/"), file.Name()) {
 		return nil, 0, false
 	}
 

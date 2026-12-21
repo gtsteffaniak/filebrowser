@@ -355,6 +355,7 @@ type SourceConfig struct {
 
 // TrashConfig controls the per-source trash. While enabled, folders named ".trash"
 // in the source are reserved: they are not indexed and are only reachable through the trash API.
+// Folders that still hold trashed items stay reserved after it is disabled.
 type TrashConfig struct {
 	Enabled       bool `json:"enabled"`       // move deleted items to ".trash" in the root of each user's scope instead of deleting them permanently.
 	RetentionDays int  `json:"retentionDays"` // permanently delete trashed items after this many days. 0 keeps them until the trash is emptied.

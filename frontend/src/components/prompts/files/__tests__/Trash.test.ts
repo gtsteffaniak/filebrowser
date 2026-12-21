@@ -66,6 +66,17 @@ function confirmPrompt() {
 }
 
 describe(Trash, () => {
+  it("clears the selection when reloading fails", async () => {
+    await mount();
+    await toggle(0);
+    expect(button("trash.restore").disabled).toBe(false);
+    trashApi.restore.mockResolvedValueOnce({ succeeded: [], failed: [{ id: "id-a", message: "failed" }] });
+    trashApi.list.mockRejectedValueOnce(new Error("offline"));
+    button("trash.restore").click();
+    await vi.waitFor(() => expect(root.textContent).toContain("offline"));
+    expect(button("trash.restore").disabled).toBe(true);
+  });
+
   beforeEach(() => {
     vi.resetAllMocks();
     Object.assign(permissions, { create: true, delete: true });

@@ -85,6 +85,11 @@ type Request struct {
 	// the overwrite-credit measure: the destination's own tree is removed
 	// as entries, not followed.
 	FollowSourceSymlinks bool
+	// SourceBytes is the size to charge for an item that cannot be measured
+	// where it is, such as a relative symlink in the trash, whose target only
+	// resolves from its original folder. When set, neither admission nor
+	// Finalize measures the item.
+	SourceBytes *int64
 	// FromScopeRealPath and ToScopeRealPath optionally narrow symlink
 	// containment during follow-mode sizing to the acting user's real scope
 	// root rather than the entire source root. When empty they default to
@@ -235,7 +240,9 @@ func Admit(req *Request) (*Admission, error) {
 		// by the same entry limit, scope-contained, and cycle-safe.
 		var logical, indexed int64
 		var err error
-		if req.FollowSourceSymlinks && req.IsSrcDir {
+		if req.SourceBytes != nil {
+			logical, indexed = *req.SourceBytes, *req.SourceBytes
+		} else if req.FollowSourceSymlinks && req.IsSrcDir {
 			bound := req.FromScopeRealPath
 			if bound == "" {
 				bound = req.FromSourcePath
@@ -670,7 +677,9 @@ func Finalize(adm *Admission) error {
 	if needsMeasure && !adm.quotaCommitted && !adm.hasMeasured {
 		var logical, indexed int64
 		var err error
-		if req.FollowSourceSymlinks && req.IsSrcDir {
+		if req.SourceBytes != nil {
+			logical, indexed = *req.SourceBytes, *req.SourceBytes
+		} else if req.FollowSourceSymlinks && req.IsSrcDir {
 			// The executor materialized referents for nested links; size
 			// the destination the same way admission sized the source.
 			bound := req.ToScopeRealPath

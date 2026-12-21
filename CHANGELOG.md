@@ -12,7 +12,7 @@ All notable changes to this project will be documented in this file. For commit 
    - Applies to deletes from the UI, the API (`permanent=true` skips the trash), WebDAV and shares, whose items go to the trash of the share owner.
 
  **Notes**:
- - While a source has its trash enabled, folders named `.trash` anywhere in it are reserved: they are hidden, not indexed and not accessible outside of the trash. Disabling the trash makes them regular folders again, so empty it first.
+ - While a source has its trash enabled, folders named `.trash` anywhere in it are reserved: they are hidden, not indexed and not accessible outside of the trash. Disabling the trash makes them regular folders again, except for those that still hold trashed items: these stay hidden until the trash is enabled again or their content is removed from disk.
  - Items in the trash still use disk space but do not count towards quotas. Restoring an item counts it again.
 
 ## v2.2.1

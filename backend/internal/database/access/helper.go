@@ -9,18 +9,24 @@ import (
 
 func (s *Storage) CheckChildItemAccess(response *iteminfo.FileInfo, index *indexing.Index, username string) error {
 
-	// Collect all item names to check
-	allItemNames := make([]string, 0, len(response.Folders)+len(response.Files))
-	for _, folder := range response.Folders {
-		allItemNames = append(allItemNames, folder.Name)
-	}
-	for _, file := range response.Files {
-		allItemNames = append(allItemNames, file.Name)
-	}
-
 	// Use standardized path with trailing slash for proper path construction
 	// response is an ExtendedFileInfo which represents a directory (has Folders and Files)
 	parentPath := index.MakeIndexPath(response.Path, true)
+
+	// Collect all item names to check. A reserved trash is hidden from everyone, so a folder
+	// with nothing else in it is empty rather than denied.
+	allItemNames := make([]string, 0, len(response.Folders)+len(response.Files))
+	addItemName := func(name string) {
+		if !isReservedTrash(index.Path, parentPath.Join(name, true).String()) {
+			allItemNames = append(allItemNames, name)
+		}
+	}
+	for _, folder := range response.Folders {
+		addItemName(folder.Name)
+	}
+	for _, file := range response.Files {
+		addItemName(file.Name)
+	}
 
 	if !s.HasAnyVisibleItems(index.Path, parentPath, allItemNames, username) && len(allItemNames) > 0 {
 		return errors.ErrAccessDenied

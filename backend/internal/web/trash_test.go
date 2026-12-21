@@ -3,10 +3,12 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -370,10 +372,133 @@ func TestTrashFolderIsReserved(t *testing.T) {
 	if body, status, err := get("/"); err != nil {
 		t.Fatalf("listing with only trash left: status=%d err=%v body=%s", status, err, body)
 	}
-	// Turning the feature off hands the folder back.
+}
+
+func TestTrashStaysReservedWhenDisabled(t *testing.T) {
+	f := setupTrashTest(t, "/Team", map[string]string{"a.txt": "a", "vault/.trash/note.md": "n"})
+	f.trash("/a.txt")
+	id := f.single(&f.user).ID
 	setTrashConfig(settings.TrashConfig{})
-	if !state.AccessPermitted(f.root, utils.IndexPathFromNormalized("/.trash", true), "admin") {
-		t.Fatal(".trash is still reserved with the trash disabled")
+	permitted := func(path string) bool {
+		return state.AccessPermitted(f.sourcePath(), utils.IndexPathFromNormalized("/Team"+path, true), "admin")
+	}
+	for _, path := range []string{"/.trash", "/.trash/" + id, "/.trash/" + id + "/data/a.txt", "/.trash/" + strings.ToLower(id)} {
+		if permitted(path) {
+			t.Errorf("%s is exposed by disabling the trash", path)
+		}
+	}
+	// Folders of other apps are handed back.
+	for _, path := range []string{"/vault/.trash", "/vault/.trash/note.md"} {
+		if !permitted(path) {
+			t.Errorf("%s is still reserved with the trash disabled", path)
+		}
+	}
+	idx := indexing.GetIndex("Downloads")
+	if err := idx.RefreshDirectory("/", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := idx.GetReducedMetadata("/Team/.trash/"+id, true); ok {
+		t.Error("the trashed item was indexed")
+	}
+	if err := os.RemoveAll(filepath.Join(f.root, utils.TrashDirName, id)); err != nil {
+		t.Fatal(err)
+	}
+	if !permitted("/.trash") {
+		t.Error("the empty trash is still reserved with the trash disabled")
+	}
+}
+
+// A regular file named like the trash must not make its folder fail to list.
+func TestTrashNamedFileListsAsEmpty(t *testing.T) {
+	f := setupTrashTest(t, "/", map[string]string{"sub/.trash": "x"})
+	f.user.ShowHidden = true
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/resources?source=Downloads&path=/sub", nil)
+	if status, err := resourceGetHandler(rec, req, &requestContext{User: &f.user}); err != nil || strings.Contains(rec.Body.String(), utils.TrashDirName) {
+		t.Fatalf("status=%d err=%v body=%s", status, err, rec.Body)
+	}
+}
+
+// Rules on the target of a symlinked folder apply to items deleted through the symlink,
+// also once the symlink is gone.
+func TestTrashKeepsAccessRulesThroughSymlink(t *testing.T) {
+	f := setupTrashTest(t, "/", map[string]string{"private/secret.txt": "s", "private/dir/hidden/x": "x"})
+	if err := os.Symlink("private", filepath.Join(f.root, "alias")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	bob := f.otherUser("bob")
+	if err := state.DenyUser(f.root, utils.IndexPathFromNormalized("/private/secret.txt", false), "bob"); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.DenyUser(f.root, utils.IndexPathFromNormalized("/private/dir/hidden", true), "bob"); err != nil {
+		t.Fatal(err)
+	}
+	f.trash("/alias/secret.txt", "/alias/dir")
+	check := func() {
+		t.Helper()
+		if items := f.list(bob); len(items) != 0 {
+			t.Fatalf("bob sees %+v", items)
+		}
+		for _, entry := range f.list(&f.user) {
+			f.wantFailure(trashDeleteHandler, bob, TrashRequest{IDs: []string{entry.ID}}, "", "not found")
+		}
+	}
+	check()
+	if err := os.Remove(filepath.Join(f.root, "alias")); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	if items := f.list(&f.user); len(items) != 2 {
+		t.Fatalf("admin sees %d items, want 2", len(items))
+	}
+}
+
+func TestTrashConcurrentRestoreKeepsBothVersions(t *testing.T) {
+	f := setupTrashTest(t, "/", map[string]string{"a.txt": "1"})
+	f.trash("/a.txt")
+	f.write("a.txt", "2")
+	f.trash("/a.txt")
+	tr, err := trash.Open("Downloads", "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := f.list(&f.user)
+	// Both pass the check before either has moved its file.
+	targets := make([]string, len(entries))
+	for i, entry := range entries {
+		if targets[i], err = tr.RestoreTarget(entry, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tr.Restore(entries[0], targets[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.Restore(entries[1], targets[1]); !errors.Is(err, trash.ErrExists) {
+		t.Fatalf("second restore returned %v, want ErrExists", err)
+	}
+	f.wantContent("a.txt", "2")
+	if left := f.single(&f.user); left.ID != entries[1].ID {
+		t.Fatalf("left in trash: %+v", left)
+	}
+}
+
+func TestTrashHidesRealPathsInErrors(t *testing.T) {
+	f := setupTrashTest(t, "/", map[string]string{"a.txt": "a"})
+	if os.Geteuid() == 0 {
+		t.Skip("root can read everything")
+	}
+	f.trash("/a.txt")
+	dir := filepath.Join(f.root, utils.TrashDirName)
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0755) })
+	_, listErr := trashListHandler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/trash?source=Downloads", nil), &requestContext{User: &f.user})
+	_, _, emptyErr := f.call(trashDeleteHandler, &f.user, TrashRequest{All: true})
+	for _, err := range []error{listErr, emptyErr} {
+		if err == nil || strings.Contains(err.Error(), f.root) {
+			t.Errorf("err = %v, want one without the real path", err)
+		}
 	}
 }
 
@@ -508,6 +633,27 @@ func TestTrashQuota(t *testing.T) {
 	}
 }
 
+func TestTrashQuotaSymlink(t *testing.T) {
+	f := setupTrashTest(t, "/", map[string]string{"docs/target.txt": "12345"})
+	if err := os.Symlink("target.txt", filepath.Join(f.root, "docs", "link")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	folder, err := state.CreateFolderQuota(f.root, "/docs", f.user.ID, 100, "accounted")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.ApplyAccountedUsageDelta(&f.user, "Downloads", f.root, "/docs/x", "", 50); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := state.GetQuotaCounterSnapshot(folder.ID)
+	f.trash("/docs/link")
+	f.mustCall(trashRestoreHandler, TrashRequest{IDs: []string{f.single(&f.user).ID}})
+	f.wantContent("docs/link", "12345")
+	if after, _ := state.GetQuotaCounterSnapshot(folder.ID); after != before {
+		t.Fatalf("usage after restore=%d, want %d", after, before)
+	}
+}
+
 func TestTrashRetention(t *testing.T) {
 	f := setupTrashTest(t, "/scoped", map[string]string{"a.txt": "a"})
 	if err := state.UpdateUser(&f.user, "", "backendScopes"); err != nil {
@@ -529,6 +675,28 @@ func TestTrashRetention(t *testing.T) {
 	if purge(7, 8*day) != 0 {
 		t.Fatal("item did not expire")
 	}
+
+	// The trash of a scope that no user has any more still expires.
+	f.write("b.txt", "b")
+	f.trash("/b.txt")
+	id := f.single(&f.user).ID
+	moved := f.user
+	moved.BackendScopes = slices.Clone(f.user.BackendScopes)
+	moved.BackendScopes[0].Scope = "/elsewhere"
+	if err := state.UpdateUser(&moved, "", "backendScopes"); err != nil {
+		t.Fatal(err)
+	}
+	trash.PurgeExpired(time.Now().Add(6 * day))
+	f.wantContent(filepath.Join(utils.TrashDirName, id, "data", "b.txt"), "b")
+	trash.PurgeExpired(time.Now().Add(8 * day))
+	f.wantGone(filepath.Join(utils.TrashDirName, id))
+	if scopes, err := state.TrashScopes(f.sourcePath()); err != nil || len(scopes) != 0 {
+		t.Fatalf("still tracking %v, %v", scopes, err)
+	}
+}
+
+func (f *trashFixture) sourcePath() string {
+	return strings.TrimSuffix(f.root, f.scope)
 }
 
 func TestTrashShareDelete(t *testing.T) {

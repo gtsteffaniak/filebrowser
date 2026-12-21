@@ -137,6 +137,7 @@ async function load() {
     loadError.value = "";
   } catch (e) {
     items.value = [];
+    selected.value = new Set();
     loadError.value = errorMessage(e);
   }
   busy.value = false;

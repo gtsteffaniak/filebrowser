@@ -1,6 +1,7 @@
 package fileutils
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -98,4 +99,61 @@ func TestRelocateFileReportsCopyWhenSourceRemovalFails(t *testing.T) {
 		t.Fatal("a complete copy was reported as incomplete")
 	}
 	wantTree(t, dst)
+}
+
+// renameFallback is set on the systems that have one.
+var renameFallback func(src, dst string) error
+
+func TestRelocateFileNeverReplaces(t *testing.T) {
+	renames := map[string]func(src, dst string) error{
+		"native": renameNoReplace,
+		"relocate": func(src, dst string) error {
+			_, err := RelocateFile(src, dst)
+			return err
+		},
+		"across devices": func(src, dst string) error {
+			other := filepath.Join(otherDevice(t), "src")
+			if err := CopyFile(src, other); err != nil {
+				return err
+			}
+			_, err := RelocateFile(other, dst)
+			return err
+		},
+	}
+	if renameFallback != nil {
+		renames["fallback"] = renameFallback
+	}
+	for name, rename := range renames {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			file, tree, taken, takenTree := filepath.Join(dir, "file"), filepath.Join(dir, "tree"), filepath.Join(dir, "taken"), filepath.Join(dir, "takenTree")
+			for _, path := range []string{file, taken} {
+				if err := os.WriteFile(path, []byte(path), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeTree(t, tree)
+			writeTree(t, takenTree)
+			if err := rename(file, taken); !errors.Is(err, os.ErrExist) {
+				t.Errorf("file over file: %v, want ErrExist", err)
+			}
+			if err := rename(tree, takenTree); !errors.Is(err, os.ErrExist) {
+				t.Errorf("folder over folder: %v, want ErrExist", err)
+			}
+			for _, path := range []string{file, taken} {
+				if got, err := os.ReadFile(path); err != nil || string(got) != path {
+					t.Errorf("%s = %q, %v", path, got, err)
+				}
+			}
+			wantTree(t, tree)
+			wantTree(t, takenTree)
+			if err := rename(tree, filepath.Join(dir, "free")); err != nil {
+				t.Fatal(err)
+			}
+			wantTree(t, filepath.Join(dir, "free"))
+			if left, _ := filepath.Glob(filepath.Join(dir, ".fb-move-*")); len(left) != 0 {
+				t.Errorf("left behind: %v", left)
+			}
+		})
+	}
 }
