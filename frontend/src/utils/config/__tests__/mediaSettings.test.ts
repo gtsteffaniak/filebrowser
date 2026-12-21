@@ -18,7 +18,7 @@ describe('mediaSettings', () => {
     vi.clearAllMocks();
   });
 
-  describe('stripLockedMediaPaths', () => {
+  describe(stripLockedMediaPaths, () => {
     it('returns the patch untouched when nothing is locked', () => {
       const patch = { hardwareAcceleration: true, transcode: { enabled: true } };
       expect(stripLockedMediaPaths(patch, [])).toEqual(patch);
@@ -54,7 +54,7 @@ describe('mediaSettings', () => {
     });
   });
 
-  describe('saveMediaSettingsPatch', () => {
+  describe(saveMediaSettingsPatch, () => {
     it('saves only the unlocked paths', async () => {
       const result = await saveMediaSettingsPatch(
         { hardwareAcceleration: true, debug: false },
@@ -74,7 +74,7 @@ describe('mediaSettings', () => {
     });
   });
 
-  describe('mergeMediaSettings', () => {
+  describe(mergeMediaSettings, () => {
     it('defaults accelDevice and encoderBackend fields when absent', () => {
       const merged = mergeMediaSettings(undefined);
       expect(merged.accelDevice).toBe('auto');
@@ -104,7 +104,7 @@ describe('mediaSettings', () => {
     });
   });
 
-  describe('normalizeSharedMediaSettings', () => {
+  describe(normalizeSharedMediaSettings, () => {
     it('derives enabled profiles in menu order from the admin settings shape', () => {
       const media = {
         transcode: {

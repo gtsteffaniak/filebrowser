@@ -1,5 +1,16 @@
 <template>
-  <div v-if="!compact" class="settings-button item toggle-container" :class="{ disabled }">
+  <button
+    v-if="compact"
+    type="button"
+    class="button clickable entity-picker-button entity-picker-button--compact"
+    :disabled="disabled"
+    :aria-label="resolvedAriaLabel"
+    :title="resolvedAriaLabel"
+    @click="openPicker"
+  >
+    <i class="material-symbols-outlined">{{ icon }}</i>
+  </button>
+  <div v-else class="settings-button item toggle-container" :class="{ disabled }">
     <div class="toggle-name-container">
       <span class="toggle-name">{{ resolvedLabel }}</span>
       <HelpTooltipIcon v-if="description" :text="description" />
@@ -15,23 +26,12 @@
       <i class="material-symbols-outlined">{{ icon }}</i>
     </button>
   </div>
-  <button
-    v-else
-    type="button"
-    class="button clickable entity-picker-button entity-picker-button--compact"
-    :disabled="disabled"
-    :aria-label="resolvedAriaLabel"
-    :title="resolvedAriaLabel"
-    @click="openPicker"
-  >
-    <i class="material-symbols-outlined">{{ icon }}</i>
-  </button>
 </template>
 
 <script>
 import { mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 
 export default {
   name: "EntityPickerButton",

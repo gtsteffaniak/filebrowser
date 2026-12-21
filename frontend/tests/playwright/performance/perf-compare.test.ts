@@ -25,7 +25,7 @@ const entry = (
   ...overrides,
 });
 
-describe("median", () => {
+describe(median, () => {
   it("returns the middle value for odd counts", () => {
     expect(median([5, 1, 3])).toBe(3);
   });
@@ -44,7 +44,7 @@ describe("median", () => {
   });
 });
 
-describe("aggregateSamples", () => {
+describe(aggregateSamples, () => {
   it("reports median plus spread", () => {
     const agg = aggregateSamples([100, 110, 120]);
     expect(agg.value).toBe(110);
@@ -63,7 +63,7 @@ describe("aggregateSamples", () => {
   });
 });
 
-describe("compareMetric", () => {
+describe(compareMetric, () => {
   it("passes when within tolerance", () => {
     const r = compareMetric("scenarioMs", entry(1000), 1100);
     expect(r.status).toBe("pass");
@@ -138,7 +138,7 @@ const envFixture = (
   ...overrides,
 });
 
-describe("compareEnvironments", () => {
+describe(compareEnvironments, () => {
   it("reports no differences for identical environments", () => {
     expect(compareEnvironments(envFixture(), envFixture())).toEqual([]);
   });
@@ -157,7 +157,7 @@ describe("compareEnvironments", () => {
   });
 });
 
-describe("compareAgainstBaseline", () => {
+describe(compareAgainstBaseline, () => {
   const baseline = {
     schemaVersion: 1,
     createdAt: "2026-01-01T00:00:00.000Z",

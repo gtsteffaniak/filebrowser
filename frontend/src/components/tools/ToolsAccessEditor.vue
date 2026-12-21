@@ -40,7 +40,7 @@
 </template>
 
 <script>
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import { tools } from "@/utils/config/constants.ts";
 import { normalizeUserToolAccess } from "@/utils/users/toolAccess.js";
 

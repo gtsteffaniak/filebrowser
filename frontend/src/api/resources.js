@@ -10,7 +10,7 @@ import { renew } from "@/utils/users/auth.js"
 import { getApiPath, getPublicApiPath, joinPath } from '@/utils/files/url.js'
 import { adjustedData, fetchURL } from "./utils.ts"
 import { rememberViewToken } from "./viewToken.js"
-import { isMediaFile } from "@/utils/files/mimetype.js"
+import { isMediaFile } from "@/utils/files/mimetype.ts"
 import { isDirectoryItem } from "@/utils/files/files.js"
 import { getObjectProperty } from "@/utils/browser/object.js"
 import { getStreamURL } from "./media.ts"
@@ -57,11 +57,13 @@ function getMockDataCounts() {
 }
 
 function normalizeMockListing(raw) {
-  const data = { ...raw };
-  data.type = 'directory';
-  data.source = MOCK_DATA_SOURCE;
-  data.path = '/';
-  data.name = MOCK_DATA_SOURCE;
+  const data = {
+    ...raw,
+    type: 'directory',
+    source: MOCK_DATA_SOURCE,
+    path: '/',
+    name: MOCK_DATA_SOURCE,
+  };
   // The backend already types folder rows as 'directory'; this stays as a
   // defensive default so a partial/older mock payload still renders as folders.
   if (Array.isArray(data.folders)) {
@@ -366,6 +368,7 @@ export async function download(format, files, shareHash = "") {
   setTimeout(() => {
     document.body.removeChild(link)
   }, 100)
+  return undefined
 }
 
 function shareDownloadFetchInit(method = "GET", extraHeaders = {}) {
@@ -629,6 +632,7 @@ async function downloadChunkedArchive(url, format, files, filePaths, source, sha
   const fileName = archiveDisplayFileName(format, files)
   const sizeProbeMessage = 'Could not determine archive size for chunked download'
   const { size: fileSize, token } = await resolveDownloadContentLength(url).catch((error) => {
+    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     notifyDownloadError(fileName, error?.message || sizeProbeMessage)
     throw error
   })
@@ -910,6 +914,7 @@ export function post(
                 let errorMessage = "Upload failed";
                 try {
                   const errorData = JSON.parse(request.responseText);
+                  // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
                   errorMessage = errorData.message || errorMessage;
                 } catch (_e) {
                   errorMessage = request.responseText || errorMessage;
@@ -937,6 +942,7 @@ export function post(
           let errorMessage = "Upload failed";
           try {
             const errorData = JSON.parse(request.responseText);
+            // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
             errorMessage = errorData.message || errorMessage;
           } catch (_e) {
             errorMessage = request.responseText || errorMessage;
@@ -1517,6 +1523,7 @@ export function postPublic(
           let errorMessage = "Upload failed";
           try {
             const errorData = JSON.parse(request.responseText);
+            // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
             errorMessage = errorData.message || errorMessage;
           } catch (_e) {
             errorMessage = request.responseText || errorMessage;

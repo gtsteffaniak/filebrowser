@@ -31,7 +31,7 @@ import { state, mutations } from "@/store/index.ts";
 import { getAnalytics, updateAnalytics, getMediaSettings } from "@/api/settings.ts";
 import { emptyMediaSettings, mergeMediaSettings, saveMediaSettingsPatch } from "@/utils/config/mediaSettings.ts";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import type { MediaSettings } from "@/types/media.ts";
 
 const { t } = useI18n();

@@ -243,9 +243,10 @@ function loadPickerSorting() {
   try {
     const stored = localStorage.getItem("pickerSorting");
     if (!stored) return null;
-    const parsed = JSON.parse(stored);
+    const parsed: { by?: string; asc?: boolean } | null = JSON.parse(stored);
     if (
       parsed &&
+      typeof parsed.by === "string" &&
       ["name", "size", "modified"].includes(parsed.by) &&
       typeof parsed.asc === "boolean"
     ) {
@@ -271,7 +272,7 @@ function loadPlaybackQueue(): StoreState['playbackQueue'] {
   try {
     const storedQueue = sessionStorage.getItem('playbackQueue');
     if (!storedQueue) return fallback;
-    const playback = JSON.parse(storedQueue);
+    const playback: Partial<Record<keyof StoreState['playbackQueue'], unknown>> = JSON.parse(storedQueue);
     if (Array.isArray(playback.queue) && typeof playback.currentIndex === 'number' && typeof playback.mode === 'string') {
       const loop = playback.loop === 'all' || playback.loop === 'single' ? playback.loop : 'off';
       return {

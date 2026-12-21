@@ -56,7 +56,7 @@ async function launchChromium() {
  * version bump can legitimately move timings, so the report must record which
  * engine produced the numbers.
  */
-async function globalSetup() {
+export default async function globalSetup() {
   await warmPerfConfig();
   const baseURL =
     process.env.PERF_BASE_URL ??
@@ -87,5 +87,3 @@ async function globalSetup() {
   await context.storageState({ path: "loginAuth.json" });
   await browser.close();
 }
-
-export default globalSetup;

@@ -160,10 +160,10 @@ describe("incremental subtitle playback", () => {
       expect(vi.getTimerCount()).toBe(1);
 
       if (action === "seek") playback.update({ subtitle: english, track, time: 73, seek: true });
-      if (action === "language") playback.update({ subtitle: spanish, track, time: 27 });
-      if (action === "track") playback.update({ subtitle: english, track: makeTrack(), time: 27 });
-      if (action === "captions off") playback.update({ time: 27 });
-      if (action === "dispose") playback.dispose();
+      else if (action === "language") playback.update({ subtitle: spanish, track, time: 27 });
+      else if (action === "track") playback.update({ subtitle: english, track: makeTrack(), time: 27 });
+      else if (action === "captions off") playback.update({ time: 27 });
+      else if (action === "dispose") playback.dispose();
 
       const expected = ["captions off", "dispose"].includes(action) ? 1 : 2;
       expect(getSubtitleWindow).toHaveBeenCalledTimes(expected);

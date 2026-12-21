@@ -32,11 +32,15 @@ function trackMediaApiFailures(page: Page): () => number {
 async function trackPlayedMedia(page: Page) {
   await page.addInitScript(() => {
     window.__playedMedia = [];
-    const originalPlay = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      window.__playedMedia?.push(this);
-      return originalPlay.call(this);
-    };
+    document.addEventListener(
+      "play",
+      (event) => {
+        if (event.target instanceof HTMLMediaElement) {
+          window.__playedMedia?.push(event.target);
+        }
+      },
+      true,
+    );
   });
 }
 

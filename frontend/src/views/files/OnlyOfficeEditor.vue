@@ -27,7 +27,7 @@ import { state, mutations, getters } from "@/store/index.ts";
 import { removeLastDir } from "@/utils/files/url.js";
 import { officeApi } from "@/api/index.js";
 import { toStandardLocale } from "@/i18n/index.ts";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 
 export default {
   name: "onlyOfficeEditor",

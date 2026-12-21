@@ -107,7 +107,7 @@ import type { FileListItem } from "@/types/files.ts";
 import { router } from "@/router/index.ts";
 import { ensureViewToken } from "@/api/viewToken.js";
 import { buildItemUrl } from "@/utils/files/url.js";
-import LoadingSpinner from "@/components/LoadingSpinner.vue";
+import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { notify } from "@/notify/index.ts";
 import { slideshowConfig } from "@/utils/config/slideshowConfig.ts";
 import {
@@ -257,8 +257,7 @@ async function loadSlides() {
   if (cfg.shuffle && start > 0) {
     const picked = nextSlides[start];
     if (picked) {
-      nextSlides = [...nextSlides.slice(0, start), ...nextSlides.slice(start + 1)];
-      nextSlides.unshift(picked);
+      nextSlides = [picked, ...nextSlides.slice(0, start), ...nextSlides.slice(start + 1)];
       start = 0;
     }
   }

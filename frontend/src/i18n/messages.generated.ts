@@ -10,6 +10,8 @@ export interface MessageParams {
   "messages.pathReassignFailed": never;
   "messages.incompleteResultsDetails": "max";
   "messages.noCreateOptions": never;
+  "general.decrease": never;
+  "general.increase": never;
   "general.show": never;
   "general.hide": never;
   "general.import": never;
@@ -70,8 +72,6 @@ export interface MessageParams {
   "general.types": "suffix";
   "general.admin": "suffix";
   "general.language": "suffix";
-  "general.dark": "suffix";
-  "general.light": "suffix";
   "general.expires": "suffix";
   "general.downloads": "suffix";
   "general.submit": "suffix";
@@ -286,6 +286,8 @@ export interface MessageParams {
   "help.media.mute": never;
   "help.media.loop": never;
   "help.media.playbackQueue": never;
+  "help.media.playbackSpeed": never;
+  "help.media.playbackSpeedStep": never;
   "help.media.switchTabs": never;
   "help.media.playbackModes": never;
   "help.media.fullscreen": never;
@@ -602,7 +604,6 @@ export interface MessageParams {
   "profileSettings.showThumbnails": never;
   "profileSettings.showThumbnailsDescription": never;
   "profileSettings.passkeys": never;
-  "profileSettings.passkeysDescription": never;
   "profileSettings.noPasskeys": never;
   "profileSettings.addPasskey": never;
   "profileSettings.addingPasskey": never;
@@ -945,10 +946,13 @@ export interface MessageParams {
   "editor.json.invalidJSON": "message";
   "player.loop": never;
   "player.captionSize": never;
+  "player.captionSizeSmall": never;
+  "player.captionSizeMedium": never;
+  "player.captionSizeLarge": never;
+  "player.captionSizeXLarge": never;
   "player.playbackMode": never;
   "player.clearQueue": never;
   "player.LoopSingle": never;
-  "player.LoopDisabled": never;
   "player.PlayAllOncePlayback": never;
   "player.ShuffleAllPlayback": never;
   "player.PlayAllLoopedPlayback": never;
@@ -972,6 +976,14 @@ export interface MessageParams {
   "player.transcodeUnsupportedFormat": never;
   "player.transcodeUserLimitReached": never;
   "player.transcodeSystemLimitReached": "limit";
+  "player.playbackSpeed.title": never;
+  "player.playbackSpeed.speed": never;
+  "player.playbackSpeed.speedValue": "value";
+  "player.playbackSpeed.pitch": never;
+  "player.playbackSpeed.changePitch": never;
+  "player.playbackSpeed.changePitchDescription": never;
+  "player.playbackSpeed.manualPitch": never;
+  "player.playbackSpeed.manualPitchDescription": never;
   "player.visualizer.title": never;
   "player.visualizer.settings": never;
   "player.visualizer.barCount": never;

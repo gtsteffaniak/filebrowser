@@ -60,9 +60,9 @@ test("public share info JSON (no banner, canEditShare false for anonymous)", asy
 
   // Fails if the API returns the incorrect case: anonymous viewer must not be told they can edit.
   expect(
-    data.canEditShare === true,
+    data.canEditShare,
     `anonymous share info must not set canEditShare to true.\nURL: ${infoUrl}\nBody:\n${payload.text}`,
-  ).toBe(false);
+  ).not.toBe(true);
 
   const sidebarLinks = (data.sidebarLinks ?? []) as Array<{
     name?: string;
@@ -80,7 +80,7 @@ test("public share info JSON (no banner, canEditShare false for anonymous)", asy
   ).toBe(true);
 
   expect(data.shareType).toBe("normal");
-  expect(typeof data.shareURL === "string").toBe(true);
+  expect(typeof data.shareURL).toBe("string");
   expect(String(data.shareURL)).toContain(shareHash);
 });
 
@@ -172,8 +172,9 @@ test("anonymous visitor can stream video from myfolder share", async ({ page, ch
   await page.locator('a[aria-label="sample-640x480.mp4"]').dblclick();
   await expect(page).toHaveTitle(/sample-640x480\.mp4/);
 
-  const playButton = page.locator(".media-player .plyr__control--overlaid, .media-player button.plyr__control[data-plyr='play']");
-  await playButton.first().click({ timeout: 15_000 });
+  // The toolbar control keeps accepting clicks once playback has started (autoplay can start it first); the center one does not.
+  const playButton = page.locator(".media-player media-play-button.video-controls-play-button");
+  await playButton.click({ timeout: 15_000 });
 
   const stream = await streamResponse;
   expect(stream.status(), await stream.text()).not.toBe(403);

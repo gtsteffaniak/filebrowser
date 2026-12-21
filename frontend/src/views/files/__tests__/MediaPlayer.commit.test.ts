@@ -18,6 +18,7 @@ const hoisted = vi.hoisted(() => ({
   audioUnmounts: 0,
   videoMounts: 0,
   gate: null as null | Promise<void>,
+  listing: null as null | FileListItem[],
 }));
 
 vi.mock("@/api/index.js", () => ({
@@ -39,6 +40,7 @@ vi.mock("@/store/index.ts", async () => {
     shareInfo: {},
     route: { path: "" },
     navigation: { isTransitioning: false },
+    playbackQueue: { queue: [], currentIndex: -1, mode: "single", loop: "off" },
   });
   return {
     state: storeState,
@@ -57,6 +59,7 @@ vi.mock("@/store/index.ts", async () => {
       },
       setupNavigation: vi.fn(),
       patchListingMetadata: vi.fn(),
+      setPlaybackQueue: vi.fn(),
     },
   };
 });
@@ -64,7 +67,7 @@ vi.mock("@/composables/preview/usePreviewNavigation.ts", async () => {
   const { ref } = await import("vue");
   return {
     usePreviewNavigation: () => ({
-      listing: ref(null),
+      listing: ref(hoisted.listing),
       loadListingContext: async () => {},
       updatePreview: async () => {},
       selectCurrentItem: vi.fn(),
@@ -76,7 +79,7 @@ vi.mock("@/composables/preview/usePreviewNavigation.ts", async () => {
 });
 vi.mock("@/utils/browser/asyncComponent.js", () => ({ createAsyncComponent: (loader: () => Promise<{ default: never }>) =>
     defineAsyncComponent(() => loader().then((module) => module.default)) }));
-vi.mock("@/components/LoadingSpinner.vue", () => ({ default: { render: () => h("div", { class: "spinner" }) } }));
+vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => h("div", { class: "spinner" }) } }));
 vi.mock("@/components/files/player/AudioPlayer.vue", () => ({
   default: defineComponent({
     props: {
@@ -113,7 +116,7 @@ vi.mock("@/components/files/player/VideoPlayer.vue", () => ({
 }));
 
 import { mediaApi } from "@/api/index.js";
-import { state } from "@/store/index.ts";
+import { mutations, state } from "@/store/index.ts";
 
 const audio = (name: string, extra: Partial<ReqObject> = {}) =>
   ({
@@ -153,6 +156,7 @@ describe("MediaPlayer committed source", () => {
     hoisted.audioUnmounts = 0;
     hoisted.videoMounts = 0;
     hoisted.gate = null;
+    hoisted.listing = null;
     vi.clearAllMocks();
   });
 
@@ -235,6 +239,45 @@ describe("MediaPlayer committed source", () => {
     await mountView(video("a.mp4"));
     expect(container.querySelector(".video-stub")?.getAttribute("data-subs")).toBe("en.vtt");
     expect(mediaApi.getSubtitleContent).not.toHaveBeenCalled();
+  });
+
+  function holdDirectoryMetadata() {
+    hoisted.listing = [audio("a.mp3") as unknown as FileListItem];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(mediaApi.getDirectoryMetadataMap).mockImplementationOnce(async () => {
+      await gate;
+      return new Map();
+    });
+    return () => release();
+  }
+
+  it("commits without waiting for the directory metadata, then publishes it", async () => {
+    const release = holdDirectoryMetadata();
+    await mountView(audio("a.mp3"));
+    expect(audioStub()?.dataset.raw).toBe("/raw/a.mp3");
+    expect(container.querySelector(".spinner")).toBeNull();
+    expect(mutations.patchListingMetadata).not.toHaveBeenCalled();
+
+    release();
+    await settle();
+    expect(mutations.patchListingMetadata).toHaveBeenCalledTimes(1);
+    expect(mutations.setPlaybackQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops directory metadata that arrives after a file change", async () => {
+    const release = holdDirectoryMetadata();
+    await mountView(audio("a.mp3"));
+    state.req = audio("b.mp3");
+    await settle();
+    expect(audioStub()?.dataset.raw).toBe("/raw/b.mp3");
+    vi.mocked(mutations.patchListingMetadata).mockClear();
+
+    release();
+    await settle();
+    expect(mutations.patchListingMetadata).not.toHaveBeenCalled();
   });
 
   it("swaps the component when the kind changes", async () => {

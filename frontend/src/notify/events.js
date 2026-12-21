@@ -119,6 +119,7 @@ async function setupSSE () {
   eventSrc.onmessage = event => {
     try {
       const msg = JSON.parse(event.data)
+      // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
       void eventRouter(msg.eventType, msg.message)
     } catch (err) {
       console.error('Error parsing SSE:', err, event.data)

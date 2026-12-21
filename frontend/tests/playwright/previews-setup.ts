@@ -2,7 +2,7 @@ import type { Browser, Page } from "@playwright/test";
 import { chromium, expect } from "@playwright/test";
 
 // Perform authentication and store auth state
-async function globalSetup() {
+export default async function globalSetup() {
   const browser: Browser = await chromium.launch();
   const context = await browser.newContext();
   const page: Page = await context.newPage();
@@ -50,5 +50,3 @@ async function globalSetup() {
   await context.storageState({ path: "./previews.json" });
   await browser.close();
 }
-
-export default globalSetup;

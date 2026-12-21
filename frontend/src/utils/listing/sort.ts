@@ -1,5 +1,5 @@
 import { getObjectProperty } from "@/utils/browser/object.js";
-import { KIND_ORDER, getKindKey } from "@/utils/files/mimetype.js";
+import { KIND_ORDER, getKindKey } from "@/utils/files/mimetype.ts";
 import type { FileListItem } from "@/types/files.ts";
 
 type SortableItem = Partial<FileListItem>;
@@ -21,9 +21,7 @@ export function sortedItems<T extends SortableItem>(items: T[] = [], sortby = "n
     if (sortby === "duration") {
       valueA = (a.metadata as { duration?: number } | undefined)?.duration ?? 0;
       valueB = (b.metadata as { duration?: number } | undefined)?.duration ?? 0;
-    }
-
-    if (sortby === "created") {
+    } else if (sortby === "created") {
       const timeA = Date.parse(a.created ?? "") || 0;
       const timeB = Date.parse(b.created ?? "") || 0;
       if (timeA === timeB) {

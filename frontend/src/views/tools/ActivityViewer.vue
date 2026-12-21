@@ -311,12 +311,12 @@ import {
 import { toolsApi, usersApi } from "@/api/index.js";
 import ActivityDetailsInfo from "@/components/tools/ActivityDetailsInfo.vue";
 import ActivityTableValueCell from "@/components/tools/ActivityTableValueCell.vue";
-import SettingsTable from "@/components/settings/Table.vue";
+import SettingsTable from "@/components/ui/Table.vue";
 import Errors from "@/views/Errors.vue";
 import {
   hideInteractiveTooltip,
   showHoverComponentTooltip,
-} from "@/utils/ui/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { toStandardLocale } from "@/i18n/index.ts";
 import {
@@ -344,9 +344,9 @@ import {
   activityChartIntervalAllowed,
 } from "@/utils/activity/activityChartTime.js";
 import { formatTimestamp } from "@/utils/listing/moment.ts";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import SharePickerButton from "@/components/tools/SharePickerButton.vue";
-import PathPickerButton from "@/components/files/PathPickerButton.vue";
+import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
 import { globalVars } from "@/utils/config/constants.ts";
 import { getObjectProperty } from "@/utils/browser/object.js";
 import {
@@ -575,6 +575,8 @@ const ACTIVITY_QUERY_KEYS = [
   "page",
   "rows",
 ];
+
+/** @typedef {import("@/utils/ui/tooltipHelp.ts").TooltipEventSource} TooltipEventSource */
 
 export default {
   name: "ActivityViewer",
@@ -1106,8 +1108,7 @@ export default {
       }
       if (this.activityScope === "files" || this.activityScope === "all" || this.activityScope === "access" || this.activityScope === "quotas") {
         this.filterShareHash = "";
-      }
-      if (this.activityScope === "shares") {
+      } else if (this.activityScope === "shares") {
         this.filterSource = "";
         this.filterPath = "";
         this.filterPathGlob = "";
@@ -1374,6 +1375,10 @@ export default {
     hasRowDetails(row) {
       return hasActivityDetails(row);
     },
+    /**
+     * @param {TooltipEventSource} event
+     * @returns {void}
+     */
     showDetailsTooltip(event, row) {
       showHoverComponentTooltip({
         component: ActivityDetailsInfo,

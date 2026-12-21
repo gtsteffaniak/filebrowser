@@ -6,7 +6,7 @@ import {
 } from "./perf-extract.ts";
 import { superlinearity } from "./perf-results-json.ts";
 
-describe("scopedLongTasks", () => {
+describe(scopedLongTasks, () => {
   const metrics = {
     windowStart: 1000,
     windowEnd: 2000,
@@ -40,7 +40,7 @@ describe("scopedLongTasks", () => {
   });
 });
 
-describe("scenarioDuration", () => {
+describe(scenarioDuration, () => {
   it("maps each scenario to its duration key", () => {
     expect(scenarioDuration("load", { loadListingMs: 111 })).toBe(111);
     expect(scenarioDuration("scroll", { scrollDurationMs: 222 })).toBe(222);
@@ -49,7 +49,7 @@ describe("scenarioDuration", () => {
   });
 });
 
-describe("extractBaselineMetrics", () => {
+describe(extractBaselineMetrics, () => {
   const run = {
     scenario: "scroll",
     metrics: {
@@ -191,7 +191,7 @@ describe("extractBaselineMetrics", () => {
   });
 });
 
-describe("superlinearity", () => {
+describe(superlinearity, () => {
   it("returns 1 for linear scaling", () => {
     // 10x the data for 10x the time.
     expect(superlinearity([100, 1000, 10000], [100, 1000, 10000])).toBe(1);

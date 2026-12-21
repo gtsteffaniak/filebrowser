@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { generatedFile, isTestFile, maskSource, type Messages, readLocale, rel, sourceFiles, translationFiles } from "./shared.ts";
 
 const OPTIONAL_PLACEHOLDERS = new Set(["suffix", "prefix"]);
-const NAMED_PLACEHOLDER = /\{([A-Za-z_]\w*)\}/g;
+const NAMED_PLACEHOLDER = /\{([A-Z_]\w*)\}/gi;
 /** vue-i18n literal interpolation, like {'|'} to print a pipe or @ */
 const LITERAL_INTERPOLATION = /\{'[^']*'\}/g;
 const REGENERATE = "Run: npm run i18n:types";
@@ -203,7 +203,7 @@ function readObjectKeys(text: string, index: number): Params | null {
       dynamic = true;
       return;
     }
-    const match = segment.match(/^(?:([A-Za-z_$][\w$]*)|'([^']*)'|"([^"]*)")\s*(?::|$)/);
+    const match = segment.match(/^(?:([A-Z_$][\w$]*)|'([^']*)'|"([^"]*)")\s*(?::|$)/i);
     const name = match?.[1] ?? match?.[2] ?? match?.[3];
     if (name === undefined) dynamic = true;
     else names.add(name);

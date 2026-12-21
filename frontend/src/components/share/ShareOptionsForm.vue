@@ -657,12 +657,12 @@ import { getters } from "@/store/index.ts";
 import { getObjectProperty } from "@/utils/browser/object.js";
 import { globalVars } from "@/utils/config/constants.ts";
 import { bytesFromCustomAmount } from "@/utils/users/quotaUnits.js";
-import HelpTooltipIcon from "@/components/HelpTooltipIcon.vue";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import QuotaCustomLimitInput from "@/components/settings/QuotaCustomLimitInput.vue";
-import ProgressBar from "@/components/ProgressBar.vue";
+import ProgressBar from "@/components/ui/feedback/ProgressBar.vue";
 import ProfileEnforceSwitch from "@/components/settings/ProfileEnforceSwitch.vue";
 
 const READ_ONLY_RESTRICTED_FIELDS = new Set([

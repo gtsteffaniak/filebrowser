@@ -19,7 +19,7 @@ const mediaSettings = (enabled: boolean): MediaSettings => ({
   imagePreview: {},
 });
 
-describe("isTranscodeAvailable", () => {
+describe(isTranscodeAvailable, () => {
   beforeEach(() => {
     state.mediaSettings = null;
     globalVars.ffmpegAvailable = true;

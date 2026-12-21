@@ -8,10 +8,14 @@ import {
   settle,
   type Writable,
 } from "@/composables/player/__tests__/mediaTestUtils.ts";
+import { acquireMediaAudioGraph, closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
 import AudioPlayer from "../AudioPlayer.vue";
 
 vi.mock("@/composables/player/useMediaPlayer.ts", () => import("@/composables/player/__tests__/mediaTestUtils.ts"));
-vi.mock("@/i18n/index.ts", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/i18n/index.ts", () => ({
+  useI18n: () => ({ t: (key: string) => key, locale: { value: "en" } }),
+  toStandardLocale: (id: string) => id,
+}));
 vi.mock("@/router/index.ts", () => ({
   router: { currentRoute: { value: { query: {}, path: "/files/src/a.mp3", hash: "" } }, replace: vi.fn() },
 }));
@@ -39,11 +43,12 @@ vi.mock("@/player/playback/playbackQueue.ts", () => ({
   getNextItem: vi.fn(),
   navigatePlaybackQueue: vi.fn(),
 }));
-vi.mock("@/player/ui/seekOnRelease.ts", () => ({ blockSeekOnInput: vi.fn(), enableSeekOnRelease: () => () => {} }));
-vi.mock("@/components/files/player/AudioPanel.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/LyricsList.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/settings/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/components/files/player/PlayerOverlays.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/AudioPanel.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/LyricsList.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/ui/controls/FloatingActionButton.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerTimeSlider.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerToast.vue", () => ({ default: { render: () => null } }));
+vi.mock("@/components/files/player/controls/PlayerSettingsMenu.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/composables/player/useAudioVisualizer.ts", () => ({
   useAudioVisualizer: () => ({
     audioContext: { value: null },
@@ -53,21 +58,9 @@ vi.mock("@/composables/player/useAudioVisualizer.ts", () => ({
     cleanupAudioVisualizer: vi.fn(),
   }),
 }));
-vi.mock("@/composables/player/useDoubleTapSeek.ts", () => ({
-  useDoubleTapSeek: () => ({
-    skipFeedbackVisible: { value: false },
-    skipFeedbackSide: { value: "left" },
-    skipFeedbackIcon: { value: "" },
-    skipFeedbackKey: { value: 0 },
-    flashSkipFeedback: vi.fn(),
-    setupDoubleTapSeek: vi.fn(),
-    teardownDoubleTapSeek: vi.fn(),
-    cancelPendingEdgeClick: vi.fn(),
-    setupRewindForwardFeedback: vi.fn(),
-    clearRewindForwardFeedback: vi.fn(),
-    getGestureSurface: vi.fn(),
-    isControlOrMenuTarget: vi.fn(),
-  }),
+vi.mock("@/composables/player/useNavChromePeek.ts", () => ({
+  useNavChromePeek: () => ({ setupNavChromePeek: vi.fn(), teardownNavChromePeek: vi.fn() }),
+  isControlOrMenuTarget: vi.fn(),
 }));
 vi.mock("@/composables/player/useSwipeNavigationGestures.ts", () => ({
   useSwipeNavigationGestures: () => ({
@@ -172,7 +165,7 @@ describe("AudioPlayer file swap", () => {
     removeMediaSession();
   });
 
-  it("keeps the Plyr instance and the element, and swaps src, metadata, artwork and media session", async () => {
+  it("keeps the player and the element, and swaps src, metadata, artwork and media session", async () => {
     await mountPlayer({});
     const audio = container.querySelector("audio");
     const handlers = session.setActionHandler.mock.calls.length;
@@ -192,5 +185,43 @@ describe("AudioPlayer file swap", () => {
     expect(revoke).toHaveBeenCalledWith("blob:art-0");
     expect(session.metadata).toMatchObject({ title: "Song B", artwork: [{ src: "blob:art-1" }] });
     expect(session.setActionHandler).toHaveBeenCalledTimes(handlers);
+  });
+
+  function stubAudioContext() {
+    const close = vi.fn(() => Promise.resolve());
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        state = "running";
+        destination = {};
+        close = close;
+        createMediaElementSource = () => ({ connect: vi.fn() });
+      },
+    );
+    return close;
+  }
+
+  it("closes its audio graph on unmount", async () => {
+    const close = stubAudioContext();
+    await mountPlayer({});
+    acquireMediaAudioGraph(container.querySelector("audio") as HTMLAudioElement);
+
+    app.unmount();
+    unmounted = true;
+
+    expect(close).toHaveBeenCalled();
+  });
+
+  it("leaves a graph owned by another element open on unmount", async () => {
+    const close = stubAudioContext();
+    await mountPlayer({});
+    const other = document.createElement("audio");
+    acquireMediaAudioGraph(other);
+
+    app.unmount();
+    unmounted = true;
+
+    expect(close).not.toHaveBeenCalled();
+    closeMediaAudioGraph(other);
   });
 });

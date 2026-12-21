@@ -29,8 +29,8 @@
         <a :href="buildLink(row)" target="_blank" rel="noopener noreferrer">{{ row.path }}</a>
       </template>
       <template #cell-expire="{ row }">
-        <template v-if="row.expire !== 0">{{ humanTime(row.expire) }}</template>
-        <template v-else>{{ $t("general.permanent") }}</template>
+        <template v-if="row.expire === 0">{{ $t("general.permanent") }}</template>
+        <template v-else>{{ humanTime(row.expire) }}</template>
       </template>
       <template #cell-downloads="{ row }">
         <template v-if="row.quotaLimitBytes && row.quotaLimitBytes > 0">
@@ -101,7 +101,7 @@ import { notify } from "@/notify/index.ts";
 import { shareApi } from "@/api/index.js";
 import { state, mutations, getters } from "@/store/index.ts";
 import Errors from "@/views/Errors.vue";
-import SettingsTable from "@/components/settings/Table.vue";
+import SettingsTable from "@/components/ui/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";

@@ -3,6 +3,7 @@
     <div
       ref="promptWindow"
       class="floating-window"
+      data-interactive
       :class="{
         'is-dragging': isDragging(prompt.id),
         'is-resizing': resizingId === prompt.id,
@@ -12,6 +13,9 @@
         'editor-prompt': isEditorPrompt(prompt),
       }"
       @mousedown="makeTopPrompt(prompt.id)"
+      @pointermove.stop
+      @pointerup.stop
+      @focusin.stop
       @contextmenu="isBlocked(prompt) && $event.preventDefault()"
       :style="{
         transform: `translate(calc(-50% + ${(dragOffsets[prompt.id]?.x || 0)}px), calc(-50% + ${(dragOffsets[prompt.id]?.y || 0)}px))`,
@@ -88,61 +92,62 @@
 
 <script>
 import Help from "./Help.vue";
-import Info from "./Info.vue";
-import Delete from "./Delete.vue";
-import Rename from "./Rename.vue";
-import Download from "./Download.vue";
-import MoveCopy from "./MoveCopy.vue";
-import NewFile from "./NewFile.vue";
-import NewDir from "./NewDir.vue";
-import Replace from "./Replace.vue";
-import ReplaceRename from "./ReplaceRename.vue";
-import Share from "./Share.vue";
-import Upload from "./Upload.vue";
-import CreateApi from "./CreateApi.vue";
-import ActionApi from "./ActionApi.vue";
-import SidebarLinks from "./SidebarLinks.vue";
-import IconPicker from "./IconPicker.vue";
+import Info from "./files/Info.vue";
+import Delete from "./files/Delete.vue";
+import Rename from "./files/Rename.vue";
+import Download from "./files/Download.vue";
+import MoveCopy from "./files/MoveCopy.vue";
+import NewFile from "./files/NewFile.vue";
+import NewDir from "./files/NewDir.vue";
+import Replace from "./files/Replace.vue";
+import ReplaceRename from "./files/ReplaceRename.vue";
+import Share from "./share/Share.vue";
+import Upload from "./files/Upload.vue";
+import CreateApi from "./users/CreateApi.vue";
+import ActionApi from "./users/ActionApi.vue";
+import SidebarLinks from "./sidebar/SidebarLinks.vue";
+import IconPicker from "./sidebar/IconPicker.vue";
 import Sidebar from "../sidebar/Sidebar.vue";
-import UserEdit from "./UserEdit.vue";
-import GroupEdit from "./GroupEdit.vue";
-import Totp from "./Totp.vue";
-import RequirePasswordChange from "./RequirePasswordChange.vue";
-import Access from "./Access.vue";
-import Password from "./Password.vue";
-import PlaybackQueue from "./PlaybackQueue.vue";
-import VisualizerSettings from "./VisualizerSettings.vue";
-import SlideshowOptions from "./SlideshowOptions.vue";
-import EditorSettings from "./EditorSettings.vue";
-import SharePicker from "./SharePicker.vue";
-import PathPicker from "./PathPicker.vue";
-import EntityPicker from "./EntityPicker.vue";
-import SaveBeforeExit from "./SaveBeforeExit.vue";
-import CopyPasteConfirm from "./CopyPasteConfirm.vue";
-import CloseWithActiveUploads from "./CloseWithActiveUploads.vue";
+import UserEdit from "./users/UserEdit.vue";
+import GroupEdit from "./users/GroupEdit.vue";
+import Totp from "./users/Totp.vue";
+import RequirePasswordChange from "./users/RequirePasswordChange.vue";
+import Access from "./users/Access.vue";
+import Password from "./users/Password.vue";
+import PlaybackQueue from "./viewers/PlaybackQueue.vue";
+import PlaybackSpeed from "./viewers/PlaybackSpeed.vue";
+import VisualizerSettings from "./viewers/VisualizerSettings.vue";
+import SlideshowOptions from "./viewers/SlideshowOptions.vue";
+import EditorSettings from "./viewers/EditorSettings.vue";
+import SharePicker from "./share/SharePicker.vue";
+import PathPicker from "./files/PathPicker.vue";
+import EntityPicker from "./users/EntityPicker.vue";
+import SaveBeforeExit from "./viewers/SaveBeforeExit.vue";
+import CopyPasteConfirm from "./files/CopyPasteConfirm.vue";
+import CloseWithActiveUploads from "./files/CloseWithActiveUploads.vue";
 import Generic from "./Generic.vue";
-import ShareInfo from "./ShareInfo.vue";
-import FileList from "./FileListing.vue";
-import Archive from "./Archive.vue";
-import Unarchive from "./Unarchive.vue";
-import OfficeDebug from "./OfficeDebug.vue";
-import ThreeJSControls from "./ThreeJSControls.vue";
-import ActivityEventDetails from "./ActivityEventDetails.vue";
-import AnalyticsDiagnostic from "./AnalyticsDiagnostic.vue";
-import ConfigViewer from "./ConfigViewer.vue";
-import ShadowRegressions from "./ShadowRegressions.vue";
-import UserDefaults from "./UserDefaults.vue";
-import ShareDefaults from "./ShareDefaults.vue";
-import SidebarLinkDefaults from "./SidebarLinkDefaults.vue";
-import ToolAccessDefaults from "./ToolAccessDefaults.vue";
-import UserEditTools from "./UserEditTools.vue";
-import UserEditPreferences from "./UserEditPreferences.vue";
-import UserEditSidebarLinks from "./UserEditSidebarLinks.vue";
-import Quota from "./Quota.vue";
-import NewFileTemplate from "./NewFileTemplate.vue";
-import DefaultViewPrefs from "./DefaultViewPrefs.vue";
-import MediaConversionFormats from "./MediaConversionFormats.vue";
-import MediaTranscodeSettings from "./MediaTranscodeSettings.vue";
+import ShareInfo from "./share/ShareInfo.vue";
+import FileList from "./files/FileListing.vue";
+import Archive from "./files/Archive.vue";
+import Unarchive from "./files/Unarchive.vue";
+import OfficeDebug from "./admin/OfficeDebug.vue";
+import ThreeJSControls from "./viewers/ThreeJSControls.vue";
+import ActivityEventDetails from "./admin/ActivityEventDetails.vue";
+import AnalyticsDiagnostic from "./admin/AnalyticsDiagnostic.vue";
+import ConfigViewer from "./admin/ConfigViewer.vue";
+import ShadowRegressions from "./admin/ShadowRegressions.vue";
+import UserDefaults from "./users/UserDefaults.vue";
+import ShareDefaults from "./share/ShareDefaults.vue";
+import SidebarLinkDefaults from "./sidebar/SidebarLinkDefaults.vue";
+import ToolAccessDefaults from "./users/ToolAccessDefaults.vue";
+import UserEditTools from "./users/UserEditTools.vue";
+import UserEditPreferences from "./users/UserEditPreferences.vue";
+import UserEditSidebarLinks from "./users/UserEditSidebarLinks.vue";
+import Quota from "./files/Quota.vue";
+import NewFileTemplate from "./files/NewFileTemplate.vue";
+import DefaultViewPrefs from "./viewers/DefaultViewPrefs.vue";
+import MediaConversionFormats from "./viewers/MediaConversionFormats.vue";
+import MediaTranscodeSettings from "./viewers/MediaTranscodeSettings.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { getObjectProperty, omitObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
@@ -178,6 +183,7 @@ export default {
     Access,
     Password,
     PlaybackQueue,
+    PlaybackSpeed,
     VisualizerSettings,
     SlideshowOptions,
     EditorSettings,
@@ -470,6 +476,8 @@ export default {
           return this.$t("general.password");
         case "playbackqueue":
           return this.$t("player.QueuePlayback");
+        case "playbackspeed":
+          return this.$t("player.playbackSpeed.title");
         case "visualizersettings":
           return this.$t("player.visualizer.settings");
         case "slideshowoptions":
@@ -853,9 +861,8 @@ export default {
   animation: .1s show forwards;
   display: flex !important;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
   color: var(--textPrimary);
-  /* Inside the fullscreen player this would inherit the preview's centered text. */
   text-align: start;
 }
 
@@ -877,7 +884,6 @@ export default {
   }
 }
 
-/* New prompt: soft border highlight (~0.5s); keep existing show fade */
 .floating-window.prompt-open-flash {
   animation: show 0.20s forwards, prompt-border-flash 0.60s ease-out forwards;
 }
@@ -896,7 +902,6 @@ export default {
   overscroll-behavior: contain;
 }
 
-/* No buttons variant - removes bottom padding */
 .floating-window > :deep(.card-content.no-buttons) {
   padding-bottom: 0.5em;
 }

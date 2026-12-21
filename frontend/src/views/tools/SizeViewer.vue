@@ -170,12 +170,14 @@ import { state, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,
   showHoverTooltip,
-} from "@/utils/ui/tooltipHelp.js";
+} from "@/utils/ui/tooltipHelp.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.js";
-import { getTypeInfo } from "@/utils/files/mimetype.js";
+import { getTypeInfo } from "@/utils/files/mimetype.ts";
 import { globalVars } from "@/utils/config/constants.ts";
-import ToggleSwitch from "@/components/settings/ToggleSwitch.vue";
-import PathPickerButton from "@/components/files/PathPickerButton.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
+import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
+
+
 
 export default {
   name: "SizeViewer",
@@ -532,7 +534,6 @@ export default {
           return "type-audio";
         case "archive":
           return "type-archive";
-        case "pdf":
         case "document":
         case "text":
           return "type-document";
@@ -670,7 +671,6 @@ export default {
         case "image": return this.$t('fileTypes.image');
         case "audio": return this.$t('fileTypes.audio');
         case "archive": return this.$t('fileTypes.archive');
-        case "pdf": return this.$t('fileTypes.document');
         case "document": return this.$t('fileTypes.document');
         case "text": return this.$t('fileTypes.document');
         case "binary": return this.$t('fileTypes.binary');
@@ -678,6 +678,10 @@ export default {
         default: return this.$t('fileTypes.other');
       }
     },
+    /**
+     * @param {MouseEvent} event
+     * @returns {void}
+     */
     onItemHover(event, item) {
       this.tooltipMouseX = event.clientX;
       this.tooltipMouseY = event.clientY;
@@ -693,6 +697,10 @@ export default {
         this.tooltipHoverTimer = null;
       }, 500);
     },
+    /**
+     * @param {MouseEvent} event
+     * @returns {void}
+     */
     onItemMouseMove(event) {
       this.tooltipMouseX = event.clientX;
       this.tooltipMouseY = event.clientY;

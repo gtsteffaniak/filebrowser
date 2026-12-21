@@ -72,10 +72,10 @@
 import { state, mutations } from "@/store/index.ts";
 import { usersApi } from "@/api/index.js";
 import Errors from "@/views/Errors.vue";
-import SettingsTable from "@/components/settings/Table.vue";
+import SettingsTable from "@/components/ui/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import FloatingActionButton from "@/components/settings/FloatingActionButton.vue";
+import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";
 

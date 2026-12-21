@@ -17,7 +17,7 @@ const handle = (scrollToIndex: VirtualListingHandle["scrollToIndex"]): VirtualLi
   hitTest: () => null,
 });
 
-describe("selectAndScrollToIndex", () => {
+describe(selectAndScrollToIndex, () => {
   let unregister: (() => void) | null = null;
 
   beforeEach(() => {

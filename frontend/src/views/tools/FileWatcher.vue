@@ -98,8 +98,8 @@ import { toolsApi } from "@/api/index.js";
 import { getHumanReadableFilesize } from "@/utils/files/files.js";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
-import PathPickerButton from "@/components/files/PathPickerButton.vue";
-import ExpandDropdown from "@/components/settings/ExpandDropdown.vue";
+import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
+import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import { globalVars } from "@/utils/config/constants.ts";
 
 export default {
@@ -512,10 +512,11 @@ export default {
     },
     formatMetadata(metadata) {
       // Format file metadata into display lines
-      const lines = [];
-      lines.push(`${this.$t('general.name', { suffix: ': ' })}${metadata.name}`);
-      lines.push(`${this.$t('general.path', { suffix: ': ' })}${this.filePath}`);
-      lines.push(`${this.$t('general.source', { suffix: ': ' })}${this.selectedSource}`);
+      const lines = [
+        `${this.$t('general.name', { suffix: ': ' })}${metadata.name}`,
+        `${this.$t('general.path', { suffix: ': ' })}${this.filePath}`,
+        `${this.$t('general.source', { suffix: ': ' })}${this.selectedSource}`,
+      ];
       if (metadata.type) {
         lines.push(`${this.$t('general.type', { suffix: ': ' })}${metadata.type || 'unknown'}`);
       }

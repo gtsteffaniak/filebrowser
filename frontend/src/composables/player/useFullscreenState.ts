@@ -1,11 +1,10 @@
-import type Plyr from "plyr";
 import { onBeforeUnmount, ref } from "vue";
-import { isSettingsMenuOpen } from "@/composables/player/settingsElements.ts";
 import { state } from "@/store/index.ts";
 
 interface FullscreenStateOptions {
   onEnter?: () => void;
-  getPlayer?: () => Plyr | null | undefined;
+  /** The skin's `<media-container>`, searched for an open settings menu. */
+  getContainer?: () => HTMLElement | null | undefined;
 }
 
 /** Keyboard Lock API (this only works in chromium, not in firefox sadly) */
@@ -23,12 +22,17 @@ const ORIENTATION_LOCK_POLICY_ERRORS = new Set([
 ]);
 
 /** Tracks the player's fullscreen state and frees the screen orientation while in fullscreen. */
-export function useFullscreenState({ onEnter, getPlayer }: FullscreenStateOptions = {}) {
+export function useFullscreenState({ onEnter, getContainer }: FullscreenStateOptions = {}) {
   const isFullscreen = ref(false);
 
   function onEscapeKey(event: KeyboardEvent): void {
     if (event.key !== "Escape" || state.prompts.length > 0 || state.isSearchActive) return;
-    if (!document.fullscreenElement || isSettingsMenuOpen(getPlayer?.())) return;
+    if (
+      !document.fullscreenElement ||
+      getContainer?.()?.querySelector("media-menu[data-open], media-dialog-popup[data-open]")
+    ) {
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     void document.exitFullscreen();

@@ -6,7 +6,7 @@ import url from "@/utils/files/url.js";
 import { globalVars, previewViews, tools } from "@/utils/config/constants.ts";
 import { hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
 import { getFileExtension } from '@/utils/files/files.js';
-import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/files/mimetype.js";
+import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/files/mimetype.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { getNestedProperty } from '@/utils/browser/object.js';
 import { buildItemUrl, removeLeadingSlash, removePrefix } from '@/utils/files/url.js';
@@ -45,7 +45,7 @@ const previewPermsComputed = computed<Readonly<PreviewPerms>>(() => {
     motionVideoPreview: preview?.motionVideoPreview ?? false,
     disableHideSidebar: preview?.disableHideSidebar ?? false,
     autoplayMedia: preview?.autoplayMedia ?? true,
-    showHidden: isShare ? (state.shareInfo?.showHidden !== undefined ? state.shareInfo?.showHidden : false) : false,
+    showHidden: isShare && Boolean(state.shareInfo?.showHidden),
   };
 });
 
@@ -647,8 +647,7 @@ export const getters = {
       if (getters.isMobile()) {
         return "menu";
       }
-    }
-    if (cv === "listingView") {
+    } else if (cv === "listingView") {
       return "menu";
     }
     return "close";

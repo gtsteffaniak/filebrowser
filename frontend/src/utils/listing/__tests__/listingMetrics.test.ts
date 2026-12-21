@@ -55,7 +55,7 @@ function makeGroup(opts: {
   return group;
 }
 
-describe("measureGroup", () => {
+describe(measureGroup, () => {
   it("measures rows with another class when asked to", () => {
     const group = makeGroup({ count: 4, columns: 1 });
     for (const el of group.querySelectorAll("a")) el.className = "queue-item";

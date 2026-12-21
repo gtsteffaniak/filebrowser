@@ -51,7 +51,7 @@ describe("access activity detail formatting", () => {
   });
 });
 
-describe("activityEventTypeBadgeClass", () => {
+describe(activityEventTypeBadgeClass, () => {
   it("maps event categories to badge modifiers", () => {
     expect(activityEventTypeBadgeClass("accessDelete")).toBe("event-type-badge--delete");
     expect(activityEventTypeBadgeClass("accessCreate")).toBe("event-type-badge--create");
