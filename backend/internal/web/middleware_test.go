@@ -172,7 +172,7 @@ func TestPublicShare_RejectsRevokedJWT(t *testing.T) {
 	victim := &users.User{
 		FrontendUser: users.FrontendUser{
 			Username:    "victim",
-			Permissions: users.Permissions{Api: true},
+			Permissions: users.Permissions{Api: true, Share: true},
 		},
 		BackendScopes: []users.BackendScope{
 			{Path: "/srv", Scope: "/"},
@@ -181,7 +181,7 @@ func TestPublicShare_RejectsRevokedJWT(t *testing.T) {
 	if err := state.CreateUser(victim, ""); err != nil {
 		t.Fatal("failed to create victim user:", err)
 	}
-	victim.Permissions = users.Permissions{Api: true}
+	victim.Permissions = users.Permissions{Api: true, Share: true}
 	if err := state.UpdateUser(victim, "", "permissions"); err != nil {
 		t.Fatal("failed to set victim permissions:", err)
 	}
@@ -355,7 +355,7 @@ func TestPublicShareHandlerAuthentication(t *testing.T) {
 		ID: 1,
 		FrontendUser: users.FrontendUser{
 			Username:    "testuser",
-			Permissions: users.Permissions{Admin: false},
+			Permissions: users.Permissions{Admin: false, Share: true},
 		},
 		BackendScopes: []users.BackendScope{
 			{Path: "/srv", Scope: "/"}, // Must match SourceMap key (canonical path, no trailing slash)
@@ -363,6 +363,10 @@ func TestPublicShareHandlerAuthentication(t *testing.T) {
 	}
 	if err := state.CreateUser(dummyUser, ""); err != nil {
 		t.Fatal("failed to create dummy user:", err)
+	}
+	dummyUser.Permissions = users.Permissions{Share: true}
+	if err := state.UpdateUser(dummyUser, "", "permissions"); err != nil {
+		t.Fatal("failed to set dummy user share permission:", err)
 	}
 
 	originalAuthKey := settings.Config.Auth.Key
@@ -568,6 +572,10 @@ func TestPublicGetResourceChecksum(t *testing.T) {
 	}
 	if err := state.CreateUser(newOwner, ""); err != nil {
 		t.Fatal("failed to save user:", err)
+	}
+	newOwner.Permissions = users.Permissions{Share: true}
+	if err := state.UpdateUser(newOwner, "", "permissions"); err != nil {
+		t.Fatal("failed to set checksum owner share permission:", err)
 	}
 	ownerValue, err := state.GetUserByUsername("checksum_owner")
 	if err != nil {
