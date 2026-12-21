@@ -2,6 +2,7 @@ package fileutils
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -157,11 +158,15 @@ func copySymlink(source, dest string) error {
 }
 
 // copySingleFile handles copying a single file.
-func copySingleFile(source, dest string) error {
+func copySingleFile(source, dest string) (err error) {
 	// Get source file info to preserve permissions
 	srcInfo, err := os.Stat(source)
 	if err != nil {
 		return err
+	}
+	// Opening a named pipe blocks until something writes to it, and devices may never end.
+	if !srcInfo.Mode().IsRegular() {
+		return fmt.Errorf("cannot copy %s: not a regular file", filepath.Base(source))
 	}
 	sourcePerms := srcInfo.Mode().Perm()
 
@@ -187,7 +192,12 @@ func copySingleFile(source, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
+	// Callers may remove the source next, so data that fails to be written on close matters.
+	defer func() {
+		if closeErr := dst.Close(); err == nil {
+			err = closeErr
+		}
+	}()
 
 	// Copy the contents of the file.
 	if err = copyFileContents(dst, src); err != nil {

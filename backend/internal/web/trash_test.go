@@ -511,6 +511,7 @@ func TestTrashIgnoresForgedInfo(t *testing.T) {
 		func(e *trash.Entry) { e.Name = "../../../a.txt" },
 		func(e *trash.Entry) { e.Path = "/.trash/x" },
 		func(e *trash.Entry) { e.Path = "x" },
+		func(e *trash.Entry) { e.Size = -1 },
 	} {
 		entry := valid
 		change(&entry)
@@ -638,6 +639,10 @@ func TestTrashQuotaSymlink(t *testing.T) {
 	if err := os.Symlink("target.txt", filepath.Join(f.root, "docs", "link")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
+	f.write("docs/dir/x", "123")
+	if err := os.Symlink("dir", filepath.Join(f.root, "docs", "dirlink")); err != nil {
+		t.Fatal(err)
+	}
 	folder, err := state.CreateFolderQuota(f.root, "/docs", f.user.ID, 100, "accounted")
 	if err != nil {
 		t.Fatal(err)
@@ -646,11 +651,17 @@ func TestTrashQuotaSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := state.GetQuotaCounterSnapshot(folder.ID)
-	f.trash("/docs/link")
-	f.mustCall(trashRestoreHandler, TrashRequest{IDs: []string{f.single(&f.user).ID}})
-	f.wantContent("docs/link", "12345")
-	if after, _ := state.GetQuotaCounterSnapshot(folder.ID); after != before {
-		t.Fatalf("usage after restore=%d, want %d", after, before)
+	for path, content := range map[string]string{"docs/link": "12345", "docs/dirlink": "123"} {
+		f.trash("/" + path)
+		f.mustCall(trashRestoreHandler, TrashRequest{IDs: []string{f.single(&f.user).ID}})
+		if strings.HasSuffix(path, "dirlink") {
+			f.wantContent(path+"/x", content)
+		} else {
+			f.wantContent(path, content)
+		}
+		if after, _ := state.GetQuotaCounterSnapshot(folder.ID); after != before {
+			t.Fatalf("usage after restoring %s=%d, want %d", path, after, before)
+		}
 	}
 }
 
@@ -690,9 +701,6 @@ func TestTrashRetention(t *testing.T) {
 	f.wantContent(filepath.Join(utils.TrashDirName, id, "data", "b.txt"), "b")
 	trash.PurgeExpired(time.Now().Add(8 * day))
 	f.wantGone(filepath.Join(utils.TrashDirName, id))
-	if scopes, err := state.TrashScopes(f.sourcePath()); err != nil || len(scopes) != 0 {
-		t.Fatalf("still tracking %v, %v", scopes, err)
-	}
 }
 
 func (f *trashFixture) sourcePath() string {

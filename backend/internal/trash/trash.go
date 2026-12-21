@@ -161,7 +161,7 @@ func (t *Trash) Put(boundIndexPath, indexPath string, isDir bool, size int64, de
 		return err
 	}
 	// Failing to record the scope only matters once it has no user left.
-	if scopeErr := state.SetTrashScope(t.idx.Path, t.scope, true); scopeErr != nil {
+	if scopeErr := state.AddTrashScope(t.idx.Path, t.scope); scopeErr != nil {
 		logger.Warningf("could not record the trash of scope %s: %v", t.scope, scopeErr)
 	}
 	return err
@@ -366,8 +366,9 @@ func (t *Trash) read(id string) (Entry, error) {
 	if !ok || relPath != entry.Path || entry.Name != path.Base(relPath) {
 		return Entry{}, fmt.Errorf("invalid trash info for %s", id)
 	}
-	// The checks above only know "/". Windows has more ways to leave a folder.
-	if !isPlainPath(relPath) {
+	// The checks above only know "/". Windows has more ways to leave a folder. A negative
+	// size would lower quota usage on restore.
+	if !isPlainPath(relPath) || entry.Size < 0 {
 		return Entry{}, fmt.Errorf("invalid trash info for %s", id)
 	}
 	entry.ID = id

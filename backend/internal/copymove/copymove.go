@@ -241,6 +241,9 @@ func Admit(req *Request) (*Admission, error) {
 		var logical, indexed int64
 		var err error
 		if req.SourceBytes != nil {
+			if *req.SourceBytes < 0 {
+				return nil, quota.UsageUnknownError("invalid item size for quota check")
+			}
 			logical, indexed = *req.SourceBytes, *req.SourceBytes
 		} else if req.FollowSourceSymlinks && req.IsSrcDir {
 			bound := req.FromScopeRealPath

@@ -14,7 +14,7 @@ const trashScopesKey = "trash.scopes"
 
 var trashScopesMu sync.Mutex
 
-// TrashScopes returns the scopes of a source that are known to hold trashed items. They are
+// TrashScopes returns the scopes of a source that have held trashed items. They are
 // tracked separately from users, whose trash outlives them on disk.
 func TrashScopes(sourcePath string) ([]string, error) {
 	trashScopesMu.Lock()
@@ -23,24 +23,16 @@ func TrashScopes(sourcePath string) ([]string, error) {
 	return scopes[sourcePath], err
 }
 
-// SetTrashScope records whether a scope of a source holds trashed items.
-func SetTrashScope(sourcePath, scope string, holdsItems bool) error {
+// AddTrashScope records that a scope of a source holds trashed items. Scopes are never
+// removed: an item could be trashed while its scope is found to be empty.
+func AddTrashScope(sourcePath, scope string) error {
 	trashScopesMu.Lock()
 	defer trashScopesMu.Unlock()
 	scopes, err := loadTrashScopes()
-	if err != nil {
+	if err != nil || slices.Contains(scopes[sourcePath], scope) {
 		return err
 	}
-	known := scopes[sourcePath]
-	i := slices.Index(known, scope)
-	if holdsItems == (i >= 0) {
-		return nil
-	}
-	if holdsItems {
-		scopes[sourcePath] = append(known, scope)
-	} else {
-		scopes[sourcePath] = slices.Delete(known, i, i+1)
-	}
+	scopes[sourcePath] = append(scopes[sourcePath], scope)
 	return sqlDb.SaveSetting(trashScopesKey, scopes)
 }
 

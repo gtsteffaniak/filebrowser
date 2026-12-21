@@ -73,8 +73,11 @@ func PurgeExpired(now time.Time) {
 			removed, left, err := t.RemoveExpired(cutoff)
 			if err != nil {
 				logger.Errorf("trash cleanup failed for scope %s of source %s: %v", scope, source.Name, err)
-			} else if err := state.SetTrashScope(source.Path, scope, left > 0); err != nil {
-				logger.Errorf("trash cleanup could not record scope %s of source %s: %v", scope, source.Name, err)
+			}
+			if left > 0 {
+				if err := state.AddTrashScope(source.Path, scope); err != nil {
+					logger.Errorf("trash cleanup could not record scope %s of source %s: %v", scope, source.Name, err)
+				}
 			}
 			if removed > 0 {
 				logger.Infof("trash cleanup removed %d expired item(s) from scope %s of source %s", removed, scope, source.Name)
