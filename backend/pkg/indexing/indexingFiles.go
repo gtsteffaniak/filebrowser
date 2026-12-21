@@ -1218,9 +1218,9 @@ func (idx *Index) getRealPathInternal(boundIndexPath string, enforceScope bool, 
 		bound = "/"
 	}
 	cacheKey := fmt.Sprintf("realpath|scoped=%t|bound=%q|path=%q", enforceScope, bound, joinedPath)
-	isDir, _ := IsDirCache.Get(cacheKey + ":isdir")
+	isDir, isDirOk := IsDirCache.Get(cacheKey + ":isdir")
 	cached, ok := RealPathCache.Get(cacheKey)
-	if ok && cached != "" {
+	if ok && cached != "" && isDirOk {
 		return cached, isDir, nil
 	}
 	generation := realPathGeneration.Load()
