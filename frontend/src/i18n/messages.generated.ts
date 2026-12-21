@@ -195,6 +195,7 @@ export interface MessageParams {
   "buttons.copyUrl": never;
   "buttons.copyWebdavUrl": never;
   "buttons.copyToClipboard": never;
+  "buttons.copyDownloadLink": never;
   "buttons.copyDownloadLinkToClipboard": never;
   "buttons.moveFile": never;
   "buttons.selectMultiple": never;

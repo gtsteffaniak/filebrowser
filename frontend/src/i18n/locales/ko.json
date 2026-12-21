@@ -196,6 +196,7 @@
     "copyUrl": "URL 복사",
     "copyWebdavUrl": "WebDAV URL 복사",
     "copyToClipboard": "클립보드 복사",
+    "copyDownloadLink": "다운로드 링크를 클립보드에 복사",
     "copyDownloadLinkToClipboard": "다운로드 링크를 클립보드에 복사",
     "moveFile": "파일 이동",
     "selectMultiple": "다중 선택",

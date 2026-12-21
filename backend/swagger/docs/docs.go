@@ -2571,10 +2571,15 @@ const docTemplate = `{
                             "type": "string"
                         },
                         "collectionFormat": "csv",
-                        "description": "File path (can be repeated for multiple files)",
+                        "description": "Scope-relative file paths (required unless sourceFile is used)",
                         "name": "file",
-                        "in": "query",
-                        "required": true
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "One source-relative path for a copied link, subject to the recipient's scope and permissions. Cannot be combined with file.",
+                        "name": "sourceFile",
+                        "in": "query"
                     },
                     {
                         "type": "boolean",

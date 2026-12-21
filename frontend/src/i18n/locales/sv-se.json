@@ -196,6 +196,7 @@
     "copyUrl": "Kopiera webbadressen",
     "copyWebdavUrl": "Kopiera WebDAV-adressen",
     "copyToClipboard": "Kopiera till urklipp",
+    "copyDownloadLink": "Kopiera nedladdningslänken till urklipp",
     "copyDownloadLinkToClipboard": "Kopiera nedladdningslänken till urklipp",
     "moveFile": "Flytta fil",
     "selectMultiple": "Markera flera",

@@ -196,6 +196,7 @@
     "copyUrl": "复制 URL",
     "copyWebdavUrl": "复制 WebDAV URL",
     "copyToClipboard": "复制到剪贴板",
+    "copyDownloadLink": "复制下载链接",
     "copyDownloadLinkToClipboard": "将下载链接复制到剪贴板",
     "moveFile": "移动文件",
     "selectMultiple": "选择多个",

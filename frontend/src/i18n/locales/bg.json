@@ -196,6 +196,7 @@
     "copyUrl": "Копиране на URL",
     "copyWebdavUrl": "Копиране на WebDAV URL",
     "copyToClipboard": "Копиране в клипборда",
+    "copyDownloadLink": "Копиране на линк за изтегляне в клипборда",
     "copyDownloadLinkToClipboard": "Копиране на линк за изтегляне в клипборда",
     "moveFile": "Преместване на файл",
     "selectMultiple": "Избор на няколко",

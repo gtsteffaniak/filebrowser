@@ -196,6 +196,7 @@
     "copyUrl": "Копировать URL",
     "copyWebdavUrl": "Копировать URL WebDAV",
     "copyToClipboard": "Скопировать в буфер",
+    "copyDownloadLink": "Скопировать ссылку для скачивания в буфер обмена",
     "copyDownloadLinkToClipboard": "Скопировать ссылку для скачивания в буфер обмена",
     "moveFile": "Переместить файл",
     "selectMultiple": "Мультивыбор",
