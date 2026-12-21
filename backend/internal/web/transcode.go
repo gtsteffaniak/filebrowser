@@ -358,7 +358,7 @@ func transcodeErrorStatus(err error) int {
 		return http.StatusNotFound
 	case errors.Is(err, transcoding.ErrUserLimit):
 		return http.StatusConflict
-	case errors.Is(err, transcoding.ErrGlobalLimit), errors.Is(err, transcoding.ErrUnavailable), errors.Is(err, transcoding.ErrDisabled):
+	case errors.Is(err, transcoding.ErrGlobalLimit), errors.Is(err, transcoding.ErrUnavailable), errors.Is(err, transcoding.ErrDisabled), errors.Is(err, transcoding.ErrPipelineProbeBusy):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, transcoding.ErrInvalidProfile), errors.Is(err, transcoding.ErrUnsupportedMedia):
 		return http.StatusUnprocessableEntity
