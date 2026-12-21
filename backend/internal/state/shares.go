@@ -1,11 +1,13 @@
 package state
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -14,23 +16,45 @@ import (
 
 // Share operations
 
-// GetShare retrieves a share by hash
-// Returns a value (not pointer) to prevent modifications to the cache
+// GetShare retrieves a share by hash for public use. Expired and otherwise disabled
+// shares (including kept-after-expiration) are not returned.
 func GetShare(hash string) (share.Share, error) {
+	sharesMux.RLock()
+	link, exists := sharesByHash[hash]
+	if !exists {
+		sharesMux.RUnlock()
+		return share.Share{}, liberrors.ErrShareNotFound
+	}
+	snap := copyShareLink(link)
+	sharesMux.RUnlock()
+
+	if snap.IsDisabled() {
+		return share.Share{}, liberrors.ErrShareDisabled
+	}
+	return snap, nil
+}
+
+// PublicShareLookupErr maps GetShare failures for anonymous/public share routes so disabled
+// shares are indistinguishable from missing ones (404 share not found).
+func PublicShareLookupErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, liberrors.ErrShareDisabled) {
+		return liberrors.ErrShareNotFound
+	}
+	return err
+}
+
+// GetShareForManagement retrieves a share for owner/admin management, including kept-expired shares.
+func GetShareForManagement(hash string) (share.Share, error) {
 	sharesMux.RLock()
 	defer sharesMux.RUnlock()
 
 	link, exists := sharesByHash[hash]
 	if !exists {
-		return share.Share{}, fmt.Errorf("share not found")
+		return share.Share{}, liberrors.ErrShareNotFound
 	}
-
-	// Check if expired
-	if !link.KeepAfterExpiration && link.Expire > 0 && link.Expire < time.Now().Unix() {
-		return share.Share{}, fmt.Errorf("share expired")
-	}
-
-	// Return a value copy - automatically immutable
 	return copyShareLink(link), nil
 }
 
