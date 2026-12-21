@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 )
 
 func TestPublicUploadHandlerDeniesOverrideWhenReplacementsDisallowed(t *testing.T) {
@@ -16,6 +17,7 @@ func TestPublicUploadHandlerDeniesOverrideWhenReplacementsDisallowed(t *testing.
 			ShareSettings: share.ShareSettings{
 				FrontendShareInfo: share.FrontendShareInfo{
 					ShareType:         "upload",
+					AllowCreate:       true,
 					AllowReplacements: false,
 				},
 			},
@@ -28,7 +30,7 @@ func TestPublicUploadHandlerDeniesOverrideWhenReplacementsDisallowed(t *testing.
 		if status != http.StatusForbidden {
 			t.Fatalf("query %q: expected 403, got %d", query, status)
 		}
-		if err == nil || err.Error() != "cannot overwrite files for this share" {
+		if err == nil || err != liberrors.ErrShareReplaceNotAllowed {
 			t.Fatalf("query %q: unexpected err: %v", query, err)
 		}
 	}
@@ -42,6 +44,7 @@ func TestPublicUploadHandlerAllowsOverrideQueryWhenReplacementsAllowed(t *testin
 			ShareSettings: share.ShareSettings{
 				FrontendShareInfo: share.FrontendShareInfo{
 					ShareType:         "upload",
+					AllowCreate:       true,
 					AllowReplacements: true,
 				},
 			},
