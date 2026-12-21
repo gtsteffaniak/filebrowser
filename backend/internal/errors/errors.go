@@ -41,5 +41,6 @@ var (
 	ErrPasskeyExists        = errors.New("passkey credential already exists")
 	ErrPasskeyNotEnabled    = errors.New("passkey authentication is not enabled")
 	ErrPasskeyInvalidSession = errors.New("invalid or expired passkey session")
-	ErrQuotaExceeded         = errors.New("quota exceeded")
+	ErrQuotaExceeded          = errors.New("quota exceeded")
+	ErrViewNotAllowedInSource = errors.New("user is not allowed to view files in this source")
 )

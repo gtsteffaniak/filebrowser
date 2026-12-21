@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -8,12 +9,20 @@ import (
 	"strconv"
 	"strings"
 
+	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
+
+type prepSearchStatusError struct {
+	status int
+	err    error
+}
+
+func (e *prepSearchStatusError) Error() string { return e.err.Error() }
 
 type searchOptions struct {
 	parsed        iteminfo.SearchOptions
@@ -77,6 +86,10 @@ type scopedSourcePath struct {
 func searchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	searchOptions, err := prepSearchOptions(r, d)
 	if err != nil {
+		var prepErr *prepSearchStatusError
+		if errors.As(err, &prepErr) {
+			return prepErr.status, prepErr.err
+		}
 		return http.StatusBadRequest, err
 	}
 
@@ -274,6 +287,11 @@ func prepSearchOptions(r *http.Request, d *Context) (*searchOptions, error) {
 		}
 	}
 
+	sources, combinedPathMap, filterErr := filterSearchSourcesByViewPermission(d, sources, combinedPathMap)
+	if filterErr != nil {
+		return nil, filterErr
+	}
+
 	return &searchOptions{
 		parsed:        parsed,
 		sources:       sources,
@@ -285,6 +303,26 @@ func prepSearchOptions(r *http.Request, d *Context) (*searchOptions, error) {
 		olderThanUnix: olderThanUnix,
 		newerThanUnix: newerThanUnix,
 	}, nil
+}
+
+func filterSearchSourcesByViewPermission(d *Context, sources []string, combinedPath map[string]string) ([]string, map[string]string, error) {
+	filtered := make([]string, 0, len(sources))
+	filteredCombined := make(map[string]string, len(sources))
+	for _, source := range sources {
+		filePerms, err := effectiveFilePerms(d, source)
+		if err != nil {
+			return nil, nil, &prepSearchStatusError{status: http.StatusForbidden, err: err}
+		}
+		if !filePerms.View {
+			continue
+		}
+		filtered = append(filtered, source)
+		filteredCombined[source] = combinedPath[source]
+	}
+	if len(filtered) == 0 {
+		return nil, nil, &prepSearchStatusError{status: http.StatusForbidden, err: libErrors.ErrViewNotAllowedInSource}
+	}
+	return filtered, filteredCombined, nil
 }
 
 func parseOptionalUnixQueryParam(name, raw string) (int64, error) {
