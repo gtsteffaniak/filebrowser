@@ -1852,7 +1852,8 @@ func (idx *Index) ShouldSkip(isDir bool, adjustedPath string, isHidden bool, isS
 		// Also check if file is inside a viewable-only folder
 		if !isRoutineScan {
 			for path, rule := range rules.FilePaths {
-				if strings.HasPrefix(adjustedPath, path) && !rule.Viewable {
+				covers := adjustedPath == path || strings.HasPrefix(adjustedPath, strings.TrimSuffix(path, "/")+"/")
+				if covers && !rule.Viewable {
 					return true
 				}
 			}
