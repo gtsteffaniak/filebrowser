@@ -823,6 +823,7 @@
     "createKeyFailed": "API-Token konnte nicht erstellt werden.",
     "createKeySuccess": "API-Token erfolgreich erstellt.",
     "apiKeyDeleted": "API-Token gelöscht!",
+    "revoked": "Widerrufen",
     "description": "API-Tokens basieren auf dem Benutzer, der sie erstellt.",
     "swaggerLinkText": "Angeberseite",
     "clickToCopyKey": "Zum Kopieren des Tokens anklicken (versteckt)",

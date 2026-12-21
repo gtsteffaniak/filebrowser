@@ -823,6 +823,7 @@
     "createKeyFailed": "Nepodarilo sa vytvoriť token API.",
     "createKeySuccess": "Token API bol úspešne vytvorený.",
     "apiKeyDeleted": "Token API odstránený!",
+    "revoked": "Odvolaný",
     "description": "Tokeny API sú založené na používateľovi, ktorý ich vytvoril.",
     "swaggerLinkText": "swagger stránka",
     "clickToCopyKey": "Kliknutím skopírujete token (skrytý)",

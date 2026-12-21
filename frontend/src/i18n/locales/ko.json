@@ -823,6 +823,7 @@
     "createKeyFailed": "API 토큰을 만들지 못했습니다.",
     "createKeySuccess": "API 토큰을 만들었습니다.",
     "apiKeyDeleted": "API 토큰을 삭제했습니다.",
+    "revoked": "취소됨",
     "description": "API 토큰은 토큰을 만든 사용자 계정에 연결됩니다.",
     "swaggerLinkText": "Swagger 페이지",
     "clickToCopyKey": "클릭하여 숨겨진 토큰 복사",

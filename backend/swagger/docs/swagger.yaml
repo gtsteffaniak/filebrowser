@@ -2278,6 +2278,8 @@ definitions:
         type: boolean
       name:
         type: string
+      revoked:
+        type: boolean
       token:
         type: string
     type: object

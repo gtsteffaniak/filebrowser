@@ -823,6 +823,7 @@
     "createKeyFailed": "APIトークンの作成に失敗しました。",
     "createKeySuccess": "APIトークンが正常に作成されました。",
     "apiKeyDeleted": "APIトークンが削除されました！",
+    "revoked": "失効済み",
     "description": "APIトークンは、それを作成したユーザーに基づいている。",
     "swaggerLinkText": "Swaggerページ",
     "clickToCopyKey": "トークンをコピーするにはクリックしてください。",

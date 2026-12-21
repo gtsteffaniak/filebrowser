@@ -46,14 +46,14 @@ type HashedTokenRecord struct {
 
 // PersistImmediateTokenRevocation records an immediate revocation and removes the
 // owner mapping in one transaction (revocation row first, then hashed_tokens).
-func (s *SQLStore) PersistImmediateTokenRevocation(tokenHash string) error {
+func (s *SQLStore) PersistImmediateTokenRevocation(tokenHash string, revokedAt int64) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return fmt.Errorf("begin immediate token revocation transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := execSaveRevokedToken(tx, tokenHash, 0); err != nil {
+	if err := execSaveRevokedToken(tx, tokenHash, revokedAt); err != nil {
 		return err
 	}
 	if err := execDeleteHashedToken(tx, tokenHash); err != nil {
