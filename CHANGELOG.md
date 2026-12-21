@@ -4,11 +4,16 @@ All notable changes to this project will be documented in this file. For commit 
 
 ## v2.1.1-stable
 
-Note: this release also contains all changes from v2.1.6-beta (and earlier 2.1.x-beta notes). Additional share and search access-control work from later 2.2.x remains under review for a follow-up.
+Note: this release also contains all changes from v2.1.6-beta (and earlier 2.1.x-beta notes). Recursive descendant-rule enforcement (GHSA-35fc-33cp-74g2) and WebDAV MOVE quota accounting (GHSA-3cfj-2w5p-4crc) remain under review for a follow-up.
 
  **Security**:
- - [Moderate] Password accounts can no longer be promoted or demoted by a mismatched SSO login: the stored login method is checked before group/admin sync (#3547)
- - [Moderate] Search results now evaluate access rules against the indexed file or directory path, so scoped users no longer see denied items (#3548)
+ - [Moderate] SSO, LDAP, JWT and proxy logins now check the account's login method before syncing admin rights, so a rejected login can no longer change a password account's admin flag (GHSA-fq48-f3rg-3wh7) (#3547)
+ - [Moderate] Search results now evaluate access rules against the indexed file or directory path, so scoped users no longer see denied items (GHSA-gmpm-w684-9jp8) (#3548)
+ - [Moderate] Upload-only shares no longer list their contents through the public items route (GHSA-fxmc-p684-h63x) (#3641)
+ - [Moderate] Share creation and updates now require create permission for upload shares and modify permission for the replace-existing-files option on the source (GHSA-m3h3-pj4j-8c6f) (#3643)
+ - [Moderate] Share links now follow the owner's current permissions: download, create, modify or delete rights the owner no longer has are refused, and shares outside the owner's current scope stop working (GHSA-whwr-fggp-56fw) (#3643)
+ - [Moderate] Public shares are disabled when expired (including kept-after-expiration), when the owner cannot be resolved, lacks share permission, or no longer has access to the shared path; owners and admins can still manage them (GHSA-4xvx-22j8-h768) (#3644)
+ - [Moderate] Search, the size viewer and the duplicate finder now require view permission on the source (GHSA-jrch-7jmm-qhr3) (#3642)
  - [Low] HTML preview CSS `url()` rewriting no longer backtracks excessively on unterminated or whitespace-padded values (#3496)
 
  **Bug Fixes**:
