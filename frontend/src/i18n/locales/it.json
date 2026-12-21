@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Attivo: le immagini di piccole dimensioni vengono ingrandite per riempire lo schermo, il che può conferire loro un aspetto sfocato. Disattivo: le immagini non vengono mai visualizzate più grandi delle loro dimensioni effettive.",
     "includeVideos": "Includi video",
     "includeVideosDescription": "Mostra i file video nella presentazione insieme alle immagini. I video vengono riprodotti senza audio."
+  },
+  "trash": {
+    "title": "Cestino",
+    "empty": "Il cestino è vuoto.",
+    "retention": "Gli elementi vengono eliminati definitivamente dopo {days} giorno/i nel cestino.",
+    "noRetention": "Gli elementi restano qui finché non li elimini definitivamente.",
+    "restore": "Ripristina",
+    "restored": "Ripristinato con successo!",
+    "recreateFolders": "Ricrea e ripristina",
+    "parentMissing": "La cartella originale di {count} elemento/i non esiste più. Ricrearla e ripristinare?",
+    "emptyTrash": "Svuota cestino",
+    "emptyMessage": "Eliminare definitivamente tutto il contenuto del cestino? L'operazione non può essere annullata.",
+    "deleteMessage": "Eliminare definitivamente {count} elemento/i? L'operazione non può essere annullata.",
+    "deletePermanently": "Elimina definitivamente",
+    "deletePermanentlyDescription": "Ignora il cestino. L'operazione non può essere annullata.",
+    "moveMessage": "Spostare {count} elemento/i nel cestino?",
+    "moved": "Spostato nel cestino!"
   }
 }

@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Ativado: as imagens pequenas são ampliadas para preencher o ecrã, o que pode fazer com que pareçam pouco nítidas. Desativado: as imagens nunca são apresentadas com um tamanho superior ao seu tamanho real.",
     "includeVideos": "Incluir vídeos",
     "includeVideosDescription": "Mostrar ficheiros de vídeo na apresentação de slides juntamente com as imagens. Os vídeos são reproduzidos sem som."
+  },
+  "trash": {
+    "title": "Lixo",
+    "empty": "O lixo está vazio.",
+    "retention": "Os itens são eliminados permanentemente após {days} dia(s) no lixo.",
+    "noRetention": "Os itens permanecem aqui até os eliminar permanentemente.",
+    "restore": "Restaurar",
+    "restored": "Restaurado com sucesso!",
+    "recreateFolders": "Recriar e restaurar",
+    "parentMissing": "A pasta original de {count} item(ns) já não existe. Recriá-la e restaurar?",
+    "emptyTrash": "Esvaziar lixo",
+    "emptyMessage": "Eliminar permanentemente tudo o que está no lixo? Esta ação não pode ser anulada.",
+    "deleteMessage": "Eliminar permanentemente {count} item(ns)? Esta ação não pode ser anulada.",
+    "deletePermanently": "Eliminar permanentemente",
+    "deletePermanentlyDescription": "Ignorar o lixo. Esta ação não pode ser anulada.",
+    "moveMessage": "Mover {count} item(ns) para o lixo?",
+    "moved": "Movido para o lixo!"
   }
 }

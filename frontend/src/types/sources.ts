@@ -44,6 +44,7 @@ export interface SourceInfo {
   readOnly: boolean;
   private: boolean;
   indexingDisabled?: boolean | undefined;
+  trashEnabled?: boolean | undefined;
   scopeQuota?: ScopeQuotaInfo | undefined;
 }
 
@@ -67,5 +68,6 @@ export interface SourceInfoUpdate {
   readOnly?: boolean;
   private?: boolean;
   indexingDisabled?: boolean;
+  trashEnabled?: boolean;
   scopeQuota?: ScopeQuotaInfo;
 }

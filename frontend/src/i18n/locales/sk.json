@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Zapnuté: malé obrázky sa zväčšia tak, aby vyplnili obrazovku, čo môže pôsobiť rozmazane. Vypnuté: obrázky sa nikdy nezobrazujú väčšie, ako je ich skutočná veľkosť.",
     "includeVideos": "Vložiť videá",
     "includeVideosDescription": "Zobrazovať video súbory v prezentácii spolu s obrázkami. Videá sa prehrávajú bez zvuku."
+  },
+  "trash": {
+    "title": "Kôš",
+    "empty": "Kôš je prázdny.",
+    "retention": "Položky sa po {days} dňoch v koši natrvalo odstránia.",
+    "noRetention": "Položky tu zostanú, kým ich natrvalo neodstránite.",
+    "restore": "Obnoviť",
+    "restored": "Úspešne obnovené!",
+    "recreateFolders": "Znova vytvoriť a obnoviť",
+    "parentMissing": "Pôvodný priečinok {count} položiek už neexistuje. Znova ho vytvoriť a obnoviť?",
+    "emptyTrash": "Vysypať kôš",
+    "emptyMessage": "Natrvalo odstrániť všetko v koši? Túto akciu nie je možné vrátiť späť.",
+    "deleteMessage": "Natrvalo odstrániť {count} položiek? Túto akciu nie je možné vrátiť späť.",
+    "deletePermanently": "Natrvalo odstrániť",
+    "deletePermanentlyDescription": "Preskočiť kôš. Túto akciu nie je možné vrátiť späť.",
+    "moveMessage": "Presunúť {count} položiek do koša?",
+    "moved": "Presunuté do koša!"
   }
 }

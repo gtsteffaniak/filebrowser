@@ -371,6 +371,7 @@ export const mutations = {
             readOnly: source.readOnly || false,
             private: source.private || false,
             indexingDisabled: source.indexingDisabled || false,
+            trashEnabled: source.trashEnabled || false,
             scopeQuota: source.scopeQuota,
           };
           info = setObjectProperty(info, k, updated) as Record<string, SourceInfo>;
@@ -438,6 +439,7 @@ export const mutations = {
         readOnly: prev ? prev.readOnly : false,
         private: prev ? prev.private : false,
         indexingDisabled: prev ? prev.indexingDisabled : false,
+        trashEnabled: prev ? prev.trashEnabled : false,
         scopeQuota: prev?.scopeQuota,
       };
     }

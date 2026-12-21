@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Ein: Kleine Bilder werden vergrößert, um den Bildschirm auszufüllen, was zu einem unscharfen Erscheinungsbild führen kann. Aus: Bilder werden niemals größer als ihre tatsächliche Größe angezeigt.",
     "includeVideos": "Videos einbinden",
     "includeVideosDescription": "Videodateien werden in der Diashow zusammen mit Bildern angezeigt. Die Videos werden ohne Ton abgespielt."
+  },
+  "trash": {
+    "title": "Papierkorb",
+    "empty": "Der Papierkorb ist leer.",
+    "retention": "Elemente werden nach {days} Tag(en) im Papierkorb endgültig gelöscht.",
+    "noRetention": "Elemente bleiben hier, bis Sie sie endgültig löschen.",
+    "restore": "Wiederherstellen",
+    "restored": "Erfolgreich wiederhergestellt!",
+    "recreateFolders": "Neu erstellen und wiederherstellen",
+    "parentMissing": "Der ursprüngliche Ordner von {count} Element(en) existiert nicht mehr. Neu erstellen und wiederherstellen?",
+    "emptyTrash": "Papierkorb leeren",
+    "emptyMessage": "Alles im Papierkorb endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
+    "deleteMessage": "{count} Element(e) endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
+    "deletePermanently": "Endgültig löschen",
+    "deletePermanentlyDescription": "Papierkorb überspringen. Dies kann nicht rückgängig gemacht werden.",
+    "moveMessage": "{count} Element(e) in den Papierkorb verschieben?",
+    "moved": "In den Papierkorb verschoben!"
   }
 }

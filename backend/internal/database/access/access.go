@@ -414,6 +414,12 @@ func (s *Storage) Permitted(sourcePath string, indexPath utils.IndexPath, userna
 	indexPath = s.checkPathForSource(sourcePath, indexPath)
 	pathStr := indexPath.String()
 
+	// Trashed items keep the access rules of their original path, which a rule lookup on
+	// the trash folder cannot see. Only the trash API, which checks them, may reach them.
+	if utils.IsTrashPath(pathStr) && trashEnabled(sourcePath) {
+		return false
+	}
+
 	// Get current version for the sourcePath
 	versionKey := "version:" + sourcePath
 	version := 0
@@ -432,6 +438,11 @@ func (s *Storage) Permitted(sourcePath string, indexPath utils.IndexPath, userna
 
 	permissionCache.Set(permKey, result)
 	return result
+}
+
+func trashEnabled(sourcePath string) bool {
+	source, ok := settings.Config.Server.SourceMap[sourcePath]
+	return ok && source.Config.Trash.Enabled
 }
 
 func (s *Storage) computePermitted(sourcePath string, indexPath utils.IndexPath, username string) bool {

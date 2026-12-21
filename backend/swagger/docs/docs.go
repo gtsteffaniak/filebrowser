@@ -2263,7 +2263,7 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "Deletes a resource located at the specified path.",
+                "description": "Deletes a resource located at the specified path. If the source has trash enabled the resource is moved to the trash unless permanent is true.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2288,6 +2288,12 @@ const docTemplate = `{
                         "name": "source",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Delete permanently even if the source has trash enabled",
+                        "name": "permanent",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -2479,7 +2485,7 @@ const docTemplate = `{
         },
         "/api/resources/bulk": {
             "delete": {
-                "description": "Deletes multiple resources specified in the request body. Returns a list of succeeded and failed deletions.",
+                "description": "Deletes multiple resources specified in the request body. Returns a list of succeeded and failed deletions. Resources on sources with trash enabled are moved to the trash unless permanent is true.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2491,6 +2497,12 @@ const docTemplate = `{
                 ],
                 "summary": "Bulk delete resources",
                 "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Delete permanently even if a source has trash enabled",
+                        "name": "permanent",
+                        "in": "query"
+                    },
                     {
                         "description": "Array of items to delete, each with source and path",
                         "name": "items",
@@ -3896,6 +3908,197 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/trash": {
+            "get": {
+                "description": "Lists the items in the user's trash on a source, most recently deleted first. The trash belongs to the user's scope, so users with the same scope share it. Items whose original path the user cannot access are left out.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trash"
+                ],
+                "summary": "List trashed items",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Source name",
+                        "name": "source",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Trashed items",
+                        "schema": {
+                            "$ref": "#/definitions/web.TrashListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Missing source, or trash is not enabled for it",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Source not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Permanently deletes the given trashed items, or every item in the user's trash on the source if all is true.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trash"
+                ],
+                "summary": "Permanently delete trashed items",
+                "parameters": [
+                    {
+                        "description": "Source, and either ids of the items to delete or all",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/web.TrashRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "All items deleted",
+                        "schema": {
+                            "$ref": "#/definitions/web.TrashResponse"
+                        }
+                    },
+                    "207": {
+                        "description": "Some items could not be deleted",
+                        "schema": {
+                            "$ref": "#/definitions/web.TrashResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request, or trash is not enabled for the source",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Source not found",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/trash/restore": {
+            "post": {
+                "description": "Moves trashed items back to their original location. An item fails with code \"parentMissing\" when its original folder no longer exists, unless createParents is set, and with code \"exists\" when something else is at the original location.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Trash"
+                ],
+                "summary": "Restore trashed items",
+                "parameters": [
+                    {
+                        "description": "Source and ids of the items to restore",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/web.TrashRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "All items restored",
+                        "schema": {
+                            "$ref": "#/definitions/web.TrashResponse"
+                        }
+                    },
+                    "207": {
+                        "description": "Some items could not be restored",
+                        "schema": {
+                            "$ref": "#/definitions/web.TrashResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request, or trash is not enabled for the source",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Source not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -7251,6 +7454,14 @@ const docTemplate = `{
                         "$ref": "#/definitions/settings.ConditionalRule"
                     }
                 },
+                "trash": {
+                    "description": "move deleted items to a \".trash\" folder instead of removing them permanently",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/settings.TrashConfig"
+                        }
+                    ]
+                },
                 "useLogicalSize": {
                     "description": "calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.",
                     "type": "boolean"
@@ -7332,6 +7543,19 @@ const docTemplate = `{
                             "$ref": "#/definitions/settings.TranscodeProfile"
                         }
                     ]
+                }
+            }
+        },
+        "settings.TrashConfig": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "move deleted items to \".trash\" in the root of each user's scope instead of deleting them permanently.",
+                    "type": "boolean"
+                },
+                "retentionDays": {
+                    "description": "permanently delete trashed items after this many days. 0 keeps them until the trash is emptied.",
+                    "type": "integer"
                 }
             }
         },
@@ -8141,6 +8365,33 @@ const docTemplate = `{
                 }
             }
         },
+        "trash.Entry": {
+            "type": "object",
+            "properties": {
+                "deletedAt": {
+                    "type": "string"
+                },
+                "deletedBy": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "isDir": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "description": "original path, relative to the user's scope",
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                }
+            }
+        },
         "users.DarkMode": {
             "type": "string",
             "enum": [
@@ -8897,6 +9148,78 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/web.MoveCopyItem"
+                    }
+                }
+            }
+        },
+        "web.TrashFailure": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "\"parentMissing\", \"exists\" or empty",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "web.TrashListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/trash.Entry"
+                    }
+                },
+                "retentionDays": {
+                    "description": "0 means items are kept until the trash is emptied",
+                    "type": "integer"
+                }
+            }
+        },
+        "web.TrashRequest": {
+            "type": "object",
+            "properties": {
+                "all": {
+                    "description": "delete only: every item the caller can see, instead of ids",
+                    "type": "boolean"
+                },
+                "createParents": {
+                    "description": "restore only: recreate original folders that no longer exist",
+                    "type": "boolean"
+                },
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "web.TrashResponse": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/web.TrashFailure"
+                    }
+                },
+                "succeeded": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
                     }
                 }
             }

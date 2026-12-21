@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Açık: Küçük resimler ekranı dolduracak şekilde büyütülür; bu da görüntünün bulanık görünmesine neden olabilir. Kapalı: Resimler hiçbir zaman gerçek boyutlarından daha büyük gösterilmez.",
     "includeVideos": "Videoları ekle",
     "includeVideosDescription": "Slayt gösterisinde video dosyalarını resimlerle birlikte göster. Videolar ses kapatılmış olarak oynatılır."
+  },
+  "trash": {
+    "title": "Çöp kutusu",
+    "empty": "Çöp kutusu boş.",
+    "retention": "Öğeler çöp kutusunda {days} gün kaldıktan sonra kalıcı olarak silinir.",
+    "noRetention": "Öğeler, siz kalıcı olarak silene kadar burada kalır.",
+    "restore": "Geri yükle",
+    "restored": "Başarıyla geri yüklendi!",
+    "recreateFolders": "Yeniden oluştur ve geri yükle",
+    "parentMissing": "{count} öğenin orijinal klasörü artık mevcut değil. Yeniden oluşturulup geri yüklensin mi?",
+    "emptyTrash": "Çöp kutusunu boşalt",
+    "emptyMessage": "Çöp kutusundaki her şey kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+    "deleteMessage": "{count} öğe kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+    "deletePermanently": "Kalıcı olarak sil",
+    "deletePermanentlyDescription": "Çöp kutusunu atla. Bu işlem geri alınamaz.",
+    "moveMessage": "{count} öğe çöp kutusuna taşınsın mı?",
+    "moved": "Çöp kutusuna taşındı!"
   }
 }

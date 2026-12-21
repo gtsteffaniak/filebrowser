@@ -246,12 +246,16 @@ async function resourceAction(source, path, method, content) {
   }
 }
 
-export async function bulkDelete(items) {
+/**
+ * @param {{ source?: string, path: string }[]} items
+ * @param {boolean} [permanent] skip the trash on sources that have it enabled
+ */
+export async function bulkDelete(items, permanent = false) {
   if (!items || !Array.isArray(items) || items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
   try {
-    const apiPath = getApiPath('resources/bulk')
+    const apiPath = getApiPath('resources/bulk', permanent ? { permanent: 'true' } : {})
     const response = await fetch(apiPath, {
       method: 'DELETE',
       headers: {

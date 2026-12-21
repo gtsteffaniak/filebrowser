@@ -335,6 +335,7 @@ func GetIndexInfo(sourceName string, forceCacheRefresh bool) (ReducedIndex, erro
 	reducedIdx.ReadOnly = idx.Config.ReadOnly
 	reducedIdx.Private = idx.Config.Private
 	reducedIdx.IndexingDisabled = idx.Config.ResolvedRules.IndexingDisabled
+	reducedIdx.TrashEnabled = idx.Config.Trash.Enabled
 	idx.mu.RUnlock()
 	return reducedIdx, nil
 }

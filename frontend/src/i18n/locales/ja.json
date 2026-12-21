@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "「オン」の場合：小さな画像は画面いっぱいに拡大表示されるため、画像がぼやけて見えることがあります。「オフ」の場合：画像は実際のサイズより大きく表示されることはありません。",
     "includeVideos": "動画を挿入する",
     "includeVideosDescription": "スライドショーでは、画像とともに動画ファイルも表示されます。動画は音声をミュートした状態で再生されます。"
+  },
+  "trash": {
+    "title": "ゴミ箱",
+    "empty": "ゴミ箱は空です。",
+    "retention": "ゴミ箱に入れてから {days} 日後に完全に削除されます。",
+    "noRetention": "完全に削除するまで、ここに保存されます。",
+    "restore": "復元",
+    "restored": "復元しました!",
+    "recreateFolders": "再作成して復元",
+    "parentMissing": "{count} 件のアイテムの元のフォルダーはもう存在しません。再作成して復元しますか?",
+    "emptyTrash": "ゴミ箱を空にする",
+    "emptyMessage": "ゴミ箱の中身をすべて完全に削除しますか?この操作は取り消せません。",
+    "deleteMessage": "{count} 件のアイテムを完全に削除しますか?この操作は取り消せません。",
+    "deletePermanently": "完全に削除",
+    "deletePermanentlyDescription": "ゴミ箱に入れずに削除します。この操作は取り消せません。",
+    "moveMessage": "{count} 件のアイテムをゴミ箱に移動しますか?",
+    "moved": "ゴミ箱に移動しました!"
   }
 }

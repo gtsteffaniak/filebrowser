@@ -6,7 +6,10 @@
         <p class="loading-text">{{ t("prompts.operationInProgress") }}</p>
       </div>
       <div v-show="!deleting">
-        <p class="card-message" v-if="itemsToDelete.length === 1">
+        <p class="card-message" v-if="toTrash">
+          {{ t("trash.moveMessage", { count: itemsToDelete.length }) }}
+        </p>
+        <p class="card-message" v-else-if="itemsToDelete.length === 1">
           {{ t("prompts.deleteMessageSingle") }}
         </p>
         <p class="card-message" v-else>
@@ -44,6 +47,14 @@
             </div>
           </div>
         </div>
+        <div v-if="canTrash" class="delete-options settings-items">
+          <ToggleSwitch
+            class="item"
+            v-model="permanent"
+            :name="t('trash.deletePermanently')"
+            :description="t('trash.deletePermanentlyDescription')"
+          />
+        </div>
       </div>
     </div>
     <div class="card-actions">
@@ -79,6 +90,7 @@ import { notify } from "@/notify/index.ts";
 import ListingItem from "@/components/files/listing/ListingItem.vue";
 import { eventBus } from "@/store/eventBus.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import url from "@/utils/files/url.js";
 import { removeFromFolderLists } from "@/utils/cache/listingCache.ts";
@@ -115,6 +127,7 @@ const { t } = useI18n();
 const list = useTemplateRef<HTMLElement>("list");
 const failedItems = ref<FailedItem[]>([]);
 const deleting = ref(false);
+const permanent = ref(false);
 
 const failedMessages = computed(
   () => new Map(failedItems.value.map((item) => [`${item.source}::${item.path}`, item.message || "Unknown error"])),
@@ -145,6 +158,11 @@ const itemsToDelete = computed<DeleteItem[]>(() => {
     hasPreview: item.hasPreview,
   }));
 });
+
+const trashable = (item: DeleteItem) => !!state.sources.info[item.source ?? ""]?.trashEnabled;
+// Items deleted through a share go to the trash of its owner, which visitors are not told about
+const canTrash = computed(() => !getters.isShare() && itemsToDelete.value.some(trashable));
+const toTrash = computed(() => canTrash.value && !permanent.value && itemsToDelete.value.every(trashable));
 
 const virtual = useListingVirtualization({
   container: list,
@@ -220,6 +238,7 @@ async function submit() {
   buttons.loading("delete");
   // The selection and request change while deleting, so work on what was selected at the start
   const toDelete = itemsToDelete.value;
+  const successMessage = toTrash.value ? t("trash.moved") : t("prompts.deleted");
 
   try {
     // Extract source and path from items
@@ -235,7 +254,7 @@ async function submit() {
     // Use bulk delete API for both regular files and shares
     const response = getters.isShare()
       ? await resourcesApi.bulkDeletePublic(itemsForDelete)
-      : await resourcesApi.bulkDelete(itemsForDelete);
+      : await resourcesApi.bulkDelete(itemsForDelete, permanent.value);
 
     const failed = Array.isArray(response?.failed) ? response.failed : [];
     const succeeded = Array.isArray(response?.succeeded) ? response.succeeded : [];
@@ -248,7 +267,7 @@ async function submit() {
     if (failedCount === 0) {
       // All succeeded - close prompt and handle navigation
       buttons.success("delete");
-      notify.showSuccessToast(t('prompts.deleted'));
+      notify.showSuccessToast(successMessage);
 
       if (props.items && props.items.length > 0) {
         eventBus.emit("itemsDeleted", {
@@ -359,6 +378,10 @@ async function submit() {
   overflow-y: auto;
   margin-top: 1rem;
   padding: 0.5rem;
+}
+
+.delete-options {
+  margin-top: 1rem;
 }
 
 .delete-item-wrapper {

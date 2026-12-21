@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Ean: irudi txikiak pantaila betetzeko handitzen dira, eta horrek lausotuta ager daitezke.   Itzalita: irudiak ez dira inoiz beren benetako tamainatik handiago agertzen.",
     "includeVideos": "Bideoak sartu",
     "includeVideosDescription": "Irudiak eta bideo-fitxategiak diapositiba-aurkezpenean erakutsi. Bideoak isilik erreproduzitzen dira."
+  },
+  "trash": {
+    "title": "Zakarrontzia",
+    "empty": "Zakarrontzia hutsik dago.",
+    "retention": "Elementuak behin betiko ezabatzen dira zakarrontzian {days} egun igaro ondoren.",
+    "noRetention": "Elementuak hemen geratzen dira behin betiko ezabatu arte.",
+    "restore": "Leheneratu",
+    "restored": "Ongi leheneratu da!",
+    "recreateFolders": "Birsortu eta leheneratu",
+    "parentMissing": "{count} elementuren jatorrizko karpeta ez da existitzen jada. Birsortu eta leheneratu?",
+    "emptyTrash": "Hustu zakarrontzia",
+    "emptyMessage": "Zakarrontziko guztia behin betiko ezabatu? Ekintza hau ezin da desegin.",
+    "deleteMessage": "{count} elementu behin betiko ezabatu? Ekintza hau ezin da desegin.",
+    "deletePermanently": "Ezabatu behin betiko",
+    "deletePermanentlyDescription": "Saihestu zakarrontzia. Ekintza hau ezin da desegin.",
+    "moveMessage": "{count} elementu zakarrontzira mugitu?",
+    "moved": "Zakarrontzira mugitu da!"
   }
 }
