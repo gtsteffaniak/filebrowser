@@ -53,7 +53,7 @@ func uploadShareContext(root string, owner *users.User, hash, sharePath, relPath
 		IndexPath: filepath.ToSlash(filepath.Join("/", sharePath, relPath)) + "/",
 		Share: share.Share{
 			ShareColumns:  share.ShareColumns{Hash: hash, Path: sharePath},
-			ShareSettings: share.ShareSettings{FrontendShareInfo: share.FrontendShareInfo{ShareType: "upload"}},
+			ShareSettings: share.ShareSettings{FrontendShareInfo: share.FrontendShareInfo{ShareType: "upload", AllowCreate: true}},
 			SourcePath:    root,
 		},
 	}
@@ -219,7 +219,7 @@ func TestPublicCancelHandler_NeedsUploadShareAndPathInsideIt(t *testing.T) {
 		edit func(*Context)
 		want int
 	}{
-		{"normal share", func(c *Context) { c.Share.ShareType = "normal" }, http.StatusForbidden},
+		{"normal share", func(c *Context) { c.Share.ShareType, c.Share.AllowCreate = "normal", false }, http.StatusForbidden},
 		{"path outside the share", func(c *Context) { c.IndexPath = "/outside.bin/" }, http.StatusNotFound},
 	} {
 		ctx := uploadShareContext(root, owner, "share-1", "/shared", "/shared.bin")
