@@ -823,7 +823,7 @@ func resourceCancelHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 // @Failure 404 {object} map[string]string "Source not found, or the path cannot be used in this share"
 // @Router /public/api/resources/cancel [post]
 func PublicCancelHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	if d.Share.ShareType != "upload" && !d.Share.AllowCreate {
+	if !d.Share.AllowCreate {
 		return http.StatusForbidden, fmt.Errorf("cancelling uploads is not allowed for this share")
 	}
 	sourceInfo, ok := settings.Config.Server.SourceMap[d.Share.SourcePath]

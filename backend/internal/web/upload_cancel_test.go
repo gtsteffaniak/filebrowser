@@ -220,6 +220,7 @@ func TestPublicCancelHandler_NeedsUploadShareAndPathInsideIt(t *testing.T) {
 		want int
 	}{
 		{"normal share", func(c *Context) { c.Share.ShareType, c.Share.AllowCreate = "normal", false }, http.StatusForbidden},
+		{"upload share without create", func(c *Context) { c.Share.AllowCreate = false }, http.StatusForbidden},
 		{"path outside the share", func(c *Context) { c.IndexPath = "/outside.bin/" }, http.StatusNotFound},
 	} {
 		ctx := uploadShareContext(root, owner, "share-1", "/shared", "/shared.bin")
