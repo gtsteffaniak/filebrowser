@@ -238,6 +238,19 @@ export function sessionExpired() {
   window.location.href = `${globalVars.baseURL}login?redirect=${encodeURIComponent(safeRedirect)}`;
 }
 
+// Handle an error from an authenticated (non-public) request. A 401 while the
+// app still considers the user logged in means the session is gone, for example
+// because the browser dropped the expired auth cookie while the tab was idle, so
+// redirect to login instead of showing the error. Public routes (shares) are left
+// alone: they answer 401 for a share password. Returns true when it redirected.
+export function handleUnauthorizedError(err, isPublicRoute = false) {
+  if (err?.status !== 401 || isPublicRoute || !getters.isLoggedIn()) {
+    return false;
+  }
+  sessionExpired();
+  return true;
+}
+
 export async function initAuth() {
   if (!getters.isShare()) {
     await validateLogin();

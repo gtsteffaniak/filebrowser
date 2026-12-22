@@ -22,6 +22,7 @@ vi.mock('@/utils/url.js', () => ({
 import {
   ensureSessionFresh,
   getSessionJwtExpiresAt,
+  handleUnauthorizedError,
   msUntilRefresh,
   renew,
   SESSION_REFRESH_BEFORE_MS,
@@ -93,6 +94,51 @@ describe('validateLogin session-expiry handling', () => {
     respond(500, 'server error');
     await expect(validateLogin(false)).rejects.toThrow();
     expect(storeMock.mutations.setCurrentUser).not.toHaveBeenCalledWith(null);
+    expect(window.location.href).toBe('');
+  });
+});
+
+describe('handleUnauthorizedError', () => {
+  beforeEach(() => {
+    storeMock.mutations.setCurrentUser.mockClear();
+    storeMock.getters.isLoggedIn.mockReturnValue(true);
+    stopSessionKeepAlive();
+    vi.stubGlobal('location', { pathname: '/files/docs/', search: '', href: '' });
+  });
+
+  afterEach(() => {
+    stopSessionKeepAlive();
+    vi.unstubAllGlobals();
+  });
+
+  it('redirects to login on a 401 from a non-public request while logged in', () => {
+    const err = Object.assign(new Error('no token present in request'), { status: 401 });
+    expect(handleUnauthorizedError(err)).toBe(true);
+    expect(storeMock.mutations.setCurrentUser).toHaveBeenCalledWith(null);
+    expect(window.location.href).toBe(
+      `/login?redirect=${encodeURIComponent('/files/docs/')}`
+    );
+  });
+
+  it('leaves a 401 on a public route (share password) alone', () => {
+    const err = Object.assign(new Error('unauthorized'), { status: 401 });
+    expect(handleUnauthorizedError(err, true)).toBe(false);
+    expect(storeMock.mutations.setCurrentUser).not.toHaveBeenCalled();
+    expect(window.location.href).toBe('');
+  });
+
+  it('leaves a 401 alone when the app is not logged in', () => {
+    storeMock.getters.isLoggedIn.mockReturnValue(false);
+    const err = Object.assign(new Error('unauthorized'), { status: 401 });
+    expect(handleUnauthorizedError(err)).toBe(false);
+    expect(window.location.href).toBe('');
+  });
+
+  it('leaves other errors alone (403 permission denied, no status)', () => {
+    expect(handleUnauthorizedError(Object.assign(new Error('forbidden'), { status: 403 }))).toBe(false);
+    expect(handleUnauthorizedError(new Error('network'))).toBe(false);
+    expect(handleUnauthorizedError(undefined)).toBe(false);
+    expect(storeMock.mutations.setCurrentUser).not.toHaveBeenCalled();
     expect(window.location.href).toBe('');
   });
 });
