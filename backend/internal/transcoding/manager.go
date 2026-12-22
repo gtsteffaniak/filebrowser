@@ -1610,17 +1610,21 @@ func sessionExpired(sess *playbackSession, now time.Time) bool {
 	// after reconnectGrace instead of holding it until the inactivity
 	// timeouts. Without this pruning clients only ever grew, so a dead
 	// session held its user-limit slot for up to pauseInactivityTimeout.
+	pruned := false
 	for clientID, lease := range sess.clients {
 		if now.Sub(lease.seen) > reconnectGrace {
 			delete(sess.clients, clientID)
 			if demand := sess.vodDemands[clientID]; demand != nil && demand.active == 0 {
 				delete(sess.vodDemands, clientID)
 			}
+			pruned = true
 		}
 	}
-	// Recompute pause state after pruning: a stale playing client must not
-	// keep the session (and shared producer) awake once its lease is gone.
-	if len(sess.clients) > 0 {
+	// Recompute pause state only after membership changes. Start registers a
+	// placeholder paused lease until the first heartbeat; copying that into
+	// sess.paused on every janitor tick made the first playing heartbeat look
+	// like an unpause and relaunched copy jobs parked at the lookahead limit.
+	if pruned && len(sess.clients) > 0 {
 		sess.paused = true
 		for _, lease := range sess.clients {
 			if !lease.paused {
