@@ -106,12 +106,16 @@ function onUploadResponse(request, headers, handleResponse) {
   };
 }
 
-// Safari can stall forever on a request whose body is a slice of a file on disk: the whole
-// response arrives, but the request never finishes. A Blob held in memory avoids it, but
+// Safari can stall forever on a request whose body is a file on disk or a slice of one: the
+// whole response arrives, but the request never finishes. A Blob held in memory avoids it, but
 // sending the ArrayBuffer itself stalls the same way, so keep the copy wrapped in a Blob.
+// Larger files sent whole are left alone, because copying them could run out of memory.
+const MAX_WHOLE_FILE_IN_MEMORY = 64 * 1024 * 1024;
+
 function mustSendFromMemory(content, headers) {
   return content instanceof Blob && (
     headers["X-File-Chunk-Offset"] !== undefined ||
+    content.size <= MAX_WHOLE_FILE_IN_MEMORY ||
     !["http:", "https:"].includes(window.location.protocol)
   );
 }

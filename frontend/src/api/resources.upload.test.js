@@ -98,8 +98,19 @@ describe.each([post, postPublic])("%s chunk body", (upload) => {
     expect(result.xhr.send).not.toHaveBeenCalled();
   });
 
-  it("sends a whole file as it is, without reading it into memory", () => {
+  it("sends a small whole file from memory too", async () => {
     const file = new Blob(["0123456789"]);
+    const { xhr } = upload("source", "/file", file, false, undefined, {});
+    await vi.waitFor(() => expect(xhr.send).toHaveBeenCalledTimes(1));
+    const [body] = xhr.send.mock.calls[0];
+    expect(body).toBeInstanceOf(Blob);
+    expect(body).not.toBe(file);
+    expect(await body.text()).toBe("0123456789");
+  });
+
+  it("sends a large whole file as it is, without reading it into memory", () => {
+    const file = new Blob(["0123456789"]);
+    Object.defineProperty(file, "size", { value: 64 * 1024 * 1024 + 1 });
     const { xhr } = upload("source", "/file", file, false, undefined, {});
     expect(xhr.send).toHaveBeenCalledWith(file);
   });
