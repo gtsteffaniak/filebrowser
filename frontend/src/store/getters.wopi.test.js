@@ -76,7 +76,7 @@ describe('getters.isWopiFile', () => {
 
 describe('getters.officeViewingDisabled', () => {
   it('uses the default office exclusions for anonymous visitors', () => {
-    globalVarsMock.disableOnlyOfficeExt = '.txt .pdf';
+    globalVarsMock.anonymousProfile = { disableOnlyOfficeExt: '.txt .pdf' };
     stateMock.user = getters.anonymous();
     expect(getters.officeViewingDisabled('notes.txt')).toBe(true);
     expect(getters.officeViewingDisabled('notes.v1.txt')).toBe(true);
@@ -84,14 +84,19 @@ describe('getters.officeViewingDisabled', () => {
   });
 
   it('matches complete office extensions regardless of case', () => {
-    globalVarsMock.disableOnlyOfficeExt = '.txt .docx';
+    globalVarsMock.anonymousProfile = { disableOnlyOfficeExt: ' .txt .Docx ' };
     stateMock.user = getters.anonymous();
     expect(getters.officeViewingDisabled('report.DOCX')).toBe(true);
     expect(getters.officeViewingDisabled('report.doc')).toBe(false);
   });
 
+  it('keeps office viewing on for a user without exclusions', () => {
+    stateMock.user = { username: 'alice' };
+    expect(getters.officeViewingDisabled('report.docx')).toBe(false);
+  });
+
   it('disables all office extensions for anonymous visitors when the default is *', () => {
-    globalVarsMock.disableOnlyOfficeExt = '*';
+    globalVarsMock.anonymousProfile = { disableOnlyOfficeExt: ' * ' };
     stateMock.user = getters.anonymous();
     expect(getters.officeViewingDisabled('report.docx')).toBe(true);
   });
