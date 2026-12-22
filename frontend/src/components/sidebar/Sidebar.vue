@@ -3,6 +3,7 @@
     id="sidebar"
     :class="{ active: active, 'behind-overlay': behindOverlay, 'scrollable': isSettings }"
     :style="{ width: 'var(--sidebar-width)', translate: active ? 'none' : '-100%' }"
+    :inert="!active"
   >
     <div v-if="shouldShow" class="button release-banner">
       <a :href="releaseUrl">{{ $t("sidebar.updateIsAvailable") }}</a>
