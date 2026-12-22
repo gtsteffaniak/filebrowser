@@ -509,13 +509,16 @@ export default {
         return;
       }
 
-      if (event.key !== 'Enter' || event.repeat) {
+      if (event.key !== 'Enter' || event.repeat || event.isComposing) {
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
         return;
       }
       if (event.defaultPrevented) {
+        return;
+      }
+      if (this.isTextEntryTarget(event.target) || this.isTextEntryTarget(document.activeElement)) {
         return;
       }
 
@@ -526,6 +529,34 @@ export default {
       event.preventDefault();
       event.stopPropagation();
       primary.click();
+    },
+    isTextEntryTarget(el) {
+      if (!el || typeof el !== 'object') {
+        return false;
+      }
+      if (el.isContentEditable) {
+        return true;
+      }
+      const tag = el.tagName?.toUpperCase();
+      if (tag === 'TEXTAREA') {
+        return true;
+      }
+      if (tag === 'INPUT') {
+        const nonTextTypes = new Set([
+          'button',
+          'checkbox',
+          'color',
+          'file',
+          'image',
+          'radio',
+          'range',
+          'reset',
+          'submit',
+        ]);
+        const type = (el.type || 'text').toLowerCase();
+        return !nonTextTypes.has(type);
+      }
+      return false;
     },
     findPrimaryActionButton(promptId) {
       const root = this.getPromptElement(promptId);
