@@ -129,6 +129,11 @@ func (t *Trash) Put(boundIndexPath, indexPath string, isDir bool, size int64, de
 	if !ok {
 		return fmt.Errorf("cannot move %s to the trash of %s", indexPath, t.scope)
 	}
+	// The scope is recorded before anything is moved, so that cleanup still finds the
+	// item if the server stops right after it and the scope has no user left.
+	if err := state.AddTrashScope(t.idx.Path, t.scope); err != nil {
+		return fmt.Errorf("record the trash of scope %s: %w", t.scope, err)
+	}
 	if err := t.ensureDir(); err != nil {
 		return err
 	}
@@ -158,11 +163,6 @@ func (t *Trash) Put(boundIndexPath, indexPath string, isDir bool, size int64, de
 	})
 	if !stored {
 		_ = os.RemoveAll(entryDir)
-		return err
-	}
-	// Failing to record the scope only matters once it has no user left.
-	if scopeErr := state.AddTrashScope(t.idx.Path, t.scope); scopeErr != nil {
-		logger.Warningf("could not record the trash of scope %s: %v", t.scope, scopeErr)
 	}
 	return err
 }

@@ -190,6 +190,9 @@ func TestTrashDeleteAndRestore(t *testing.T) {
 
 			f.trash("/docs/a.txt")
 			f.wantGone("docs/a.txt")
+			if scopes, err := state.TrashScopes(indexing.GetIndex("Downloads").Path); err != nil || !slices.Contains(scopes, scope) {
+				t.Fatalf("scope %s not recorded: %v, %v", scope, scopes, err)
+			}
 			entry := f.single(&f.user)
 			if entry.Path != "/docs/a.txt" || entry.Name != "a.txt" || entry.IsDir || entry.Size != 3 || entry.DeletedBy != "admin" {
 				t.Fatalf("unexpected entry %+v", entry)
