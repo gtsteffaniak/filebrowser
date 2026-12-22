@@ -1028,11 +1028,31 @@ class UploadManager {
     }
   }
 
+  /** Frees the server's claim on the path of a chunked upload that was started and will not be resumed. */
+  releaseServerSession(upload: UploadItem | undefined): void {
+    if (
+      !upload ||
+      upload.type === "directory" ||
+      upload.status === "completed" ||
+      typeof upload.lastProgressTime !== "number"
+    ) {
+      return;
+    }
+    if (!(this.chunkSizeBytes() > 0 && upload.size >= this.chunkSizeBytes())) {
+      return;
+    }
+    const request = getters.isShare()
+      ? resourcesApi.signalUploadCancel(null, upload.path, state.shareInfo.hash, upload.sessionId)
+      : resourcesApi.signalUploadCancel(upload.source, upload.path, null, upload.sessionId);
+    void Promise.resolve(request).catch((e: unknown) => console.warn("upload cancel signal failed", e));
+  }
+
   cancel(id: number): void {
     const upload = this.findById(id);
     if (upload?.status === "uploading" || upload?.status === "paused") {
       this.abortUpload(upload);
     }
+    this.releaseServerSession(upload);
     this.clearProgressTimeout(id);
     // Cancelling a directory cancels everything under it
     if (upload?.type === "directory") {
@@ -1040,6 +1060,7 @@ class UploadManager {
         const child = this.queue[i];
         if (child && child.id !== id && child.batchId === upload.batchId && child.path.startsWith(upload.path)) {
           this.abortUpload(child);
+          this.releaseServerSession(child);
           this.clearProgressTimeout(child.id);
           this.queue.splice(i, 1);
         }
@@ -1095,6 +1116,7 @@ class UploadManager {
           if (status === "paused") {
             this.abortUpload(upload);
           }
+          this.releaseServerSession(upload);
           this.clearProgressTimeout(upload.id);
           this.queue.splice(i, 1);
         }

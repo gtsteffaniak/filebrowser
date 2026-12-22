@@ -4329,6 +4329,62 @@ paths:
       summary: Bulk delete resources
       tags:
       - Resources
+  /api/resources/cancel:
+    post:
+      consumes:
+      - application/json
+      description: Releases the path claim, quota reservation and partial temp file
+        of the chunked upload session sent in the X-File-Upload-Session header, for
+        the given path. Unknown sessions, and sessions that do not hold the path,
+        are ignored.
+      parameters:
+      - description: Destination path (same as upload)
+        in: query
+        name: path
+        required: true
+        type: string
+      - description: Source name (same as upload)
+        in: query
+        name: source
+        required: true
+        type: string
+      - description: Upload session id sent with the chunk requests
+        in: header
+        name: X-File-Upload-Session
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Upload cancelled
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Source or destination folder not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "405":
+          description: Path is a folder
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Cancel a chunked upload
+      tags:
+      - Resources
   /api/resources/download:
     get:
       consumes:
@@ -6018,6 +6074,54 @@ paths:
               type: string
             type: object
       summary: Bulk delete resources from public share
+      tags:
+      - Resources
+  /public/api/resources/cancel:
+    post:
+      consumes:
+      - application/json
+      description: Same as the authenticated cancel, for upload shares. Uses hash
+        and path query parameters like other public resource APIs.
+      parameters:
+      - description: Share hash
+        in: query
+        name: hash
+        required: true
+        type: string
+      - description: Path within the share (same as upload)
+        in: query
+        name: path
+        required: true
+        type: string
+      - description: Upload session id sent with the chunk requests
+        in: header
+        name: X-File-Upload-Session
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Upload cancelled
+        "400":
+          description: Bad request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Source not found, or the path cannot be used in this share
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Cancel a chunked upload (public share)
       tags:
       - Resources
   /public/api/resources/download:
