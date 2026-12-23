@@ -199,6 +199,44 @@ func TestResourcePutHandler_CountsPartialInPlaceWriteInQuota(t *testing.T) {
 	}
 }
 
+// A successful in place save charges the size change once, whether the file grew or shrank.
+func TestResourcePutHandler_CountsInPlaceSaveInQuota(t *testing.T) {
+	downloadsPath := setupPutQuotaTest(t)
+	original := chmodStagedPut
+	chmodStagedPut = func(path string, _ os.FileMode) error {
+		return &os.PathError{Op: "chmod", Path: path, Err: os.ErrPermission}
+	}
+	t.Cleanup(func() { chmodStagedPut = original })
+	admin, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := state.ListFolderQuotasForSource(downloadsPath)
+	if len(rows) != 1 {
+		t.Fatalf("want one folder quota, got %d", len(rows))
+	}
+	used := func() (int64, int64) {
+		snapshot := state.FolderQuotaSnapshot(rows[0], "Downloads")
+		return snapshot.UsedBytes, snapshot.ReservedBytes
+	}
+	size := int64(1024 * 1024)
+	for _, next := range []int64{3 * 1024 * 1024, 2 * 1024 * 1024} {
+		before, _ := used()
+		body := strings.Repeat("c", int(next))
+		req := httptest.NewRequest(http.MethodPut, "/api/resources?source=Downloads&path=/projects/edit.txt", strings.NewReader(body))
+		req.ContentLength = next
+		status, err := resourcePutHandler(httptest.NewRecorder(), req, &requestContext{User: &admin})
+		if err != nil || status != http.StatusOK {
+			t.Fatalf("put failed: status=%d err=%v", status, err)
+		}
+		after, reserved := used()
+		if after-before != next-size || reserved != 0 {
+			t.Fatalf("quota moved by %d (want %d), reserved=%d", after-before, next-size, reserved)
+		}
+		size = next
+	}
+}
+
 func TestWebDAVPut_RejectsGrowthOverQuota(t *testing.T) {
 	downloadsPath := setupPutQuotaTest(t)
 

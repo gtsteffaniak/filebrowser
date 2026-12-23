@@ -3,11 +3,11 @@ package web
 import (
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -123,54 +123,91 @@ var copyStagedPut = io.Copy
 // the only complete copy of the new content and must not be removed.
 var errStagedKept = errors.New("staged upload kept")
 
-// inPlaceLocks keeps two in place writes to one destination from mixing their bytes. The locks
-// are striped by path so their number stays fixed.
-var inPlaceLocks [64]sync.Mutex
+// inPlaceLocks holds one lock per file being written in place. Files are matched with
+// os.SameFile, not by path, because hard links give one file several paths.
+var (
+	inPlaceMu    sync.Mutex
+	inPlaceLocks []*inPlaceLock
+)
 
-func inPlaceLock(destPath string) *sync.Mutex {
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(destPath))
-	return &inPlaceLocks[h.Sum32()%uint32(len(inPlaceLocks))]
+type inPlaceLock struct {
+	sync.Mutex
+	info  os.FileInfo
+	users int
+}
+
+// lockInPlace waits until no other in place write holds the file, so their bytes cannot mix.
+func lockInPlace(info os.FileInfo) (unlock func()) {
+	inPlaceMu.Lock()
+	i := slices.IndexFunc(inPlaceLocks, func(l *inPlaceLock) bool { return os.SameFile(l.info, info) })
+	if i < 0 {
+		i = len(inPlaceLocks)
+		inPlaceLocks = append(inPlaceLocks, &inPlaceLock{info: info})
+	}
+	lock := inPlaceLocks[i]
+	lock.users++
+	inPlaceMu.Unlock()
+	lock.Lock()
+	return func() {
+		lock.Unlock()
+		inPlaceMu.Lock()
+		defer inPlaceMu.Unlock()
+		if lock.users--; lock.users == 0 {
+			inPlaceLocks = slices.DeleteFunc(inPlaceLocks, func(l *inPlaceLock) bool { return l == lock })
+		}
+	}
 }
 
 // overwriteInPlace copies the staged file into the existing destination and removes the staged file.
 // It refuses to write if the destination is no longer the file described by want.
-func overwriteInPlace(stagedPath, destPath string, want os.FileInfo) error {
-	lock := inPlaceLock(destPath)
-	lock.Lock()
-	defer lock.Unlock()
+// before and after are the destination's sizes around this write, taken under the lock.
+func overwriteInPlace(stagedPath, destPath string, want os.FileInfo) (before, after int64, err error) {
+	defer lockInPlace(want)()
 	in, err := os.Open(stagedPath)
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(destPath, os.O_WRONLY, 0)
+	// A FIFO would block the open and a symlink could point anywhere, so look before opening.
+	found, err := os.Lstat(destPath)
+	if err == nil && !found.Mode().IsRegular() {
+		err = fmt.Errorf("%s is not a regular file", destPath)
+	}
 	if err != nil {
-		return err
+		return 0, 0, err
+	}
+	out, err := os.OpenFile(destPath, os.O_WRONLY|owncloudNoFollowFlag, 0)
+	if err != nil {
+		return 0, 0, err
 	}
 	got, err := out.Stat()
-	if err == nil && !os.SameFile(want, got) {
+	if err == nil && (!os.SameFile(want, got) || !os.SameFile(found, got)) {
 		err = fmt.Errorf("%s was replaced while it was being saved", destPath)
 	}
 	if err == nil {
+		before = got.Size()
 		err = out.Truncate(0)
 	}
 	if err != nil {
 		_ = out.Close()
-		return err
+		return 0, 0, err
 	}
-	_, err = copyStagedPut(out, in)
+	after, err = copyStagedPut(out, in)
 	if closeErr := out.Close(); err == nil {
 		err = closeErr
 	}
 	if err != nil {
 		logger.Errorf("could not write %s, the new content is kept in %s: %v", destPath, stagedPath, err)
-		return errors.Join(errStagedKept, err)
+		// A failed close can mean less reached the disk than was copied.
+		if left, statErr := os.Lstat(destPath); statErr == nil && os.SameFile(left, got) {
+			after = left.Size()
+		}
+		return before, after, errors.Join(errStagedKept, err)
 	}
 	if err := os.Remove(stagedPath); err != nil {
 		logger.Debugf("saved %s but could not remove staged file %s: %v", destPath, stagedPath, err)
 	}
-	return nil
+	return before, after, nil
 }
 
 // finalizeQuotaPut validates staged bytes, moves the temp file into place, refreshes the index, and commits quota.
@@ -181,6 +218,8 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		return true, err
 	}
 	replace := fileutils.MoveFile
+	inPlace := false
+	var sizeBefore, sizeAfter int64
 	if info, err := os.Stat(realPath); err == nil {
 		// Do not transfer setuid/setgid bits to new contents without preserving ownership.
 		err = chmodStagedPut(tempPath, info.Mode().Perm())
@@ -190,7 +229,11 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 			// Some filesystems refuse chmod (NFSv4 ACLs in restricted mode). Write into
 			// the existing file instead, which keeps its mode and ACL.
 			logger.Debugf("chmod refused for staged upload, writing %s in place: %v", realPath, err)
-			replace = func(staged, dest string) error { return overwriteInPlace(staged, dest, info) }
+			inPlace = true
+			replace = func(staged, dest string) (err error) {
+				sizeBefore, sizeAfter, err = overwriteInPlace(staged, dest, info)
+				return err
+			}
 		default:
 			_ = os.Remove(tempPath)
 			return true, err
@@ -207,10 +250,14 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		if shouldRefreshIndexAfterPut(sourceName) {
 			go files.RefreshIndex(sourceName, filepath.Dir(realPath), true, false) //nolint:errcheck
 		}
-		return commitPartialPutQuota(quotaCtx, realPath), err
+		return settleInPlaceQuota(quotaCtx, sizeBefore, sizeAfter) != nil, err
 	}
 	if shouldRefreshIndexAfterPut(sourceName) {
 		go files.RefreshIndex(sourceName, filepath.Dir(realPath), true, false) //nolint:errcheck
+	}
+	if inPlace {
+		err := settleInPlaceQuota(quotaCtx, sizeBefore, sizeAfter)
+		return err != nil, err
 	}
 	if err := commitUploadQuotaAfterMove(quotaCtx); err != nil {
 		return false, err
@@ -218,27 +265,25 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 	return false, nil
 }
 
-// commitPartialPutQuota charges quota for what a failed in place write left in the destination.
-// The result is true when the caller should still release the reservation.
-func commitPartialPutQuota(quotaCtx quota.UploadContext, realPath string) bool {
-	info, err := os.Stat(realPath)
-	if err != nil {
-		return true
-	}
-	// A normal commit charges the whole reservation, so growth is recorded with the measured size.
-	planned := quota.UploadCommitDelta(quotaCtx)
-	quotaCtx.TotalSize = info.Size()
-	if planned > 0 {
-		actual := quota.UploadCommitDelta(quotaCtx)
-		err = state.CommitQuotaActual(quotaCtx.SessionID, actual, actual)
+// settleInPlaceQuota charges quota for the size change an in place write made, whether it
+// finished or not. The sizes known at reservation time may be stale after waiting for the lock.
+func settleInPlaceQuota(quotaCtx quota.UploadContext, before, after int64) error {
+	delta := after - before
+	var err error
+	// Only a planned growth holds a reservation to settle.
+	if quota.UploadCommitDelta(quotaCtx) > 0 {
+		if err = state.CommitQuotaActual(quotaCtx.SessionID, delta, delta); err != nil {
+			// A failed commit leaves the session intact, so one retry is safe.
+			err = state.CommitQuotaActual(quotaCtx.SessionID, delta, delta)
+		}
 	} else {
-		err = commitUploadQuotaAfterMove(quotaCtx)
+		releaseUploadQuota(quotaCtx.SessionID)
+		err = state.ApplyAccountedUsageDelta(quotaCtx.Principal, quotaCtx.SourceName, quotaCtx.SourcePath, quotaCtx.DestIndexPath, quotaCtx.ShareHash, delta)
 	}
 	if err != nil {
-		logger.Errorf("could not record quota for partly written %s: %v", realPath, err)
-		return true
+		logger.Errorf("could not record quota for %s: %v", quotaCtx.DestRealPath, err)
 	}
-	return false
+	return err
 }
 
 func shouldRefreshIndexAfterPut(sourceName string) bool {

@@ -271,7 +271,7 @@ func TestResourcePutHandler_KeepsStagedFileWhenInPlaceWriteFails(t *testing.T) {
 	}
 }
 
-// Two in place writes to one file must not mix their bytes.
+// Two in place writes to one file must not mix their bytes, even through two hard linked paths.
 func TestOverwriteInPlace_SerializesSameDestination(t *testing.T) {
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "edit.txt")
@@ -280,6 +280,10 @@ func TestOverwriteInPlace_SerializesSameDestination(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Link(dest, link); err != nil {
+		t.Fatal(err)
 	}
 	info, err := os.Stat(dest)
 	if err != nil {
@@ -295,18 +299,18 @@ func TestOverwriteInPlace_SerializesSameDestination(t *testing.T) {
 	}
 	t.Cleanup(func() { copyStagedPut = original })
 	var wg sync.WaitGroup
-	save := func(staged string) {
+	save := func(staged, path string) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if saveErr := overwriteInPlace(staged, dest, info); saveErr != nil {
+			if _, _, saveErr := overwriteInPlace(staged, path, info); saveErr != nil {
 				t.Error(saveErr)
 			}
 		}()
 	}
-	save(long)
+	save(long, dest)
 	<-entered
-	save(short)
+	save(short, link)
 	select {
 	case <-entered:
 		t.Error("second writer started while the first was still writing")
@@ -338,12 +342,65 @@ func TestOverwriteInPlace_RefusesReplacedDestination(t *testing.T) {
 	if err = os.Rename(other, dest); err != nil {
 		t.Fatal(err)
 	}
-	if err = overwriteInPlace(staged, dest, info); err == nil {
+	if _, _, err = overwriteInPlace(staged, dest, info); err == nil {
 		t.Fatal("want an error for a replaced destination")
 	}
 	content, err := os.ReadFile(dest)
 	if err != nil || string(content) != "untouched" {
 		t.Fatalf("content=%q err=%v", content, err)
+	}
+}
+
+func TestOverwriteInPlace_RefusesSymlinkedDestination(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs extra rights on Windows")
+	}
+	dir := t.TempDir()
+	dest, moved, staged := filepath.Join(dir, "edit.txt"), filepath.Join(dir, "moved"), filepath.Join(dir, "staged")
+	for path, content := range map[string]string{dest: "original", staged: "new"} {
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The link leads to the same file, so comparing file identity alone would miss the swap.
+	if err = os.Rename(dest, moved); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Symlink(moved, dest); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = overwriteInPlace(staged, dest, info); err == nil {
+		t.Fatal("want an error for a symlinked destination")
+	}
+	content, err := os.ReadFile(moved)
+	if err != nil || string(content) != "original" {
+		t.Fatalf("content=%q err=%v", content, err)
+	}
+}
+
+func TestOverwriteInPlace_ReportsSizesSeenUnderLock(t *testing.T) {
+	dir := t.TempDir()
+	dest, staged := filepath.Join(dir, "edit.txt"), filepath.Join(dir, "staged")
+	for path, content := range map[string]string{dest: "a", staged: "new"} {
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Another save grows the file after this one looked at it.
+	if err = os.WriteFile(dest, []byte("longer content"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, after, err := overwriteInPlace(staged, dest, info)
+	if err != nil || before != 14 || after != 3 {
+		t.Fatalf("before=%d after=%d err=%v", before, after, err)
 	}
 }
 
