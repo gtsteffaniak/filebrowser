@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Activado: las imágenes pequeñas se amplían para ocupar toda la pantalla, lo que puede hacer que se vean borrosas. Desactivado: las imágenes nunca se muestran más grandes que su tamaño real.",
     "includeVideos": "Incluir vídeos",
     "includeVideosDescription": "Muestra los archivos de vídeo en la presentación junto con las imágenes. Los vídeos se reproducen sin sonido."
+  },
+  "trash": {
+    "title": "Papelera",
+    "empty": "La papelera está vacía.",
+    "retention": "Los elementos se eliminan permanentemente tras {days} día(s) en la papelera.",
+    "noRetention": "Los elementos permanecen aquí hasta que los elimines permanentemente.",
+    "restore": "Restaurar",
+    "restored": "¡Restaurado correctamente!",
+    "recreateFolders": "Volver a crear y restaurar",
+    "parentMissing": "La carpeta original de {count} elemento(s) ya no existe. ¿Volver a crearla y restaurar?",
+    "emptyTrash": "Vaciar papelera",
+    "emptyMessage": "¿Eliminar permanentemente todo el contenido de la papelera? Esta acción no se puede deshacer.",
+    "deleteMessage": "¿Eliminar permanentemente {count} elemento(s)? Esta acción no se puede deshacer.",
+    "deletePermanently": "Eliminar permanentemente",
+    "deletePermanentlyDescription": "Omitir la papelera. Esta acción no se puede deshacer.",
+    "moveMessage": "¿Mover {count} elemento(s) a la papelera?",
+    "moved": "¡Movido a la papelera!"
   }
 }

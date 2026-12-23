@@ -26,6 +26,7 @@ import (
 	commonerrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/trash"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
@@ -732,7 +733,7 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 	}
 
 	ffs.destMutated = true
-	if err := ffs.fs.RemoveAll(ctx, requestPath); err != nil {
+	if err := ffs.removeEntry(ctx, requestPath, indexPath, isDir, deleteBytes); err != nil {
 		return err
 	}
 	if skipDeleteAccounting {
@@ -769,6 +770,19 @@ func (ffs *filteredFileSystem) RemoveAll(ctx context.Context, requestPath string
 		},
 	})
 	return nil
+}
+
+// removeEntry moves the target of a DELETE request to the trash when the source has one.
+// Overwrites, which the library also implements as RemoveAll, always delete.
+func (ffs *filteredFileSystem) removeEntry(ctx context.Context, requestPath, indexPath string, isDir bool, size int64) error {
+	if ffs.httpReq == nil || ffs.httpReq.Method != http.MethodDelete || !trash.Enabled(ffs.source) {
+		return ffs.fs.RemoveAll(ctx, requestPath)
+	}
+	scope, err := ffs.user.GetScopeForSourceName(ffs.source)
+	if err != nil {
+		return err
+	}
+	return moveToTrash(ffs.source, scope, scope, indexPath, isDir, size, ffs.user.Username)
 }
 
 func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath string) error {

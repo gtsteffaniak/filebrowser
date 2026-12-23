@@ -110,6 +110,7 @@ type ReducedIndex struct {
 	ReadOnly         bool           `json:"readOnly"`
 	Private          bool           `json:"private"`
 	IndexingDisabled bool           `json:"indexingDisabled,omitempty"`
+	TrashEnabled     bool           `json:"trashEnabled,omitempty"`
 	Status           IndexStatus    `json:"status"`
 	Scanners         []*ScannerInfo `json:"scanners,omitempty"`
 }
@@ -165,6 +166,15 @@ var omitList = map[string]bool{
 	"$RECYCLE.BIN":              true,
 	"System Volume Information": true,
 	"@eaDir":                    true,
+}
+
+// isOmittedDir reports whether a directory name is never indexed or listed: system
+// folders and trashed items always, and the trash folder while the source has trash enabled.
+func (idx *Index) isOmittedDir(parentIndexPath, name string) bool {
+	if utils.IsTrashDirName(name) {
+		return idx.Config.Trash.Enabled
+	}
+	return omitList[name] || (utils.IsTrashID(name) && utils.IsTrashEntryPath(parentIndexPath+"/"+name))
 }
 
 func init() {
@@ -900,7 +910,7 @@ func (idx *Index) processDirectoryItem(file os.FileInfo, indexPath string, subdi
 	}
 
 	// Skip non-indexable dirs
-	if omitList[file.Name()] {
+	if idx.isOmittedDir(strings.TrimSuffix(indexPath, "/"), file.Name()) {
 		return nil, 0, false
 	}
 

@@ -791,6 +791,12 @@ func applyMediaTags(meta *iteminfo.MediaMetadata, info gomedia.AudioInfo, realPa
 // entry itself is removed: a symlink leaf is deleted, never followed, and an
 // intermediate symlinked component cannot carry the delete outside the bound.
 func DeleteFiles(source, boundIndexPath, indexPath string, isDir bool) error {
+	return RemoveEntry(source, boundIndexPath, indexPath, isDir, os.RemoveAll)
+}
+
+// RemoveEntry takes the entry at indexPath out of the source with remove, which receives
+// its real path, then drops it from the index. See DeleteFiles for how paths resolve.
+func RemoveEntry(source, boundIndexPath, indexPath string, isDir bool, remove func(realPath string) error) error {
 	index := indexing.GetIndex(source)
 	if index == nil {
 		return fmt.Errorf("could not get index: %v ", source)
@@ -806,13 +812,13 @@ func DeleteFiles(source, boundIndexPath, indexPath string, isDir bool) error {
 
 	if index.Config.ResolvedRules.IndexingDisabled {
 		// Indexing disabled, just delete the file
-		return os.RemoveAll(realPath)
+		return remove(realPath)
 	}
 
 	indexPath = index.MakeIndexPath(indexPath, isDir).String()
 
 	// Perform the physical deletion
-	err = os.RemoveAll(realPath)
+	err = remove(realPath)
 	if err != nil {
 		return err
 	}

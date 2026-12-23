@@ -2,6 +2,7 @@ package fileutils
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -87,6 +88,34 @@ func MoveFile(src, dst string) error {
 	return nil
 }
 
+// RelocateFile moves src to dst without ever replacing an existing dst, which fails with
+// os.ErrExist. The parent of dst must exist. It also reports whether dst holds the complete
+// item. That is true with a non-nil error when a cross-device copy succeeded but src could
+// not be fully removed: dst may then be the only complete copy. When it is false src is
+// intact and nothing was left at dst.
+func RelocateFile(src, dst string) (complete bool, err error) {
+	if err = renameNoReplace(src, dst); err == nil {
+		return true, nil
+	}
+	if !isCrossDeviceRenameError(err) {
+		return false, err
+	}
+	// Copy next to dst first, so that the copy also ends in a rename that cannot replace.
+	staging, err := os.MkdirTemp(filepath.Dir(dst), ".fb-move-*")
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = os.RemoveAll(staging) }()
+	staged := filepath.Join(staging, filepath.Base(dst))
+	if err = CopyFile(src, staged); err != nil {
+		return false, err
+	}
+	if err = renameNoReplace(staged, dst); err != nil {
+		return false, err
+	}
+	return true, os.RemoveAll(src)
+}
+
 func preserveFileMode(path string, mode os.FileMode) error {
 	return os.Chmod(path, mode.Perm())
 }
@@ -129,11 +158,15 @@ func copySymlink(source, dest string) error {
 }
 
 // copySingleFile handles copying a single file.
-func copySingleFile(source, dest string) error {
+func copySingleFile(source, dest string) (err error) {
 	// Get source file info to preserve permissions
 	srcInfo, err := os.Stat(source)
 	if err != nil {
 		return err
+	}
+	// Opening a named pipe blocks until something writes to it, and devices may never end.
+	if !srcInfo.Mode().IsRegular() {
+		return fmt.Errorf("cannot copy %s: not a regular file", filepath.Base(source))
 	}
 	sourcePerms := srcInfo.Mode().Perm()
 
@@ -159,7 +192,12 @@ func copySingleFile(source, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer dst.Close()
+	// Callers may remove the source next, so data that fails to be written on close matters.
+	defer func() {
+		if closeErr := dst.Close(); err == nil {
+			err = closeErr
+		}
+	}()
 
 	// Copy the contents of the file.
 	if err = copyFileContents(dst, src); err != nil {

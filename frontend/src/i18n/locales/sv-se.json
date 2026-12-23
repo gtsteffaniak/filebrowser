@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "På: små bilder förstoras så att de fyller skärmen, vilket kan ge ett oskarpt intryck. Av: bilderna visas aldrig större än sin faktiska storlek.",
     "includeVideos": "Ta med videoklipp",
     "includeVideosDescription": "Visa videofiler i bildspelet tillsammans med bilder. Videorna spelas upp utan ljud."
+  },
+  "trash": {
+    "title": "Papperskorg",
+    "empty": "Papperskorgen är tom.",
+    "retention": "Objekt raderas permanent efter {days} dag(ar) i papperskorgen.",
+    "noRetention": "Objekt finns kvar här tills du raderar dem permanent.",
+    "restore": "Återställ",
+    "restored": "Återställningen lyckades!",
+    "recreateFolders": "Återskapa och återställ",
+    "parentMissing": "Den ursprungliga mappen för {count} objekt finns inte längre. Återskapa den och återställ?",
+    "emptyTrash": "Töm papperskorgen",
+    "emptyMessage": "Radera allt i papperskorgen permanent? Detta kan inte ångras.",
+    "deleteMessage": "Radera {count} objekt permanent? Detta kan inte ångras.",
+    "deletePermanently": "Radera permanent",
+    "deletePermanentlyDescription": "Hoppa över papperskorgen. Detta kan inte ångras.",
+    "moveMessage": "Flytta {count} objekt till papperskorgen?",
+    "moved": "Flyttad till papperskorgen!"
   }
 }

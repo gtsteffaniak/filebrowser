@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "On: small images are scaled up to fill the screen, which can look soft. Off: images never display larger than their actual size.",
     "includeVideos": "Include videos",
     "includeVideosDescription": "Show video files in the slideshow along with images. Videos play muted."
+  },
+  "trash": {
+    "title": "Trash",
+    "empty": "The trash is empty.",
+    "retention": "Items are permanently deleted after {days} day(s) in the trash.",
+    "noRetention": "Items stay here until you delete them permanently.",
+    "restore": "Restore",
+    "restored": "Restored successfully!",
+    "recreateFolders": "Recreate and restore",
+    "parentMissing": "The original folder of {count} item(s) no longer exists. Recreate it and restore?",
+    "emptyTrash": "Empty trash",
+    "emptyMessage": "Permanently delete everything in the trash? This cannot be undone.",
+    "deleteMessage": "Permanently delete {count} item(s)? This cannot be undone.",
+    "deletePermanently": "Delete permanently",
+    "deletePermanentlyDescription": "Skip the trash. This cannot be undone.",
+    "moveMessage": "Move {count} item(s) to the trash?",
+    "moved": "Moved to trash!"
   }
 }

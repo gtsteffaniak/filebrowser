@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "开启：小图片会被放大以填满屏幕，这可能会导致画面显得模糊。关闭：图片显示尺寸绝不会超过其实际大小。",
     "includeVideos": "包含视频",
     "includeVideosDescription": "在幻灯片放映中，视频文件将与图片一同显示。视频播放时默认静音。"
+  },
+  "trash": {
+    "title": "回收站",
+    "empty": "回收站为空。",
+    "retention": "项目在回收站中保留 {days} 天后将被永久删除。",
+    "noRetention": "项目会一直保留在此处,直到您将其永久删除。",
+    "restore": "还原",
+    "restored": "还原成功!",
+    "recreateFolders": "重新创建并还原",
+    "parentMissing": "{count} 个项目的原始文件夹已不存在。是否重新创建并还原?",
+    "emptyTrash": "清空回收站",
+    "emptyMessage": "永久删除回收站中的所有内容?此操作无法撤消。",
+    "deleteMessage": "永久删除 {count} 个项目?此操作无法撤消。",
+    "deletePermanently": "永久删除",
+    "deletePermanentlyDescription": "跳过回收站。此操作无法撤消。",
+    "moveMessage": "将 {count} 个项目移至回收站?",
+    "moved": "已移至回收站!"
   }
 }

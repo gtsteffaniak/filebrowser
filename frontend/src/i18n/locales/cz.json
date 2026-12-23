@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Zapnuto: malé obrázky se zvětší tak, aby vyplnily obrazovku, což může působit rozmazaně. Vypnuto: obrázky se nikdy nezobrazují větší, než je jejich skutečná velikost.",
     "includeVideos": "Vložit videa",
     "includeVideosDescription": "Ve prezentaci se budou zobrazovat video soubory společně s obrázky. Videa se přehrávají bez zvuku."
+  },
+  "trash": {
+    "title": "Koš",
+    "empty": "Koš je prázdný.",
+    "retention": "Položky se po {days} dnech v koši trvale smažou.",
+    "noRetention": "Položky zde zůstanou, dokud je trvale nesmažete.",
+    "restore": "Obnovit",
+    "restored": "Úspěšně obnoveno!",
+    "recreateFolders": "Znovu vytvořit a obnovit",
+    "parentMissing": "Původní složka {count} položek již neexistuje. Znovu ji vytvořit a obnovit?",
+    "emptyTrash": "Vysypat koš",
+    "emptyMessage": "Trvale smazat vše v koši? Tuto akci nelze vrátit zpět.",
+    "deleteMessage": "Trvale smazat {count} položek? Tuto akci nelze vrátit zpět.",
+    "deletePermanently": "Trvale smazat",
+    "deletePermanentlyDescription": "Přeskočit koš. Tuto akci nelze vrátit zpět.",
+    "moveMessage": "Přesunout {count} položek do koše?",
+    "moved": "Přesunuto do koše!"
   }
 }

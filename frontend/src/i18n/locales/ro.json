@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Activat: imaginile mici sunt mărite pentru a umple ecranul, ceea ce poate da un aspect neclar. Dezactivat: imaginile nu sunt afișate niciodată mai mari decât dimensiunea lor reală.",
     "includeVideos": "Includeți videoclipuri",
     "includeVideosDescription": "Afișează fișierele video în prezentarea de diapozitive împreună cu imaginile. Videoclipurile se redau fără sunet."
+  },
+  "trash": {
+    "title": "Coș de gunoi",
+    "empty": "Coșul de gunoi este gol.",
+    "retention": "Elementele sunt șterse definitiv după {days} zile în coșul de gunoi.",
+    "noRetention": "Elementele rămân aici până când le ștergeți definitiv.",
+    "restore": "Restaurează",
+    "restored": "Restaurat cu succes!",
+    "recreateFolders": "Recreează și restaurează",
+    "parentMissing": "Dosarul original pentru {count} element(e) nu mai există. Îl recreați și restaurați?",
+    "emptyTrash": "Golește coșul de gunoi",
+    "emptyMessage": "Ștergeți definitiv tot conținutul coșului de gunoi? Această acțiune nu poate fi anulată.",
+    "deleteMessage": "Ștergeți definitiv {count} element(e)? Această acțiune nu poate fi anulată.",
+    "deletePermanently": "Șterge definitiv",
+    "deletePermanentlyDescription": "Omite coșul de gunoi. Această acțiune nu poate fi anulată.",
+    "moveMessage": "Mutați {count} element(e) în coșul de gunoi?",
+    "moved": "Mutat în coșul de gunoi!"
   }
 }

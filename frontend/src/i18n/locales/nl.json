@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Aan: kleine afbeeldingen worden vergroot tot ze het scherm vullen, waardoor ze er soms wat wazig kunnen uitzien. Uit: afbeeldingen worden nooit groter weergegeven dan hun werkelijke grootte.",
     "includeVideos": "Video's toevoegen",
     "includeVideosDescription": "Toon videobestanden in de diavoorstelling samen met afbeeldingen. Video’s worden zonder geluid afgespeeld."
+  },
+  "trash": {
+    "title": "Prullenbak",
+    "empty": "De prullenbak is leeg.",
+    "retention": "Items worden na {days} dag(en) in de prullenbak definitief verwijderd.",
+    "noRetention": "Items blijven hier totdat je ze definitief verwijdert.",
+    "restore": "Herstellen",
+    "restored": "Succesvol hersteld!",
+    "recreateFolders": "Opnieuw maken en herstellen",
+    "parentMissing": "De oorspronkelijke map van {count} item(s) bestaat niet meer. Opnieuw maken en herstellen?",
+    "emptyTrash": "Prullenbak legen",
+    "emptyMessage": "Alles in de prullenbak definitief verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "deleteMessage": "{count} item(s) definitief verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "deletePermanently": "Definitief verwijderen",
+    "deletePermanentlyDescription": "Sla de prullenbak over. Dit kan niet ongedaan worden gemaakt.",
+    "moveMessage": "{count} item(s) naar de prullenbak verplaatsen?",
+    "moved": "Naar de prullenbak verplaatst!"
   }
 }

@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Activé : les petites images sont agrandies pour remplir l'écran, ce qui peut donner un rendu flou. Désactivé : les images ne s'affichent jamais plus grandes que leur taille réelle.",
     "includeVideos": "Ajouter des vidéos",
     "includeVideosDescription": "Afficher les fichiers vidéo dans le diaporama en même temps que les images. Les vidéos sont lues sans son."
+  },
+  "trash": {
+    "title": "Corbeille",
+    "empty": "La corbeille est vide.",
+    "retention": "Les éléments sont supprimés définitivement après {days} jour(s) dans la corbeille.",
+    "noRetention": "Les éléments restent ici jusqu'à leur suppression définitive.",
+    "restore": "Restaurer",
+    "restored": "Restauration réussie !",
+    "recreateFolders": "Recréer et restaurer",
+    "parentMissing": "Le dossier d'origine de {count} élément(s) n'existe plus. Le recréer et restaurer ?",
+    "emptyTrash": "Vider la corbeille",
+    "emptyMessage": "Supprimer définitivement tout le contenu de la corbeille ? Cette action est irréversible.",
+    "deleteMessage": "Supprimer définitivement {count} élément(s) ? Cette action est irréversible.",
+    "deletePermanently": "Supprimer définitivement",
+    "deletePermanentlyDescription": "Ignorer la corbeille. Cette action est irréversible.",
+    "moveMessage": "Déplacer {count} élément(s) vers la corbeille ?",
+    "moved": "Déplacé vers la corbeille !"
   }
 }

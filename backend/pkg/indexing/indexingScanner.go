@@ -422,7 +422,7 @@ func (s *Scanner) getTopLevelDirs() []string {
 		if !file.IsDir() {
 			continue
 		}
-		if omitList[baseName] {
+		if s.idx.isOmittedDir("", baseName) {
 			logger.Debugf("Skipping scanner creation for omitted directory: %s", realPath)
 			continue
 		}

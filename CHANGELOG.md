@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## Unreleased
+
+ **New Features**:
+ - Trash: deleted items can be restored instead of being removed permanently (#543)
+   - Enable it per source with `trash.enabled` under the source `config`. It is off by default. `trash.retentionDays` permanently deletes items after that many days, 0 keeps them until the trash is emptied.
+   - Items move to a `.trash` folder in the root of the user's scope, so with `createUserDir` every user has their own trash. Users who share a scope share its trash, and only see items whose original path they can access.
+   - The trash button next to the view switch lists the items of the current source to restore them, delete them permanently or empty the trash. "Delete permanently" in the delete prompt skips the trash.
+   - Applies to deletes from the UI, the API (`permanent=true` skips the trash), WebDAV and shares, whose items go to the trash of the share owner.
+
+ **Notes**:
+ - While a source has its trash enabled, folders named `.trash` anywhere in it are reserved: they are hidden, not indexed and not accessible outside of the trash. Disabling the trash makes them regular folders again, except for those that still hold trashed items: these stay hidden until the trash is enabled again or their content is removed from disk.
+ - Items in the trash still use disk space but do not count towards quotas. Restoring an item counts it again.
+ - Before downgrading to a version without this feature, stop new deletions and remove the trashed items of every scope on disk (`<scope>/.trash`), including scopes whose users were deleted. Emptying the trash in the UI only removes the items you can see. Older versions treat `.trash` as a regular folder, so everyone with access to it could see what is left.
+
 ## v2.2.1
 
  **Security**:

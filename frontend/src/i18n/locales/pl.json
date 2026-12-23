@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Włączone: małe obrazy są powiększane tak, aby wypełniły ekran, co może powodować ich rozmycie. Wyłączone: obrazy nigdy nie są wyświetlane w rozmiarze większym niż ich rzeczywisty rozmiar.",
     "includeVideos": "Dodaj filmy",
     "includeVideosDescription": "Wyświetlaj pliki wideo w pokazie slajdów razem ze zdjęciami. Filmy są odtwarzane bez dźwięku."
+  },
+  "trash": {
+    "title": "Kosz",
+    "empty": "Kosz jest pusty.",
+    "retention": "Elementy są trwale usuwane po {days} dniach w koszu.",
+    "noRetention": "Elementy pozostają tutaj, dopóki nie usuniesz ich trwale.",
+    "restore": "Przywróć",
+    "restored": "Przywrócono pomyślnie!",
+    "recreateFolders": "Utwórz ponownie i przywróć",
+    "parentMissing": "Oryginalny folder {count} elementów już nie istnieje. Utworzyć go ponownie i przywrócić?",
+    "emptyTrash": "Opróżnij kosz",
+    "emptyMessage": "Trwale usunąć całą zawartość kosza? Tej operacji nie można cofnąć.",
+    "deleteMessage": "Trwale usunąć {count} elementów? Tej operacji nie można cofnąć.",
+    "deletePermanently": "Usuń trwale",
+    "deletePermanentlyDescription": "Pomiń kosz. Tej operacji nie można cofnąć.",
+    "moveMessage": "Przenieść {count} elementów do kosza?",
+    "moved": "Przeniesiono do kosza!"
   }
 }

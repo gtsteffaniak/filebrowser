@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Päällä: pienet kuvat suurennetaan täyttämään näyttö, mikä voi näyttää epätarkalta. Pois päältä: kuvat eivät koskaan näy suurempina kuin niiden todellinen koko.",
     "includeVideos": "Lisää videoita",
     "includeVideosDescription": "Näytä videotiedostot diaesityksessä kuvien ohella. Videot toistetaan ilman ääntä."
+  },
+  "trash": {
+    "title": "Roskakori",
+    "empty": "Roskakori on tyhjä.",
+    "retention": "Kohteet poistetaan pysyvästi, kun ne ovat olleet roskakorissa {days} päivää.",
+    "noRetention": "Kohteet säilyvät täällä, kunnes poistat ne pysyvästi.",
+    "restore": "Palauta",
+    "restored": "Palautus onnistui!",
+    "recreateFolders": "Luo uudelleen ja palauta",
+    "parentMissing": "{count} kohteen alkuperäistä kansiota ei enää ole. Luodaanko se uudelleen ja palautetaan?",
+    "emptyTrash": "Tyhjennä roskakori",
+    "emptyMessage": "Poistetaanko kaikki roskakorin kohteet pysyvästi? Tätä ei voi kumota.",
+    "deleteMessage": "Poistetaanko {count} kohdetta pysyvästi? Tätä ei voi kumota.",
+    "deletePermanently": "Poista pysyvästi",
+    "deletePermanentlyDescription": "Ohita roskakori. Tätä ei voi kumota.",
+    "moveMessage": "Siirretäänkö {count} kohdetta roskakoriin?",
+    "moved": "Siirretty roskakoriin!"
   }
 }

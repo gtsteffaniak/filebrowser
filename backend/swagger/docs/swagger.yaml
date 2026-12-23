@@ -1212,6 +1212,11 @@ definitions:
         items:
           $ref: '#/definitions/settings.ConditionalRule'
         type: array
+      trash:
+        allOf:
+        - $ref: '#/definitions/settings.TrashConfig'
+        description: move deleted items to a ".trash" folder instead of removing them
+          permanently
       useLogicalSize:
         description: calculate sizes based on logical size instead of disk utilization
           (du -sh), folders will be 0 bytes when empty.
@@ -1271,6 +1276,17 @@ definitions:
         allOf:
         - $ref: '#/definitions/settings.TranscodeProfile'
         description: match the source unless capped
+    type: object
+  settings.TrashConfig:
+    properties:
+      enabled:
+        description: move deleted items to ".trash" in the root of each user's scope
+          instead of deleting them permanently.
+        type: boolean
+      retentionDays:
+        description: permanently delete trashed items after this many days. 0 keeps
+          them until the trash is emptied.
+        type: integer
     type: object
   settings.UserDefaults:
     properties:
@@ -1835,6 +1851,24 @@ definitions:
         description: default view mode for anonymous users
         type: string
     type: object
+  trash.Entry:
+    properties:
+      deletedAt:
+        type: string
+      deletedBy:
+        type: string
+      id:
+        type: string
+      isDir:
+        type: boolean
+      name:
+        type: string
+      path:
+        description: original path, relative to the user's scope
+        type: string
+      size:
+        type: integer
+    type: object
   users.DarkMode:
     enum:
     - auto
@@ -2372,6 +2406,54 @@ definitions:
       succeeded:
         items:
           $ref: '#/definitions/web.MoveCopyItem'
+        type: array
+    type: object
+  web.TrashFailure:
+    properties:
+      code:
+        description: '"parentMissing", "exists" or empty'
+        type: string
+      id:
+        type: string
+      message:
+        type: string
+      path:
+        type: string
+    type: object
+  web.TrashListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/trash.Entry'
+        type: array
+      retentionDays:
+        description: 0 means items are kept until the trash is emptied
+        type: integer
+    type: object
+  web.TrashRequest:
+    properties:
+      all:
+        description: 'delete only: every item the caller can see, instead of ids'
+        type: boolean
+      createParents:
+        description: 'restore only: recreate original folders that no longer exist'
+        type: boolean
+      ids:
+        items:
+          type: string
+        type: array
+      source:
+        type: string
+    type: object
+  web.TrashResponse:
+    properties:
+      failed:
+        items:
+          $ref: '#/definitions/web.TrashFailure'
+        type: array
+      succeeded:
+        items:
+          type: string
         type: array
     type: object
   web.archiveCreateRequest:
@@ -3962,7 +4044,8 @@ paths:
     delete:
       consumes:
       - application/json
-      description: Deletes a resource located at the specified path.
+      description: Deletes a resource located at the specified path. If the source
+        has trash enabled the resource is moved to the trash unless permanent is true.
       parameters:
       - description: Path to the resource
         in: query
@@ -3974,6 +4057,10 @@ paths:
         name: source
         required: true
         type: string
+      - description: Delete permanently even if the source has trash enabled
+        in: query
+        name: permanent
+        type: boolean
       produces:
       - application/json
       responses:
@@ -4287,8 +4374,13 @@ paths:
       consumes:
       - application/json
       description: Deletes multiple resources specified in the request body. Returns
-        a list of succeeded and failed deletions.
+        a list of succeeded and failed deletions. Resources on sources with trash
+        enabled are moved to the trash unless permanent is true.
       parameters:
+      - description: Delete permanently even if a source has trash enabled
+        in: query
+        name: permanent
+        type: boolean
       - description: Array of items to delete, each with source and path
         in: body
         name: items
@@ -5300,6 +5392,139 @@ paths:
       summary: Search Files
       tags:
       - Tools
+  /api/trash:
+    delete:
+      consumes:
+      - application/json
+      description: Permanently deletes the given trashed items, or every item in the
+        user's trash on the source if all is true.
+      parameters:
+      - description: Source, and either ids of the items to delete or all
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/web.TrashRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: All items deleted
+          schema:
+            $ref: '#/definitions/web.TrashResponse'
+        "207":
+          description: Some items could not be deleted
+          schema:
+            $ref: '#/definitions/web.TrashResponse'
+        "400":
+          description: Invalid request, or trash is not enabled for the source
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Source not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Permanently delete trashed items
+      tags:
+      - Trash
+    get:
+      consumes:
+      - application/json
+      description: Lists the items in the user's trash on a source, most recently
+        deleted first. The trash belongs to the user's scope, so users with the same
+        scope share it. Items whose original path the user cannot access are left
+        out.
+      parameters:
+      - description: Source name
+        in: query
+        name: source
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Trashed items
+          schema:
+            $ref: '#/definitions/web.TrashListResponse'
+        "400":
+          description: Missing source, or trash is not enabled for it
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Source not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List trashed items
+      tags:
+      - Trash
+  /api/trash/restore:
+    post:
+      consumes:
+      - application/json
+      description: Moves trashed items back to their original location. An item fails
+        with code "parentMissing" when its original folder no longer exists, unless
+        createParents is set, and with code "exists" when something else is at the
+        original location.
+      parameters:
+      - description: Source and ids of the items to restore
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/web.TrashRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: All items restored
+          schema:
+            $ref: '#/definitions/web.TrashResponse'
+        "207":
+          description: Some items could not be restored
+          schema:
+            $ref: '#/definitions/web.TrashResponse'
+        "400":
+          description: Invalid request, or trash is not enabled for the source
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Source not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Restore trashed items
+      tags:
+      - Trash
   /api/users:
     delete:
       consumes:

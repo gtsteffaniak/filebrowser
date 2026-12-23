@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Be: a kis képek felbővülnek, hogy kitöltsék a képernyőt, ami kissé elmosódottnak tűnhet. Ki: a képek soha nem jelennek meg a tényleges méretüknél nagyobbak.",
     "includeVideos": "Videók beillesztése",
     "includeVideosDescription": "A videofájlokat a képekkel együtt jelenítse meg a diavetítésben. A videók hang nélkül játszódnak le."
+  },
+  "trash": {
+    "title": "Kuka",
+    "empty": "A kuka üres.",
+    "retention": "Az elemek {days} nap után véglegesen törlődnek a kukából.",
+    "noRetention": "Az elemek itt maradnak, amíg véglegesen nem törli őket.",
+    "restore": "Visszaállítás",
+    "restored": "Sikeresen visszaállítva!",
+    "recreateFolders": "Újbóli létrehozás és visszaállítás",
+    "parentMissing": "{count} elem eredeti mappája már nem létezik. Létrehozza újra, és visszaállítja?",
+    "emptyTrash": "Kuka ürítése",
+    "emptyMessage": "Véglegesen töröl mindent a kukából? Ez a művelet nem vonható vissza.",
+    "deleteMessage": "Véglegesen töröl {count} elemet? Ez a művelet nem vonható vissza.",
+    "deletePermanently": "Végleges törlés",
+    "deletePermanentlyDescription": "A kuka kihagyása. Ez a művelet nem vonható vissza.",
+    "moveMessage": "Áthelyez {count} elemet a kukába?",
+    "moved": "Áthelyezve a kukába!"
   }
 }

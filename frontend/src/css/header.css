@@ -34,6 +34,11 @@ header title {
   text-align: center;
 }
 
+header .header-end {
+  display: flex;
+  align-items: center;
+}
+
 header a,
 header a:hover {
   color: inherit;

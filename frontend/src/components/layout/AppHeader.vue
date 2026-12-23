@@ -19,22 +19,31 @@
       />
     </div>
     <title v-if="!showSearch" class="topTitle">{{ getTopTitle }}</title>
-    <action
-      v-if="showHeaderSwitchView && !disableNavButtons"
-      class="menu-button button"
-      :icon="viewIcon"
-      :label="viewModeActionLabel"
-      @action="switchView"
-      :disabled="viewModeChangeLocked"
-    />
-    <template v-else>
+    <div class="header-end">
       <action
-        class="overflow-menu-button button"
-        :icon="iconName"
-        :disabled="noItems || isSidebarFloating"
-        @click="toggleOverflow"
+        v-if="trashSource && !disableNavButtons"
+        class="trash-button button"
+        icon="delete"
+        :label="$t('trash.title')"
+        @action="openTrash"
       />
-    </template>
+      <action
+        v-if="showHeaderSwitchView && !disableNavButtons"
+        class="menu-button button"
+        :icon="viewIcon"
+        :label="viewModeActionLabel"
+        @action="switchView"
+        :disabled="viewModeChangeLocked"
+      />
+      <template v-else>
+        <action
+          class="overflow-menu-button button"
+          :icon="iconName"
+          :disabled="noItems || isSidebarFloating"
+          @click="toggleOverflow"
+        />
+      </template>
+    </div>
   </header>
 </template>
 
@@ -90,6 +99,15 @@ export default {
     },
     showHeaderSwitchView() {
       return this.isListingView || this.isAdvancedSearchRoute;
+    },
+    /** Source whose trash the header button opens, empty when there is none to show. */
+    trashSource() {
+      if (!this.isListingView || getters.isShare()) {
+        return "";
+      }
+      const source = state.req?.source || state.sources.current;
+      const available = state.sources.info[source]?.trashEnabled && getters.sourcePermissions(source).view;
+      return available ? source : "";
     },
     iconName() {
       return getters.currentPromptName() === "OverflowMenu"
@@ -161,6 +179,10 @@ export default {
           document.querySelector("#search-input").focus();
         }, 100);
       }
+    },
+    openTrash() {
+      mutations.closeHovers();
+      mutations.showPrompt({ name: "trash", props: { source: this.trashSource } });
     },
     toggleOverflow() {
       if (getters.currentPromptName() === "OverflowMenu") {

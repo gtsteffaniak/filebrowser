@@ -1223,6 +1223,21 @@ export interface MessageParams {
   "slideshow.enlargeToFillDescription": never;
   "slideshow.includeVideos": never;
   "slideshow.includeVideosDescription": never;
+  "trash.title": never;
+  "trash.empty": never;
+  "trash.retention": "days";
+  "trash.noRetention": never;
+  "trash.restore": never;
+  "trash.restored": never;
+  "trash.recreateFolders": never;
+  "trash.parentMissing": "count";
+  "trash.emptyTrash": never;
+  "trash.emptyMessage": never;
+  "trash.deleteMessage": "count";
+  "trash.deletePermanently": never;
+  "trash.deletePermanentlyDescription": never;
+  "trash.moveMessage": "count";
+  "trash.moved": never;
 }
 
 /** Placeholders that callers may omit */

@@ -344,12 +344,21 @@ type SourceConfig struct {
 	DefaultEnabled   bool              `json:"defaultEnabled"`          // should be added as a default source for new users?
 	CreateUserDir    bool              `json:"createUserDir"`           // create a user directory for each user under defaultUserScope + username
 	UseLogicalSize   bool              `json:"useLogicalSize"`          // calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
+	Trash            TrashConfig       `json:"trash,omitempty"`         // move deleted items to a ".trash" folder instead of removing them permanently
 	// DefaultPermissions is the template for new user scopes on this source (also synced globally via Access settings).
 	DefaultPermissions users.SourceFilePermissions `json:"defaultPermissions,omitempty" yaml:"defaultPermissions,omitempty"`
 	// DefaultPermissionsFromConfig holds permission flags explicitly set under defaultPermissions in config YAML.
 	DefaultPermissionsFromConfig map[string]bool `json:"-"`
 	// hidden but used internally - optimized map lookups for conditional rules
 	ResolvedRules ResolvedRulesConfig `json:"-"`
+}
+
+// TrashConfig controls the per-source trash. While enabled, folders named ".trash"
+// in the source are reserved: they are not indexed and are only reachable through the trash API.
+// Folders that still hold trashed items stay reserved after it is disabled.
+type TrashConfig struct {
+	Enabled       bool `json:"enabled"`       // move deleted items to ".trash" in the root of each user's scope instead of deleting them permanently.
+	RetentionDays int  `json:"retentionDays"` // permanently delete trashed items after this many days. 0 keeps them until the trash is emptied.
 }
 
 type ConditionalRule struct {

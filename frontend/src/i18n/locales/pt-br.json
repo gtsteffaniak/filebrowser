@@ -1326,5 +1326,22 @@
     "enlargeToFillDescription": "Ativado: as imagens pequenas são ampliadas para preencher a tela, o que pode causar uma aparência difusa. Desativado: as imagens nunca são exibidas maiores do que seu tamanho real.",
     "includeVideos": "Incluir vídeos",
     "includeVideosDescription": "Exiba arquivos de vídeo na apresentação de slides junto com as imagens. Os vídeos são reproduzidos sem som."
+  },
+  "trash": {
+    "title": "Lixeira",
+    "empty": "A lixeira está vazia.",
+    "retention": "Os itens são excluídos permanentemente após {days} dia(s) na lixeira.",
+    "noRetention": "Os itens permanecem aqui até você excluí-los permanentemente.",
+    "restore": "Restaurar",
+    "restored": "Restaurado com sucesso!",
+    "recreateFolders": "Recriar e restaurar",
+    "parentMissing": "A pasta original de {count} item(ns) não existe mais. Recriá-la e restaurar?",
+    "emptyTrash": "Esvaziar lixeira",
+    "emptyMessage": "Excluir permanentemente tudo o que está na lixeira? Esta ação não pode ser desfeita.",
+    "deleteMessage": "Excluir permanentemente {count} item(ns)? Esta ação não pode ser desfeita.",
+    "deletePermanently": "Excluir permanentemente",
+    "deletePermanentlyDescription": "Ignorar a lixeira. Esta ação não pode ser desfeita.",
+    "moveMessage": "Mover {count} item(ns) para a lixeira?",
+    "moved": "Movido para a lixeira!"
   }
 }

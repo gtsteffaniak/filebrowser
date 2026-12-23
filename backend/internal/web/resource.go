@@ -245,12 +245,13 @@ func publicGetResourceHandler(w http.ResponseWriter, r *http.Request, d *Context
 
 // resourceDeleteHandler deletes a resource at a specified path.
 // @Summary Delete a resource
-// @Description Deletes a resource located at the specified path.
+// @Description Deletes a resource located at the specified path. If the source has trash enabled the resource is moved to the trash unless permanent is true.
 // @Tags Resources
 // @Accept json
 // @Produce json
 // @Param path query string true "Path to the resource"
 // @Param source query string true "Source name for the desired source, default is used if not provided"
+// @Param permanent query bool false "Delete permanently even if the source has trash enabled"
 // @Success 200 "Resource deleted successfully"
 // @Failure 403 {object} map[string]string "Forbidden"
 // @Failure 404 {object} map[string]string "Resource not found"
@@ -312,7 +313,7 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	}
 
 	adjustments := prepareDeleteQuotaAdjustments(d, source, fullIndexPath, fileInfo)
-	err = files.DeleteFiles(source, userScope, fullIndexPath, fileInfo.Type == "directory")
+	err = deleteOrTrash(r, d, source, userScope, userScope, fullIndexPath, isDir, fileInfo.Size)
 	if err != nil {
 		return ErrToStatus(err), err
 	}
@@ -356,7 +357,7 @@ func publicDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		return ErrToStatus(descErr), descErr
 	}
 	adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
-	err = files.DeleteFiles(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
+	err = deleteOrTrash(r, d, sourceName, userScope, boundIndexPath, fullIndexPath, isDir, fileInfo.Size)
 	if err != nil {
 		logger.Errorf("public delete handler: error deleting resource with error %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("an error occured while deleting the resource")
@@ -405,10 +406,11 @@ type MoveCopyResponse struct {
 
 // resourceBulkDeleteHandler deletes multiple resources in a single request.
 // @Summary Bulk delete resources
-// @Description Deletes multiple resources specified in the request body. Returns a list of succeeded and failed deletions.
+// @Description Deletes multiple resources specified in the request body. Returns a list of succeeded and failed deletions. Resources on sources with trash enabled are moved to the trash unless permanent is true.
 // @Tags Resources
 // @Accept json
 // @Produce json
+// @Param permanent query bool false "Delete permanently even if a source has trash enabled"
 // @Param items body []BulkDeleteItem true "Array of items to delete, each with source and path"
 // @Success 200 {object} BulkDeleteResponse "All resources deleted successfully"
 // @Success 207 {object} BulkDeleteResponse "Partial success - some resources deleted, some failed"
@@ -538,7 +540,7 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			}
 
 			adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(sourceName, boundIndexPath, fullIndexPath, isDir)
+			err = deleteOrTrash(r, d, sourceName, userScope, boundIndexPath, fullIndexPath, isDir, fileInfo.Size)
 			if err != nil {
 				logger.Errorf("resource bulk delete handler: error deleting file/directory: %v", err)
 				response.Failed = append(response.Failed, BulkDeleteItem{
@@ -628,7 +630,7 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 				continue
 			}
 			adjustments := prepareDeleteQuotaAdjustments(d, item.Source, fullIndexPath, fileInfo)
-			err = files.DeleteFiles(item.Source, userScope, fullIndexPath, isDir)
+			err = deleteOrTrash(r, d, item.Source, userScope, userScope, fullIndexPath, isDir, fileInfo.Size)
 			if err != nil {
 				response.Failed = append(response.Failed, BulkDeleteItem{
 					Source:  item.Source,

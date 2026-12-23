@@ -129,6 +129,7 @@ import Generic from "./Generic.vue";
 import ShareInfo from "./share/ShareInfo.vue";
 import FileList from "./files/FileListing.vue";
 import Archive from "./files/Archive.vue";
+import Trash from "./files/Trash.vue";
 import Unarchive from "./files/Unarchive.vue";
 import OfficeDebug from "./admin/OfficeDebug.vue";
 import ThreeJSControls from "./viewers/ThreeJSControls.vue";
@@ -197,6 +198,7 @@ export default {
     ShareInfo,
     FileList,
     Archive,
+    Trash,
     Unarchive,
     OfficeDebug,
     ThreeJSControls,
@@ -421,6 +423,8 @@ export default {
           return this.$t("settings.modifyOtherUser");
         case "delete":
           return this.$t("prompts.deleteTitle");
+        case "trash":
+          return this.$t("trash.title");
         case "access":
           return this.$t("access.rules");
         case "quota":
