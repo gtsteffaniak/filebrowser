@@ -216,6 +216,18 @@ func TestTrashDeleteAndRestore(t *testing.T) {
 	}
 }
 
+func TestTrashLeavesItemWhenScopeCannotBeRecorded(t *testing.T) {
+	f := setupTrashTest(t, "/", map[string]string{"a.txt": "a", "dir/b.txt": "b"})
+	t.Cleanup(trash.SetScopeRecorderForTesting(func(string, string) error { return errors.New("database is locked") }))
+
+	if response := f.deleteAs(&f.user, "", "/a.txt", "/dir"); len(response.Failed) != 2 {
+		t.Fatalf("want both deletes to fail, got %+v", response)
+	}
+	f.wantContent("a.txt", "a")
+	f.wantContent("dir/b.txt", "b")
+	f.wantGone(utils.TrashDirName)
+}
+
 func TestTrashSingleDeleteHandler(t *testing.T) {
 	f := setupTrashTest(t, "/", map[string]string{"a.txt": "a", "b.txt": "b"})
 	for _, query := range []string{"path=/a.txt", "path=/b.txt&permanent=true"} {

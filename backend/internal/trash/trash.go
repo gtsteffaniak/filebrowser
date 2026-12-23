@@ -41,6 +41,17 @@ var (
 	ErrExists        = errors.New("an item already exists at the original location")
 )
 
+// recordScope records that a scope holds trashed items.
+var recordScope = state.AddTrashScope
+
+// SetScopeRecorderForTesting replaces how trash scopes are recorded and returns a
+// function that restores the original.
+func SetScopeRecorderForTesting(record func(sourcePath, scope string) error) (restore func()) {
+	old := recordScope
+	recordScope = record
+	return func() { recordScope = old }
+}
+
 // Entry describes one trashed item.
 type Entry struct {
 	ID        string    `json:"id"`
@@ -131,8 +142,8 @@ func (t *Trash) Put(boundIndexPath, indexPath string, isDir bool, size int64, de
 	}
 	// The scope is recorded before anything is moved, so that cleanup still finds the
 	// item if the server stops right after it and the scope has no user left.
-	if err := state.AddTrashScope(t.idx.Path, t.scope); err != nil {
-		return fmt.Errorf("record the trash of scope %s: %w", t.scope, err)
+	if err := recordScope(t.idx.Path, t.scope); err != nil {
+		return fmt.Errorf("could not record the trash location: %w", err)
 	}
 	if err := t.ensureDir(); err != nil {
 		return err
@@ -163,8 +174,13 @@ func (t *Trash) Put(boundIndexPath, indexPath string, isDir bool, size int64, de
 	})
 	if !stored {
 		_ = os.RemoveAll(entryDir)
+		return err
 	}
-	return err
+	if err != nil {
+		// The item is in the trash but part of it may still be at its source.
+		return fmt.Errorf("moved %s to trash entry %s, but could not fully remove it: %w", relPath, entry.ID, err)
+	}
+	return nil
 }
 
 // store fills the folder of a new entry with its info and the item at realPath. stored is
