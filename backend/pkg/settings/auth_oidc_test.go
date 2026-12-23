@@ -187,8 +187,7 @@ func TestSetupAuthStartsWithPasswordWhenOidcIssuerUnreachable(t *testing.T) {
 	}
 
 	// The fatal path would exit the test binary here. The retry goroutine this leaves
-	// behind holds its own copy of the config and dials a closed port, so it cannot
-	// touch Config or publish a provider.
+	// behind holds its own copy of the config, so it never touches Config.
 	setupAuth(false)
 
 	if got := GetOidcProvider(); got != nil {
