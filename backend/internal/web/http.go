@@ -141,7 +141,7 @@ func ErrToStatus(err error) int {
 	switch {
 	case err == nil:
 		return http.StatusOK
-	case os.IsPermission(err):
+	case os.IsPermission(err), errors.Is(err, os.ErrPermission):
 		return http.StatusForbidden
 	case errors.Is(err, libErrors.ErrAccessDenied):
 		return http.StatusForbidden

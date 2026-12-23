@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file. For commit 
  **Notes**:
  - While a source has its trash enabled, folders named `.trash` anywhere in it are reserved: they are hidden, not indexed and not accessible outside of the trash. Disabling the trash makes them regular folders again, except for those that still hold trashed items: these stay hidden until the trash is enabled again or their content is removed from disk.
  - Items in the trash still use disk space but do not count towards quotas. Restoring an item counts it again.
+ - Empty the trash before downgrading to a version without this feature: older versions treat `.trash` as a regular folder, so everyone with access to the source or a share containing it could see the deleted items.
 
 ## v2.2.1
 
