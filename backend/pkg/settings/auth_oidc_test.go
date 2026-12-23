@@ -16,10 +16,11 @@ import (
 	"time"
 )
 
-// discoveryError runs OIDC discovery against issuerURL and returns the error the real client stack produces.
-func discoveryError(t *testing.T, issuerURL string) error {
+// discoveryError runs OIDC discovery against issuerURL under timeout and returns the error the
+// real client stack produces.
+func discoveryError(t *testing.T, issuerURL string, timeout time.Duration) error {
 	t.Helper()
-	_, err := discoverOidcProvider(OidcConfig{IssuerUrl: issuerURL})
+	_, err := discoverOidcProvider(OidcConfig{IssuerUrl: issuerURL}, timeout)
 	if err == nil {
 		t.Fatalf("discovery against %s succeeded", issuerURL)
 	}
@@ -36,7 +37,26 @@ func closedServerURL(t *testing.T) string {
 
 // A network failure on the way to the issuer must start the server and retry, while an answer from
 // the issuer (a status, a bad document, a mismatch, an untrusted certificate) must stay a fatal wrong config.
+// A peer that accepts and then closes or stays silent has not answered, so it counts as a failure to reach.
 func TestOidcIssuerUnreachable(t *testing.T) {
+	closesWithoutResponse := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hijacker, ok := w.(http.Hijacker)
+		if !ok {
+			t.Error("response writer cannot hijack")
+			return
+		}
+		conn, _, err := hijacker.Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_ = conn.Close()
+	}))
+	t.Cleanup(closesWithoutResponse.Close)
+	neverAnswers := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done() // holds the connection open until the client gives up
+	}))
+	t.Cleanup(neverAnswers.Close)
 	notFound := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(notFound.Close)
 	notJSON := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -67,14 +87,16 @@ func TestOidcIssuerUnreachable(t *testing.T) {
 		unreachable bool
 	}{
 		{"dns lookup failure", dnsFailure, true},
-		{"connection refused", discoveryError(t, closedServerURL(t)), true},
+		{"connection refused", discoveryError(t, closedServerURL(t), oidcDiscoveryTimeout), true},
+		{"connection closed before any response", discoveryError(t, closesWithoutResponse.URL, oidcDiscoveryTimeout), true},
+		{"issuer accepts but never answers within the deadline", discoveryError(t, neverAnswers.URL, 50*time.Millisecond), true},
 		{"timeout", timeout, true},
-		{"404 from the issuer", discoveryError(t, notFound.URL), false},
-		{"non-JSON discovery document", discoveryError(t, notJSON.URL), false},
-		{"issuer mismatch", discoveryError(t, otherIssuer.URL), false},
-		{"untrusted TLS certificate", discoveryError(t, untrustedTLS.URL), false},
+		{"404 from the issuer", discoveryError(t, notFound.URL, oidcDiscoveryTimeout), false},
+		{"non-JSON discovery document", discoveryError(t, notJSON.URL, oidcDiscoveryTimeout), false},
+		{"issuer mismatch", discoveryError(t, otherIssuer.URL, oidcDiscoveryTimeout), false},
+		{"untrusted TLS certificate", discoveryError(t, untrustedTLS.URL, oidcDiscoveryTimeout), false},
 		{"TLS alert sent by the issuer", tlsAlert, false},
-		{"port out of range in issuerUrl", discoveryError(t, "https://127.0.0.1:65536"), false},
+		{"port out of range in issuerUrl", discoveryError(t, "https://127.0.0.1:65536", oidcDiscoveryTimeout), false},
 		{"plain error", errors.New("boom"), false},
 	}
 	for _, tt := range tests {

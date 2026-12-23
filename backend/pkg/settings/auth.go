@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -179,8 +180,10 @@ func NewOidcProvider(provider *oidc.Provider, clientID string) *OidcProvider {
 	}
 }
 
-// Backoff of the background discovery retry after an unreachable issuer at startup.
+// Timing of OIDC discovery: each attempt gets a deadline, and the background retry
+// after an unreachable issuer at startup doubles its wait up to the cap.
 const (
+	oidcDiscoveryTimeout  = 30 * time.Second
 	oidcRetryInitialDelay = 30 * time.Second
 	oidcRetryMaxDelay     = 5 * time.Minute
 )
@@ -281,7 +284,7 @@ func validateOidcAuth() error {
 		logger.Warning("OIDC TLS verification is disabled.")
 	}
 
-	provider, err := discoverOidcProvider(*oidcCfg)
+	provider, err := discoverOidcProvider(*oidcCfg, oidcDiscoveryTimeout)
 	if err != nil {
 		return err
 	}
@@ -290,9 +293,12 @@ func validateOidcAuth() error {
 	return nil
 }
 
-// discoverOidcProvider fetches the issuer's discovery document and builds the ID token verifier on it.
-func discoverOidcProvider(oidcCfg OidcConfig) (*OidcProvider, error) {
-	ctx := context.Background()
+// discoverOidcProvider fetches the issuer's discovery document within timeout and builds the
+// ID token verifier on it. The provider keeps only the HTTP client, so the deadline does not
+// outlive discovery.
+func discoverOidcProvider(oidcCfg OidcConfig, timeout time.Duration) (*OidcProvider, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 
 	// Create a custom HTTP client with proper User-Agent to avoid being blocked by bot protection
 	transport := &http.Transport{
@@ -325,13 +331,14 @@ func discoverOidcProvider(oidcCfg OidcConfig) (*OidcProvider, error) {
 }
 
 // oidcIssuerUnreachable reports whether err is a connectivity failure on the way to the issuer
-// (a DNS lookup, a refused or unreachable dial, a reset, a timeout) rather than an answer from it.
-// An HTTP status, a bad discovery document, an issuer mismatch, a TLS failure and a malformed
-// address are answers or typos, so they still mean a wrong config.
+// (a DNS lookup, a refused or unreachable dial, a reset, a connection closed before any
+// response, a timeout) rather than an answer from it. An HTTP status, a bad discovery
+// document, an issuer mismatch, a TLS failure and a malformed address are answers or typos,
+// so they still mean a wrong config.
 func oidcIssuerUnreachable(err error) bool {
 	var dnsErr *net.DNSError
 	var sysErr *os.SyscallError
-	if errors.As(err, &dnsErr) || errors.As(err, &sysErr) {
+	if errors.As(err, &dnsErr) || errors.As(err, &sysErr) || errors.Is(err, io.EOF) {
 		return true
 	}
 
@@ -353,7 +360,7 @@ func retryOidcDiscovery(oidcCfg OidcConfig, delay time.Duration) {
 	for {
 		time.Sleep(delay)
 
-		provider, err := discoverOidcProvider(oidcCfg)
+		provider, err := discoverOidcProvider(oidcCfg, oidcDiscoveryTimeout)
 		if err == nil {
 			oidcProvider.Store(provider)
 			logger.Info("OIDC Auth configured successfully")
