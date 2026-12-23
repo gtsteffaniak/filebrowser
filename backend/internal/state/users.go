@@ -609,6 +609,7 @@ func sidebarFieldsPatched(fields []string) bool {
 
 // applyScopesFromAPI converts API scopes (with nested permissions) into BackendScopes.
 // Legacy sourcePermissions map is merged into scopes when permissions are omitted per scope.
+// Scopes for sources missing from the config are kept; API scopes cannot name them.
 func applyScopesFromAPI(user *users.User) error {
 	if len(user.SourcePermissions) > 0 && len(user.FrontendScopes) > 0 {
 		byName := make(map[string]users.SourceFilePermissions, len(user.SourcePermissions))
@@ -641,7 +642,7 @@ func applyScopesFromAPI(user *users.User) error {
 		if convErr != nil {
 			return convErr
 		}
-		user.BackendScopes = backend
+		user.BackendScopes = append(backend, unconfiguredScopes(user.BackendScopes)...)
 		user.DeclinedDefaultSources = settings.ComputeDeclinedDefaultSources(user.BackendScopes)
 	} else if len(user.SourcePermissions) > 0 {
 		backendPerms, convErr := users.APISourcePermsToBackend(user.SourcePermissions)
@@ -657,6 +658,16 @@ func applyScopesFromAPI(user *users.User) error {
 	user.FrontendScopes = nil
 	user.SourcePermissions = nil
 	return nil
+}
+
+func unconfiguredScopes(scopes []users.BackendScope) []users.BackendScope {
+	var kept []users.BackendScope
+	for _, scope := range scopes {
+		if _, ok := settings.Config.Server.SourceMap[scope.Path]; !ok {
+			kept = append(kept, scope)
+		}
+	}
+	return kept
 }
 
 // findFieldByJSONTag recursively searches for a struct field by its JSON tag name
