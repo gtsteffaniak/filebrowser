@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
@@ -266,6 +268,68 @@ func TestResourcePutHandler_KeepsStagedFileWhenInPlaceWriteFails(t *testing.T) {
 		if err != nil || string(content) != "after" {
 			t.Fatalf("staged content=%q err=%v", content, err)
 		}
+	}
+}
+
+// Two in place writes to one file must not mix their bytes.
+func TestOverwriteInPlace_SerializesSameDestination(t *testing.T) {
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "edit.txt")
+	long, short := filepath.Join(dir, "long"), filepath.Join(dir, "short")
+	for path, content := range map[string]string{dest: "original", long: "AAAAAA", short: "bb"} {
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := copyStagedPut
+	// Hold each writer after it has truncated, so an unlocked second writer would overlap.
+	copyStagedPut = func(dst io.Writer, src io.Reader) (int64, error) {
+		time.Sleep(50 * time.Millisecond)
+		return io.Copy(dst, src)
+	}
+	t.Cleanup(func() { copyStagedPut = original })
+	var wg sync.WaitGroup
+	for _, staged := range []string{long, short} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := overwriteInPlace(staged, dest, info); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	content, err := os.ReadFile(dest)
+	if err != nil || (string(content) != "AAAAAA" && string(content) != "bb") {
+		t.Fatalf("mixed content=%q err=%v", content, err)
+	}
+}
+
+func TestOverwriteInPlace_RefusesReplacedDestination(t *testing.T) {
+	dir := t.TempDir()
+	dest, other, staged := filepath.Join(dir, "edit.txt"), filepath.Join(dir, "other"), filepath.Join(dir, "staged")
+	for path, content := range map[string]string{dest: "original", other: "untouched", staged: "new"} {
+		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err := os.Stat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(other, dest); err != nil {
+		t.Fatal(err)
+	}
+	if err := overwriteInPlace(staged, dest, info); err == nil {
+		t.Fatal("want an error for a replaced destination")
+	}
+	content, err := os.ReadFile(dest)
+	if err != nil || string(content) != "untouched" {
+		t.Fatalf("content=%q err=%v", content, err)
 	}
 }
 

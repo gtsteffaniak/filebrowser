@@ -1,6 +1,8 @@
 package web
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -152,6 +154,48 @@ func TestResourcePutHandler_AllowsGrowthWithinQuota(t *testing.T) {
 	status, handlerErr := resourcePutHandler(rec, req, ctx)
 	if status != http.StatusOK || handlerErr != nil {
 		t.Fatalf("put failed: status=%d err=%v body=%s", status, handlerErr, rec.Body.String())
+	}
+}
+
+// A failed in place write still changes the file, so quota has to count what was left there.
+func TestResourcePutHandler_CountsPartialInPlaceWriteInQuota(t *testing.T) {
+	downloadsPath := setupPutQuotaTest(t)
+	originalChmod, originalCopy := chmodStagedPut, copyStagedPut
+	chmodStagedPut = func(path string, _ os.FileMode) error {
+		return &os.PathError{Op: "chmod", Path: path, Err: os.ErrPermission}
+	}
+	copyStagedPut = func(dst io.Writer, src io.Reader) (int64, error) {
+		n, err := io.CopyN(dst, src, 3*1024*1024)
+		if err != nil {
+			return n, err
+		}
+		return n, errors.New("disk full")
+	}
+	t.Cleanup(func() { chmodStagedPut, copyStagedPut = originalChmod, originalCopy })
+	admin, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := state.ListFolderQuotasForSource(downloadsPath)
+	if len(rows) != 1 {
+		t.Fatalf("want one folder quota, got %d", len(rows))
+	}
+	before := state.FolderQuotaSnapshot(rows[0], "Downloads").UsedBytes
+
+	body := strings.Repeat("c", 4*1024*1024)
+	req := httptest.NewRequest(http.MethodPut, "/api/resources?source=Downloads&path=/projects/edit.txt", strings.NewReader(body))
+	req.ContentLength = int64(len(body))
+	status, _ := resourcePutHandler(httptest.NewRecorder(), req, &requestContext{User: &admin})
+	if status != http.StatusInternalServerError {
+		t.Fatalf("want 500, got %d", status)
+	}
+	info, err := os.Stat(filepath.Join(downloadsPath, "projects", "edit.txt"))
+	if err != nil || info.Size() != 3*1024*1024 {
+		t.Fatalf("unexpected partial file: %v err=%v", info, err)
+	}
+	after := state.FolderQuotaSnapshot(rows[0], "Downloads").UsedBytes
+	if after-before != 2*1024*1024 {
+		t.Fatalf("quota moved by %d, want %d", after-before, 2*1024*1024)
 	}
 }
 
