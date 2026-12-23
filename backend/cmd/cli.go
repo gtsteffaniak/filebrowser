@@ -164,7 +164,7 @@ func promoteUser(username string) error {
 // scope or nil permissions keep the existing grant's value; for a new grant they fall back
 // to the source's defaultUserScope and default permissions, as the users API does.
 func setUserScope(username, sourceKey, scope string, perms *users.SourceFilePermissions) error {
-	user, source, err := loadUserAndSource(username, sourceKey)
+	user, migrated, source, err := loadUserAndSource(username, sourceKey)
 	if err != nil {
 		return err
 	}
@@ -188,7 +188,7 @@ func setUserScope(username, sourceKey, scope string, perms *users.SourceFilePerm
 		scopes[i].Permissions = perms
 	}
 	user.FrontendScopes = scopes
-	if err = state.UpdateUser(&user, "", "scopes"); err != nil {
+	if err = state.UpdateUser(&user, "", append([]string{"scopes"}, migrated...)...); err != nil {
 		return fmt.Errorf("could not update scopes for user %s: %w", username, err)
 	}
 	updated, err := state.GetUserByUsername(username)
@@ -206,7 +206,7 @@ func setUserScope(username, sourceKey, scope string, perms *users.SourceFilePerm
 // removeUserScope revokes a user's access to a source. A removed defaultEnabled source
 // stays removed across restarts.
 func removeUserScope(username, sourceKey string) error {
-	user, source, err := loadUserAndSource(username, sourceKey)
+	user, migrated, source, err := loadUserAndSource(username, sourceKey)
 	if err != nil {
 		return err
 	}
@@ -219,7 +219,7 @@ func removeUserScope(username, sourceKey string) error {
 		return fmt.Errorf("cannot remove source '%s': it is the only source user %s can access", source.Name, username)
 	}
 	user.FrontendScopes = remaining
-	if err = state.UpdateUser(&user, "", "scopes"); err != nil {
+	if err = state.UpdateUser(&user, "", append([]string{"scopes"}, migrated...)...); err != nil {
 		return fmt.Errorf("could not update scopes for user %s: %w", username, err)
 	}
 	fmt.Printf("removed access to source '%s' for user %s\n", source.Name, username)
@@ -227,9 +227,9 @@ func removeUserScope(username, sourceKey string) error {
 }
 
 func listUserScopes(out io.Writer, username string) error {
-	user, err := state.GetUserByUsername(username)
+	user, _, err := loadUserForScopeEdit(username)
 	if err != nil {
-		return fmt.Errorf("user %s not found", username)
+		return err
 	}
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "SOURCE\tSCOPE\tPERMISSIONS")
@@ -239,19 +239,32 @@ func listUserScopes(out io.Writer, username string) error {
 	return w.Flush()
 }
 
-func loadUserAndSource(username, sourceKey string) (users.User, users.SourceInfo, error) {
+// loadUserForScopeEdit returns the user with the startup scope normalization applied, and
+// the fields it changed that a scope edit must save alongside "scopes".
+func loadUserForScopeEdit(username string) (users.User, []string, error) {
 	user, err := state.GetUserByUsername(username)
 	if err != nil {
-		return users.User{}, users.SourceInfo{}, fmt.Errorf("user %s not found", username)
+		return users.User{}, nil, fmt.Errorf("user %s not found", username)
 	}
-	// Applies the startup default-source merge; an unmerged source would otherwise be saved as declined.
+	version := user.Version
 	updateUserScopes(&user)
 	updateSourcePermissions(&user)
+	if user.Version != version {
+		return user, []string{"permissions", "version"}, nil
+	}
+	return user, nil, nil
+}
+
+func loadUserAndSource(username, sourceKey string) (users.User, []string, users.SourceInfo, error) {
+	user, migrated, err := loadUserForScopeEdit(username)
+	if err != nil {
+		return users.User{}, nil, users.SourceInfo{}, err
+	}
 	source, ok := users.ResolveSourceKey(sourceKey)
 	if !ok {
-		return users.User{}, users.SourceInfo{}, fmt.Errorf("invalid source name: %s", sourceKey)
+		return users.User{}, nil, users.SourceInfo{}, fmt.Errorf("invalid source name: %s", sourceKey)
 	}
-	return user, source, nil
+	return user, migrated, source, nil
 }
 
 func formatSourcePermissions(perms users.SourceFilePermissions) string {

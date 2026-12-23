@@ -23,6 +23,7 @@ All notable changes to this project will be documented in this file. For commit 
 
  **Bug Fixes**:
  - A `defaultEnabled` source removed from a user is no longer re-added on the next restart. The decline was kept only in memory and never saved to the database.
+ - Editing a user's sources no longer deletes their access to a source that is temporarily missing from the config. The access comes back with its folder and permissions when the source is added again.
 
 ## v2.2.0
 

@@ -201,6 +201,10 @@ func TestSetUserScopeKeepsUnmergedDefaultSource(t *testing.T) {
 	_, ok := frontendScopeFor(t, "graham", "docker")
 	require.False(t, ok, "fixture: docker stands in for a defaultEnabled source added after the user was saved")
 
+	var out bytes.Buffer
+	require.NoError(t, listUserScopes(&out, "graham"))
+	assert.Regexp(t, `(?m)^docker\s+/\s+`, out.String(), "list shows the source startup would merge")
+
 	require.NoError(t, setUserScope("graham", "access", "/shared", nil))
 
 	updated, err := state.GetUserByUsername("graham")
@@ -211,4 +215,32 @@ func TestSetUserScopeKeepsUnmergedDefaultSource(t *testing.T) {
 	assert.Equal(t,
 		settings.GrantedSourcePermissionFlags(settings.DefaultSourceFilePermissions()),
 		settings.GrantedSourcePermissionFlags(*got.Permissions))
+}
+
+func TestScopeEditOnLegacyUserSurvivesMigration(t *testing.T) {
+	t.Setenv("FILEBROWSER_DISABLE_AUTOMATIC_BACKUP", "true")
+	t.Cleanup(func() { createBackup = false })
+	dbPath := createScopeTestUser(t)
+	user, err := state.GetUserByUsername("graham")
+	require.NoError(t, err)
+	user.Version = users.SourcePermissionsMigrationVersion - 1
+	require.NoError(t, state.UpdateUser(&user, "", "version"))
+
+	none, err := settings.SourceFilePermissionsFromFlags([]string{"none"})
+	require.NoError(t, err)
+	require.NoError(t, setUserScope("graham", "access", "", &none))
+
+	saved, err := state.GetUserByUsername("graham")
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, saved.Version, users.SourcePermissionsMigrationVersion, "the migration is saved with the edit")
+
+	require.NoError(t, state.Close())
+	_, _, err = state.Open(dbPath)
+	require.NoError(t, err)
+	validateUserInfo(false)
+	require.NoError(t, setUserScope("graham", "docker", "/myfolder", nil))
+
+	got, ok := frontendScopeFor(t, "graham", "access")
+	require.True(t, ok)
+	assert.Empty(t, settings.GrantedSourcePermissionFlags(*got.Permissions), "a later migration must not re-grant view")
 }
