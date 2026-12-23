@@ -5,10 +5,14 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	ldap "github.com/go-ldap/ldap/v3"
@@ -155,12 +159,43 @@ func ValidateRecaptcha() {
 // OpenID OAuth2.0
 type OidcConfig struct {
 	AuthCommon   `json:",inline"`
-	ClientID     string                `json:"clientId"`     // secret: client id of the OIDC application
-	ClientSecret string                `json:"clientSecret"` // secret: client secret of the OIDC application (optional for public PKCE clients)
-	IssuerUrl    string                `json:"issuerUrl"`    // authorization URL of the OIDC provider
-	Scopes       string                `json:"scopes"`       // scopes to request from the OIDC provider
-	Provider     *oidc.Provider        `json:"-"`            // OIDC provider
-	Verifier     *oidc.IDTokenVerifier `json:"-"`            // OIDC verifier
+	ClientID     string `json:"clientId"`     // secret: client id of the OIDC application
+	ClientSecret string `json:"clientSecret"` // secret: client secret of the OIDC application (optional for public PKCE clients)
+	IssuerUrl    string `json:"issuerUrl"`    // authorization URL of the OIDC provider
+	Scopes       string `json:"scopes"`       // scopes to request from the OIDC provider
+}
+
+// OidcProvider is the issuer discovered from issuerUrl, with the ID token verifier built on it.
+type OidcProvider struct {
+	*oidc.Provider
+	Verifier *oidc.IDTokenVerifier
+}
+
+// NewOidcProvider pairs a discovered provider with the ID token verifier for clientID.
+func NewOidcProvider(provider *oidc.Provider, clientID string) *OidcProvider {
+	return &OidcProvider{
+		Provider: provider,
+		Verifier: provider.Verifier(&oidc.Config{ClientID: clientID}),
+	}
+}
+
+// Backoff of the background discovery retry after an unreachable issuer at startup.
+const (
+	oidcRetryInitialDelay = 30 * time.Second
+	oidcRetryMaxDelay     = 5 * time.Minute
+)
+
+// oidcProvider stays nil until discovery succeeds, at startup or in retryOidcDiscovery.
+var oidcProvider atomic.Pointer[OidcProvider]
+
+// GetOidcProvider returns the discovered OIDC provider, or nil while the issuer is still unreachable.
+func GetOidcProvider() *OidcProvider {
+	return oidcProvider.Load()
+}
+
+// SetOidcProvider publishes a discovered provider to the handlers, or clears it with nil.
+func SetOidcProvider(provider *OidcProvider) {
+	oidcProvider.Store(provider)
 }
 
 type LdapConfig struct {
@@ -228,7 +263,7 @@ func ValidateLdapAuth() error {
 	return nil
 }
 
-// ValidateOidcAuth processes the OIDC callback and retrieves user identity
+// validateOidcAuth applies the OIDC defaults, discovers the issuer and publishes the provider.
 func validateOidcAuth() error {
 	oidcCfg := &Config.Auth.Methods.OidcAuth // Use a pointer to modify the original config
 	applyAuthCommonDefaults(&oidcCfg.AuthCommon)
@@ -242,6 +277,21 @@ func validateOidcAuth() error {
 	if !oidcCfg.Enabled {
 		return errors.New("OIDC is not enabled")
 	}
+	if oidcCfg.DisableVerifyTLS {
+		logger.Warning("OIDC TLS verification is disabled.")
+	}
+
+	provider, err := discoverOidcProvider(*oidcCfg)
+	if err != nil {
+		return err
+	}
+	oidcProvider.Store(provider)
+
+	return nil
+}
+
+// discoverOidcProvider fetches the issuer's discovery document and builds the ID token verifier on it.
+func discoverOidcProvider(oidcCfg OidcConfig) (*OidcProvider, error) {
 	ctx := context.Background()
 
 	// Create a custom HTTP client with proper User-Agent to avoid being blocked by bot protection
@@ -252,7 +302,6 @@ func validateOidcAuth() error {
 	// If disableVerifyTLS is true, disable TLS verification
 	if oidcCfg.DisableVerifyTLS {
 		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
-		logger.Warning("OIDC TLS verification is disabled.")
 	}
 
 	// Create custom client with User-Agent header to bypass bot protection (like Cloudflare Bot Fight Mode)
@@ -268,12 +317,52 @@ func validateOidcAuth() error {
 
 	provider, err := oidc.NewProvider(ctx, oidcCfg.IssuerUrl)
 	if err != nil {
-		return fmt.Errorf("url '%v' failed to create OIDC provider: %w", oidcCfg.IssuerUrl, err)
+		transport.CloseIdleConnections() // a failed attempt's transport is dropped, so its keep-alive connection must not linger
+		return nil, fmt.Errorf("url '%v' failed to create OIDC provider: %w", oidcCfg.IssuerUrl, err)
 	}
-	oidcCfg.Provider = provider
-	oidcCfg.Verifier = provider.Verifier(&oidc.Config{ClientID: oidcCfg.ClientID})
 
-	return nil
+	return NewOidcProvider(provider, oidcCfg.ClientID), nil
+}
+
+// oidcIssuerUnreachable reports whether err is a connectivity failure on the way to the issuer
+// (a DNS lookup, a refused or unreachable dial, a reset, a timeout) rather than an answer from it.
+// An HTTP status, a bad discovery document, an issuer mismatch, a TLS failure and a malformed
+// address are answers or typos, so they still mean a wrong config.
+func oidcIssuerUnreachable(err error) bool {
+	var dnsErr *net.DNSError
+	var sysErr *os.SyscallError
+	if errors.As(err, &dnsErr) || errors.As(err, &sysErr) {
+		return true
+	}
+
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+// otherLoginMethodEnabled reports whether a login method besides OIDC is enabled, so the
+// server stays usable while the issuer is unreachable. Passkeys are a second factor on
+// password accounts, not a login of their own.
+func otherLoginMethodEnabled() bool {
+	m := Config.Auth.Methods
+	return m.PasswordAuth.Enabled || m.ProxyAuth.Enabled || m.LdapAuth.Enabled || m.JwtAuth.Enabled || m.NoAuth
+}
+
+// retryOidcDiscovery repeats discovery, waiting delay and then doubling it up to
+// oidcRetryMaxDelay between attempts, until one succeeds and the provider is published.
+func retryOidcDiscovery(oidcCfg OidcConfig, delay time.Duration) {
+	for {
+		time.Sleep(delay)
+
+		provider, err := discoverOidcProvider(oidcCfg)
+		if err == nil {
+			oidcProvider.Store(provider)
+			logger.Info("OIDC Auth configured successfully")
+			return
+		}
+
+		delay = min(delay*2, oidcRetryMaxDelay)
+		logger.Warningf("OIDC provider setup failed, retrying in %s: %v", delay, err)
+	}
 }
 
 func parseLdapServer(server string) (scheme, host string, port int, err error) {
