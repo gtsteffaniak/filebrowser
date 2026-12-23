@@ -111,6 +111,41 @@ func sanitizePutFinalizeError(err error) (int, error) {
 	return sanitizePutWriteError(err)
 }
 
+// chmodStagedPut is a variable so tests can act as a filesystem that refuses chmod.
+var chmodStagedPut = os.Chmod
+
+// copyStagedPut is a variable so tests can make the in place copy fail.
+var copyStagedPut = io.Copy
+
+// errStagedKept marks a failure after the destination was truncated: the staged file is then
+// the only complete copy of the new content and must not be removed.
+var errStagedKept = errors.New("staged upload kept")
+
+// overwriteInPlace copies the staged file into the existing destination and removes the staged file.
+func overwriteInPlace(stagedPath, destPath string) error {
+	in, err := os.Open(stagedPath)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(destPath, os.O_WRONLY|os.O_TRUNC, 0)
+	if err != nil {
+		return err
+	}
+	_, err = copyStagedPut(out, in)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		logger.Errorf("could not write %s, the new content is kept in %s: %v", destPath, stagedPath, err)
+		return errors.Join(errStagedKept, err)
+	}
+	if err := os.Remove(stagedPath); err != nil {
+		logger.Debugf("saved %s but could not remove staged file %s: %v", destPath, stagedPath, err)
+	}
+	return nil
+}
+
 // finalizeQuotaPut validates staged bytes, moves the temp file into place, refreshes the index, and commits quota.
 // The bool is true when the quota reservation should still be released by the caller.
 func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceName string, written, totalSize int64, hasTotalSize bool, contentLength int64) (bool, error) {
@@ -118,9 +153,18 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		_ = os.Remove(tempPath)
 		return true, err
 	}
+	replace := fileutils.MoveFile
 	if info, err := os.Stat(realPath); err == nil {
 		// Do not transfer setuid/setgid bits to new contents without preserving ownership.
-		if err = os.Chmod(tempPath, info.Mode().Perm()); err != nil {
+		err = chmodStagedPut(tempPath, info.Mode().Perm())
+		switch {
+		case err == nil:
+		case errors.Is(err, os.ErrPermission) && info.Mode()&(os.ModeSetuid|os.ModeSetgid) == 0:
+			// Some filesystems refuse chmod (NFSv4 ACLs in restricted mode). Write into
+			// the existing file instead, which keeps its mode and ACL.
+			logger.Debugf("chmod refused for staged upload, writing %s in place: %v", realPath, err)
+			replace = overwriteInPlace
+		default:
 			_ = os.Remove(tempPath)
 			return true, err
 		}
@@ -128,8 +172,10 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		_ = os.Remove(tempPath)
 		return true, err
 	}
-	if err := fileutils.MoveFile(tempPath, realPath); err != nil {
-		_ = os.Remove(tempPath)
+	if err := replace(tempPath, realPath); err != nil {
+		if !errors.Is(err, errStagedKept) {
+			_ = os.Remove(tempPath)
+		}
 		return true, err
 	}
 	if shouldRefreshIndexAfterPut(sourceName) {

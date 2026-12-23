@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -178,6 +179,93 @@ func TestResourcePutHandler_PreservesFilePermissions(t *testing.T) {
 				t.Fatalf("mode=%v want %v", mode, want)
 			}
 		})
+	}
+}
+
+// Issue 3645: NFSv4 ACLs in restricted mode refuse chmod, so saving a file returned 500.
+func TestResourcePutHandler_SavesWhenChmodRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits are not supported on Windows")
+	}
+	original := chmodStagedPut
+	chmodStagedPut = func(path string, _ os.FileMode) error {
+		return &os.PathError{Op: "chmod", Path: path, Err: os.ErrPermission}
+	}
+	t.Cleanup(func() { chmodStagedPut = original })
+
+	root := setupPutHTTPTest(t)
+	path := filepath.Join(root, "projects", "edit.txt")
+	if err := os.WriteFile(path, []byte("a longer original text"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/api/resources?source=Downloads&path=/projects/edit.txt", strings.NewReader("after"))
+	status, err := resourcePutHandler(httptest.NewRecorder(), req, &requestContext{User: &admin})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("put failed: status=%d err=%v", status, err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil || string(content) != "after" {
+		t.Fatalf("content=%q err=%v", content, err)
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) || after.Mode() != before.Mode() {
+		t.Fatalf("file replaced or mode changed: %v -> %v", before.Mode(), after.Mode())
+	}
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("staged file left behind: %d entries, err=%v", len(entries), err)
+	}
+}
+
+// A failed in place write must not remove the only complete copy of the new content (issue 3645).
+func TestResourcePutHandler_KeepsStagedFileWhenInPlaceWriteFails(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits are not supported on Windows")
+	}
+	originalChmod, originalCopy := chmodStagedPut, copyStagedPut
+	chmodStagedPut = func(path string, _ os.FileMode) error {
+		return &os.PathError{Op: "chmod", Path: path, Err: os.ErrPermission}
+	}
+	copyStagedPut = func(io.Writer, io.Reader) (int64, error) { return 0, errors.New("disk full") }
+	t.Cleanup(func() { chmodStagedPut, copyStagedPut = originalChmod, originalCopy })
+
+	root := setupPutHTTPTest(t)
+	dir := filepath.Join(root, "projects")
+	if err := os.WriteFile(filepath.Join(dir, "edit.txt"), []byte("before"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	admin, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/api/resources?source=Downloads&path=/projects/edit.txt", strings.NewReader("after"))
+	status, err := resourcePutHandler(httptest.NewRecorder(), req, &requestContext{User: &admin})
+	if err == nil || status != http.StatusInternalServerError {
+		t.Fatalf("want 500, got status=%d err=%v", status, err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("want the file and the staged copy, got %d entries, err=%v", len(entries), err)
+	}
+	for _, entry := range entries {
+		if entry.Name() == "edit.txt" {
+			continue
+		}
+		content, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil || string(content) != "after" {
+			t.Fatalf("staged content=%q err=%v", content, err)
+		}
 	}
 }
 
