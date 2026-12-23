@@ -161,14 +161,16 @@ func lockInPlace(info os.FileInfo) (unlock func()) {
 // overwriteInPlace copies the staged file into the existing destination and removes the staged file.
 // It refuses to write if the destination is no longer the file described by want.
 // before and after are the destination's sizes around this write, taken under the lock.
-func overwriteInPlace(stagedPath, destPath string, want os.FileInfo) (before, after int64, err error) {
+// admit, if set, is called with the real size before anything is changed. An error from it stops
+// the write; the function it returns is called with the final size while the lock is still held.
+func overwriteInPlace(stagedPath, destPath string, want os.FileInfo, admit func(before int64) (func(after int64), error)) (before, after int64, err error) {
 	defer lockInPlace(want)()
 	in, err := os.Open(stagedPath)
 	if err != nil {
 		return 0, 0, err
 	}
 	defer in.Close()
-	// A FIFO would block the open and a symlink could point anywhere, so look before opening.
+	// Only a regular file may be written, and a symlink could point anywhere, so look before opening.
 	found, err := os.Lstat(destPath)
 	if err == nil && !found.Mode().IsRegular() {
 		err = fmt.Errorf("%s is not a regular file", destPath)
@@ -176,7 +178,7 @@ func overwriteInPlace(stagedPath, destPath string, want os.FileInfo) (before, af
 	if err != nil {
 		return 0, 0, err
 	}
-	out, err := os.OpenFile(destPath, os.O_WRONLY|owncloudNoFollowFlag, 0)
+	out, err := os.OpenFile(destPath, os.O_WRONLY|owncloudNoFollowFlag|owncloudNonBlockFlag, 0)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -186,11 +188,21 @@ func overwriteInPlace(stagedPath, destPath string, want os.FileInfo) (before, af
 	}
 	if err == nil {
 		before = got.Size()
+		if admit != nil {
+			var settle func(int64)
+			if settle, err = admit(before); err == nil {
+				// Runs before the unlock. after is the old size until something is written.
+				after = before
+				defer func() { settle(after) }()
+			}
+		}
+	}
+	if err == nil {
 		err = out.Truncate(0)
 	}
 	if err != nil {
 		_ = out.Close()
-		return 0, 0, err
+		return before, before, err
 	}
 	after, err = copyStagedPut(out, in)
 	if closeErr := out.Close(); err == nil {
@@ -219,7 +231,7 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 	}
 	replace := fileutils.MoveFile
 	inPlace := false
-	var sizeBefore, sizeAfter int64
+	var settleErr error
 	if info, err := os.Stat(realPath); err == nil {
 		// Do not transfer setuid/setgid bits to new contents without preserving ownership.
 		err = chmodStagedPut(tempPath, info.Mode().Perm())
@@ -231,7 +243,16 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 			logger.Debugf("chmod refused for staged upload, writing %s in place: %v", realPath, err)
 			inPlace = true
 			replace = func(staged, dest string) (err error) {
-				sizeBefore, sizeAfter, err = overwriteInPlace(staged, dest, info)
+				_, _, err = overwriteInPlace(staged, dest, info, func(before int64) (func(int64), error) {
+					// The reservation was made before waiting for the lock. Resize it from
+					// the size the file has now, so the limit is checked against this write.
+					ctx := quotaCtx
+					ctx.PriorFileSize, ctx.HasPriorFileSize = before, true
+					if reserveErr := quota.ReserveUpload(ctx); reserveErr != nil {
+						return nil, reserveErr
+					}
+					return func(after int64) { settleErr = settleInPlaceQuota(ctx, before, after) }, nil
+				})
 				return err
 			}
 		default:
@@ -250,14 +271,13 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 		if shouldRefreshIndexAfterPut(sourceName) {
 			go files.RefreshIndex(sourceName, filepath.Dir(realPath), true, false) //nolint:errcheck
 		}
-		return settleInPlaceQuota(quotaCtx, sizeBefore, sizeAfter) != nil, err
+		return settleErr != nil, err
 	}
 	if shouldRefreshIndexAfterPut(sourceName) {
 		go files.RefreshIndex(sourceName, filepath.Dir(realPath), true, false) //nolint:errcheck
 	}
 	if inPlace {
-		err := settleInPlaceQuota(quotaCtx, sizeBefore, sizeAfter)
-		return err != nil, err
+		return settleErr != nil, settleErr
 	}
 	if err := commitUploadQuotaAfterMove(quotaCtx); err != nil {
 		return false, err
@@ -266,7 +286,7 @@ func finalizeQuotaPut(quotaCtx quota.UploadContext, tempPath, realPath, sourceNa
 }
 
 // settleInPlaceQuota charges quota for the size change an in place write made, whether it
-// finished or not. The sizes known at reservation time may be stale after waiting for the lock.
+// finished or not. quotaCtx carries the size the file had under the lock.
 func settleInPlaceQuota(quotaCtx quota.UploadContext, before, after int64) error {
 	delta := after - before
 	var err error

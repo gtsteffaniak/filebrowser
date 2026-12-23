@@ -23,7 +23,7 @@ func TestOverwriteInPlace_RefusesFIFO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = overwriteInPlace(staged, dest, info); err == nil {
+	if _, _, err = overwriteInPlace(staged, dest, info, nil); err == nil {
 		t.Fatal("want an error for a FIFO destination")
 	}
 }

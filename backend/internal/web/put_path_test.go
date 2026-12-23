@@ -303,7 +303,7 @@ func TestOverwriteInPlace_SerializesSameDestination(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, _, saveErr := overwriteInPlace(staged, path, info); saveErr != nil {
+			if _, _, saveErr := overwriteInPlace(staged, path, info, nil); saveErr != nil {
 				t.Error(saveErr)
 			}
 		}()
@@ -342,7 +342,7 @@ func TestOverwriteInPlace_RefusesReplacedDestination(t *testing.T) {
 	if err = os.Rename(other, dest); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = overwriteInPlace(staged, dest, info); err == nil {
+	if _, _, err = overwriteInPlace(staged, dest, info, nil); err == nil {
 		t.Fatal("want an error for a replaced destination")
 	}
 	content, err := os.ReadFile(dest)
@@ -373,7 +373,7 @@ func TestOverwriteInPlace_RefusesSymlinkedDestination(t *testing.T) {
 	if err = os.Symlink(moved, dest); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = overwriteInPlace(staged, dest, info); err == nil {
+	if _, _, err = overwriteInPlace(staged, dest, info, nil); err == nil {
 		t.Fatal("want an error for a symlinked destination")
 	}
 	content, err := os.ReadFile(moved)
@@ -398,7 +398,7 @@ func TestOverwriteInPlace_ReportsSizesSeenUnderLock(t *testing.T) {
 	if err = os.WriteFile(dest, []byte("longer content"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	before, after, err := overwriteInPlace(staged, dest, info)
+	before, after, err := overwriteInPlace(staged, dest, info, nil)
 	if err != nil || before != 14 || after != 3 {
 		t.Fatalf("before=%d after=%d err=%v", before, after, err)
 	}
