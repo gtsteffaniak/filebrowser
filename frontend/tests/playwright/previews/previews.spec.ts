@@ -2,7 +2,7 @@ import { expect, test, waitForListing3dThumbnails } from "../test-setup.ts";
 
 // 3d file thumbnails work
 test("3d file preview thumbnails", async({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright-files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     await page.locator('a[aria-label="myfolder"]').waitFor({ state: 'visible' });
     await page.locator('a[aria-label="myfolder"]').dblclick();

@@ -2,7 +2,7 @@ import { expect, test, waitForListing3dThumbnails } from "../test-setup.ts";
 
 // 3d file thumbnails work
 test("3d file preview thumbnails in share", async({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright-files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     const shareHash = await page.evaluate(() => localStorage.getItem('shareHash'));
     if (!shareHash || shareHash === "") {
@@ -27,7 +27,7 @@ test("3d file preview thumbnails in share", async({ page, checkForErrors }) => {
 
 // 3d file preview, cycle through all 3d files and confirm no errors
 test("3d file preview next/previous", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright-files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     const shareHash = await page.evaluate(() => localStorage.getItem('shareHash'));
     if (shareHash === "") {

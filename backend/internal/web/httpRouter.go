@@ -59,6 +59,7 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	// ========================================
 	// Resources Routes - /api/resources/ (with public routes)
 	// ========================================
+	api.HandleFunc("GET /source-folders", withUser(sourceFoldersHandler))
 	api.HandleFunc("GET /resources", withUser(resourceGetHandler))
 	api.HandleFunc("GET /resources/items", withUser(itemsGetHandler))
 	api.HandleFunc("DELETE /resources", withUser(resourceDeleteHandler))
@@ -236,7 +237,10 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	// WebDAV handler
 	if !settings.Config.Http.DisableWebDAV {
 		// Uses Basic Auth where password is JWT token
+		router.Handle(webDavPath, withBasicAuth(webDAVRoot))
+		router.Handle(webDavPath+"/{$}", withBasicAuth(webDAVRoot))
 		// Note: do not trim /dav prefix here - webdav library requires it
+		router.Handle(webDavPath+"/{source}", withBasicAuth(webDAVHandler))
 		router.Handle(webDavPath+"/{source}/{path...}", withBasicAuth(webDAVHandler))
 	}
 

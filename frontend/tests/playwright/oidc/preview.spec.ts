@@ -6,7 +6,7 @@ test("Create first new file", async ({ page, checkForErrors }, testInfo) => {
   // the empty-state message. Unique name so retries in the same container stay safe.
   const fileName = `oidc-new-${testInfo.retry}-${Date.now()}.txt`;
 
-  await page.goto("/");
+  await page.goto("/files/playwright-files/");
   await expect(page.locator(".listing-items")).toBeVisible();
   await expect(page.locator(".listing-items .message.delayed")).toHaveCount(0);
 

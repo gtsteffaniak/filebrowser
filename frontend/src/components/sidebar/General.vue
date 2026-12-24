@@ -121,7 +121,8 @@ export default {
       if (this.isAdvancedSearch) {
         return !state.user?.hideSidebarFileActions && !getters.isShare();
       }
-      return !this.hideSidebarFileActions && this.isListingView;
+      // The source folders page has no open folder for the actions to work in.
+      return !this.hideSidebarFileActions && this.isListingView && state.route?.name !== "SourceFolders";
     },
     settingsAllowed: () => !state.user?.disableSettings,
     isSettings: () => getters.isSettings(),

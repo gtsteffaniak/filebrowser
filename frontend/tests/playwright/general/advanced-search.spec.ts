@@ -13,7 +13,7 @@ const namesOf = (items: Locator) =>
   items.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
 
 test("navigate to the adv search tool and search something", async ({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle(`${TITLE}playwright-files`);
 
   await page.getByRole("link", { name: "Tools", exact: true }).click();

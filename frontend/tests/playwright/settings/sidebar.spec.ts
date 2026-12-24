@@ -1,7 +1,7 @@
 import { expect, test } from "../test-setup.ts";
 
 test("check default sidebar links are added to sidebar", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     const sidebarAnchors = page.locator(".sidebar-links .inner-card > a");
     await expect(sidebarAnchors).toHaveCount(4);
@@ -16,7 +16,7 @@ test("check default sidebar links are added to sidebar", async ({ page, checkFor
 });
 
 test("check sidebar source links are formatted correctly", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
     const pwFiles = page.getByRole("link", { name: "playwright + files", exact: true });
@@ -44,7 +44,7 @@ test("check sidebar source links are formatted correctly", async ({ page, checkF
 });
 
 test("source info icon shows tooltip without navigating", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
     const pwFiles = page.getByRole("link", { name: "playwright + files", exact: true });
@@ -64,7 +64,7 @@ test("source info icon shows tooltip without navigating", async ({ page, checkFo
 });
 
 test("navigation mode has no source card", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
     // Icon-mode ToggleSwitch keeps the checkbox visually hidden; click the visible track.
@@ -77,7 +77,7 @@ test("navigation mode has no source card", async ({ page, checkForErrors }) => {
 });
 
 test("check sidebar Tools link is formatted correctly", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     const tools = page.getByRole("link", { name: "Tools", exact: true });
 
     await expect(tools).toBeVisible();
@@ -100,7 +100,7 @@ test("check sidebar Tools link is formatted correctly", async ({ page, checkForE
 });
 
 test("Edit Links opens customize prompt; Show tools in sidebar is on", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
     await page.getByLabel("Edit Links").click();
@@ -123,8 +123,8 @@ test("Edit Links opens customize prompt; Show tools in sidebar is on", async ({ 
     checkForErrors();
 });
 
-test("docker source link goes to /files/docker; home returns to playwright + files", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+test("docker source link goes to /files/docker; home returns to the source folders", async ({ page, checkForErrors }) => {
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
     const dockerLink = page.getByRole("link", { name: "docker", exact: true });
@@ -133,10 +133,13 @@ test("docker source link goes to /files/docker; home returns to playwright + fil
 
     await page.getByLabel("Navigate Home").click();
 
+    await expect(page).toHaveTitle("Graham's Filebrowser - Sources");
+    const sourceFolders = page.locator(".source-folders");
+    await expect(sourceFolders.getByText("docker", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("file-actions-button")).toBeHidden();
+    await sourceFolders.getByText("playwright + files", { exact: true }).click();
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
-    await expect(
-        page.getByRole("link", { name: "playwright + files", exact: true }),
-    ).toHaveClass(/active/);
+    await expect(page.getByTestId("file-actions-button")).toBeVisible();
 
     checkForErrors();
 });

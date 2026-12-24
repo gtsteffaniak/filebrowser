@@ -13,7 +13,7 @@ const jpgQuality = 85;
 // this file has playwright tests that create screenshots of the UI
 test("setup theme", async ({ page, theme }) => {
   if (theme === 'light') {
-    await page.goto("/files/");
+    await page.goto("/files/files/playwright/");
     // only toggle if active
     const div = page.locator('div[aria-label="Toggle Theme"]')
     if (await div.evaluate(el => el.classList.contains('active'))) {
@@ -28,7 +28,7 @@ test("each view mode", async ({ page, theme }) => {
   if (theme === 'light') {
     return;
   }
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await ensureListingViewMode(page, "normal");
   await sleep(250);
   await page.screenshot({ path: `./generated/listing/view-mode-normal-${theme}.jpg`, quality: jpgQuality });
@@ -43,7 +43,7 @@ test("each view mode", async ({ page, theme }) => {
 
 // run npx playwright test --ui to run these tests locally in ui mode
 test("context menu", async ({ page, theme }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await ensureListingViewMode(page, "normal");
   await page.locator('a[aria-label="file.tar.gz"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="file.tar.gz"]').click({ button: "right" });
@@ -74,7 +74,7 @@ test("info from search", async ({ page, theme }) => {
   if (theme === 'light') {
     return;
   }
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await ensureListingViewMode(page, "normal");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('file.tar.gz');
@@ -141,7 +141,7 @@ test("copy from listing to new folder", async ({ page, theme }) => {
   if (theme === 'light') {
     return;
   }
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await page.locator('a[aria-label="copyme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="copyme.txt"]').click({ button: "right" });
   await page.locator('.selected-count-header').waitFor({ state: 'visible' });
@@ -156,7 +156,7 @@ test("copy from listing to new folder", async ({ page, theme }) => {
 })
 
 test("breadcrumbs navigation checks", async ({ page, theme }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await ensureListingViewMode(page, "normal");
   await page.goto("/files/playwright/myfolder");
   await page.locator('#breadcrumbs').waitFor();
@@ -180,7 +180,7 @@ test("delete file", async ({ page, theme }) => {
   if (theme === 'light') {
     return;
   }
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await page.locator('a[aria-label="deleteme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="deleteme.txt"]').click({ button: "right" });
   await page.locator('.selected-count-header').waitFor({ state: 'visible' });
@@ -234,7 +234,7 @@ test("3d file preview thumbnails", async ({ page, checkForErrors, theme }) => {
   if (theme === 'light') {
     return;
   }
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await expect(page).toHaveTitle("FileBrowser Quantum - Files - playwright-files");
   await page.locator('a[aria-label="myfolder"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="myfolder"]').dblclick();
@@ -253,7 +253,7 @@ test("3d file preview", async ({ page, checkForErrors, theme}) => {
   if (theme === 'light') {
     return;
   }
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await expect(page).toHaveTitle("FileBrowser Quantum - Files - playwright-files");
   await page.locator('a[aria-label="myfolder"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="myfolder"]').dblclick();

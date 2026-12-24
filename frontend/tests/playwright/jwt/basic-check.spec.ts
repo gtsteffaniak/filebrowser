@@ -3,7 +3,7 @@ import { expect, test } from "../test-setup.ts";
 test("admin user jwt works", async({ page, checkForErrors }) => {
     test.skip(test.info().project.name !== "admin-user", "Only run on admin-user project");
     
-    await page.goto("/files/");
+    await page.goto("/files/playwright-files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - testadmin");
     checkForErrors();
 });
@@ -11,7 +11,7 @@ test("admin user jwt works", async({ page, checkForErrors }) => {
 test("regular user jwt works", async({ page, checkForErrors }) => {
     test.skip(test.info().project.name !== "regular-user", "Only run on regular-user project");
     
-    await page.goto("/files/");
+    await page.goto("/files/playwright-files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - testuser");
     checkForErrors();
 });

@@ -9,7 +9,7 @@ test("Create first new file with basic auth", async ({ page, checkForErrors }, t
     'Authorization': `Basic ZGVtby0xMjcuMC4wLjE6U2VjdXJlUGFzczEyMyE=`
   });
 
-  await page.goto("/subpath/");
+  await page.goto("/subpath/files/playwright-files/");
   if (testInfo.retry === 0) {
     await expect(page.locator('.listing-items .message > span')).toHaveText('Nothing to show here...');
   }else{

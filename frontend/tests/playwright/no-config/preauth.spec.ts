@@ -27,7 +27,7 @@ test("logout", async ({ browser }) => {
   await page.waitForURL("**/files/**");
 
   await expect(page.locator("div.wrong")).toBeHidden();
-  await expect(page).toHaveTitle(/FileBrowser Quantum - Files - backend/);
+  await expect(page).toHaveTitle("FileBrowser Quantum - Sources");
   let cookies = await context.cookies();
   expect(cookies.find((c) => c.name === "filebrowser_quantum_jwt")?.value).toBeDefined();
   await page.locator('button[aria-label="logout-button"]').click();

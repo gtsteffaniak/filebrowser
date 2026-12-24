@@ -18,9 +18,10 @@ export default async function globalSetup() {
 
   const cookies = await context.cookies();
   expect(cookies.find((c) => c.name === "filebrowser_quantum_jwt")?.value).toBeDefined();
-  await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
+  await expect(page).toHaveTitle("Graham's Filebrowser - Sources");
 
-  await page.waitForURL("**/files/playwright%20+%20files/", { timeout: 1000 });
+  await page.getByRole("link", { name: "playwright + files" }).and(page.locator(".source-folders a")).click();
+  await page.waitForURL(/\/files\/playwright(%20|\+)(%2B|\+)(%20|\+)files\/$/, { timeout: 1000 });
 
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 

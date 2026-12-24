@@ -5074,6 +5074,28 @@ paths:
       summary: List share links
       tags:
       - Shares
+  /api/source-folders:
+    get:
+      description: Returns the names of the sources that the current user can view,
+        as shown at the shared source root
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Source names
+          schema:
+            items:
+              type: string
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List source folders
+      tags:
+      - Resources
   /api/tools/duplicate-finder:
     get:
       consumes:

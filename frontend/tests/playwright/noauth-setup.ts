@@ -8,8 +8,8 @@ export default async function globalSetup() {
   const context = await browser.newContext();
   const page: Page = await context.newPage();
 
-  await page.goto("http://127.0.0.1/files/");
-  await page.waitForURL("**/files/", { timeout: 1000 });
+  await page.goto("http://127.0.0.1/files/files/exclude/");
+  await page.waitForURL("**/files/exclude/", { timeout: 1000 });
 
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
@@ -24,7 +24,7 @@ export default async function globalSetup() {
     localStorage.setItem("shareHash", hash);
   }, shareHash);
 
-  await page.goto("http://127.0.0.1/files/", { timeout: 1000 });
+  await page.goto("http://127.0.0.1/files/files/exclude/", { timeout: 1000 });
 
   const shareHashFile = await createShareAndGetHash(page, "Path: /1file1.txt", async () => {
     await page.locator('a[aria-label="1file1.txt"]').waitFor({ state: "visible" });

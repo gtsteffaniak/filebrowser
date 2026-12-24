@@ -1,7 +1,7 @@
 import { checkForNotification, expect, openProfileSettings, test } from "../test-setup.ts";
 
 test("sidebar links", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
 
   // Verify the page title
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
@@ -22,7 +22,7 @@ test("sidebar links", async({ page, checkForErrors }) => {
 });
 
 test("adjusting theme colors", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   const originalPrimaryColor = await page.evaluate(() => {
     return getComputedStyle(document.documentElement).getPropertyValue('--primaryColor').trim();
   });

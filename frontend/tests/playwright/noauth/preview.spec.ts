@@ -1,7 +1,7 @@
 import { expect, test } from "../test-setup.ts";
 
 test("blob file preview", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="file.tar.gz"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="file.tar.gz"]').dblclick();
@@ -13,7 +13,7 @@ test("blob file preview", async({ page, checkForErrors }) => {
 });
 
 test("text file editor", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="copyme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="copyme.txt"]').dblclick();
@@ -27,7 +27,7 @@ test("text file editor", async({ page, checkForErrors }) => {
 });
 
 test("navigate folders", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="myfolder"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="myfolder"]').dblclick();

@@ -12,7 +12,7 @@ test("upload prompt", async ({ page, checkForErrors, openContextMenu, theme }) =
   }
 
   // Screenshots Docker uses a single "playwright" source (see _docker/src/screenshots/backend/config.yaml).
-  await page.goto("/files/");
+  await page.goto("/files/files/playwright/");
   await expect(page).toHaveTitle("FileBrowser Quantum - Files - playwright-files");
   await openContextMenu();
 

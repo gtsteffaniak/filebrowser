@@ -2,7 +2,7 @@ import { expect, test } from "../test-setup.ts";
 
 test("create a new share", async ({ page }) => {
     // create a new share
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     // share the text-files folder
     await page.locator('a[aria-label="text-files"]').click();
@@ -18,7 +18,7 @@ test("create a new share", async ({ page }) => {
 
 test("check previously created share has correct sidebar links", async ({ page, checkForErrors }) => {
     // create a new share
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     await page.locator('a[aria-label="text-files"]').click();
     await page.locator('a[aria-label="text-files"]').waitFor({ state: 'visible' });
@@ -45,7 +45,7 @@ test("check previously created share has correct sidebar links", async ({ page, 
 
 test("edit previously created links and ensure they are updated", async ({ page, checkForErrors }) => {
     // create a new share
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     // share the text-files folder
     await page.locator('a[aria-label="text-files"]').click();

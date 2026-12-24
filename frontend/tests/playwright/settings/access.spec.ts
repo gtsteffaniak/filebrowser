@@ -43,7 +43,7 @@ test.describe("Access rules behavior", () => {
   });
 
   test("navigate from search item", async({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     await page.locator('#search-bar-input').click()
     await selectExpandDropdownOption(page, 'search sources dropdown', 'access');
@@ -56,7 +56,7 @@ test.describe("Access rules behavior", () => {
 
   test("share access controls exist", async ({ page, checkForErrors }) => {
     // localStorage is not available on about:blank; Firefox throws "The operation is insecure."
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     const rootShareHash = await getOrCreateShareViaApi(page, {
       path: "/",

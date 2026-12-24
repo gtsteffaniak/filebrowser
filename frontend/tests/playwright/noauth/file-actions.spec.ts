@@ -7,7 +7,7 @@ const copyDestLabel = (page: import("@playwright/test").Page) =>
 const NOAUTH_COPY_SOURCE = "exclude";
 
 test("info from listing", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="file.tar.gz"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="file.tar.gz"]').click( { button: "right" });
@@ -19,7 +19,7 @@ test("info from listing", async({ page, checkForErrors }) => {
 });
 
 test("info from search", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('file.tar.gz');
@@ -31,7 +31,7 @@ test("info from search", async({ page, checkForErrors }) => {
 })
 
 test("open from search", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('file.tar.gz');
@@ -43,7 +43,7 @@ test("open from search", async({ page, checkForErrors }) => {
 })
 
 test("2x copy from listing to new folder", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="copyme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="copyme.txt"]').click( { button: "right" });
@@ -91,7 +91,7 @@ test("2x copy from listing to new folder", async({ page, checkForErrors }) => {
 })
 
 test("delete file", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="deleteme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="deleteme.txt"]').click({ button: "right" });
@@ -122,7 +122,7 @@ test("delete nested file prompt", async({ page, checkForErrors }) => {
 })
 
 test("rename file", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="renameme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="renameme.txt"]').click({ button: "right" });
@@ -142,7 +142,7 @@ test("rename file", async({ page, checkForErrors }) => {
 })
 
 test("create a file with the same name as a directory", async({ page, checkForErrors, openContextMenu }) => {
-  await page.goto("/files/");
+  await page.goto("/files/files/exclude/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await openContextMenu();
   await page.locator('button[aria-label="New file"]').click();

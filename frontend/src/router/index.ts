@@ -26,6 +26,7 @@ const titles = (): Record<string, string> => ({
   Share: t("general.share"),
   /** Same component as Share; name differs for /public optional-auth routes. */
   PublicShare: t("general.share"),
+  SourceFolders: t("general.sources"),
   Files: t("general.files"),
   Tools: t("tools.title"),
   ChildTool: t("tools.title"),
@@ -80,7 +81,12 @@ const routes: RouteRecordRaw[] = [
     },
     children: [
       {
-        path: ":path*",
+        path: "",
+        name: "SourceFolders",
+        component: () => import("@/views/SourceFolders.vue"),
+      },
+      {
+        path: ":path+",
         name: "Files",
         component: Files,
       },

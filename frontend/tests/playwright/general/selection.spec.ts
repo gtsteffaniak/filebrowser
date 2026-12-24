@@ -10,7 +10,7 @@ const FOLDER_C = "myfolder";
 const FILE_D = "1file1.txt";
 
 async function openListing(page: Page) {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle(LISTING_TITLE);
   await listingItem(page, FILE_A).waitFor({ state: "visible" });
   await listingItem(page, FILE_B).waitFor({ state: "visible" });
@@ -135,7 +135,7 @@ test("holding Control before the listing mounts still allows additive selection"
 
   await page.keyboard.down("Control");
   try {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle(LISTING_TITLE);
     await listingItem(page, FILE_A).waitFor({ state: "visible" });
     await listingItem(page, FILE_B).waitFor({ state: "visible" });
