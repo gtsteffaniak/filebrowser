@@ -473,6 +473,7 @@ export const getters = {
         return 'markdownViewer';
       }
 
+      if (ext === '.mdz' || state.req.type === 'application/vnd.mdzip+zip' || state.req.type === 'application/vnd.mdzip') return 'mdzipViewer';
       if ('content' in state.req) return 'editor';
       if (state.req.type.startsWith('application/epub')) return 'epubViewer';
       if (state.req.type.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) return 'docViewer';
