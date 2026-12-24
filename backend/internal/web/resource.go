@@ -1414,8 +1414,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		Succeeded: make([]MoveCopyItem, 0),
 		Failed:    make([]MoveCopyItem, 0),
 	}
-	// Destinations written by this request, see checkDestinationFree.
-	var written []os.FileInfo
+	var written []os.FileInfo // destinations of this request, see checkDestinationFree
 
 	// Process each item
 	for _, item := range req.Items {
