@@ -19,7 +19,7 @@ const { store, mutations } = vi.hoisted(() => ({
       share: { view: true, download: true, modify: false, create: true, delete: false },
     },
   },
-  mutations: { showPrompt: vi.fn() },
+  mutations: { showPrompt: vi.fn(), setReload: vi.fn() },
 }));
 
 vi.mock("@/store", () => ({
@@ -53,8 +53,10 @@ vi.mock("@/api", () => ({
 }));
 vi.mock("@/router", () => ({ router: {} }));
 vi.mock("@/utils/upload.ts", () => ({ checkConflict: vi.fn(() => false) }));
-vi.mock("@/utils/appNotifications.js", () => ({ notifyMoveCopyFailure: vi.fn() }));
+vi.mock("@/utils/appNotifications.js", () => ({ notifyMoveCopyFailure: vi.fn(), notifyMoveCopyResult: vi.fn() }));
 
+import { resourcesApi } from "@/api/index.js";
+import { notifyMoveCopyFailure, notifyMoveCopyResult } from "@/utils/appNotifications.js";
 import { useListingClipboard } from "../useListingClipboard.ts";
 
 const { copyCut, handleInternalPaste } = useListingClipboard();
@@ -83,6 +85,20 @@ describe("useListingClipboard internal paste permissions", () => {
     copyCut(fakeEvent, "c");
     await handleInternalPaste();
     expect(mutations.showPrompt).toHaveBeenCalledOnce();
+  });
+
+  it("reports what the server refused once and lets the confirmation close", async () => {
+    const partial = { succeeded: [{}], failed: [{ message: "name taken" }] };
+    const refused = new Error("name taken");
+    vi.mocked(resourcesApi.moveCopy).mockResolvedValueOnce(partial).mockRejectedValueOnce(refused);
+    selectFrom("data");
+    copyCut(fakeEvent, "c");
+    await handleInternalPaste();
+    const onConfirm = mutations.showPrompt.mock.lastCall?.[0].props.onConfirm;
+    await onConfirm();
+    expect(notifyMoveCopyResult).toHaveBeenCalledWith(partial);
+    await expect(onConfirm()).resolves.toBeUndefined();
+    expect(notifyMoveCopyFailure).toHaveBeenCalledExactlyOnceWith(refused);
   });
 
   it("refuses a cut out of a source that cannot modify", async () => {

@@ -41,7 +41,7 @@ import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { encodedPath, joinPath } from "@/utils/url.js";
 import { goToItemNotificationButton } from "@/utils/notificationActions.js";
-import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
+import { notifyMoveCopyFailure, notifyMoveCopyResult } from "@/utils/appNotifications.js";
 
 type BreadcrumbType = "home" | "normal" | "truncated";
 
@@ -333,12 +333,13 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
     });
 
     try {
+      let result = null;
       if (isShareMove) {
-        await resourcesApi.moveCopyPublic(shareHash, itemsToMove, "move", overwrite, rename);
+        result = await resourcesApi.moveCopyPublic(shareHash, itemsToMove, "move", overwrite, rename);
       } else {
-        await resourcesApi.moveCopy(itemsToMove, "move", overwrite, rename);
+        result = await resourcesApi.moveCopy(itemsToMove, "move", overwrite, rename);
       }
-      notify.showSuccess(t("prompts.moveSuccess"), {
+      notifyMoveCopyResult(result, t("prompts.moveSuccess"), {
         icon: "folder",
         buttons: [
           goToItemNotificationButton(t("buttons.goToItem"), source, targetPath, isShareMove),

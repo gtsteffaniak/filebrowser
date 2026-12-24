@@ -107,9 +107,8 @@ import { checkConflict } from "@/utils/upload.ts";
 import { state, getters, mutations } from "@/store/index.ts"; // Import your custom store
 import { url } from "@/utils/index.ts";
 import { formatTimestamp, fromNow } from "@/utils/moment.ts";
-import { notify } from "@/notify/index.ts";
 import { goToItemNotificationButton } from "@/utils/notificationActions.js";
-import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
+import { notifyMoveCopyFailure, notifyMoveCopyResult } from "@/utils/appNotifications.js";
 import Icon from "@/components/files/Icon.vue";
 
 const selectedIndexSet = computed(() => {
@@ -723,10 +722,11 @@ export default {
         });
 
         try {
+          let result = null;
           if (getters.isShare()) {
-            await resourcesApi.moveCopyPublic(state.shareInfo.hash, items, "move", overwrite, rename);
+            result = await resourcesApi.moveCopyPublic(state.shareInfo.hash, items, "move", overwrite, rename);
           } else {
-            await resourcesApi.moveCopy(items, "move", overwrite, rename);
+            result = await resourcesApi.moveCopy(items, "move", overwrite, rename);
           }
           // Notification to move into the folder
           const buttonProps = {
@@ -740,7 +740,7 @@ export default {
               ),
             ],
           };
-          notify.showSuccess(this.$t("prompts.moveSuccess"), buttonProps);
+          notifyMoveCopyResult(result, this.$t("prompts.moveSuccess"), buttonProps);
           // Close the prompt after successful operation and reload items for reflect the changes
           mutations.closeTopPrompt();
           mutations.setReload(true);

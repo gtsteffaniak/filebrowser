@@ -184,7 +184,7 @@ export function extractMoveCopyErrorMessage(error, fallback) {
     .map((item) => item?.message)
     .filter(Boolean);
   if (failedMessages.length > 0) {
-    const combined = failedMessages.join("; ");
+    const combined = [...new Set(failedMessages)].join("; ");
     return mapQuotaErrorMessage(combined, t) || combined;
   }
 
@@ -212,6 +212,22 @@ function mapQuotaErrorMessage(text, t) {
     return t("quotas.usageSyncPending");
   }
   return null;
+}
+
+/**
+ * Report a move/copy that did not throw. It can still have left some of the items behind.
+ * @param {{ succeeded?: unknown[]; failed?: { message?: string }[] } | undefined} result
+ * @param {string} [successMessage] shown when nothing was left behind
+ * @param {object} [options]
+ */
+export function notifyMoveCopyResult(result, successMessage, options) {
+  if (result?.failed?.length) {
+    const counts = { succeeded: result.succeeded?.length || 0, failed: result.failed.length };
+    const summary = i18n.global.t("prompts.partialSuccess", counts);
+    notify.showError(`${summary} (${extractMoveCopyErrorMessage(result)})`);
+  } else if (successMessage) {
+    notify.showSuccess(successMessage, options);
+  }
 }
 
 /**
