@@ -14,7 +14,7 @@ import (
 
 // A depth-one PROPFIND only needs Stat on child directories. Read metadata
 // in bulk from the open parent, retaining only names in the filtered listing.
-// Links, missing entries and failed scans use the normal per-path checks.
+// Links, missing or unreadable entries and failed scans use the normal per-path checks.
 func (ff *filteredFile) snapshotDirectories(folders []iteminfo.ItemInfo) {
 	fs := ff.fs
 	idx := indexing.GetIndex(fs.source)
@@ -42,14 +42,21 @@ func (ff *filteredFile) snapshotDirectories(folders []iteminfo.ItemInfo) {
 	fs.listingDirs = make(map[string]os.FileInfo, len(folders))
 	for _, folder := range folders {
 		info := dirs[folder.Name]
-		if info == nil || !state.AccessPermittedAtRealPath(idx, fs.user.Username, filepath.Join(parent, folder.Name), true) {
+		realPath := filepath.Join(parent, folder.Name)
+		if info == nil || !state.AccessPermittedAtRealPath(idx, fs.user.Username, realPath, true) {
 			continue
 		}
+		// The parent's metadata does not show whether the server can read the child.
+		dir, err := os.Open(realPath)
+		if err != nil {
+			continue
+		}
+		_ = dir.Close()
 		fs.listingDirs[path.Join(ff.requestPath, folder.Name)] = info
 	}
 }
 
-// Property lookups never open a child handle or grant access to its contents.
+// Property lookups never grant access to a child's contents.
 type directoryProperties struct{ info os.FileInfo }
 
 func (d directoryProperties) Stat() (os.FileInfo, error)       { return d.info, nil }
