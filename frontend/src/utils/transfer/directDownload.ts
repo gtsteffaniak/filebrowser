@@ -28,6 +28,15 @@ export function downloadInBrowser(files: DownloadFile[], hash: string): { name: 
   });
 }
 
+async function findFile(directory: FileSystemDirectoryHandle, name: string): Promise<FileSystemFileHandle | undefined> {
+  try {
+    return await directory.getFileHandle(name);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "NotFoundError") return undefined;
+    throw error;
+  }
+}
+
 async function saveFile(
   directory: FileSystemDirectoryHandle,
   item: DownloadItem,
@@ -35,12 +44,7 @@ async function saveFile(
   confirmReplace: ConfirmReplace,
 ): Promise<boolean> {
   const name = fileName(item.file);
-  let handle: FileSystemFileHandle | undefined;
-  try {
-    handle = await directory.getFileHandle(name);
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
-  }
+  let handle = await findFile(directory, name);
   signal.throwIfAborted();
   if (handle && !confirmReplace(item.name)) return false;
 
@@ -49,7 +53,16 @@ async function saveFile(
   if (!response.body) throw new Error(response.statusText || String(response.status));
   const length = Number(response.headers.get("Content-Length"));
   if (length > 0) item.size = length;
-  handle ??= await directory.getFileHandle(name, { create: true });
+  if (!handle) {
+    // The file may have been created by something else during the request.
+    const appeared = await findFile(directory, name);
+    signal.throwIfAborted();
+    if (appeared && !confirmReplace(item.name)) {
+      await response.body.cancel();
+      return false;
+    }
+    handle = await directory.getFileHandle(name, { create: true });
+  }
   signal.throwIfAborted();
   const writable = await handle.createWritable();
   const progress = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({

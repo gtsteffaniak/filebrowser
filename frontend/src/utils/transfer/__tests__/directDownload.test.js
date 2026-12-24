@@ -60,6 +60,26 @@ it("preserves shared folders and skips declined replacements", async () => {
   expect(manager.queue).toMatchObject([{ name: "dir/a", status: "completed", loaded: 3 }]);
 });
 
+it.each([true, false])("asks before replacing a file created during the request (%s)", async (accepted) => {
+  replace.mockReturnValue(accepted);
+  const cancel = vi.fn();
+  resourcesApi.fetchDirectDownload.mockImplementation(async () => {
+    directory.getFileHandle.mockImplementation(async () => ({
+      createWritable: async () => new WritableStream({ write(chunk) { saved.push([...chunk]); } }),
+    }));
+    return new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array([1])); if (accepted) controller.close(); },
+      cancel,
+    }));
+  });
+  await start([a]);
+  await vi.waitFor(() => expect(manager.hasActive()).toBe(false));
+  expect(replace).toHaveBeenCalledExactlyOnceWith("a");
+  expect(saved).toEqual(accepted ? [[1]] : []);
+  expect(cancel).toHaveBeenCalledTimes(accepted ? 0 : 1);
+  expect(manager.queue).toHaveLength(accepted ? 1 : 0);
+});
+
 it("continues after a failure and retries only that file in the same folder", async () => {
   resourcesApi.fetchDirectDownload.mockRejectedValueOnce(new Error("offline"));
   await start([a, b]);
@@ -76,7 +96,7 @@ it("cancels a pending file and aborts an active stream when the dialog closes", 
   resourcesApi.fetchDirectDownload.mockResolvedValue(new Response(new ReadableStream({ cancel })));
   await start([a, b]);
   manager.cancel(manager.queue[1].id);
-  await vi.waitFor(() => expect(directory.getFileHandle).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(directory.getFileHandle).toHaveBeenCalledTimes(3));
   lifetime.abort();
   manager.reset();
   await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
