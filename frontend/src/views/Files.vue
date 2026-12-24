@@ -443,7 +443,11 @@ export default {
           if (state.shareInfo.shareType === "upload") {
             // Initialize password validation state
             if (state.shareInfo.hasPassword) {
-              mutations.setShareData({ passwordValid: false });
+              // A reload after an upload checks the same password again: keep the share unlocked meanwhile.
+              // If the password was changed, the 401 below locks it
+              if (!wasReload) {
+                mutations.setShareData({ passwordValid: false });
+              }
               try {
                 await resourcesApi.fetchFilesPublic(state.shareInfo.subPath, state.shareInfo.hash, this.sharePassword, false, false, false, signal);
                 if (isStale()) return;
