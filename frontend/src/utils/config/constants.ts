@@ -74,6 +74,7 @@ const previewViews = [
   'mediaPlayer',
   'markdownViewer',
   'epubViewer',
+  'mdzipViewer',
   'docViewer',
   'onlyOfficeEditor',
   'wopiEditor',

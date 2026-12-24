@@ -169,6 +169,7 @@ export default {
     Editor: createAsyncComponent(() => import('@/views/files/Editor.vue')),
     OnlyOfficeEditor: createAsyncComponent(() => import('@/views/files/OnlyOfficeEditor.vue')),
     WopiEditor: createAsyncComponent(() => import('@/views/files/WopiEditor.vue')),
+    MdzipViewer: createAsyncComponent(() => import('@/views/files/MdzipViewer.vue')),
     EpubViewer: createAsyncComponent(() => import('@/views/files/EpubViewer.vue')),
     DocViewer: createAsyncComponent(() => import('@/views/files/DocViewer.vue')),
     MarkdownViewer: createAsyncComponent(() => import('@/views/files/MarkdownViewer.vue')),
