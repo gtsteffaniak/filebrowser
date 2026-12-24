@@ -58,7 +58,8 @@ beforeEach(() => {
   mocks.open.mockResolvedValue(undefined);
   state.req.path = "/guide.mdz";
   state.req.name = "guide.mdz";
-  fetchMock.mockResolvedValue({ ok: true, arrayBuffer: async () => new Uint8Array([80, 75]).buffer });
+  state.req.size = 2;
+  fetchMock.mockImplementation(async () => new Response(new Uint8Array([80, 75])));
   vi.stubGlobal("fetch", fetchMock);
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -75,6 +76,14 @@ describe("MDZip preview", () => {
     });
     expect(mocks.options.initialLayout).toBe("preview");
     expect(fetchMock.mock.calls[0]?.[1].credentials).toBe("same-origin");
+  });
+
+  it("rejects oversized metadata before requesting the archive", async () => {
+    state.req.size = 64 * 1024 * 1024 + 1;
+    mount();
+    await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).not.toBeNull());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.open).not.toHaveBeenCalled();
   });
 
   it("passes the share scope to the view API", async () => {
@@ -183,7 +192,7 @@ describe("MDZip preview", () => {
     state.req.path = "/other.mdz";
     await nextTick();
     await vi.waitFor(() => expect(mocks.open).toHaveBeenCalledTimes(1));
-    release({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) });
+    release(new Response(new Uint8Array(0)));
     await new Promise((resolve) => { setTimeout(resolve, 10); });
     expect(mocks.open).toHaveBeenCalledTimes(1);
   });

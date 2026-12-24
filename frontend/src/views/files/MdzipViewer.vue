@@ -15,6 +15,7 @@ import { resourcesApi } from "@/api/index.js";
 import { ensureViewToken, getCachedViewToken, getRequestViewToken, requestViewIdentity } from "@/api/viewToken.js";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { useI18n } from "@/i18n/index.ts";
+import { MDZIP_PREVIEW_MAX_BYTES, readMdzipPreview } from "@/utils/preview/mdzip.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 
@@ -47,6 +48,7 @@ async function loadFile() {
   let opened = false;
 
   try {
+    if ((request.size ?? 0) > MDZIP_PREVIEW_MAX_BYTES) throw new Error("MDZip preview exceeds the archive size budget");
     let token = getRequestViewToken(request) ?? getCachedViewToken(request.source ?? "");
     try {
       token = await ensureViewToken(request.source ?? "");
@@ -61,7 +63,7 @@ async function loadFile() {
     if (!url) throw new Error("No view grant for MDZip preview");
     const response = await fetch(url, { signal: abort.signal, credentials: "same-origin" });
     if (!response.ok) throw new Error("Could not load MDZip preview");
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await readMdzipPreview(response);
     const { MdzipWorkspaceView: WorkspaceView } = await import("@mdzip/editor");
     if (currentGeneration !== generation || !viewer.value) return;
 
