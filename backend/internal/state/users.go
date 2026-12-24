@@ -643,7 +643,7 @@ func applyScopesFromAPI(user *users.User) error {
 			return convErr
 		}
 		user.BackendScopes = append(backend, unconfiguredScopes(user.BackendScopes)...)
-		user.DeclinedDefaultSources = settings.ComputeDeclinedDefaultSources(user.BackendScopes)
+		user.DeclinedDefaultSources = settings.ComputeDeclinedDefaultSources(user.BackendScopes, user.DeclinedDefaultSources)
 	} else if len(user.SourcePermissions) > 0 {
 		backendPerms, convErr := users.APISourcePermsToBackend(user.SourcePermissions)
 		if convErr != nil {

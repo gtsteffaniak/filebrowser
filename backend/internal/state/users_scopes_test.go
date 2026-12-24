@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 func TestUpdateUserScopesKeepsUnconfiguredSourceScope(t *testing.T) {
@@ -66,5 +67,48 @@ func TestUpdateUserScopesKeepsUnconfiguredSourceScope(t *testing.T) {
 	}
 	if loaded.BackendScopes[i].Scope != "/kept" || !loaded.BackendScopes[i].Permissions.View {
 		t.Fatalf("unconfigured scope changed: %#v", loaded.BackendScopes[i])
+	}
+}
+
+func TestUpdateUserScopesKeepsDeclineWhileSourceIsNotDefault(t *testing.T) {
+	initSidebarLinkTestDB(t)
+	include, ok := users.ResolveSourceKey("include")
+	if !ok {
+		t.Fatal("include source not configured")
+	}
+	src := settings.Config.Server.SourceMap[include.Path]
+
+	u := &users.User{
+		FrontendUser: users.FrontendUser{
+			Username:       "scope-user",
+			FrontendScopes: []users.FrontendScope{{Name: "exclude", Scope: "/"}, {Name: "include", Scope: "/"}},
+		},
+	}
+	if err := CreateUser(u, "password"); err != nil {
+		t.Fatal(err)
+	}
+	editScopes := func(scope string) {
+		t.Helper()
+		edit, err := GetUserByUsername("scope-user")
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit.FrontendScopes = []users.FrontendScope{{Name: "exclude", Scope: scope}}
+		if err = UpdateUser(&edit, "", "scopes"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	editScopes("/")
+
+	src.Config.DefaultEnabled = false
+	editScopes("/other")
+	src.Config.DefaultEnabled = true
+
+	loaded, err := GetUserByUsername("scope-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(loaded.DeclinedDefaultSources, include.Path) {
+		t.Fatalf("decline for include was dropped: %v", loaded.DeclinedDefaultSources)
 	}
 }
