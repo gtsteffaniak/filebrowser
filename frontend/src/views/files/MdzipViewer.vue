@@ -15,6 +15,7 @@ import { resourcesApi } from "@/api/index.js";
 import { ensureViewToken, getCachedViewToken, getRequestViewToken, requestViewIdentity } from "@/api/viewToken.js";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { useI18n } from "@/i18n/index.ts";
+import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 
 const { t } = useI18n();
@@ -43,6 +44,7 @@ async function loadFile() {
   loading.value = true;
   loadError.value = false;
   let view: MdzipWorkspaceView | null = null;
+  let opened = false;
 
   try {
     let token = getRequestViewToken(request) ?? getCachedViewToken(request.source ?? "");
@@ -77,7 +79,9 @@ async function loadFile() {
       initialLayout: "preview",
       initialColorScheme: getters.isDarkMode() ? "dark" : "light",
       onFailed() {
-        if (currentGeneration === generation) loadError.value = true;
+        if (currentGeneration !== generation) return;
+        if (!opened) loadError.value = true;
+        else notify.showErrorToast(t("prompts.error"));
       },
       externalLinks: { target: "_blank", rel: "noopener noreferrer" },
       onLinkActivated(event) {
@@ -87,6 +91,8 @@ async function loadFile() {
     });
     workspace = view;
     await view.open(bytes, { fileName: request.name ?? "document.mdz", sourceFormat: "mdz", mode: "read-only" });
+    opened = true;
+    // The library cannot cancel open(); release any workspace it creates after navigation.
     if (currentGeneration !== generation || loadError.value) {
       view.destroy();
       if (workspace === view) workspace = null;

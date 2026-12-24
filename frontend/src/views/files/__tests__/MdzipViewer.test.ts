@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   destroyed: vi.fn(),
   theme: vi.fn(),
+  toast: vi.fn(),
   options: {} as Record<string, unknown>,
 }));
 vi.mock("@/store/index.ts", async () => {
@@ -28,6 +29,7 @@ vi.mock("@/api/viewToken.js", () => ({
   getCachedViewToken: () => undefined,
   requestViewIdentity: (req: { path: string }) => req.path,
 }));
+vi.mock("@/notify/index.ts", () => ({ notify: { showErrorToast: mocks.toast } }));
 vi.mock("@/api/index.js", () => ({ resourcesApi: { getViewURL: mocks.url } }));
 vi.mock("@/i18n/index.ts", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
@@ -109,6 +111,42 @@ describe("MDZip preview", () => {
     mount();
     await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).not.toBeNull());
     expect(mocks.destroyed).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the workspace usable when an embedded image fails after open", async () => {
+    mount();
+    await vi.waitFor(() => expect(mocks.theme).toHaveBeenCalled());
+    (mocks.options.onFailed as () => void)();
+    await nextTick();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(mocks.destroyed).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith("prompts.error");
+  });
+
+  it("ignores errors reported by an old workspace after navigation", async () => {
+    mount();
+    await vi.waitFor(() => expect(mocks.theme).toHaveBeenCalled());
+    const oldFailure = mocks.options.onFailed as () => void;
+    state.req.path = "/other.mdz";
+    await nextTick();
+    await vi.waitFor(() => expect(mocks.open).toHaveBeenCalledTimes(2));
+    oldFailure();
+    await nextTick();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("disposes a workspace whose parse completes after unmount", async () => {
+    let complete!: () => void;
+    mocks.open.mockReturnValue(new Promise<void>((resolve) => { complete = resolve; }));
+    mount();
+    await vi.waitFor(() => expect(mocks.open).toHaveBeenCalled());
+    app?.unmount();
+    app = undefined;
+    expect(mocks.destroyed).toHaveBeenCalledTimes(1);
+    complete();
+    await vi.waitFor(() => expect(mocks.destroyed).toHaveBeenCalledTimes(2));
+    expect(mocks.theme).not.toHaveBeenCalled();
   });
 
   it("blocks unresolved relative links and opens external links separately", async () => {

@@ -27,11 +27,48 @@ for (const viewport of ["desktop", "phone"] as const) {
         await expect(viewer.getByRole("heading", { name: "MDZip Preview Demo", exact: true })).toBeVisible();
         expect(downloads).toBe(0);
         if (viewport === "phone") {
-          const box = await viewer.boundingBox();
-          expect(box?.width).toBeLessThanOrEqual(390);
+          const workspace = viewer.locator('[data-ref="workspace-shell"]');
+          const widths = await workspace.evaluate((element) => ({
+            width: element.getBoundingClientRect().width,
+            content: element.scrollWidth,
+            viewport: element.clientWidth,
+          }));
+          expect(widths.viewport).toBeGreaterThan(0);
+          expect(widths.width).toBeLessThanOrEqual(390);
+          expect(widths.content).toBeLessThanOrEqual(widths.viewport);
+          const preview = viewer.locator('[data-ref="preview-content"]');
+          expect(await preview.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
         }
       });
     }
+
+    test("a corrupt image leaves document navigation usable", async ({ page }) => {
+      await page.goto("/files/playwright-files/mdzip/corrupt-image.mdz");
+      const viewer = page.locator(".mdzip-container");
+      await expect(viewer.getByRole("heading", { name: "MDZip Preview Demo", exact: true })).toBeVisible();
+      await expect(page.locator(".toast-message")).toBeVisible();
+      await expect(viewer.locator('[role="alert"]')).toHaveCount(0);
+      await viewer.getByRole("link", { name: "Read the guide" }).click();
+      await expect(viewer.getByRole("heading", { name: "Getting started", exact: true })).toBeVisible();
+    });
+
+    test("find input arrows move the caret without changing files", async ({ page }) => {
+      await page.goto("/files/playwright-files/mdzip/document.mdz");
+      const viewer = page.locator(".mdzip-container");
+      await expect(viewer.getByRole("heading", { name: "MDZip Preview Demo", exact: true })).toBeVisible();
+      await expect(page.locator(".nav-next")).toHaveCount(1);
+      await viewer.locator('[data-ref="search-btn"]').click();
+      const find = viewer.locator('[data-ref="preview-find-input"]');
+      await find.fill("portable");
+      await find.press("Home");
+      const url = page.url();
+      await find.press("ArrowRight");
+      await expect.poll(() => find.evaluate((input) => (input as HTMLInputElement).selectionStart)).toBe(1);
+      await find.press("ArrowLeft");
+      await expect.poll(() => find.evaluate((input) => (input as HTMLInputElement).selectionStart)).toBe(0);
+      await expect(page).toHaveURL(url);
+      await expect(find).toHaveValue("portable");
+    });
 
     test("invalid archive shows an error", async ({ page }) => {
       await page.goto("/files/playwright-files/mdzip/broken.mdz");

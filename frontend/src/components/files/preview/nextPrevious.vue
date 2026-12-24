@@ -582,6 +582,10 @@ export default {
       }
     },
     keyEvent(event) {
+      if (event.defaultPrevented || (event.target instanceof Element &&
+        event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))) {
+        return;
+      }
       // Only handle navigation if enabled and no prompt is active
       if (!this.enabled || state.prompts.length > 0) {
         return;
