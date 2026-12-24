@@ -364,7 +364,7 @@ export default {
       if (!this.isLoggedIn) {
         return;
       }
-      this.$router.push('/');
+      this.$router.push('/files/');
     },
     getDefaultLinks() {
       // Generate default links from sources the user can access.

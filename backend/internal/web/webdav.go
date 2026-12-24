@@ -921,6 +921,9 @@ func (ffs *filteredFileSystem) Stat(ctx context.Context, requestPath string) (os
 // webDAVHandler serves WebDAV requests.
 func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	source := r.PathValue("source")
+	if path.Clean("/"+r.PathValue("path")) == "/" && isWebDAVWriteMethod(r.Method) {
+		return http.StatusForbidden, fmt.Errorf("source folders are read-only")
+	}
 	filePerms, err := effectiveFilePerms(d, source)
 	if err != nil {
 		return http.StatusForbidden, err
@@ -968,6 +971,13 @@ func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	// Construct the WebDAV prefix from BaseURL
 	webDavPrefix := settings.Config.Http.BaseURL + "dav"
 	prefix := webDavPrefix + "/" + source
+	// Windows probes collections without the trailing slash. The DAV library
+	// strips the prefix, and the scoped filesystem requires "/" for its root.
+	if r.URL.Path == prefix {
+		r = r.Clone(r.Context())
+		r.URL.Path += "/"
+		r.URL.RawPath = ""
+	}
 	// Wrap the filesystem to filter directory listings using FileInfoFaster
 	// We pass requestPath (without scope) to FileInfoFaster, which applies scope internally
 	filteredFS := &filteredFileSystem{
@@ -1095,7 +1105,7 @@ func writeWebDAVOptions(w http.ResponseWriter, r *http.Request, ffs *filteredFil
 	_, roErr := denyIfSourceReadOnly(ffs.source)
 	allowed := []string{http.MethodOptions}
 	for _, m := range candidates {
-		if roErr != nil && isWebDAVWriteMethod(m) {
+		if (roErr != nil || requestPath == "/") && isWebDAVWriteMethod(m) {
 			continue
 		}
 		if _, err := webDAVMethodPermission(m, perms); err == nil {

@@ -20,7 +20,7 @@ import Preview from "@/views/files/Preview.vue";
 import ListingView from "@/views/files/ListingView.vue";
 import { state, mutations, getters } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
-import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/files/url.js";
+import { extractSourceFromPath, removeLastDir, pathsMatch } from "@/utils/files/url.js";
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { globalVars } from "@/utils/config/constants.ts";
@@ -514,28 +514,6 @@ export default {
 
           // Clear share data when accessing files
           mutations.clearShareData();
-          const routePath = removeTrailingSlash(getters.routePath());
-
-          // Redirect if multiple sources and user went to /files/
-          if (routePath === "/files") {
-            let targetPath = `/${state.sources.current}`;
-            for (const link of state.user?.sidebarLinks || []) {
-              if (link.target.startsWith('/')) {
-                if (!link.category.startsWith('source')) {
-                  continue;
-                }
-                targetPath = `/files/${link.sourceName}${link.target}`;
-                break;
-              }
-            }
-            // Source named "files" yields targetPath "/files", which is a no-op from /files/.
-            if (removeTrailingSlash(targetPath) === "/files" && state.sources.current) {
-              targetPath = `/files/${encodeURIComponent(state.sources.current)}/`;
-            }
-            void router.push(targetPath);
-            return;
-          }
-
           const result = extractSourceFromPath(getters.routePath(), Object.keys(state.sources.info));
 
           if (result.source === "" && state.sources.count === 1) {
