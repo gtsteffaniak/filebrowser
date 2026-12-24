@@ -16,8 +16,8 @@ vi.mock("@/i18n/index.ts", async () => {
   return { useI18n: () => i18n.global };
 });
 vi.mock("@/store/index.ts", () => ({
-  state: { prompts: [] },
-  getters: { viewMode: () => "list", isShare: () => false },
+  state: { prompts: [], shareInfo: {} },
+  getters: { viewMode: () => "list", isShare: () => Boolean(state.shareInfo.hash) },
   mutations: {
     showPrompt: (prompt) => state.prompts.push({ ...prompt, id: 1 }),
     closeTopPrompt: () => state.prompts.pop(),
@@ -38,6 +38,7 @@ function mount(selection) {
 afterEach(() => {
   app?.unmount();
   state.prompts.length = 0;
+  state.shareInfo = {};
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -99,6 +100,18 @@ it("returns to the format choices when the picker is cancelled", async () => {
   buttons[1].click();
   expect(click).toHaveBeenCalledTimes(2);
   expect(pick).toHaveBeenCalledOnce();
+});
+
+it("offers only archives when the share limits downloads", () => {
+  vi.stubGlobal("isSecureContext", true);
+  vi.stubGlobal("showDirectoryPicker", vi.fn());
+  state.shareInfo = { hash: "abc", downloadsLimited: true };
+  const labels = () => [...mount(files).querySelectorAll(".button--block")].map((b) => (b.querySelector("span") ?? b).textContent.trim());
+  expect(labels()).toEqual(["zip", "tar.gz"]);
+  app.unmount();
+  state.prompts.length = 0;
+  state.shareInfo = { hash: "abc", downloadsLimited: false };
+  expect(labels()).toEqual(["direct", "direct (individual)", "zip", "tar.gz"]);
 });
 
 it("hides separate downloads for mixed selections", () => {

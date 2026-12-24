@@ -23,7 +23,7 @@
         </div>
       </dialog>
     </template>
-    <template v-if="filesOnly">
+    <template v-if="separateFiles">
       <button
         type="button"
         class="button button--block"
@@ -150,8 +150,11 @@ const downloadManager = props.files.length ? new DownloadManager() : sharedManag
 const lifetime = new AbortController();
 const picking = ref(false);
 const folderNotice = useTemplateRef<HTMLDialogElement>("folderNotice");
-const folderPicker = canPickFolder();
-const filesOnly = computed(() => !props.files.some(isDirectoryItem));
+// Direct downloads send one request per file, so a share's download limit could run
+// out partway through the selection. An archive sends one request for all of it.
+const directAllowed = !(props.shareHash && state.shareInfo?.downloadsLimited);
+const folderPicker = directAllowed && canPickFolder();
+const separateFiles = computed(() => directAllowed && !props.files.some(isDirectoryItem));
 const links = ref<{ name: string; href: string }[]>([]);
 
 function confirmFolder() {

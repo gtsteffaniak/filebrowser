@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -67,5 +68,34 @@ func TestShareInfoHandler_RejectsWhenOwnerDeleted(t *testing.T) {
 	}})
 	if status != http.StatusNotFound {
 		t.Fatalf("expected 404, got status=%d err=%v", status, err)
+	}
+}
+
+func TestShareInfoHandler_ReportsDownloadLimit(t *testing.T) {
+	owner, _, _ := setupShareAuthTestUsers(t)
+	createActiveShareForOwner(t, owner.ID)
+	for _, limit := range []int{0, 1} {
+		if err := state.UpdateShare(ownerAccessShareHash, func(s *share.Share) error {
+			s.DownloadsLimit = limit
+			return nil
+		}); err != nil {
+			t.Fatalf("UpdateShare: %v", err)
+		}
+		req := httptest.NewRequest(http.MethodGet, "/public/api/share/info?hash="+ownerAccessShareHash, nil)
+		rec := httptest.NewRecorder()
+		if _, err := shareInfoHandler(rec, req, &Context{User: &users.User{
+			FrontendUser: users.FrontendUser{Username: users.AnonymousUserName},
+		}}); err != nil {
+			t.Fatalf("limit %d: %v", limit, err)
+		}
+		var info struct {
+			DownloadsLimited *bool `json:"downloadsLimited"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
+			t.Fatal(err)
+		}
+		if info.DownloadsLimited == nil || *info.DownloadsLimited != (limit > 0) {
+			t.Errorf("limit %d: %s", limit, rec.Body.String())
+		}
 	}
 }
