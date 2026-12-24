@@ -1,20 +1,53 @@
 <template>
-  <div v-if="!hasDownloads && currentPrompt && currentPrompt.confirm" class="card-content">
+  <div v-if="links.length" class="card-content download-list">
+    <p>{{ t("prompts.directLinks") }}</p>
+    <a v-for="link in links" :key="link.href" :href="link.href" :download="link.name">{{ link.name }}</a>
+  </div>
+  <div v-else-if="!hasDownloads && files.length" class="card-content">
     <p>{{ t("prompts.downloadMessage") }}</p>
 
+    <template v-if="folderPicker">
+      <button type="button" class="button button--block" :disabled="picking" @click="folderNotice?.showModal()">
+        <span>{{ t("prompts.directDownload") }}</span>
+        <em>{{ t("prompts.recommended") }}</em>
+      </button>
+      <dialog ref="folderNotice" class="folder-notice" :aria-label="t('prompts.directDownload')" @keydown.stop>
+        <p>{{ t("prompts.directFolder") }}</p>
+        <div class="folder-actions">
+          <button type="button" class="button button--flat" @click="folderNotice?.close()">
+            {{ t("general.cancel") }}
+          </button>
+          <button type="button" class="button" autofocus @click="confirmFolder">
+            {{ t("general.ok") }}
+          </button>
+        </div>
+      </dialog>
+    </template>
+    <template v-if="separateFiles">
+      <button
+        type="button"
+        class="button button--block"
+        :disabled="picking"
+        @click="startDirect(false)"
+      >
+        <span>{{ t("prompts.downloadSeparately") }}</span>
+        <em v-if="!folderPicker">{{ t("prompts.recommended") }}</em>
+      </button>
+    </template>
     <button
       type="button"
       v-for="(ext, format) in formats"
       :key="format"
       class="button button--block"
       :aria-label="`Download as ${format}`"
+      :disabled="picking"
       @click="handleFormatSelect(format)"
       v-focus
     >
       {{ ext }}
     </button>
   </div>
-  <div v-if="!hasDownloads && (!currentPrompt?.confirm)" class="card-content lonely-message">
+  <div v-if="!hasDownloads && !files.length" class="card-content lonely-message">
     <span>{{ t("files.lonely") }}</span>
   </div>
   <div v-if="hasDownloads" class="card-content">
@@ -88,25 +121,65 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
+import { computed, ref, onBeforeUnmount, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { getters } from "@/store/index.ts";
-import { downloadManager } from "@/utils/transfer/downloadManager.ts";
-import type { DownloadItem } from "@/utils/transfer/downloadManager.ts";
+import { state } from "@/store/index.ts";
+import { notify } from "@/notify/index.ts";
+import { canPickFolder, downloadInBrowser, downloadToFolder } from "@/utils/transfer/directDownload.ts";
+import { isDirectoryItem } from "@/utils/files/files.js";
+import { DownloadManager, downloadManager as sharedManager } from "@/utils/transfer/downloadManager.ts";
+import type { DownloadFile, DownloadItem } from "@/utils/transfer/downloadManager.ts";
 import { resourcesApi } from "@/api/index.js";
 import ProgressBar from "@/components/ui/feedback/ProgressBar.vue";
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
+    files?: DownloadFile[];
+    shareHash?: string;
     promptId?: string | number | null;
   }>(),
-  { promptId: null },
+  { promptId: null, files: () => [], shareHash: "" },
 );
 
 defineOptions({ name: "download" });
 
 const { t } = useI18n();
+
+const downloadManager = props.files.length ? new DownloadManager() : sharedManager;
+const lifetime = new AbortController();
+const picking = ref(false);
+const folderNotice = useTemplateRef<HTMLDialogElement>("folderNotice");
+// Direct downloads send one request per file, so a share's download limit could run
+// out partway through the selection. An archive sends one request for all of it.
+const directAllowed = !(props.shareHash && state.shareInfo?.downloadsLimited);
+const folderPicker = directAllowed && canPickFolder();
+const separateFiles = computed(() => directAllowed && !props.files.some(isDirectoryItem));
+const links = ref<{ name: string; href: string }[]>([]);
+
+function confirmFolder() {
+  folderNotice.value?.close();
+  void startDirect(true);
+}
+
+async function startDirect(useFolder: boolean) {
+  if (picking.value) return;
+  picking.value = true;
+  try {
+    if (!useFolder) {
+      links.value = downloadInBrowser(props.files, props.shareHash);
+      return;
+    }
+    await downloadToFolder(props.files, props.shareHash, downloadManager, lifetime.signal,
+      (name: string) => window.confirm(t("prompts.directReplace", { name })));
+  } catch (error) {
+    if (!lifetime.signal.aborted && !(error instanceof DOMException && error.name === "AbortError")) {
+      notify.showError(`${t("notifications.downloadFailedTitle")}: ${String(error)}`);
+    }
+  } finally {
+    picking.value = false;
+  }
+}
 
 const vFocus = {
   mounted: (el: HTMLElement) => {
@@ -117,7 +190,7 @@ const vFocus = {
 const formats = { zip: "zip", targz: "tar.gz" } as const;
 
 const list = useTemplateRef<HTMLElement>("list");
-const currentPrompt = computed(() => getters.currentPrompt());
+const currentPrompt = computed(() => state.prompts.find((prompt) => prompt.id === props.promptId));
 const downloads = computed(() => downloadManager.queue);
 const hasDownloads = computed(() => downloads.value.length > 0);
 const hasClearable = computed(() =>
@@ -147,6 +220,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  lifetime.abort();
   downloadManager.reset();
 });
 
@@ -155,7 +229,7 @@ function formatDownloadError(download: DownloadItem): string {
     return "";
   }
   const detail = download.errorDetails ? String(download.errorDetails) : t("prompts.error");
-  return t("prompts.downloadFailed", { message: detail });
+  return download.retryDirect ? detail : t("prompts.downloadFailed", { message: detail });
 }
 
 function handleFormatSelect(format: string) {
@@ -168,7 +242,10 @@ function handleFormatSelect(format: string) {
 async function retryDownload(id: number) {
   const download = downloadManager.findById(id);
   if (!download) return;
-  // Re-trigger download by calling the download function again
+  if (download.retryDirect) {
+    download.retryDirect();
+    return;
+  }
   downloadManager.remove(id);
   try {
     if (
@@ -188,6 +265,44 @@ async function retryDownload(id: number) {
 </script>
 
 <style scoped>
+.button--block:has(em) {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+.button--block span {
+  grid-column: 2;
+}
+
+.button--block em {
+  justify-self: end;
+  margin-inline-start: 0.55em;
+  font-size: 0.85em;
+  font-weight: 400;
+  font-style: italic;
+}
+
+.folder-notice {
+  margin: auto;
+  padding: 1.25rem;
+  max-width: min(26rem, 85vw);
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--surfacePrimary, Canvas);
+  color: var(--textPrimary);
+}
+
+.folder-actions {
+  margin-top: 1rem;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.folder-notice::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
 .download-list {
   overflow-y: auto;
   padding-right: 0.5em;
@@ -234,6 +349,7 @@ async function retryDownload(id: number) {
 .file-name {
   margin: 0;
   font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 
 .file-actions .action {

@@ -24,6 +24,8 @@ export interface ShareInfoObject {
   allowDelete?: boolean;
   canEditShare?: boolean;
   disableDownload?: boolean;
+  /** Each download request counts toward a limit set by the share owner. */
+  downloadsLimited?: boolean;
   showHidden?: boolean;
   quotaLimitBytes?: number;
   quotaUsedBytes?: number;

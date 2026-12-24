@@ -114,6 +114,7 @@ function cacheViewTokenFromListing(data) {
 }
 
 // Notify if errors occur
+/** @param {AbortSignal | undefined} [signal] */
 export async function fetchFiles(source, path, content = false, metadata = false, skipExtendedAttrs = false, signal = undefined) {
   if (!source || source === undefined || source === null) {
     throw new Error('no source provided')
@@ -659,7 +660,7 @@ async function downloadChunkedArchive(url, format, files, filePaths, source, sha
 
   downloadManager.setStatus(downloadId, 'downloading')
 
-  const hasDownloadPrompt = state.prompts.some((h) => h.name === 'download')
+  const hasDownloadPrompt = state.prompts.some((h) => h.name === 'download' && !h.props?.files)
   if (!hasDownloadPrompt) {
     mutations.showPrompt({ name: 'download' })
   }
@@ -712,6 +713,30 @@ async function downloadChunkedArchive(url, format, files, filePaths, source, sha
   }
 }
 
+export function directDownloadURL(file, shareHash = "") {
+  const params = {
+    file: file.path,
+    ...(shareHash && { hash: shareHash }),
+    ...(!shareHash && file.source && { source: file.source }),
+    sessionId: state.sessionId
+  }
+
+  const apiPath = getApiPath("resources/download", params, false, shareHash !== "")
+  return window.origin + apiPath
+}
+
+export async function fetchDirectDownload(file, shareHash, signal) {
+  const response = await fetch(directDownloadURL(file, shareHash), {
+    signal,
+    headers: sharePublicAuthHeaders(shareHash),
+    redirect: 'error',
+  })
+  if (!response.ok) {
+    throw new Error((await readDownloadErrorBody(response)) || response.statusText || String(response.status))
+  }
+  return response
+}
+
 async function downloadChunked(file, shareHash = "") {
   const chunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
 
@@ -723,15 +748,7 @@ async function downloadChunked(file, shareHash = "") {
   // Extract filename from path if name is not available
   const fileName = file.name || (file.path ? file.path.split('/').pop() : 'download')
 
-  const params = {
-    file: file.path,
-    ...(shareHash && { hash: shareHash }),
-    ...(!shareHash && file.source && { source: file.source }),
-    sessionId: state.sessionId
-  }
-
-  const apiPath = getApiPath("resources/download", params, false, shareHash !== "")
-  const baseUrl = window.origin + apiPath
+  const baseUrl = directDownloadURL(file, shareHash)
 
   let fileSize = Number(file.size)
   // Probe failures happen before a download entry exists, so report them here. Callers may
@@ -759,7 +776,7 @@ async function downloadChunked(file, shareHash = "") {
   downloadManager.setStatus(downloadId, "downloading")
 
   // Show download prompt if not already shown (it should already be shown by downloadFiles, but check to be safe)
-  const hasDownloadPrompt = state.prompts.some(h => h.name === 'download');
+  const hasDownloadPrompt = state.prompts.some(h => h.name === 'download' && !h.props?.files);
 
   if (!hasDownloadPrompt) {
     mutations.showPrompt({ name: 'download' })
@@ -1327,6 +1344,8 @@ function sharePublicAuthHeaders(hash) {
  * @param {string} password
  * @param {boolean} content
  * @param {boolean} metadata
+ * @param {boolean} [skipExtendedAttrs]
+ * @param {AbortSignal | undefined} [signal]
  * @returns {Promise<any>}
  */
 export async function fetchFilesPublic(path, hash, password = "", content = false, metadata = false, skipExtendedAttrs = false, signal = undefined) {

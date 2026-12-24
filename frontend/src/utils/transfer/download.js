@@ -8,80 +8,39 @@ function isSingleFileItem(items) {
 }
 
 export default function downloadFiles(items) {
+  downloadSelection(items, getters.isShare() ? state.shareInfo.hash : "");
+}
+
+export function showShareDownloadPrompt(items) {
+  downloadSelection(items, state.shareInfo?.hash || "");
+}
+
+function downloadSelection(items, shareHash) {
   if (items.length === 0) {
     notify.showError("No files selected");
     return;
   }
-  if (typeof items[0] === "number") {
-    // map the index to state.req.items
-    items = items.map(i => state.req.items.at(i));
-  }
-  
-  // Chunked single-file (large) vs chunked multi-item archive (folder / multi-select)
-  const downloadChunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
-  const sizeThreshold = downloadChunkSizeMb * 1024 * 1024;
-  
-  const willUseChunkedDownload =
-    downloadChunkSizeMb > 0 &&
-    items.length === 1 &&
-    !isDirectoryItem(items[0]) &&
-    items[0].size &&
-    items[0].size >= sizeThreshold
-
-  const isMultiItemArchive =
-    items.length > 1 || (items.length === 1 && isDirectoryItem(items[0]))
-
-  const willUseChunkedArchive =
-    downloadChunkSizeMb > 0 && isMultiItemArchive
-
-  const showChunkedProgressFirst =
-    willUseChunkedDownload || willUseChunkedArchive
-
-  if (getters.isShare()) {
-    // Perform download without opening a new window
-    if (isSingleFileItem(items)) {
-      if (showChunkedProgressFirst) {
-        mutations.showPrompt({ name: "download" });
-        void startDownload(null, items, state.shareInfo.hash, {
-          silentChunkedError: true,
-        });
-      } else {
-        void startDownload(null, items, state.shareInfo.hash);
-      }
-    } else {
-      // Multiple files download with user confirmation
-      mutations.showPrompt({
-        name: "download",
-        confirm: (format) => {
-          mutations.closeTopPrompt();
-          void startDownload(format, items, state.shareInfo.hash, {
-            silentChunkedError: willUseChunkedArchive,
-          });
-        },
-      });
-    }
+  const files = items.map((item) => {
+    const file = typeof item === "number" ? state.req.items.at(item) : item;
+    const { name, path, source, size, type, isDir } = file;
+    return { name, path, source, size, type, isDir };
+  });
+  const chunkSize = (state.user?.fileLoading?.downloadChunkSizeMb || 0) * 1024 * 1024;
+  if (isSingleFileItem(files)) {
+    const chunked = chunkSize > 0 && files[0].size >= chunkSize;
+    if (chunked) mutations.showPrompt({ name: "download" });
+    void startDownload(null, files, shareHash, { silentChunkedError: chunked });
     return;
   }
 
-  if (isSingleFileItem(items)) {
-    if (showChunkedProgressFirst) {
-      mutations.showPrompt({ name: "download" });
-      void startDownload(null, items, "", { silentChunkedError: true });
-    } else {
-      void startDownload(null, items);
-    }
-  } else {
-    // Multiple files download with user confirmation
-    mutations.showPrompt({
-      name: "download",
-      confirm: (format) => {
-        mutations.closeTopPrompt();
-        void startDownload(format, items, "", {
-          silentChunkedError: willUseChunkedArchive,
-        });
-      },
-    });
-  }
+  mutations.showPrompt({
+    name: "download",
+    props: { files, shareHash },
+    confirm: (format) => {
+      mutations.closeTopPrompt();
+      void startDownload(format, files, shareHash, { silentChunkedError: chunkSize > 0 });
+    },
+  });
 }
 
 async function startDownload(config, files, hash = "", options = {}) {
@@ -97,50 +56,4 @@ async function startDownload(config, files, hash = "", options = {}) {
     }
     notify.showError(`Error downloading: ${e.message || e}`);
   }
-}
-
-/** Show the download format prompt and start the in-app download when confirmed. */
-export function showShareDownloadPrompt(items) {
-  if (items.length === 0) {
-    notify.showError("No files selected");
-    return;
-  }
-  if (typeof items[0] === "number") {
-    items = items.map((i) => state.req.items.at(i));
-  }
-
-  const downloadChunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0;
-  const sizeThreshold = downloadChunkSizeMb * 1024 * 1024;
-  const willUseChunkedDownload =
-    downloadChunkSizeMb > 0 &&
-    items.length === 1 &&
-    !isDirectoryItem(items[0]) &&
-    items[0].size &&
-    items[0].size >= sizeThreshold;
-  const isMultiItemArchive =
-    items.length > 1 || (items.length === 1 && isDirectoryItem(items[0]));
-  const willUseChunkedArchive =
-    downloadChunkSizeMb > 0 && isMultiItemArchive;
-
-  if (isSingleFileItem(items)) {
-    if (willUseChunkedDownload) {
-      mutations.showPrompt({ name: "download" });
-      void startDownload(null, items, state.shareInfo?.hash || "", {
-        silentChunkedError: true,
-      });
-    } else {
-      void startDownload(null, items, state.shareInfo?.hash || "");
-    }
-    return;
-  }
-
-  mutations.showPrompt({
-    name: "download",
-    confirm: (format) => {
-      mutations.closeTopPrompt();
-      void startDownload(format, items, state.shareInfo?.hash || "", {
-        silentChunkedError: willUseChunkedArchive,
-      });
-    },
-  });
 }
