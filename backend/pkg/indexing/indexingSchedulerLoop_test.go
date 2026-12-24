@@ -88,7 +88,9 @@ func TestStaleItemMaxAgeCoversFullScanCycle(t *testing.T) {
 	fullScan := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	next := fullScan
 	for range fullScanCycle {
-		finished := next.Add(10 * time.Minute)
+		// Scans run one at a time, so this one may first wait for all others:
+		// here 200 scans of 10 minutes each.
+		finished := next.Add(200 * 10 * time.Minute)
 		next = computeNextSlotTime(finished, finished, slowest)
 	}
 	if gap := next.Sub(fullScan); gap >= dbsql.StaleItemMaxAge {

@@ -240,8 +240,9 @@ const (
 
 	// StaleItemMaxAge is how long an entry is kept without being refreshed by a scan.
 	// Quick scans don't refresh the files of unchanged folders, so this must be longer
-	// than the longest time between two full scans of a path.
-	StaleItemMaxAge = 7 * 24 * time.Hour
+	// than the longest time between two full scans of a path. That is 5 days when scans are
+	// short, and longer when many slow scans wait for each other.
+	StaleItemMaxAge = 30 * 24 * time.Hour
 )
 
 // startPeriodicCleanup starts a background goroutine that cleans up stale database entries every 24 hours.
