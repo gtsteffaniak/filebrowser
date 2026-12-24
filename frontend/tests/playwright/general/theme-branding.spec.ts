@@ -1,7 +1,7 @@
 import { expect, test } from "../test-setup.ts";
 
 test("sidebar links", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
 
   // Verify the page title
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");

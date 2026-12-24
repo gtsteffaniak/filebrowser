@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "../test-setup.ts";
 
 test("navigate with hash in file name", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="folder#hash"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="folder#hash"]').dblclick();
@@ -39,7 +39,7 @@ test("breadcrumbs navigation checks", async({ page, checkForErrors }) => {
 });
 
 test("navigate from search item", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('for testing');
@@ -160,7 +160,7 @@ test("listing highlights the item we navigated with next/previous after closing"
 });
 
 async function quickSearch(page: Page, term: string) {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await page.locator('#search-bar-input').click();
   await page.locator('#search-input').fill(term);
   const entries = page.locator('#result-list li.search-entry');

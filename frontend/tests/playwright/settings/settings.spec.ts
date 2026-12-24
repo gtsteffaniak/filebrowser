@@ -12,7 +12,7 @@ async function openSystemAdminSettings(page: Page) {
 }
 
 test("adjusting theme colors", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   const originalPrimaryColor = await page.evaluate(() => {
     return getComputedStyle(document.documentElement).getPropertyValue('--primaryColor').trim();
   });
@@ -32,7 +32,7 @@ test("adjusting theme colors", async({ page, checkForErrors }) => {
 });
 
 test("choose custom theme", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await openProfileSettings(page);
   // a custom no-rounded.css theme file added to docker that should exist and be selectable
@@ -43,7 +43,7 @@ test("choose custom theme", async({ page, checkForErrors }) => {
 });
 
 test("switching language loads translations", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await openProfileSettings(page);
 
@@ -68,7 +68,7 @@ test("switching language loads translations", async({ page, checkForErrors }) =>
 });
 
 test("view config", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await openSystemAdminSettings(page);
 
@@ -82,7 +82,7 @@ test("view config", async({ page, checkForErrors }) => {
 });
 
 test("view analytics diagnostic", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await openSystemAdminSettings(page);
 

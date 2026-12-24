@@ -8,7 +8,7 @@ const copyDestLabel = (page: Page) =>
 const GENERAL_COPY_SOURCE = "playwright + files";
 
 test("info from listing", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="file.tar.gz"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="file.tar.gz"]').click( { button: "right" });
@@ -20,7 +20,7 @@ test("info from listing", async({ page, checkForErrors }) => {
 });
 
 test("info from search", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('file.tar.gz');
@@ -32,7 +32,7 @@ test("info from search", async({ page, checkForErrors }) => {
 })
 
 test("open from search", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('file.tar.gz');
@@ -44,7 +44,7 @@ test("open from search", async({ page, checkForErrors }) => {
 })
 
 test("open nested file in /files dir from search", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('binary');
@@ -56,7 +56,7 @@ test("open nested file in /files dir from search", async({ page, checkForErrors 
 })
 
 test("open markdown file from search", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('#search-bar-input').click()
   await page.locator('#search-input').fill('for testing');
@@ -68,7 +68,7 @@ test("open markdown file from search", async({ page, checkForErrors }) => {
 })
 
 test("2x copy from listing to new folder", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="copyme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="copyme.txt"]').click( { button: "right" });
@@ -131,7 +131,7 @@ test("2x copy from listing to new folder", async({ page, checkForErrors }) => {
 })
 
 test("copy 'text-files' to 'folder#hash' verify folder size is updated", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
   // Find folder#hash and get its size before copy
@@ -159,7 +159,7 @@ test("copy 'text-files' to 'folder#hash' verify folder size is updated", async({
   expect(folderSizeAfter).toBe(textFilesSizeBefore);
 
   // Go back to root and verify the copied folder has a non-zero size
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await page.locator('a[aria-label="folder#hash"]').waitFor({ state: 'visible' });
   const copiedFolderSize = await page.locator('a[aria-label="folder#hash"]').locator('.size').textContent();
   expect(copiedFolderSize).not.toBe("0.0 bytes");
@@ -168,7 +168,7 @@ test("copy 'text-files' to 'folder#hash' verify folder size is updated", async({
 })
 
 test("delete file", async({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="deleteme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="deleteme.txt"]').click({ button: "right" });
@@ -194,7 +194,7 @@ test("delete nested file prompt", async({ page, checkForErrors }) => {
 })
 
 test("copy destination dialog is sortable and remembers sort order", async ({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await page.locator('a[aria-label="copyme.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="copyme.txt"]').click({ button: "right" });

@@ -1,7 +1,7 @@
 import { checkForNotification, expect, test } from "../test-setup.ts";
 
 test("navigate folder -- item should not be visible", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/files/exclude/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     // excluded folder should not be visible in the file list
     await expect(page.locator('a[aria-label="excluded"]')).toHaveCount(0);
@@ -12,7 +12,7 @@ test("navigate folder -- item should not be visible", async ({ page, checkForErr
 });
 
 test("navigate folder -- item should be visible", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/files/exclude/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     // excludedButVisible folder should show up in list
     await expect(page.locator('a[aria-label="excludedButVisible"]')).toHaveCount(1);
@@ -22,7 +22,7 @@ test("navigate folder -- item should be visible", async ({ page, checkForErrors 
 });
 
 test("navigate folder -- item should not be visible because of specific exlcude rule", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/files/exclude/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     // excludedButVisible folder should show up in list
     await expect(page.locator('a[aria-label="excludedButVisible"]')).toHaveCount(1);
@@ -77,7 +77,7 @@ test("navigate subfolderExclusions -- nested subfolder items rules should inheri
 });
 
 test("root indexing info is correct", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/files/exclude/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     // should mostly match system (du -sh frontend/tests/playwright-files) besides excluded values
     await page.locator('a[aria-label="myfolder"]').waitFor({ state: 'visible' });

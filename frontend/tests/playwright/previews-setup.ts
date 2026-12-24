@@ -7,7 +7,7 @@ export default async function globalSetup() {
   const context = await browser.newContext();
   const page: Page = await context.newPage();
 
-  await page.goto("http://127.0.0.1/");
+  await page.goto("http://127.0.0.1/files/playwright-files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files", { timeout: 5000 });
 
   // Create a share of folder
@@ -28,7 +28,7 @@ export default async function globalSetup() {
     localStorage.setItem('shareHash', hash);
   }, shareHash);
 
-  await page.goto("http://127.0.0.1/", { timeout: 1000 });
+  await page.goto("http://127.0.0.1/files/playwright-files/", { timeout: 1000 });
   // Create a share of file
   await page.locator('a[aria-label="1file1.txt"]').waitFor({ state: 'visible' });
   await page.locator('a[aria-label="1file1.txt"]').click({ button: "right" });

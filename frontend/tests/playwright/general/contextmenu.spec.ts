@@ -1,7 +1,7 @@
 import { expect, test } from "../test-setup.ts";
 
 test("info from listing - archive item", async({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     await page.locator('a[aria-label="file.tar.gz"]').waitFor({ state: 'visible' });
     await page.locator('a[aria-label="file.tar.gz"]').click( { button: "right" });
@@ -20,7 +20,7 @@ test("info from listing - archive item", async({ page, checkForErrors }) => {
 });
 
 test("info from listing - regular item", async({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     await page.locator('a[aria-label="1.1MB.bin"]').waitFor({ state: 'visible' });
     await page.locator('a[aria-label="1.1MB.bin"]').click( { button: "right" });
@@ -88,7 +88,7 @@ test("context menu is shown on duplicateFinder tool", async({ page, checkForErro
 });
 
 test("context menu is shown on quick jump", async({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     await page.locator('a[aria-label="1.1MB.bin"]').waitFor({ state: 'visible' });
     await page.locator('a[aria-label="1.1MB.bin"]').dblclick();

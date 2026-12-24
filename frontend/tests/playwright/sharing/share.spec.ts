@@ -1,7 +1,7 @@
 import { checkForNotification, expect, openShareFromFileActions, test } from "../test-setup.ts";
 
 test("root share path is valid", async ({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await openShareFromFileActions(page);
   await expect(page.locator('div[aria-label="share-path"]')).toHaveText('Path: /');
@@ -9,7 +9,7 @@ test("root share path is valid", async ({ page, checkForErrors }) => {
 });
 
 test("share file works", async ({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   const shareHashFile = await page.evaluate(() => localStorage.getItem('shareHashFile'));
   if (!shareHashFile) {
@@ -22,7 +22,7 @@ test("share file works", async ({ page, checkForErrors }) => {
 });
 
 test("share download single file", async ({ page, checkForErrors }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
   const shareHash = await page.evaluate(() => localStorage.getItem('shareHash'));
@@ -53,7 +53,7 @@ test("share private source", async ({ page, checkForErrors }) => {
 
 
 test("share file creation actions", async ({ page, checkForErrors, openContextMenu }) => {
-  await page.goto("/files/");
+  await page.goto("/files/playwright%20+%20files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   const rootShareHash = await page.evaluate(() => localStorage.getItem('rootShareHash'));
   if (!rootShareHash) {

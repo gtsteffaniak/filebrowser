@@ -13,7 +13,7 @@ export default async function globalSetup() {
     Authorization: "Basic ZGVtby0xMjcuMC4wLjE6U2VjdXJlUGFzczEyMyE=",
   });
 
-  await page.goto("http://127.0.0.1/subpath/");
+  await page.goto("http://127.0.0.1/subpath/files/playwright-files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - demo-127.0.0.1");
 
   const shareHash = await createShareAndGetHash(page, "Path: /", async () => {

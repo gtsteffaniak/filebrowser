@@ -21,7 +21,7 @@ test("share folder breadcrumbs navigation checks", async ({ page, checkForErrors
 });
 
 test("breadcrumbs navigation checks", async ({ page, checkForErrors }) => {
-    await page.goto("/files/");
+    await page.goto("/files/playwright%20+%20files/");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
 
     const shareHash = await page.evaluate(() => localStorage.getItem('shareHash'));
