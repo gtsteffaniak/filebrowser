@@ -99,18 +99,9 @@ func (fi ItemInfo) MatchesSearchAuxiliaryFilters(options SearchOptions) bool {
 }
 
 // IsDirectory determines if a path should be treated as a directory.
-// It treats known bundle-style directories as files instead.
+// Actual directories always stay directories, regardless of their name.
 func IsDirectory(fileInfo os.FileInfo) bool {
-	if !fileInfo.IsDir() {
-		return false
-	}
-
-	if !hasBundleExtension(fileInfo.Name()) {
-		return true
-	}
-
-	// For bundle-type dirs, treat them as files
-	return false
+	return fileInfo.IsDir()
 }
 
 // ShouldBubbleUpToFolderPreview checks if a file type should be used for folder previews.
