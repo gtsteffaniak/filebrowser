@@ -1,19 +1,24 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
 	"golang.org/x/net/webdav"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
+	commonerrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 // sourceFolders returns the names of indexed sources whose root the user can view.
-func sourceFolders(d *Context) []string {
+// With includePartial, it also returns sources whose root is denied by an access
+// rule but still has permitted entries, which the web file browser lists. WebDAV
+// refuses a denied root, so it must not offer those sources.
+func sourceFolders(d *Context, includePartial bool) []string {
 	names := []string{}
 	for _, scope := range d.User.GetFrontendScopes() {
 		name := scope.Name
@@ -24,7 +29,18 @@ func sourceFolders(d *Context) []string {
 		if err != nil || !perms.View || indexing.GetIndex(name) == nil {
 			continue
 		}
-		if _, _, err := files.CheckPermissions(utils.FileOptions{Source: name, Path: "/", ShowHidden: true}, d.User); err == nil {
+		_, _, err = files.CheckPermissions(utils.FileOptions{Source: name, Path: "/", ShowHidden: true}, d.User)
+		if includePartial && errors.Is(err, commonerrors.ErrAccessDenied) {
+			// Fails with the same error when nothing in the folder is permitted.
+			_, err = files.GetDirItems(utils.FileOptions{
+				Source:         name,
+				Path:           "/",
+				FollowSymlinks: true,
+				ShowHidden:     d.User.ShowHidden,
+				HideFileExt:    d.User.HideFileExt,
+			}, d.User)
+		}
+		if err == nil {
 			names = append(names, name)
 		}
 	}
@@ -41,7 +57,7 @@ func sourceFolders(d *Context) []string {
 // @Router /api/source-folders [get]
 func sourceFoldersHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	return RenderJSON(w, r, sourceFolders(d))
+	return RenderJSON(w, r, sourceFolders(d, true))
 }
 
 func webDAVRoot(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
@@ -59,7 +75,7 @@ func webDAVRoot(w http.ResponseWriter, r *http.Request, d *Context) (int, error)
 		switch r.Header.Get("Depth") {
 		case "0":
 		case "1":
-			for _, name := range sourceFolders(d) {
+			for _, name := range sourceFolders(d, false) {
 				if err := fs.Mkdir(r.Context(), "/"+name, 0755); err != nil {
 					return http.StatusInternalServerError, err
 				}

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 )
 
 func TestWebDAVVirtualRoot(t *testing.T) {
@@ -76,4 +78,30 @@ func TestWebDAVSourceFoldersAreReadOnly(t *testing.T) {
 	if _, rec := serve("OPTIONS", "/public"); !strings.Contains(rec.Header().Get("Allow"), "DELETE") {
 		t.Errorf("child Allow: %q", rec.Header().Get("Allow"))
 	}
+}
+
+func TestSourceFoldersWithDeniedRoot(t *testing.T) {
+	root, _ := setupWebDAVTestEnv(t)
+	initTestIndex(t, "source1", root)
+	u := &users.User{ID: 1, FrontendUser: users.FrontendUser{Username: "reader"}, BackendScopes: []users.BackendScope{{Path: root, Scope: "/"}}, Version: users.SourcePermissionsMigrationVersion}
+	applyBackendSourcePerms(u, webDAVPermsForPaths(true, false, false, false, root))
+	d := &Context{User: u}
+	check := func(step string, web, dav bool) {
+		t.Helper()
+		if got := len(sourceFolders(d, true)) == 1; got != web {
+			t.Errorf("%s: web lists source: %v", step, got)
+		}
+		if got := len(sourceFolders(d, false)) == 1; got != dav {
+			t.Errorf("%s: WebDAV lists source: %v", step, got)
+		}
+	}
+	check("no rules", true, true)
+	if err := state.DenyUser(root, utils.IndexPathFromNormalized("/", true), u.Username); err != nil {
+		t.Fatal(err)
+	}
+	check("root denied", false, false)
+	if err := state.AllowUser(root, utils.IndexPathFromNormalized("/public", true), u.Username); err != nil {
+		t.Fatal(err)
+	}
+	check("one folder allowed", true, false)
 }
