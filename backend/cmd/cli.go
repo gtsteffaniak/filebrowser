@@ -250,7 +250,7 @@ func loadUserForScopeEdit(username string) (users.User, []string, error) {
 	updateUserScopes(&user)
 	updateSourcePermissions(&user)
 	if user.Version != version {
-		return user, []string{"permissions", "version"}, nil
+		return user, []string{"backendScopes", "permissions", "version"}, nil
 	}
 	return user, nil, nil
 }
