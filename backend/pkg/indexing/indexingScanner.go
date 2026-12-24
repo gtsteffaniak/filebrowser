@@ -13,9 +13,6 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
-// fullScanCycle is the number of runs per cycle: one full scan, then quick scans.
-const fullScanCycle = 5
-
 type Scanner struct {
 	scanPath string
 
@@ -87,14 +84,14 @@ func (s *Scanner) executeScan() {
 	s.idx.activeScannerPath = s.scanPath
 	s.idx.mu.Unlock()
 
-	// Cadence per scanner path: full when counter==0, then quick scans until the cycle wraps.
+	// Cadence per scanner path: full when counter==0, then four quick scans, then wrap (5 runs per cycle).
 	var pre int
 	var quick bool
 	s.withStatsLock(func() {
 		pre = s.fullScanCounter
-		quick = pre > 0 && pre < fullScanCycle
+		quick = pre > 0 && pre < 5
 		s.fullScanCounter++
-		if s.fullScanCounter >= fullScanCycle {
+		if s.fullScanCounter >= 5 {
 			s.fullScanCounter = 0
 		}
 	})

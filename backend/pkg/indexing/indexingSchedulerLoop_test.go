@@ -3,8 +3,6 @@ package indexing
 import (
 	"testing"
 	"time"
-
-	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 )
 
 func TestAlignCeilToFiveMinutes(t *testing.T) {
@@ -79,21 +77,5 @@ func TestComputeNextSlotTimeHourUsesHourGrid(t *testing.T) {
 	}
 	if got.Before(ref) {
 		t.Fatalf("got %v before ref %v", got, ref)
-	}
-}
-
-// The periodic cleanup must not delete the files of unchanged folders, which only full scans refresh.
-func TestStaleItemMaxAgeCoversFullScanCycle(t *testing.T) {
-	slowest := scanScheduleDuration(len(scanScheduleTiers) - 1)
-	fullScan := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	next := fullScan
-	for range fullScanCycle {
-		// Scans run one at a time, so this one may first wait for all others:
-		// here 200 scans of 10 minutes each.
-		finished := next.Add(200 * 10 * time.Minute)
-		next = computeNextSlotTime(finished, finished, slowest)
-	}
-	if gap := next.Sub(fullScan); gap >= dbsql.StaleItemMaxAge {
-		t.Fatalf("full scans can be %v apart, but entries are deleted after %v", gap, dbsql.StaleItemMaxAge)
 	}
 }
