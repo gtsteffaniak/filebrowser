@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resourcesApi } from "@/api/index.js";
 import { DownloadManager } from "../downloadManager.ts";
 import { canPickFolder, downloadInBrowser, downloadToFolder } from "../directDownload.ts";
@@ -102,6 +102,64 @@ it("cancels a pending file and aborts an active stream when the dialog closes", 
   await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
   expect(resourcesApi.fetchDirectDownload).toHaveBeenCalledTimes(1);
   expect(manager.queue).toHaveLength(0);
+});
+
+describe("unfinished downloads", () => {
+  let files;
+  beforeEach(() => {
+    files = new Map();
+    directory.removeEntry = vi.fn(async (name) => { files.delete(name); });
+    directory.getFileHandle = vi.fn(async (name, options) => {
+      if (!files.has(name)) {
+        if (!options?.create) throw new DOMException("", "NotFoundError");
+        files.set(name, "");
+      }
+      return {
+        name,
+        getFile: async () => new Blob([files.get(name)]),
+        createWritable: async () => new WritableStream({ close() { files.set(name, "new"); } }),
+      };
+    });
+  });
+  const broken = () => new Response(new ReadableStream({ pull(controller) { controller.error(new Error("lost")); } }));
+
+  it("removes the empty file so a retry does not ask to replace it", async () => {
+    resourcesApi.fetchDirectDownload.mockResolvedValueOnce(broken());
+    await start([a]);
+    await vi.waitFor(() => expect(manager.queue[0].status).toBe("error"));
+    expect(manager.queue[0].errorDetails).toBe("lost");
+    expect(files.has("a")).toBe(false);
+    manager.queue[0].retryDirect();
+    await vi.waitFor(() => expect(manager.queue[0].status).toBe("completed"));
+    expect(replace).not.toHaveBeenCalled();
+    expect(files.get("a")).toBe("new");
+  });
+
+  it("removes the empty file when the download is cancelled", async () => {
+    resourcesApi.fetchDirectDownload.mockResolvedValueOnce(new Response(new ReadableStream()));
+    await start([a]);
+    await vi.waitFor(() => expect(files.has("a")).toBe(true));
+    manager.cancel(manager.queue[0].id);
+    await vi.waitFor(() => expect(files.has("a")).toBe(false));
+  });
+
+  it.each(["", "old"])("keeps a file that existed before the download (content: %j)", async (content) => {
+    files.set("a", content);
+    resourcesApi.fetchDirectDownload.mockResolvedValueOnce(broken());
+    await start([a]);
+    await vi.waitFor(() => expect(manager.queue[0].status).toBe("error"));
+    expect(directory.removeEntry).not.toHaveBeenCalled();
+    expect(files.get("a")).toBe(content);
+  });
+
+  it("keeps a created file that something else has written to", async () => {
+    resourcesApi.fetchDirectDownload.mockResolvedValueOnce(new Response(new ReadableStream({
+      pull(controller) { files.set("a", "other"); controller.error(new Error("lost")); },
+    }, { highWaterMark: 0 })));
+    await start([a]);
+    await vi.waitFor(() => expect(manager.queue[0].status).toBe("error"));
+    expect(files.get("a")).toBe("other");
+  });
 });
 
 it("ignores a picker result after close", async () => {
