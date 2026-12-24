@@ -24,10 +24,11 @@ export interface DownloadItem {
   abortController: AbortController | null;
   archiveFormat?: string | null;
   archiveFiles?: DownloadFile[];
+  retryDirect?: () => void;
   errorDetails?: string;
 }
 
-class DownloadManager {
+export class DownloadManager {
   queue: DownloadItem[] = reactive<DownloadItem[]>([]);
   nextId = 0;
 

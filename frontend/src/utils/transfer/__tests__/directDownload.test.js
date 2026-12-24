@@ -1,0 +1,103 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { resourcesApi } from "@/api/index.js";
+import { DownloadManager } from "../downloadManager.ts";
+import { canPickFolder, downloadInBrowser, downloadToFolder } from "../directDownload.ts";
+
+vi.mock("@/api/index.js", () => ({
+  resourcesApi: {
+    directDownloadURL: vi.fn((file) => "/download" + file.path),
+    fetchDirectDownload: vi.fn(),
+    fetchFilesPublic: vi.fn(),
+    fetchFiles: vi.fn(),
+  },
+}));
+
+const a = { name: "a", path: "/a", size: 3, source: "src" };
+const b = { ...a, name: "b", path: "/b" };
+const folder = { name: "dir", path: "/dir/", type: "directory", source: "src" };
+let manager, lifetime, directory, saved, replace, picker;
+function start(files, hash = "") {
+  return downloadToFolder(files, hash, manager, lifetime.signal, replace);
+}
+
+beforeEach(() => {
+  manager = new DownloadManager();
+  lifetime = new AbortController();
+  saved = [];
+  replace = vi.fn(() => true);
+  directory = {
+    getDirectoryHandle: vi.fn(async () => directory),
+    getFileHandle: vi.fn(async (name, options) => {
+      if (!options?.create && name !== "b") throw new DOMException("", "NotFoundError");
+      return {
+        createWritable: async () => new WritableStream({
+          write(chunk) { saved.push([name, ...chunk]); },
+        }),
+      };
+    }),
+  };
+  picker = vi.fn(async () => directory);
+  vi.stubGlobal("window", { isSecureContext: true, showDirectoryPicker: picker });
+  resourcesApi.fetchDirectDownload.mockImplementation(async () => new Response("abc"));
+});
+afterEach(() => {
+  manager.reset();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+it("preserves shared folders and skips declined replacements", async () => {
+  resourcesApi.fetchFilesPublic.mockResolvedValue({ items: [a, b] });
+  replace.mockReturnValue(false);
+  await start([folder], "hash");
+  await vi.waitFor(() => expect(manager.hasActive()).toBe(false));
+  expect(picker).toHaveBeenCalledWith({ mode: "readwrite" });
+  expect(directory.getDirectoryHandle).toHaveBeenCalledWith("dir", { create: true });
+  expect(resourcesApi.fetchFilesPublic).toHaveBeenCalledWith("/dir/", "hash", "", false, false, true, expect.anything());
+  expect(resourcesApi.fetchDirectDownload).toHaveBeenCalledWith(a, "hash", expect.anything());
+  expect(replace).toHaveBeenCalledWith("dir/b");
+  expect(saved).toEqual([["a", 97, 98, 99]]);
+  expect(manager.queue).toMatchObject([{ name: "dir/a", status: "completed", loaded: 3 }]);
+});
+
+it("continues after a failure and retries only that file in the same folder", async () => {
+  resourcesApi.fetchDirectDownload.mockRejectedValueOnce(new Error("offline"));
+  await start([a, b]);
+  await vi.waitFor(() => expect(manager.hasActive()).toBe(false));
+  expect(manager.queue[0].errorDetails).toBe("offline");
+  manager.queue[0].retryDirect();
+  await vi.waitFor(() => expect(manager.hasActive()).toBe(false));
+  expect(saved.map(([name]) => name)).toEqual(["b", "a"]);
+  expect(picker).toHaveBeenCalledTimes(1);
+});
+
+it("cancels a pending file and aborts an active stream when the dialog closes", async () => {
+  const cancel = vi.fn();
+  resourcesApi.fetchDirectDownload.mockResolvedValue(new Response(new ReadableStream({ cancel })));
+  await start([a, b]);
+  manager.cancel(manager.queue[1].id);
+  await vi.waitFor(() => expect(directory.getFileHandle).toHaveBeenCalledTimes(2));
+  lifetime.abort();
+  manager.reset();
+  await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
+  expect(resourcesApi.fetchDirectDownload).toHaveBeenCalledTimes(1);
+  expect(manager.queue).toHaveLength(0);
+});
+
+it("ignores a picker result after close", async () => {
+  const pending = start([a]);
+  lifetime.abort();
+  await pending;
+  expect(manager.queue).toHaveLength(0);
+});
+
+it("uses individual browser links on HTTP", () => {
+  window.isSecureContext = false;
+  expect(canPickFolder()).toBe(false);
+  const click = vi.fn();
+  vi.stubGlobal("document", { createElement: () => ({ click }) });
+  expect(downloadInBrowser([a, b], "")).toEqual([
+    { name: "a", href: "/download/a" }, { name: "b", href: "/download/b" },
+  ]);
+  expect(click).toHaveBeenCalledTimes(2);
+});
