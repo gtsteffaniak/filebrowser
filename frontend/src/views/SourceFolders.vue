@@ -18,9 +18,13 @@
 import { onBeforeUnmount, ref } from "vue";
 import { fetchJSON } from "@/api/utils.ts";
 import { useI18n } from "@/i18n/index.ts";
+import { mutations } from "@/store/index.ts";
 import { getApiPath } from "@/utils/files/url.js";
 
 const { t } = useI18n();
+
+// A share visited earlier must not keep its enforced theme on this page.
+mutations.clearShareData();
 
 const folders = ref<string[]>();
 const failed = ref(false);
