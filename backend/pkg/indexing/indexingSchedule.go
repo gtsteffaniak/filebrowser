@@ -310,7 +310,7 @@ func (idx *Index) setupMultiScannerEx(isNewDb bool, startSched bool) {
 				rootScanner.numDirs = rootInfo.NumDirs
 				rootScanner.numFiles = rootInfo.NumFiles
 				rootScanner.lastScanned = rootInfo.LastScanned
-				rootScanner.fullScanCounter = utils.Clamp(rootInfo.FullScanCounter, 0, 4)
+				rootScanner.fullScanCounter = utils.Clamp(rootInfo.FullScanCounter, 0, fullScanCycle-1)
 			})
 		}
 	}
@@ -349,7 +349,7 @@ func (idx *Index) setupMultiScannerEx(isNewDb bool, startSched bool) {
 					childScanner.numDirs = childInfo.NumDirs
 					childScanner.numFiles = childInfo.NumFiles
 					childScanner.lastScanned = childInfo.LastScanned
-					childScanner.fullScanCounter = utils.Clamp(childInfo.FullScanCounter, 0, 4)
+					childScanner.fullScanCounter = utils.Clamp(childInfo.FullScanCounter, 0, fullScanCycle-1)
 				})
 			}
 		}

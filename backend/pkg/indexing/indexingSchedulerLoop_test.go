@@ -87,7 +87,7 @@ func TestStaleItemMaxAgeCoversFullScanCycle(t *testing.T) {
 	slowest := scanScheduleDuration(len(scanScheduleTiers) - 1)
 	fullScan := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	next := fullScan
-	for range 5 { // one full scan, then four quick scans
+	for range fullScanCycle {
 		finished := next.Add(10 * time.Minute)
 		next = computeNextSlotTime(finished, finished, slowest)
 	}
