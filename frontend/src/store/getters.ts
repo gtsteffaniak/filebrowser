@@ -599,18 +599,11 @@ export const getters = {
     return !getters.officeViewingDisabled(name)
   },
   officeViewingDisabled: (filename: string) => {
-    const ext = ` ${getFileExtension(filename)}`;
-    const disabledList = state.user.disableOnlyOfficeExt || ''
-    if (disabledList === '*') {
-      return true
-    }
-    if (disabledList !== '') {
-      const disabledExts = ` ${disabledList.toLowerCase()}`;
-      if (disabledExts.includes(ext.toLowerCase())) {
-        return true
-      }
-    }
-    return false
+    const disabledList = state.user.disableOnlyOfficeExt?.trim()
+    if (!disabledList) return false
+    if (disabledList === '*') return true
+    const ext = filename.slice(filename.lastIndexOf('.')).toLowerCase()
+    return disabledList.toLowerCase().split(/\s+/).includes(ext)
   },
   shouldFetchFileContent: (fileInfo: { name: string; source?: string; onlyOfficeId?: string }) => {
     if (getters.fileViewingDisabled(fileInfo.name)) return false
@@ -621,6 +614,7 @@ export const getters = {
   },
   anonymous: () => {
     return {
+      ...globalVars.anonymousProfile,
       id: 0,
       username: "anonymous",
       locale: detectLocale(),
@@ -628,10 +622,6 @@ export const getters = {
         by: "name",
         asc: true
       },
-      viewMode: "normal",
-      singleClick: globalVars.singleClick === true,
-      quickDownload: false,
-      gallerySize: 5,
       permissions: {
         share: false,
         modify: false,
@@ -639,36 +629,11 @@ export const getters = {
         admin: false,
         realtime: false
       },
-      preview: {
-        video: true,
-        audio: true,
-        image: true,
-        popup: true,
-        models: true,
-        autoplayMedia: true,
-      },
       disableSettings: true,
-      disableQuickToggles: false,
-      disableSearchOptions: false,
-      deleteWithoutConfirming: false,
-      promptRightCloseButton: false,
-      deleteAfterArchive: true,
-      stickySidebar: true,
-      hideFilesInTree: false,
       // Keep the raw preference ("auto" stays "auto") so isDarkMode re-resolves
       // it against the system on every read; storing the resolved boolean would
       // freeze the theme at page load for public shares.
       darkMode: normalizeDarkMode(globalVars.darkMode),
-      dateFormat: false,
-      disableViewingExt: "",
-      disableOfficePreviewExt: "",
-      disablePreviewExt: "",
-      preferEditorForMarkdown: false,
-      preferEditorForHtml: false,
-      fileLoading: {
-        maxConcurrent: 1,
-        chunkSizeMb: 5,
-      }
     }
   },
   multibuttonState: () => {
