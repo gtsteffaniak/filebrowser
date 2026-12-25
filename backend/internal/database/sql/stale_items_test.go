@@ -19,11 +19,12 @@ func TestDeleteStaleItems(t *testing.T) {
 		age    time.Duration
 		keep   bool
 	}{
-		{"src", "/", 60 * day, true},
-		{"src", "/root.txt", 60 * day, true},
+		{"src", "/", 4 * day, true},
+		{"src", "/root.txt", 4 * day, true},
 		{"src", "/docs/", 0, true},
 		{"src", "/docs/fresh.txt", 0, true},
-		{"src", "/docs/unchanged.txt", 60 * day, true},
+		{"src", "/docs/unchanged.txt", StaleItemMaxAge - time.Hour, true},
+		{"src", "/docs/expired.txt", StaleItemMaxAge + time.Hour, false},
 		{"src", "/removed/orphan.txt", 2 * day, false},
 		{"src", "/removed/sub/", 2 * day, false},
 		{"src", "/removed/sub/deep/", 2 * day, false},

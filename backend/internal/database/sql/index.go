@@ -233,6 +233,11 @@ func (db *IndexDB) deleteCorruptedDatabase() error {
 	return fmt.Errorf("database was corrupted and deleted - will be recreated")
 }
 
+// StaleItemMaxAge is how long an item of any source is kept without being refreshed by a scan.
+// Quick scans don't refresh the files of unchanged folders, and full scans on the slowest tier are
+// 120 hours apart: five runs, each up to 24 hours after the last.
+const StaleItemMaxAge = 120 * time.Hour
+
 // startPeriodicCleanup starts a background goroutine that cleans up stale database entries every 24 hours.
 func (db *IndexDB) startPeriodicCleanup() {
 	cleanupInterval := 24 * time.Hour
@@ -898,15 +903,17 @@ func indexedSources() []string {
 
 // DeleteStaleItems deletes items that no scan has refreshed for olderThan, for periodic cleanup.
 // Quick scans don't refresh the files of unchanged folders, so an old item of a source in
-// indexedSources can still be valid. There, scans delete missing items themselves, and only
-// items whose parent folder is no longer in the index are deleted here.
+// indexedSources can still be valid. There, only items whose parent folder is no longer in the
+// index are deleted, and items older than StaleItemMaxAge, in case the scans miss them.
 func (db *IndexDB) DeleteStaleItems(olderThan time.Duration, indexedSources []string) (int, error) {
-	cutoffTime := time.Now().Add(-olderThan).Unix()
+	now := time.Now()
+	cutoffTime := now.Add(-olderThan).Unix()
 
 	query := "DELETE FROM index_items WHERE last_updated < ?"
 	args := []interface{}{cutoffTime}
 	if len(indexedSources) > 0 {
-		query += " AND source NOT IN (?" + strings.Repeat(", ?", len(indexedSources)-1) + ")"
+		query += " AND (last_updated < ? OR source NOT IN (?" + strings.Repeat(", ?", len(indexedSources)-1) + "))"
+		args = append(args, now.Add(-StaleItemMaxAge).Unix())
 		for _, source := range indexedSources {
 			args = append(args, source)
 		}
