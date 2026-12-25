@@ -90,3 +90,29 @@ func TestValidateSelfUserUpdateScopesNotEnforced_caseInsensitive(t *testing.T) {
 		t.Fatal("expected mixed-case scope field to be blocked")
 	}
 }
+
+func TestSourceFilePermissionsFromFlags(t *testing.T) {
+	perms, err := SourceFilePermissionsFromFlags([]string{"View", " download ", "delete"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := users.SourceFilePermissions{View: true, Download: true, Delete: true, Configured: true}
+	if perms != want {
+		t.Fatalf("perms=%+v want %+v", perms, want)
+	}
+	if got := GrantedSourcePermissionFlags(perms); len(got) != 3 || got[0] != "view" || got[1] != "download" || got[2] != "delete" {
+		t.Fatalf("flags=%v", got)
+	}
+
+	none, err := SourceFilePermissionsFromFlags([]string{"none"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if none != users.DenyAllSourceFilePermissions() || none.IsUnset() {
+		t.Fatalf("none=%+v want explicit deny-all", none)
+	}
+
+	if _, err := SourceFilePermissionsFromFlags([]string{"view", "share"}); err == nil {
+		t.Fatal("expected error for unknown permission")
+	}
+}

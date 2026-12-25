@@ -60,6 +60,41 @@ func applyEnforcedSourcePermissionFlag(perms *users.SourceFilePermissions, flag 
 	}
 }
 
+// SourceFilePermissionsFromFlags returns explicitly configured permissions that grant exactly the named flags.
+// "none" grants nothing; an unknown name is an error.
+func SourceFilePermissionsFromFlags(names []string) (users.SourceFilePermissions, error) {
+	perms := users.DenyAllSourceFilePermissions()
+	for _, name := range names {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name == "" || name == "none" {
+			continue
+		}
+		found := false
+		for _, f := range sourcePermissionFields {
+			if f.name == name {
+				*f.field(&perms) = true
+				found = true
+				break
+			}
+		}
+		if !found {
+			return users.SourceFilePermissions{}, fmt.Errorf("unknown source permission %q: use view, download, modify, create, delete or none", name)
+		}
+	}
+	return perms, nil
+}
+
+// GrantedSourcePermissionFlags returns the names of the granted flags in canonical order.
+func GrantedSourcePermissionFlags(perms users.SourceFilePermissions) []string {
+	var names []string
+	for _, f := range sourcePermissionFields {
+		if *f.field(&perms) {
+			names = append(names, f.name)
+		}
+	}
+	return names
+}
+
 func setSourcePermissionFlag(perms *users.SourceFilePermissions, flag string, value bool) {
 	for _, f := range sourcePermissionFields {
 		if f.name == flag {

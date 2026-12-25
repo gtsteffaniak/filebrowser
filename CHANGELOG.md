@@ -15,8 +15,15 @@ All notable changes to this project will be documented in this file. For commit 
  - [Moderate] Search, the size viewer and the duplicate finder now require view permission on the source (GHSA-jrch-7jmm-qhr3) reporter @joostgrunwald
  - [Moderate] Public shares are disabled when expired (including kept-after-expiration), when the owner cannot be resolved, lacks share permission, or no longer has access to the shared path; owners and admins can still manage them (GHSA-4xvx-22j8-h768) reporter @joostgrunwald
 
+ **New Features**:
+  - CLI: `user scope set`, `user scope remove` and `user scope list` grant, change, revoke and list a user's access to sources without the web UI or API (#3518). Changes go through the same validation as the users API: a new grant uses the source defaults, enforced source permissions apply, and a removed `defaultEnabled` source is not re-added on the next start.
+
  **Notes**:
  - [docker] GPU image is now published as `filebrowser:<version>-gpu` tags on Docker Hub and GHCR (e.g. `gtstef/filebrowser:2.2.1-gpu`, amd64 only, hardware-accelerated ffmpeg), like the slim image, instead of the separate `filebrowser-gpu` repository.
+
+ **Bug Fixes**:
+ - A `defaultEnabled` source removed from a user is no longer re-added on the next restart. The decline was kept only in memory and never saved to the database.
+ - Editing a user's sources no longer deletes their access to a source that is temporarily missing from the config. The access comes back with its folder and permissions when the source is added again.
 
 ## v2.2.0
 

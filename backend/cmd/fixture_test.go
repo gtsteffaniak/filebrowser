@@ -1,10 +1,14 @@
 package cmd
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/transcoding"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -80,4 +84,12 @@ func alignSettingsSourcesForMigrationFixture(t *testing.T) {
 		sources = append(sources, settings.Config.Server.NameToSource[name])
 	}
 	settings.Config.Server.Sources = sources
+}
+
+// wireServicesForTest wires app services and stops their background workers when the test ends.
+func wireServicesForTest(t *testing.T, store *state.Store) {
+	t.Helper()
+	app.MustWireServices(store)
+	mgr := transcoding.Default()
+	t.Cleanup(func() { _ = mgr.Close(context.Background()) })
 }

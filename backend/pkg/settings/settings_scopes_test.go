@@ -28,8 +28,22 @@ func TestComputeDeclinedDefaultSources(t *testing.T) {
 	}
 	t.Cleanup(func() { settings.Config.Server.Sources = nil })
 
-	declined := settings.ComputeDeclinedDefaultSources([]users.BackendScope{{Path: "/pathA", Scope: "/"}})
+	declined := settings.ComputeDeclinedDefaultSources([]users.BackendScope{{Path: "/pathA", Scope: "/"}}, nil)
 	if len(declined) != 1 || declined[0] != "/pathB" {
 		t.Fatalf("ComputeDeclinedDefaultSources() = %#v", declined)
+	}
+}
+
+func TestComputeDeclinedDefaultSources_KeepsDeclinesForSourcesOutOfConfig(t *testing.T) {
+	settings.Config.Server.Sources = []*settings.Source{
+		{Path: "/pathA", Name: "a", Config: settings.SourceConfig{DefaultEnabled: true}},
+		{Path: "/pathC", Name: "c", Config: settings.SourceConfig{DefaultEnabled: false}},
+	}
+	t.Cleanup(func() { settings.Config.Server.Sources = nil })
+
+	scopes := []users.BackendScope{{Path: "/pathA", Scope: "/"}, {Path: "/regranted", Scope: "/"}}
+	declined := settings.ComputeDeclinedDefaultSources(scopes, []string{"/pathB", "/pathC", "/regranted"})
+	if len(declined) != 2 || declined[0] != "/pathB" || declined[1] != "/pathC" {
+		t.Fatalf("ComputeDeclinedDefaultSources() = %#v, want [/pathB /pathC]", declined)
 	}
 }

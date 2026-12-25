@@ -160,3 +160,26 @@ func TestUserDataRoundTrip_profileSettingsOverlay(t *testing.T) {
 		t.Fatal("legacy row without settings overlay fields should keep top-level showFirstLogin")
 	}
 }
+
+func TestUserDataRoundTrip_declinedDefaultSources(t *testing.T) {
+	store, _, err := NewSQLStore(filepath.Join(t.TempDir(), "users.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := &users.User{
+		FrontendUser:           users.FrontendUser{Username: "declines", LoginMethod: users.LoginMethodPassword},
+		Version:                users.ProfileStorageVersion,
+		DeclinedDefaultSources: []string{"/srv/media"},
+	}
+	original.ID = 7
+	if err = store.CreateUser(original); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := store.GetUserByUsername("declines")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.DeclinedDefaultSources) != 1 || loaded.DeclinedDefaultSources[0] != "/srv/media" {
+		t.Fatalf("declinedDefaultSources=%#v want [/srv/media]", loaded.DeclinedDefaultSources)
+	}
+}

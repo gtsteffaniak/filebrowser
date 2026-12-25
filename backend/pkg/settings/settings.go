@@ -3,6 +3,7 @@ package settings
 
 import (
 	"crypto/rand"
+	"slices"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 )
@@ -122,18 +123,28 @@ func MergeDefaultEnabledBackendScopes(existing []users.BackendScope, declined []
 
 // ComputeDeclinedDefaultSources records defaultEnabled sources intentionally omitted
 // from a user's persisted BackendScopes after an explicit scope edit.
-func ComputeDeclinedDefaultSources(scopes []users.BackendScope) []string {
+// A previous decline for a source not configured as defaultEnabled is kept until scopes grant it again.
+func ComputeDeclinedDefaultSources(scopes []users.BackendScope, previous []string) []string {
 	present := make(map[string]struct{}, len(scopes))
 	for _, scope := range scopes {
 		present[scope.Path] = struct{}{}
 	}
+	defaults := make(map[string]struct{}, len(Config.Server.Sources))
 	var declined []string
 	for _, src := range Config.Server.Sources {
 		if src == nil || !src.Config.DefaultEnabled {
 			continue
 		}
+		defaults[src.Path] = struct{}{}
 		if _, ok := present[src.Path]; !ok {
 			declined = append(declined, src.Path)
+		}
+	}
+	for _, path := range previous {
+		_, isDefault := defaults[path]
+		_, granted := present[path]
+		if !isDefault && !granted && !slices.Contains(declined, path) {
+			declined = append(declined, path)
 		}
 	}
 	return declined
