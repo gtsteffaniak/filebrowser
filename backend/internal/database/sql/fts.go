@@ -32,22 +32,31 @@ func (db *IndexDB) FTSReady() bool {
 
 const ftsDDL = `
 	CREATE VIRTUAL TABLE IF NOT EXISTS index_items_fts USING fts5(
-		name, spath,
+		name_nfc, spath,
 		content='index_items', content_rowid='rowid',
 		tokenize='trigram', detail=none
 	);
 	CREATE TRIGGER IF NOT EXISTS index_items_fts_ai AFTER INSERT ON index_items BEGIN
-		INSERT INTO index_items_fts(rowid, name, spath) VALUES (new.rowid, new.name, new.spath);
+		INSERT INTO index_items_fts(rowid, name_nfc, spath) VALUES (new.rowid, new.name_nfc, new.spath);
 	END;
 	CREATE TRIGGER IF NOT EXISTS index_items_fts_ad AFTER DELETE ON index_items BEGIN
-		INSERT INTO index_items_fts(index_items_fts, rowid, name, spath) VALUES ('delete', old.rowid, old.name, old.spath);
+		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, spath) VALUES ('delete', old.rowid, old.name_nfc, old.spath);
 	END;
-	CREATE TRIGGER IF NOT EXISTS index_items_fts_au AFTER UPDATE OF name ON index_items
-	WHEN old.name IS NOT new.name BEGIN
-		INSERT INTO index_items_fts(index_items_fts, rowid, name, spath) VALUES ('delete', old.rowid, old.name, old.spath);
-		INSERT INTO index_items_fts(rowid, name, spath) VALUES (new.rowid, new.name, new.spath);
+	CREATE TRIGGER IF NOT EXISTS index_items_fts_au AFTER UPDATE OF name_nfc ON index_items
+	WHEN old.name_nfc IS NOT new.name_nfc BEGIN
+		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, spath) VALUES ('delete', old.rowid, old.name_nfc, old.spath);
+		INSERT INTO index_items_fts(rowid, name_nfc, spath) VALUES (new.rowid, new.name_nfc, new.spath);
 	END;
 	`
+
+// ftsHasColumn reports whether the FTS search table has the given column.
+func (db *IndexDB) ftsHasColumn(column string) bool {
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('index_items_fts') WHERE name = ?`, column).Scan(&n); err != nil {
+		return false
+	}
+	return n > 0
+}
 
 // syncSearchIndex creates the FTS5 trigram index when enabled and drops it when
 // disabled. The index is derived data: enabling it builds from existing rows (no
@@ -66,6 +75,11 @@ func (db *IndexDB) syncSearchIndex(enabled bool) {
 		logger.Errorf("failed to add the spath column (%v); search will use the unindexed fallback", err)
 		db.ftsReady.Store(false)
 		return
+	}
+	// Older FTS tables indexed the raw name column. Recreate them so the trigram
+	// index holds NFC-normalized names (the table is derived data).
+	if db.ftsTableExists() && !db.ftsHasColumn("name_nfc") {
+		db.dropSearchIndex()
 	}
 	existed := db.ftsTableExists()
 	if _, err := db.Exec(ftsDDL); err != nil {

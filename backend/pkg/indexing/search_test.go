@@ -557,6 +557,52 @@ func TestSearchIndexes(t *testing.T) {
 	}
 }
 
+func TestSearchUnicodeNormalization(t *testing.T) {
+	const (
+		nfc = "\u30c9\u30f3\u30b1\u30c4"       // ドンケツ (NFC)
+		nfd = "\u30c8\u3099\u30f3\u30b1\u30c4" // ト + combining voiced sound mark + ンケツ (NFD)
+	)
+	db, _, err := dbsql.NewIndexDB("test_search_unicode", "OFF", 1000, 32, false)
+	if err != nil {
+		t.Fatalf("Failed to create test database: %v", err)
+	}
+	defer db.Close()
+
+	index := Index{
+		Source: settings.Source{
+			Name: "test_search_unicode",
+			Path: "/mock/path",
+		},
+		db:   db,
+		mock: true,
+	}
+	now := time.Now()
+	dirInfo := &iteminfo.FileInfo{
+		Path:     "/nfd/",
+		ItemInfo: iteminfo.ItemInfo{Name: "nfd", Type: "directory", ModTime: now},
+	}
+	if err := db.InsertItem("test_search_unicode", "/nfd/", dirInfo); err != nil {
+		t.Fatalf("InsertItem dir: %v", err)
+	}
+	itemInfo := &iteminfo.FileInfo{
+		Path:     "/nfd/" + nfd,
+		ItemInfo: iteminfo.ItemInfo{Name: nfd, Type: "directory", ModTime: now},
+	}
+	if err := db.InsertItem("test_search_unicode", "/nfd/"+nfd, itemInfo); err != nil {
+		t.Fatalf("InsertItem item: %v", err)
+	}
+
+	for _, query := range []string{nfc, nfd} {
+		result := index.Search(context.Background(), query, "/", false, DefaultSearchResults, 0, 0, false)
+		if len(result) != 1 || result[0].Path != "/nfd/"+nfd {
+			t.Fatalf("query %q: expected the NFD path, got %#v", query, result)
+		}
+	}
+	if result := index.Search(context.Background(), "\u30c9\u30f3\u30b1\u30bf", "/", false, DefaultSearchResults, 0, 0, false); len(result) != 0 {
+		t.Fatalf("non-matching query should return no results, got %#v", result)
+	}
+}
+
 func TestSearchUserGlob(t *testing.T) {
 	if indexDB == nil {
 		var err error

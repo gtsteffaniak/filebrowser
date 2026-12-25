@@ -1,6 +1,10 @@
 package iteminfo
 
-import "testing"
+import (
+	"testing"
+
+	"golang.org/x/text/unicode/norm"
+)
 
 func TestBuildNameGlobPattern(t *testing.T) {
 	tests := []struct {
@@ -44,6 +48,31 @@ func TestBuildNameLikePrefilter(t *testing.T) {
 		if got := BuildNameLikePrefilter(tt.term, tt.quoted); got != tt.want {
 			t.Errorf("BuildNameLikePrefilter(%q, quoted=%v) = %q, want %q", tt.term, tt.quoted, got, tt.want)
 		}
+	}
+}
+
+func TestBuildNamePatternsNormalizeToNFC(t *testing.T) {
+	const (
+		nfc = "\u30c9\u30f3\u30b1\u30c4"       // ドンケツ (NFC)
+		nfd = "\u30c8\u3099\u30f3\u30b1\u30c4" // ト + combining voiced sound mark + ンケツ (NFD)
+	)
+	if norm.NFC.String(nfd) != nfc {
+		t.Fatalf("test fixture mismatch: NFC(NFD) = %q, want %q", norm.NFC.String(nfd), nfc)
+	}
+	if got, want := BuildNameGlobPattern(nfd, false, false, false), "*"+nfc+"*"; got != want {
+		t.Errorf("BuildNameGlobPattern(NFD) = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern(nfd, true, false, true), "*"+nfc+"*"; got != want {
+		t.Errorf("BuildNameGlobPattern(NFD, quoted, exact) = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern(nfd+"*", false, true, false), nfc+"*"; got != want {
+		t.Errorf("BuildNameGlobPattern(NFD wildcard) = %q, want %q", got, want)
+	}
+	if got, want := BuildNameLikePrefilter(nfd, false), "%"+nfc+"%"; got != want {
+		t.Errorf("BuildNameLikePrefilter(NFD) = %q, want %q", got, want)
+	}
+	if got, want := BuildNameLikePrefilter(nfd, true), "%"+nfc+"%"; got != want {
+		t.Errorf("BuildNameLikePrefilter(NFD, quoted) = %q, want %q", got, want)
 	}
 }
 

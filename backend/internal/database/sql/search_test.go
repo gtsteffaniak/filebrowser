@@ -2,18 +2,29 @@ package sql
 
 import (
 	"context"
+	"database/sql"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+	"golang.org/x/text/unicode/norm"
 )
 
 func newSearchTestDB(t *testing.T, name string) *IndexDB {
 	t.Helper()
+	return newSearchTestDBWithFTS(t, name, true)
+}
+
+func newSearchTestDBWithFTS(t *testing.T, name string, fts bool) *IndexDB {
+	t.Helper()
 	dir := t.TempDir()
-	pop := pushTestIndexConfig(t, dir, testIndexSQLConfig(settings.IndexStartupIntegrityOff))
+	cfg := testIndexSQLConfig(settings.IndexStartupIntegrityOff)
+	cfg.FTS5 = fts
+	pop := pushTestIndexConfig(t, dir, cfg)
 	t.Cleanup(pop)
 	db, _, err := NewIndexDB(name, "OFF", 1000, 32, false)
 	if err != nil {
@@ -180,7 +191,7 @@ func TestSearchItemsQueryPlan(t *testing.T) {
 
 	plan, err := db.ExplainQueryPlan(
 		`SELECT i.path FROM index_items_fts f CROSS JOIN index_items i ON i.rowid = f.rowid
-		 WHERE i.source = ? AND i.path GLOB ? AND f.spath LIKE ? AND f.name LIKE ? AND lower(i.name) GLOB ?`,
+		 WHERE i.source = ? AND i.path GLOB ? AND f.spath LIKE ? AND f.name_nfc LIKE ? AND lower(i.name_nfc) GLOB ?`,
 		"s1", "/%", "s1:/%", "%report%", "*report*",
 	)
 	if err != nil {
@@ -210,6 +221,173 @@ func TestSearchItemsFTSHealthAfterDelete(t *testing.T) {
 	insertSearchItem(t, db, "s1", "/a/abc.txt", "renamed.txt")
 	if err := db.checkFTSHealth(); err != nil {
 		t.Fatalf("health after re-insert: %v", err)
+	}
+}
+
+const (
+	// unicodeNFCName is "ドンケツ" with the voiced katakana composed (NFC).
+	unicodeNFCName = "\u30c9\u30f3\u30b1\u30c4"
+	// unicodeNFDName is the same text decomposed: ト + combining voiced sound mark + ンケツ (NFD).
+	unicodeNFDName = "\u30c8\u3099\u30f3\u30b1\u30c4"
+)
+
+func TestSearchItemsUnicodeNormalization(t *testing.T) {
+	if norm.NFC.String(unicodeNFDName) != unicodeNFCName {
+		t.Fatalf("test fixture mismatch: NFC(NFD) = %q, want %q", norm.NFC.String(unicodeNFDName), unicodeNFCName)
+	}
+	for _, tc := range []struct {
+		name string
+		fts  bool
+	}{
+		{"fts", true},
+		{"nofts", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := newSearchTestDBWithFTS(t, "search_unicode_"+tc.name, tc.fts)
+			insertSearchItem(t, db, "s1", "/nfd/"+unicodeNFDName, unicodeNFDName)
+			insertSearchItem(t, db, "s1", "/nfc/"+unicodeNFCName, unicodeNFCName)
+			insertSearchItem(t, db, "s1", "/other/\u30c8\u30f3\u30b1\u30c4", "\u30c8\u30f3\u30b1\u30c4")
+			insertSearchItem(t, db, "s1", "/other/\u30c9\u30f3\u30b1\u30bf", "\u30c9\u30f3\u30b1\u30bf")
+
+			bothVoiced := []string{"/nfd/" + unicodeNFDName, "/nfc/" + unicodeNFCName}
+			queries := []struct {
+				term string
+				want []string
+			}{
+				{unicodeNFCName, bothVoiced},
+				{unicodeNFDName, bothVoiced},
+				{"\u30f3\u30b1\u30c4", append(append([]string{}, bothVoiced...), "/other/\u30c8\u30f3\u30b1\u30c4")},
+				{"\u30c8\u30f3\u30b1\u30c4", []string{"/other/\u30c8\u30f3\u30b1\u30c4"}},
+				{"\u30c9\u30f3\u30b1\u30bf", []string{"/other/\u30c9\u30f3\u30b1\u30bf"}},
+			}
+			for _, q := range queries {
+				filter := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{q.term}}, false, false)
+				if filter == nil {
+					t.Fatalf("query %q: expected a filter", q.term)
+				}
+				if tc.fts && !filter.UseFTS {
+					t.Fatalf("query %q: expected FTS filter, got %#v", q.term, filter)
+				}
+				if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, q.want) {
+					t.Fatalf("query %q: got %v, want %v", q.term, got, q.want)
+				}
+			}
+
+			// case:exact and wildcard paths also match canonically equivalent names.
+			exact := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
+				Terms:      []string{unicodeNFDName},
+				Conditions: map[string]bool{"exact": true},
+			}, false, false)
+			if got := runSearchItems(t, db, "s1", "/", exact); !sameSet(got, bothVoiced) {
+				t.Fatalf("case:exact query got %v, want %v", got, bothVoiced)
+			}
+			wild := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{unicodeNFDName + "*"}}, true, false)
+			if got := runSearchItems(t, db, "s1", "/", wild); !sameSet(got, bothVoiced) {
+				t.Fatalf("wildcard query got %v, want %v", got, bothVoiced)
+			}
+
+			// Original stored name is preserved.
+			item, err := db.GetItem("s1", "/nfd/"+unicodeNFDName)
+			if err != nil {
+				t.Fatalf("GetItem: %v", err)
+			}
+			if item.Name != unicodeNFDName {
+				t.Fatalf("stored name = %q, want original NFD %q", item.Name, unicodeNFDName)
+			}
+			if tc.fts {
+				if err := db.checkFTSHealth(); err != nil {
+					t.Fatalf("FTS health: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchItemsUnicodeNormalizationMigration(t *testing.T) {
+	dir := t.TempDir()
+	pop := pushTestIndexConfig(t, dir, testIndexSQLConfig(settings.IndexStartupIntegrityOff))
+	defer pop()
+
+	dbDir := filepath.Join(dir, "sql")
+	if err := os.MkdirAll(dbDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dbPath := filepath.Join(dbDir, "index_search_unicode_migration.db")
+	raw, err := sql.Open(SqliteDriver, dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSchema := `
+	CREATE TABLE index_items (
+		source TEXT NOT NULL,
+		path TEXT NOT NULL,
+		parent_path TEXT NOT NULL,
+		name TEXT NOT NULL,
+		size INTEGER NOT NULL,
+		created_time INTEGER NOT NULL DEFAULT 0,
+		mod_time INTEGER NOT NULL,
+		type TEXT NOT NULL,
+		is_dir BOOLEAN NOT NULL,
+		is_hidden BOOLEAN NOT NULL,
+		has_preview BOOLEAN NOT NULL,
+		last_updated INTEGER NOT NULL DEFAULT 0,
+		spath TEXT GENERATED ALWAYS AS (source || ':' || path) VIRTUAL,
+		PRIMARY KEY (source, path)
+	);
+	CREATE VIRTUAL TABLE index_items_fts USING fts5(
+		name, spath,
+		content='index_items', content_rowid='rowid',
+		tokenize='trigram', detail=none
+	);
+	CREATE TRIGGER index_items_fts_ai AFTER INSERT ON index_items BEGIN
+		INSERT INTO index_items_fts(rowid, name, spath) VALUES (new.rowid, new.name, new.spath);
+	END;
+	CREATE TRIGGER index_items_fts_ad AFTER DELETE ON index_items BEGIN
+		INSERT INTO index_items_fts(index_items_fts, rowid, name, spath) VALUES ('delete', old.rowid, old.name, old.spath);
+	END;
+	CREATE TRIGGER index_items_fts_au AFTER UPDATE OF name ON index_items
+	WHEN old.name IS NOT new.name BEGIN
+		INSERT INTO index_items_fts(index_items_fts, rowid, name, spath) VALUES ('delete', old.rowid, old.name, old.spath);
+		INSERT INTO index_items_fts(rowid, name, spath) VALUES (new.rowid, new.name, new.spath);
+	END;
+	`
+	if _, err := raw.Exec(oldSchema); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec(`INSERT INTO index_items (source, path, parent_path, name, size, mod_time, type, is_dir, is_hidden, has_preview, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		"s1", "/nfd/"+unicodeNFDName, "/nfd/", unicodeNFDName, 0, 1, "directory", true, false, false, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	db, _, err := NewIndexDB("search_unicode_migration", "OFF", 1000, 32, false)
+	if err != nil {
+		t.Fatalf("NewIndexDB: %v", err)
+	}
+	defer db.Close()
+	if !db.FTSReady() {
+		t.Fatal("expected FTS index to be ready after migration")
+	}
+	if err := db.checkFTSHealth(); err != nil {
+		t.Fatalf("FTS health after migration: %v", err)
+	}
+	filter := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{unicodeNFCName}}, false, false)
+	if filter == nil || !filter.UseFTS {
+		t.Fatalf("expected FTS filter, got %#v", filter)
+	}
+	got := runSearchItems(t, db, "s1", "/", filter)
+	want := []string{"/nfd/" + unicodeNFDName}
+	if !sameSet(got, want) {
+		t.Fatalf("migrated search got %v, want %v", got, want)
+	}
+	item, err := db.GetItem("s1", "/nfd/"+unicodeNFDName)
+	if err != nil {
+		t.Fatalf("GetItem: %v", err)
+	}
+	if item.Name != unicodeNFDName {
+		t.Fatalf("stored name = %q, want original NFD %q", item.Name, unicodeNFDName)
 	}
 }
 

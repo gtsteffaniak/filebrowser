@@ -1,6 +1,10 @@
 package iteminfo
 
-import "strings"
+import (
+	"strings"
+
+	"golang.org/x/text/unicode/norm"
+)
 
 type namePatternMode int
 
@@ -35,10 +39,12 @@ func wrapGlobPattern(s string) string {
 }
 
 // BuildNameGlobPattern converts a search term into a SQLite GLOB pattern for indexed file names.
+// The term is normalized to Unicode NFC to match the normalized name column.
 func BuildNameGlobPattern(term string, quoted, useWildcard, exactCase bool) string {
 	if term == "" {
 		return ""
 	}
+	term = norm.NFC.String(term)
 
 	var mode namePatternMode
 	switch {
@@ -82,6 +88,7 @@ func BuildNameLikePrefilter(term string, quoted bool) string {
 	if term == "" {
 		return ""
 	}
+	term = norm.NFC.String(term)
 	if quoted {
 		return "%" + term + "%"
 	}
@@ -101,11 +108,11 @@ type NameFilter struct {
 	// PrefilterLike is true when FTS holds LIKE patterns (default mode) and false when
 	// they are GLOB patterns (case:exact mode).
 	PrefilterLike bool
-	// FTS is the prefilter applied to index_items_fts.name.
+	// FTS is the prefilter applied to index_items_fts.name_nfc.
 	FTS []string
-	// Exact is the exact predicate applied to the base table's name column.
+	// Exact is the exact predicate applied to the base table's name_nfc column.
 	Exact []string
-	// ExactLower is true when the exact predicate uses lower(name) (case-insensitive).
+	// ExactLower is true when the exact predicate uses lower(name_nfc) (case-insensitive).
 	ExactLower bool
 	// JoinAnd combines patterns with AND instead of OR.
 	JoinAnd bool

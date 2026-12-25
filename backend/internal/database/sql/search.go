@@ -68,9 +68,9 @@ func appendNamePrefilter(query string, args []interface{}, filter *iteminfo.Name
 		return query, args
 	}
 	if filter.PrefilterLike {
-		return appendLike(query, args, "f.name", filter.FTS, filter.JoinAnd)
+		return appendLike(query, args, "f.name_nfc", filter.FTS, filter.JoinAnd)
 	}
-	return appendGlob(query, args, "f.name", filter.FTS, filter.JoinAnd)
+	return appendGlob(query, args, "f.name_nfc", filter.FTS, filter.JoinAnd)
 }
 
 // appendNameExact adds the exact name predicate applied to the base table. alias is
@@ -79,9 +79,9 @@ func appendNameExact(query string, args []interface{}, filter *iteminfo.NameFilt
 	if filter == nil || len(filter.Exact) == 0 {
 		return query, args
 	}
-	column := alias + "name"
+	column := alias + "name_nfc"
 	if filter.ExactLower {
-		column = "lower(" + alias + "name)"
+		column = "lower(" + alias + "name_nfc)"
 	}
 	return appendGlob(query, args, column, filter.Exact, filter.JoinAnd)
 }
