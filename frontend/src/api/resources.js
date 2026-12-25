@@ -106,6 +106,20 @@ function onUploadResponse(request, headers, handleResponse) {
   };
 }
 
+// Safari can stall forever on a request whose body is a file on disk or a slice of one: the
+// whole response arrives, but the request never finishes. A Blob held in memory avoids it, but
+// sending the ArrayBuffer itself stalls the same way, so keep the copy wrapped in a Blob.
+// Larger files sent whole are left alone, because copying them could run out of memory.
+const MAX_WHOLE_FILE_IN_MEMORY = 64 * 1024 * 1024;
+
+function mustSendFromMemory(content, headers) {
+  return content instanceof Blob && (
+    headers["X-File-Chunk-Offset"] !== undefined ||
+    content.size <= MAX_WHOLE_FILE_IN_MEMORY ||
+    !["http:", "https:"].includes(window.location.protocol)
+  );
+}
+
 function chunkUploadApiPath(apiPath, headers) {
   if (headers["X-File-Chunk-Offset"] === undefined) {
     return apiPath;
@@ -973,16 +987,13 @@ export function post(
         request.onerror = () => reject(new Error("Network error"));
         request.onabort = () => reject(new Error("Upload aborted"));
 
-        if (
-          content instanceof Blob &&
-          !["http:", "https:"].includes(window.location.protocol)
-        ) {
+        if (mustSendFromMemory(content, headers)) {
           new Response(content).arrayBuffer()
             .then((buffer) => {
               if (rejectIfAborted(reject)) {
                 return;
               }
-              request.send(buffer);
+              request.send(new Blob([buffer]));
             })
             .catch((err) => reject(err));
         } else {
@@ -1516,6 +1527,8 @@ export function postPublic(
       request.upload.onload = () => onsent();
     }
 
+    // Aborting a request that has not been sent yet fires no event, so remember it.
+    let aborted = false;
     const promise = new Promise((resolve, reject) => {
       onUploadResponse(request, headers, () => {
         if (request.status >= 200 && request.status < 300) {
@@ -1555,12 +1568,15 @@ export function postPublic(
         reject(error);
       };
 
-      if (
-        content instanceof Blob &&
-        !["http:", "https:"].includes(window.location.protocol)
-      ) {
+      if (mustSendFromMemory(content, headers)) {
         new Response(content).arrayBuffer()
-          .then(buffer => request.send(buffer))
+          .then(buffer => {
+            if (aborted) {
+              reject(new Error("Upload aborted"));
+              return;
+            }
+            request.send(new Blob([buffer]));
+          })
           .catch(err => reject(err));
       } else {
         request.send(content);
@@ -1568,6 +1584,12 @@ export function postPublic(
     });
 
     promise.xhr = request;
+    promise.abort = () => {
+      aborted = true;
+      if (request.readyState !== XMLHttpRequest.DONE) {
+        request.abort();
+      }
+    };
     promise.then(() => {
       markDirMetadataItemChanged({ isShare: true, hash }, path)
     }).catch(() => { /* upload failed so do nothing */ });
