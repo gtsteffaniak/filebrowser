@@ -104,7 +104,7 @@ func TestGateOffSkipsEveryPath(t *testing.T) {
 	_, ok = Duration(fixtureMP4, nil)
 	require.False(t, ok, "Duration must skip go-media when the gate is on")
 
-	_, ok = Audio(mp3, true, nil)
+	_, ok = Audio(mp3, true, nil, nil)
 	require.False(t, ok, "Audio must skip go-media when the gate is on")
 
 	_, _, ok = Lyrics(mp3, nil, nil)
@@ -247,7 +247,7 @@ func TestAudioTagsFromMP3(t *testing.T) {
 	withGate(t, false)
 	mp3 := makeMP3(t)
 
-	info, ok := Audio(mp3, true, nil)
+	info, ok := Audio(mp3, true, nil, nil)
 	require.True(t, ok)
 	require.Equal(t, "Gomedia Title", info.Tags.Title)
 	require.False(t, info.HasLyrics)

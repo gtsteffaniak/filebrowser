@@ -425,11 +425,11 @@ type AudioInfo struct {
 // Audio reads tags and lyrics availability. Artwork is read only when withArt
 // is true. A missing cover is not an error.
 // legacy is the dhowden tag read, run only in shadow mode.
-func Audio(path string, withArt bool, legacy Legacy[AudioInfo]) (AudioInfo, bool) {
-	return timed("tags", path, legacy, audioDiffer(withArt), func() (AudioInfo, bool) { return audioFast(path, withArt, true) })
+func Audio(path string, withArt bool, allow func(path string) bool, legacy Legacy[AudioInfo]) (AudioInfo, bool) {
+	return timed("tags", path, legacy, audioDiffer(withArt), func() (AudioInfo, bool) { return audioFast(path, withArt, true, allow) })
 }
 
-func audioFast(path string, withArt, withSidecar bool) (AudioInfo, bool) {
+func audioFast(path string, withArt, withSidecar bool, allow func(path string) bool) (AudioInfo, bool) {
 	if !Enabled() {
 		return AudioInfo{}, false
 	}
@@ -465,7 +465,7 @@ func audioFast(path string, withArt, withSidecar bool) (AudioInfo, bool) {
 	}
 	if withSidecar && !info.HasLyrics {
 		// Sidecar lyrics are only checked when the file has no embedded lyrics.
-		_, _, info.HasLyrics = media.LyricsSidecar(path)
+		_, _, info.HasLyrics = media.LyricsSidecar(path, allow)
 	}
 	return info, true
 }
@@ -477,7 +477,7 @@ func tagsCacheKey(path string, modTimeNanos, size int64) string {
 
 // VideoTags reads embedded tags and cover from a video container
 func VideoTags(path string, withArt bool) (AudioInfo, bool) {
-	return timed("tags", path, nil, nil, func() (AudioInfo, bool) { return audioFast(path, withArt, false) })
+	return timed("tags", path, nil, nil, func() (AudioInfo, bool) { return audioFast(path, withArt, false, nil) })
 }
 
 // Lyrics returns lyrics from a sidecar file, or else from embedded tags. The

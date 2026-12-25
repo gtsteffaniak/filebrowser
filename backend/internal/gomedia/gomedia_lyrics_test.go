@@ -14,7 +14,7 @@ func TestAudioSidecarLyricsSetsFlag(t *testing.T) {
 	mp3 := makeMP3(t)
 	require.NoError(t, os.WriteFile(filepath.Join(filepath.Dir(mp3), "tone.lrc"), []byte("[00:01.00]hello"), 0o644))
 
-	info, ok := Audio(mp3, false, nil)
+	info, ok := Audio(mp3, false, nil, nil)
 	require.True(t, ok)
 	require.True(t, info.HasLyrics)
 
@@ -29,7 +29,7 @@ func TestAudioNoLyricsNoFlag(t *testing.T) {
 	withGate(t, false)
 	mp3 := makeMP3(t)
 
-	info, ok := Audio(mp3, false, nil)
+	info, ok := Audio(mp3, false, nil, nil)
 	require.True(t, ok)
 	require.False(t, info.HasLyrics)
 

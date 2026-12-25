@@ -1769,6 +1769,24 @@ func (idx *Index) IsViewable(isDir bool, indexPath string, isSymlink bool, isHid
 	return true // Default: viewable unless explicitly set to false
 }
 
+// IsRealPathViewable applies GetFileInfo's viewability rules to a file's real path
+func (idx *Index) IsRealPathViewable(realPath string) bool {
+	if !strings.HasPrefix(realPath, idx.Path) {
+		root, err := filepath.EvalSymlinks(idx.Path)
+		if err != nil {
+			return false
+		}
+		rel, err := filepath.Rel(root, realPath)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return false
+		}
+		realPath = filepath.Join(idx.Path, rel)
+	}
+	info, err := os.Lstat(realPath)
+	isSymlink := err == nil && info.Mode()&os.ModeSymlink != 0
+	return idx.IsViewableWithParentCheck(false, idx.MakeIndexPath(realPath, false).String(), isSymlink, IsHidden(realPath))
+}
+
 // IsViewableWithParentCheck checks if a path is viewable by walking up the directory tree
 // Used for API requests where we need to check inherited rules from parent folders
 func (idx *Index) IsViewableWithParentCheck(isDir bool, indexPath string, isSymlink bool, isHidden bool) bool {

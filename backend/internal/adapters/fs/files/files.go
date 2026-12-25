@@ -38,7 +38,7 @@ const metadataExtractConcurrency = 8
 
 // addMetadataToChildren runs concurrent ffmpeg/tag extraction for audio/video children.
 // Each goroutine is registered on wg. Caller must invoke wg.Wait() after scheduling.
-func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileOptions, wg *sync.WaitGroup) {
+func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileOptions, wg *sync.WaitGroup, allow func(path string) bool) {
 	sharedFFmpegService := ffmpeg.Get()
 	if sharedFFmpegService == nil {
 		return
@@ -57,7 +57,7 @@ func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileO
 			defer func() { <-sem }()
 			fullPath := response.RealPath + "/" + fileItem.Name
 			if isAudio {
-				if err := extractAudioMetadata(context.Background(), fileItem, fullPath, opts.AlbumArt, opts.Metadata, sharedFFmpegService); err != nil {
+				if err := extractAudioMetadata(context.Background(), fileItem, fullPath, opts.AlbumArt, opts.Metadata, sharedFFmpegService, allow); err != nil {
 					logger.Debugf("failed to extract metadata for file: %s, error: %v", fileItem.Name, err)
 				}
 			} else {
@@ -70,7 +70,7 @@ func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileO
 }
 
 // processDirectoryMetadata extracts metadata for audio/video files in directories
-func processDirectoryMetadata(response *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts utils.FileOptions) {
+func processDirectoryMetadata(response *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts utils.FileOptions, allow func(path string) bool) {
 	metadataCount := 0
 	for i := range response.Files {
 		fileItem := &response.Files[i]
@@ -96,7 +96,7 @@ func processDirectoryMetadata(response *iteminfo.ExtendedFileInfo, idx *indexing
 	}
 
 	if opts.Metadata && metadataCount > 0 {
-		addMetadataToChildren(response, opts, &wg)
+		addMetadataToChildren(response, opts, &wg, allow)
 	}
 	wg.Wait()
 }
@@ -315,6 +315,7 @@ func fileInfoFasterImpl(opts utils.FileOptions, user *users.User, s *Service) (*
 		response.RealPath = utils.JoinUnderSourceRoot(idx.Path, indexPath)
 	}
 	response.Source = opts.Source
+	response.RequestedPath = utils.JoinUnderSourceRoot(idx.Path, indexPath)
 	if user.Permissions.Share && opts.ShowSharedAttr {
 		for i := range response.Files {
 			file := &response.Files[i]
@@ -357,9 +358,14 @@ func fileInfoFasterImpl(opts utils.FileOptions, user *users.User, s *Service) (*
 		}
 		return response, nil
 	}
+	sidecarDir := response.RequestedPath
+	if info.Type != "directory" {
+		sidecarDir = filepath.Dir(sidecarDir)
+	}
+	allow := LyricsSidecarFilter(idx, user.Username, sidecarDir)
 	// Process directory metadata if requested
 	if info.Type == "directory" {
-		processDirectoryMetadata(response, idx, opts)
+		processDirectoryMetadata(response, idx, opts, allow)
 		if opts.HideFileExt != "" {
 			response.Files = filterFilesByExt(response.Files, opts.HideFileExt)
 		}
@@ -367,12 +373,12 @@ func fileInfoFasterImpl(opts utils.FileOptions, user *users.User, s *Service) (*
 	// Process single file content/metadata
 	isAudioVideo := strings.HasPrefix(info.Type, "audio") || strings.HasPrefix(info.Type, "video")
 	if opts.Content || opts.Metadata || isAudioVideo {
-		processContent(response, idx, opts)
+		processContent(response, idx, opts, allow)
 	}
 	return response, nil
 }
 
-func processContent(info *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts utils.FileOptions) {
+func processContent(info *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts utils.FileOptions, allow func(path string) bool) {
 	isVideo := strings.HasPrefix(info.Type, "video")
 	isAudio := strings.HasPrefix(info.Type, "audio")
 	isFolder := info.Type == "directory"
@@ -418,7 +424,7 @@ func processContent(info *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts u
 		extItem := &iteminfo.ExtendedItemInfo{
 			ItemInfo: info.ItemInfo,
 		}
-		err := extractAudioMetadata(context.Background(), extItem, info.RealPath, opts.AlbumArt || opts.Content, opts.Metadata || opts.Content, nil)
+		err := extractAudioMetadata(context.Background(), extItem, info.RealPath, opts.AlbumArt || opts.Content, opts.Metadata || opts.Content, nil, allow)
 		if err != nil {
 			logger.Debugf("failed to extract audio metadata for file: "+info.RealPath, info.Name, err)
 		} else {
@@ -459,7 +465,7 @@ func generateOfficeId(realPath string) string {
 // extractAudioMetadata extracts metadata from an audio file using dhowden/tag
 // and optionally extracts duration using the ffmpeg service with concurrency control
 // If ffmpegService is nil, a new service will be created (for backward compatibility)
-func extractAudioMetadata(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPath string, getArt bool, getDuration bool, ffmpegService *ffmpeg.FFmpegService) error {
+func extractAudioMetadata(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPath string, getArt bool, getDuration bool, ffmpegService *ffmpeg.FFmpegService, allow func(path string) bool) error {
 	file, err := os.Open(realPath)
 	if err != nil {
 		return err
@@ -480,7 +486,7 @@ func extractAudioMetadata(ctx context.Context, item *iteminfo.ExtendedItemInfo, 
 
 	// go-media fast path: tags, lyrics availability, and artwork. Unsupported or
 	// failed reads fall through to the existing dhowden/tag code below.
-	if info, ok := gomedia.Audio(realPath, getArt, func() (gomedia.AudioInfo, bool) { return legacyAudioInfo(realPath, getArt) }); ok {
+	if info, ok := gomedia.Audio(realPath, getArt, allow, func() (gomedia.AudioInfo, bool) { return legacyAudioInfo(realPath, getArt, allow) }); ok {
 		item.Metadata = &iteminfo.MediaMetadata{HasLyrics: info.HasLyrics}
 		applyMediaTags(item.Metadata, info, realPath)
 		if getDuration {
@@ -507,7 +513,7 @@ func extractAudioMetadata(ctx context.Context, item *iteminfo.ExtendedItemInfo, 
 	item.Metadata.Track = track
 
 	// Check if lyrics are available without extract them
-	_, _, hasSidecar := media.LyricsSidecar(realPath)
+	_, _, hasSidecar := media.LyricsSidecar(realPath, allow)
 	item.Metadata.HasLyrics = hasSidecar || m.Lyrics() != ""
 
 	// Extract duration ONLY if explicitly requested using the ffmpeg VideoService
@@ -558,6 +564,24 @@ func audioDuration(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPat
 	}
 }
 
+// LyricsSidecarFilter allows a sidecar only if access rules and source rules permit it where it was requested (requestedDir) and where it resolves to.
+func LyricsSidecarFilter(idx *indexing.Index, username, requestedDir string) func(path string) bool {
+	s := svc()
+	return func(path string) bool {
+		dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+		if err != nil {
+			return false
+		}
+		name := filepath.Base(path)
+		for _, candidate := range []string{path, filepath.Join(requestedDir, name), filepath.Join(dir, name)} {
+			if !s.accessPermittedAtRealPath(idx, username, candidate) || !idx.IsRealPathViewable(candidate) {
+				return false
+			}
+		}
+		return true
+	}
+}
+
 // Returns raw lyrics from an audio file (from embedded tags or from sidecar files with the same name).
 func ExtractLyrics(realPath string, allow func(path string) bool) (string, string, error) {
 	// go-media fast path: sidecar first, then embedded tags. Falls through to the
@@ -586,7 +610,7 @@ func ExtractLyrics(realPath string, allow func(path string) bool) (string, strin
 // legacyAudioInfo is the dhowden tag read used as the shadow-mode comparison
 // for gomedia.Audio. It returns the same fields go-media returns, so the two
 // can be compared. Cover bytes are read only when withArt is true.
-func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
+func legacyAudioInfo(realPath string, withArt bool, allow func(path string) bool) (gomedia.AudioInfo, bool) {
 	f, err := os.Open(realPath)
 	if err != nil {
 		return gomedia.AudioInfo{}, false
@@ -597,7 +621,7 @@ func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
 		return gomedia.AudioInfo{}, false
 	}
 	track, _ := m.Track()
-	_, _, hasSidecar := media.LyricsSidecar(realPath)
+	_, _, hasSidecar := media.LyricsSidecar(realPath, allow)
 	info := gomedia.AudioInfo{
 		Tags: media.Tags{
 			Title:  m.Title(),

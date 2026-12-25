@@ -385,9 +385,7 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	if idx == nil {
 		return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
 	}
-	allowSidecar := func(sidecarPath string) bool {
-		return state.AccessPermittedAtRealPath(idx, fileUser.Username, sidecarPath, false)
-	}
+	allowSidecar := files.LyricsSidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath))
 	lyrics, format, err := files.ExtractLyrics(fileInfo.RealPath, allowSidecar)
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to extract lyrics: %v", err)
