@@ -731,3 +731,25 @@ func TestIsViewableWithParentCheck_DoesNotMutate(t *testing.T) {
 			initialFolderPathCount, len(idx.Config.ResolvedRules.FolderPaths))
 	}
 }
+
+func TestShouldSkip_FilePathRuleRespectsSegmentBoundary(t *testing.T) {
+	idx := setupConditionalTestIndex([]settings.ConditionalRule{
+		{FilePath: "/config.txt"},
+		{FilePath: "/logs"},
+	})
+	tests := []struct {
+		path string
+		want bool
+	}{
+		{"/config.txt", true},
+		{"/logs/app.log", true},
+		{"/config.txt.bak", false},
+		{"/logsarchive/app.log", false},
+		{"/logs.txt", false},
+	}
+	for _, tt := range tests {
+		if got := idx.ShouldSkip(false, tt.path, false, false, false); got != tt.want {
+			t.Errorf("ShouldSkip(file %q) = %v, want %v", tt.path, got, tt.want)
+		}
+	}
+}
