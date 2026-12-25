@@ -54,8 +54,8 @@ require (
 	github.com/fxamacker/cbor/v2 v2.10.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/gen2brain/gav1d v0.4.1 // indirect
-	github.com/gen2brain/h265 v0.3.2 // indirect
-	github.com/gen2brain/jxl v0.2.2 // indirect
+	github.com/gen2brain/h265 v0.3.3 // indirect
+	github.com/gen2brain/jxl v0.2.3 // indirect
 	github.com/gen2brain/vpx v0.4.1 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect
 	github.com/go-errors/errors v1.5.1 // indirect
@@ -103,3 +103,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.1 // indirect
 )
+
+replace github.com/gtsteffaniak/go-media => github.com/Kurami32/go-media v0.0.0-20261225170043-43a6a4f6b22c

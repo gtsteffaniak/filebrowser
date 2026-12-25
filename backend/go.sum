@@ -2,6 +2,8 @@ github.com/Azure/go-ntlmssp v0.1.1 h1:l+FM/EEMb0U9QZE7mKNEDw5Mu3mFiaa2GKOoTSsNDP
 github.com/Azure/go-ntlmssp v0.1.1/go.mod h1:NYqdhxd/8aAct/s4qSYZEerdPuH1liG2/X9DiVTbhpk=
 github.com/DataDog/zstd v1.4.1 h1:3oxKN3wbHibqx897utPC2LTQU4J+IHWWJO+glkAkpFM=
 github.com/DataDog/zstd v1.4.1/go.mod h1:1jcaCB/ufaK+sKp1NBhlGmpz41jOoPQ35bpF36t7BBo=
+github.com/Kurami32/go-media v0.0.0-20261225170043-43a6a4f6b22c h1:tS6tKtIHIHA7uYNT3dAdSFnkcHmYIJ4KwKxVzqb+0EM=
+github.com/Kurami32/go-media v0.0.0-20261225170043-43a6a4f6b22c/go.mod h1:3PBEM1mhSXXaFDV2lOSvlPyvf2es+uXbj+G/XrrS4Xc=
 github.com/KyleBanks/depth v1.2.1 h1:5h8fQADFrWtarTdtDudMmGsC7GPbOAu6RVB3ffsVFHc=
 github.com/KyleBanks/depth v1.2.1/go.mod h1:jzSb9d0L43HxTQfT+oSA1EEp2q+ne2uh6XgeJcm8brE=
 github.com/Sereal/Sereal v0.0.0-20190618215532-0b8ac451a863 h1:BRrxwOZBolJN4gIwvZMJY1tzqBvQgpaZiQRuIDD40jM=
@@ -62,10 +64,10 @@ github.com/gen2brain/folio v0.3.3 h1:6T9W7G0Yn5N7RJ2rDfJ2JYxXH2od1+rRbhXMg0G8njE
 github.com/gen2brain/folio v0.3.3/go.mod h1:m8y2W5N5arjEiZ3O7UI27XaJnhELoPsjn1vWKYF3gms=
 github.com/gen2brain/gav1d v0.4.1 h1:OLeEWchwnoV2sHdCYuUJ3NmVzCfFbA1zWUEYKz8hYhY=
 github.com/gen2brain/gav1d v0.4.1/go.mod h1:5tgr8NUHPGhwU8PcIMDnP1iESRIsxYRgm/HAUg8WwlY=
-github.com/gen2brain/h265 v0.3.2 h1:VRrTZx+BrFO4yCnweOmdvCN7wQKr/65c1IajIBEjUZI=
-github.com/gen2brain/h265 v0.3.2/go.mod h1:xR/WG8zUmzFC4GpeiRwBX/ERtlu3hamQcAgD76/8rcI=
-github.com/gen2brain/jxl v0.2.2 h1:Lq2F88CkWIPmhUIANthY3W2UfYMeq7NjciKnNC9c6qU=
-github.com/gen2brain/jxl v0.2.2/go.mod h1:8TXnWS8wDSmYunyyhUgl5LYPiBsrWIDD02OmgOMFtrE=
+github.com/gen2brain/h265 v0.3.3 h1:6AnRhBPl6QwHZy9S4q2Oi/AzhAjC94D1KYbcQD/Mxys=
+github.com/gen2brain/h265 v0.3.3/go.mod h1:xR/WG8zUmzFC4GpeiRwBX/ERtlu3hamQcAgD76/8rcI=
+github.com/gen2brain/jxl v0.2.3 h1:yh1SQhDizrmrkDKo0qM/U/kftHmVssUdO7Z8tnQnEE4=
+github.com/gen2brain/jxl v0.2.3/go.mod h1:8TXnWS8wDSmYunyyhUgl5LYPiBsrWIDD02OmgOMFtrE=
 github.com/gen2brain/vpx v0.4.1 h1:h4+3kYWRxkGGVHT70lV4Uw7C746Cs2SG3AuHNQRtCaE=
 github.com/gen2brain/vpx v0.4.1/go.mod h1:NlJvTOzTX5yJZpis/fWJaZdEMFSVogFssLX/WuQbJP8=
 github.com/go-asn1-ber/asn1-ber v1.5.8 h1:H9AZkK22UOmfX8J84ubyaZxKJZ3FMHVwn8swoMML7iQ=
@@ -159,8 +161,6 @@ github.com/gtsteffaniak/go-ffmpeg v1.8.0 h1:Uc5KzDitGTpTdYp/NHlSSkKqgdW+34OB0qBK
 github.com/gtsteffaniak/go-ffmpeg v1.8.0/go.mod h1:FefhoD+KZzHWqBaUpntcKp6lXtUzdFW00F74axnENUQ=
 github.com/gtsteffaniak/go-logger v1.1.0 h1:baFds+iibuLLNpNLwygz32bDqdsunI6dGWcdxwMIVKI=
 github.com/gtsteffaniak/go-logger v1.1.0/go.mod h1:rapapTju4D7bwt6h4JOdZNUXDjnp0WkTBd6TN5yWglI=
-github.com/gtsteffaniak/go-media v1.3.3 h1:2KdN+GqrKxjLmNIe4/JFJjAg8QdjrWkb+h2NiBg0rWg=
-github.com/gtsteffaniak/go-media v1.3.3/go.mod h1:QMA8yhvls1dQJAJxhUvFFddfMvPUBsMcdzb9F8Yv4Do=
 github.com/gtsteffaniak/go-vpx v1.0.1 h1:9lSI8yoz6omDChaeV0AJrhdfe2YTrWvJrDENI/bnkAM=
 github.com/gtsteffaniak/go-vpx v1.0.1/go.mod h1:tRCdDZ15oZZTsiwmQAwyH56PTt1jn1C1O0P03oOkoJ8=
 github.com/hashicorp/go-uuid v1.0.3 h1:2gKiV6YVmrJ1i2CKKa9obLvRieoRGviZFL26PcT/Co8=
