@@ -107,7 +107,7 @@ func TestGateOffSkipsEveryPath(t *testing.T) {
 	_, ok = Audio(mp3, true, nil)
 	require.False(t, ok, "Audio must skip go-media when the gate is on")
 
-	_, _, ok = Lyrics(mp3, nil)
+	_, _, ok = Lyrics(mp3, nil, nil)
 	require.False(t, ok, "Lyrics must skip go-media when the gate is on")
 
 	_, ok = VideoThumbnail(fixtureMP4, 256, 256, 72, 10, nil)

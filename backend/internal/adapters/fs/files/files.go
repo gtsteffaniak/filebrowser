@@ -559,13 +559,13 @@ func audioDuration(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPat
 }
 
 // Returns raw lyrics from an audio file (from embedded tags or from sidecar files with the same name).
-func ExtractLyrics(realPath string) (string, string, error) {
+func ExtractLyrics(realPath string, allow func(path string) bool) (string, string, error) {
 	// go-media fast path: sidecar first, then embedded tags. Falls through to the
 	// existing code below when unsupported or failed.
-	if text, format, ok := gomedia.Lyrics(realPath, func() (gomedia.LyricsResult, bool) { return legacyLyrics(realPath) }); ok {
+	if text, format, ok := gomedia.Lyrics(realPath, allow, func() (gomedia.LyricsResult, bool) { return legacyLyrics(realPath, allow) }); ok {
 		return text, format, nil
 	}
-	if text, format, ok := media.LyricsSidecar(realPath); ok {
+	if text, format, ok := media.LyricsSidecar(realPath, allow); ok {
 		return text, format, nil
 	}
 	file, err := os.Open(realPath)
@@ -619,8 +619,8 @@ func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
 
 // legacyLyrics is the sidecar and dhowden lyrics read used as the shadow-mode
 // comparison for gomedia.Lyrics. Sidecar first, then embedded, as in go-media.
-func legacyLyrics(realPath string) (gomedia.LyricsResult, bool) {
-	if text, format, ok := media.LyricsSidecar(realPath); ok {
+func legacyLyrics(realPath string, allow func(path string) bool) (gomedia.LyricsResult, bool) {
+	if text, format, ok := media.LyricsSidecar(realPath, allow); ok {
 		return gomedia.LyricsResult{Text: text, Format: format}, true
 	}
 	f, err := os.Open(realPath)

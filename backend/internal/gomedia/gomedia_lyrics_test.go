@@ -18,7 +18,7 @@ func TestAudioSidecarLyricsSetsFlag(t *testing.T) {
 	require.True(t, ok)
 	require.True(t, info.HasLyrics)
 
-	text, format, ok := Lyrics(mp3, nil)
+	text, format, ok := Lyrics(mp3, nil, nil)
 	require.True(t, ok)
 	require.Equal(t, "lrc", format)
 	require.Contains(t, text, "hello")
@@ -33,6 +33,6 @@ func TestAudioNoLyricsNoFlag(t *testing.T) {
 	require.True(t, ok)
 	require.False(t, info.HasLyrics)
 
-	_, _, ok = Lyrics(mp3, nil)
+	_, _, ok = Lyrics(mp3, nil, nil)
 	require.False(t, ok)
 }

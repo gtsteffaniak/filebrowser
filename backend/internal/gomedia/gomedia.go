@@ -484,19 +484,19 @@ func VideoTags(path string, withArt bool) (AudioInfo, bool) {
 // format is "embedded" for tags or the sidecar extension. An empty result with
 // ok=true means go-media checked and found no lyrics.
 // legacy is the sidecar and dhowden lyrics read, run only in shadow mode.
-func Lyrics(path string, legacy Legacy[LyricsResult]) (text, format string, ok bool) {
+func Lyrics(path string, allow func(path string) bool, legacy Legacy[LyricsResult]) (text, format string, ok bool) {
 	res, ok := timed("lyrics", path, legacy, lyricsDiff, func() (LyricsResult, bool) {
-		t, f, found := lyricsFast(path)
+		t, f, found := lyricsFast(path, allow)
 		return LyricsResult{Text: t, Format: f}, found
 	})
 	return res.Text, res.Format, ok
 }
 
-func lyricsFast(path string) (text, format string, ok bool) {
+func lyricsFast(path string, allow func(path string) bool) (text, format string, ok bool) {
 	if !Enabled() {
 		return "", "", false
 	}
-	if sidecarText, ext, found := media.LyricsSidecar(path); found {
+	if sidecarText, ext, found := media.LyricsSidecar(path, allow); found {
 		return sidecarText, ext, true
 	}
 	f, size, err := openFile(path)

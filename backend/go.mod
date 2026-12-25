@@ -104,4 +104,4 @@ require (
 	modernc.org/memory v1.13.1 // indirect
 )
 
-replace github.com/gtsteffaniak/go-media => github.com/Kurami32/go-media v0.0.0-20261225170043-43a6a4f6b22c
+replace github.com/gtsteffaniak/go-media => github.com/Kurami32/go-media v0.0.0-20261225211835-6ea659ee70a4

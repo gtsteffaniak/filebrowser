@@ -381,8 +381,14 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	if !strings.HasPrefix(fileInfo.Type, "audio") {
 		return http.StatusNotFound, fmt.Errorf("file is not an audio file")
 	}
-
-	lyrics, format, err := files.ExtractLyrics(fileInfo.RealPath)
+	idx := indexing.GetIndex(source)
+	if idx == nil {
+		return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
+	}
+	allowSidecar := func(sidecarPath string) bool {
+		return state.AccessPermittedAtRealPath(idx, fileUser.Username, sidecarPath, false)
+	}
+	lyrics, format, err := files.ExtractLyrics(fileInfo.RealPath, allowSidecar)
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to extract lyrics: %v", err)
 	}
