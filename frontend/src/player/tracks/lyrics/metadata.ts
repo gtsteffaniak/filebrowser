@@ -29,7 +29,10 @@ function extractLrcMeta(raw: string): LyricsMeta {
 
 function extractLyricsfileMeta(raw: string): LyricsMeta {
   const { title, artist } = loadLyricsfile(raw)?.metadata ?? {};
-  return { title, artist };
+  return {
+    title: typeof title === "string" ? title : undefined,
+    artist: typeof artist === "string" ? artist : undefined,
+  };
 }
 
 // <ttm:title> and the names of <ttm:agent>, both optional
