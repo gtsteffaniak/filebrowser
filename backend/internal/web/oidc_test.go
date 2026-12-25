@@ -289,6 +289,51 @@ func TestOidcRedirectURLWithoutTrustProxyHeaders(t *testing.T) {
 	}
 }
 
+// useOidcProvider publishes provider, with a verifier for clientID, to the handlers for the test's lifetime.
+func useOidcProvider(t *testing.T, provider *oidc.Provider, clientID string) {
+	t.Helper()
+	old := settings.GetOidcProvider()
+	t.Cleanup(func() { settings.SetOidcProvider(old) })
+	settings.SetOidcProvider(settings.NewOidcProvider(provider, clientID))
+}
+
+// The OIDC routes stay registered while discovery retries, so a click on the login button must get
+// a 503 that says so, and the login must work as soon as the provider is published, with no restart.
+func TestOidcHandlersAnswer503UntilProviderDiscovered(t *testing.T) {
+	withOidcTestAuthKey(t)
+	cfg := &settings.Config.Auth.Methods.OidcAuth
+	oldCfg, oldBase := *cfg, settings.Config.Http.BaseURL
+	t.Cleanup(func() { *cfg, settings.Config.Http.BaseURL = oldCfg, oldBase })
+	*cfg = settings.OidcConfig{AuthCommon: settings.AuthCommon{Enabled: true}, ClientID: "fb-client", Scopes: "openid"}
+	settings.Config.Http.BaseURL = "/"
+	oldProvider := settings.GetOidcProvider()
+	t.Cleanup(func() { settings.SetOidcProvider(oldProvider) })
+	settings.SetOidcProvider(nil)
+
+	routes := []struct {
+		name    string
+		handler handleFunc
+		url     string
+	}{
+		{"login", oidcLoginHandler, "https://files.example/api/auth/oidc/login"},
+		{"callback", oidcCallbackHandler, "https://files.example/api/auth/oidc/callback?code=c1&state=s1"},
+	}
+	for _, route := range routes {
+		status, err := route.handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, route.url, nil), nil)
+		if status != http.StatusServiceUnavailable || err == nil || err.Error() != "OIDC provider unavailable, retrying" {
+			t.Fatalf("%s without a provider: got (%d, %v), want 503 OIDC provider unavailable, retrying", route.name, status, err)
+		}
+	}
+
+	provider := (&oidc.ProviderConfig{IssuerURL: "https://id.example", AuthURL: "https://id.example/auth"}).NewProvider(context.Background())
+	useOidcProvider(t, provider, "fb-client")
+	rec := httptest.NewRecorder()
+	status, err := oidcLoginHandler(rec, httptest.NewRequest(http.MethodGet, "https://files.example/api/auth/oidc/login", nil), nil)
+	if err != nil || status != 0 || rec.Code != http.StatusFound {
+		t.Fatalf("login after discovery: status=%d err=%v code=%d, want a 302 to the issuer", status, err, rec.Code)
+	}
+}
+
 func TestOidcCallbackHandlerProviderError(t *testing.T) {
 	var tokenCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -300,8 +345,8 @@ func TestOidcCallbackHandlerProviderError(t *testing.T) {
 	cfg := &settings.Config.Auth.Methods.OidcAuth
 	oldCfg, oldBase := *cfg, settings.Config.Http.BaseURL
 	t.Cleanup(func() { *cfg, settings.Config.Http.BaseURL = oldCfg, oldBase })
-	cfg.Provider = provider
-	cfg.Verifier = provider.Verifier(&oidc.Config{ClientID: "x"})
+	cfg.Enabled = true
+	useOidcProvider(t, provider, "x")
 	settings.Config.Http.BaseURL = "/"
 
 	state := strings.Repeat("a", oidcStateHexLength)
@@ -378,9 +423,8 @@ func TestOidcPKCEAndClientAuth(t *testing.T) {
 				ClientID:     "fb-client",
 				ClientSecret: tt.clientSecret,
 				Scopes:       "openid",
-				Provider:     provider,
-				Verifier:     provider.Verifier(&oidc.Config{ClientID: "fb-client"}),
 			}
+			useOidcProvider(t, provider, "fb-client")
 			settings.Config.Http.BaseURL = "/"
 			settings.Config.Http.TrustProxyHeaders = false
 
@@ -472,9 +516,8 @@ func TestOidcCallbackUpgradeCompatAndMismatchedState(t *testing.T) {
 		AuthCommon: settings.AuthCommon{Enabled: true},
 		ClientID:   "fb-client",
 		Scopes:     "openid",
-		Provider:   provider,
-		Verifier:   provider.Verifier(&oidc.Config{ClientID: "fb-client"}),
 	}
+	useOidcProvider(t, provider, "fb-client")
 	settings.Config.Http.BaseURL = "/"
 
 	state := strings.Repeat("d", oidcStateHexLength)

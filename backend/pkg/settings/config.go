@@ -619,10 +619,15 @@ func setupAuth(generate bool) {
 	if Config.Auth.Methods.OidcAuth.Enabled || generate {
 		Config.Auth.AuthMethods = append(Config.Auth.AuthMethods, "oidc")
 		err := validateOidcAuth()
-		if err != nil && !generate {
+		switch {
+		case err == nil || generate:
+			logger.Info("OIDC Auth configured successfully")
+		case oidcIssuerUnreachable(err) && otherLoginMethodEnabled():
+			logger.Warningf("OIDC issuer is unreachable, starting without OIDC login and retrying discovery in the background (first retry in %s, then doubling up to %s): %v", oidcRetryInitialDelay, oidcRetryMaxDelay, err)
+			go retryOidcDiscovery(Config.Auth.Methods.OidcAuth, oidcRetryInitialDelay)
+		default:
 			logger.Fatalf("Error validating OIDC auth: %v", err)
 		}
-		logger.Info("OIDC Auth configured successfully")
 		if !generate {
 			warnOidcProxyHeaders()
 		}
