@@ -327,7 +327,7 @@ func publicMetadataHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 
 // lyricsHandler returns raw lyrics text for an audio file with its format.
 // @Summary Get lyrics for an audio file
-// @Description Returns raw lyrics text and its format (lrc, elrc, srt, vtt, embedded) from a sidecar file or embedded tags.
+// @Description Returns raw lyrics text and its format (yaml, yml, ttml, elrc, lrc, srt, vtt, embedded) from a sidecar file or embedded tags.
 // @Tags Media
 // @Accept json
 // @Produce json

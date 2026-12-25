@@ -507,7 +507,8 @@ func extractAudioMetadata(ctx context.Context, item *iteminfo.ExtendedItemInfo, 
 	item.Metadata.Track = track
 
 	// Check if lyrics are available without extract them
-	item.Metadata.HasLyrics = hasLyricsSidecar(realPath) || m.Lyrics() != ""
+	_, _, hasSidecar := media.LyricsSidecar(realPath)
+	item.Metadata.HasLyrics = hasSidecar || m.Lyrics() != ""
 
 	// Extract duration ONLY if explicitly requested using the ffmpeg VideoService
 	// This respects concurrency limits and gracefully handles missing ffmpeg
@@ -557,73 +558,6 @@ func audioDuration(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPat
 	}
 }
 
-var lyricsSidecarExts = []string{".elrc", ".lrc", ".srt", ".vtt"}
-
-func lyricsSidecar(dir, nameWithoutExt, ext string) (path string, ok bool) {
-	sidecarPath := filepath.Join(dir, nameWithoutExt+ext)
-	info, err := os.Lstat(sidecarPath)
-	if err != nil {
-		return "", false
-	}
-	if !info.Mode().IsRegular() {
-		return "", false
-	}
-	if info.Size() > 15*1024*1024 { // 15MB
-		return "", false
-	}
-	return sidecarPath, true
-}
-
-func findLyricsSidecar(realPath string) (data []byte, ext string, ok bool) {
-	dir := filepath.Dir(realPath)
-	base := filepath.Base(realPath)
-	nameWithoutExt := strings.TrimSuffix(base, filepath.Ext(base))
-	for _, ext = range lyricsSidecarExts {
-		sidecarPath, candOk := lyricsSidecar(dir, nameWithoutExt, ext)
-		if !candOk {
-			continue
-		}
-		data, err := os.ReadFile(sidecarPath)
-		if err != nil {
-			continue
-		}
-		if strings.TrimSpace(string(data)) == "" {
-			continue
-		}
-		return data, strings.TrimPrefix(ext, "."), true
-	}
-	return nil, "", false
-}
-
-func hasLyricsSidecar(realPath string) bool {
-	dir := filepath.Dir(realPath)
-	base := filepath.Base(realPath)
-	nameWithoutExt := strings.TrimSuffix(base, filepath.Ext(base))
-	for _, ext := range lyricsSidecarExts {
-		sidecarPath, ok := lyricsSidecar(dir, nameWithoutExt, ext)
-		if !ok {
-			continue
-		}
-		f, err := os.Open(sidecarPath)
-		if err != nil {
-			continue
-		}
-		buf := make([]byte, 4096)
-		for {
-			n, readErr := f.Read(buf)
-			if n > 0 && strings.TrimSpace(string(buf[:n])) != "" {
-				f.Close()
-				return true
-			}
-			if readErr != nil {
-				break
-			}
-		}
-		f.Close()
-	}
-	return false
-}
-
 // Returns raw lyrics from an audio file (from embedded tags or from sidecar files with the same name).
 func ExtractLyrics(realPath string) (string, string, error) {
 	// go-media fast path: sidecar first, then embedded tags. Falls through to the
@@ -631,8 +565,8 @@ func ExtractLyrics(realPath string) (string, string, error) {
 	if text, format, ok := gomedia.Lyrics(realPath, func() (gomedia.LyricsResult, bool) { return legacyLyrics(realPath) }); ok {
 		return text, format, nil
 	}
-	if data, ext, ok := findLyricsSidecar(realPath); ok {
-		return string(data), ext, nil
+	if text, format, ok := media.LyricsSidecar(realPath); ok {
+		return text, format, nil
 	}
 	file, err := os.Open(realPath)
 	if err != nil {
@@ -663,6 +597,7 @@ func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
 		return gomedia.AudioInfo{}, false
 	}
 	track, _ := m.Track()
+	_, _, hasSidecar := media.LyricsSidecar(realPath)
 	info := gomedia.AudioInfo{
 		Tags: media.Tags{
 			Title:  m.Title(),
@@ -672,7 +607,7 @@ func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
 			Genre:  m.Genre(),
 			Track:  track,
 		},
-		HasLyrics: strings.TrimSpace(m.Lyrics()) != "" || hasLyricsSidecar(realPath),
+		HasLyrics: strings.TrimSpace(m.Lyrics()) != "" || hasSidecar,
 	}
 	if withArt {
 		if pic := m.Picture(); pic != nil {
@@ -685,8 +620,8 @@ func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
 // legacyLyrics is the sidecar and dhowden lyrics read used as the shadow-mode
 // comparison for gomedia.Lyrics. Sidecar first, then embedded, as in go-media.
 func legacyLyrics(realPath string) (gomedia.LyricsResult, bool) {
-	if data, ext, ok := findLyricsSidecar(realPath); ok {
-		return gomedia.LyricsResult{Text: strings.TrimSpace(string(data)), Format: ext}, true
+	if text, format, ok := media.LyricsSidecar(realPath); ok {
+		return gomedia.LyricsResult{Text: text, Format: format}, true
 	}
 	f, err := os.Open(realPath)
 	if err != nil {
