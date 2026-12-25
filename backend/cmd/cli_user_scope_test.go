@@ -246,24 +246,32 @@ func TestScopeEditOnLegacyUserSurvivesMigration(t *testing.T) {
 }
 
 func TestScopeEditOnLegacyUserSavesMigratedUnconfiguredScope(t *testing.T) {
-	t.Setenv("FILEBROWSER_DISABLE_AUTOMATIC_BACKUP", "true")
-	t.Cleanup(func() { createBackup = false })
-	createScopeTestUser(t)
-	const removedPath = "/srv/removed-from-config"
+	edits := map[string]func() error{
+		"set":    func() error { return setUserScope("graham", "access", "/shared", nil) },
+		"remove": func() error { return removeUserScope("graham", "access") },
+	}
+	for name, edit := range edits {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("FILEBROWSER_DISABLE_AUTOMATIC_BACKUP", "true")
+			t.Cleanup(func() { createBackup = false })
+			createScopeTestUser(t)
+			const removedPath = "/srv/removed-from-config"
 
-	user, err := state.GetUserByUsername("graham")
-	require.NoError(t, err)
-	user.BackendScopes = append(user.BackendScopes, users.BackendScope{Path: removedPath, Scope: "/"})
-	user.Version = users.SourcePermissionsMigrationVersion - 1
-	user.Permissions.Modify = true
-	require.NoError(t, state.UpdateUser(&user, "", "backendScopes", "version", "permissions"))
+			user, err := state.GetUserByUsername("graham")
+			require.NoError(t, err)
+			user.BackendScopes = append(user.BackendScopes, users.BackendScope{Path: removedPath, Scope: "/"})
+			user.Version = users.SourcePermissionsMigrationVersion - 1
+			user.Permissions.Modify = true
+			require.NoError(t, state.UpdateUser(&user, "", "backendScopes", "version", "permissions"))
 
-	require.NoError(t, setUserScope("graham", "access", "/shared", nil))
+			require.NoError(t, edit())
 
-	saved, err := state.GetUserByUsername("graham")
-	require.NoError(t, err)
-	i := slices.IndexFunc(saved.BackendScopes, func(s users.BackendScope) bool { return s.Path == removedPath })
-	require.GreaterOrEqual(t, i, 0, "the unconfigured scope is kept")
-	assert.True(t, saved.BackendScopes[i].Permissions.Modify,
-		"the unconfigured scope carries the migrated legacy permissions")
+			saved, err := state.GetUserByUsername("graham")
+			require.NoError(t, err)
+			i := slices.IndexFunc(saved.BackendScopes, func(s users.BackendScope) bool { return s.Path == removedPath })
+			require.GreaterOrEqual(t, i, 0, "the unconfigured scope is kept")
+			assert.True(t, saved.BackendScopes[i].Permissions.Modify,
+				"the unconfigured scope carries the migrated legacy permissions")
+		})
+	}
 }
