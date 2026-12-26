@@ -2,8 +2,8 @@ github.com/Azure/go-ntlmssp v0.1.1 h1:l+FM/EEMb0U9QZE7mKNEDw5Mu3mFiaa2GKOoTSsNDP
 github.com/Azure/go-ntlmssp v0.1.1/go.mod h1:NYqdhxd/8aAct/s4qSYZEerdPuH1liG2/X9DiVTbhpk=
 github.com/DataDog/zstd v1.4.1 h1:3oxKN3wbHibqx897utPC2LTQU4J+IHWWJO+glkAkpFM=
 github.com/DataDog/zstd v1.4.1/go.mod h1:1jcaCB/ufaK+sKp1NBhlGmpz41jOoPQ35bpF36t7BBo=
-github.com/Kurami32/go-media v0.0.0-20261226033157-e5df44f26c31 h1:/6l3KOnyZjbFVD6MmAP/s8b9s/hUAZO1CN5WnY4PZWA=
-github.com/Kurami32/go-media v0.0.0-20261226033157-e5df44f26c31/go.mod h1:3PBEM1mhSXXaFDV2lOSvlPyvf2es+uXbj+G/XrrS4Xc=
+github.com/Kurami32/go-media v0.0.0-20261226035535-72f947ceff98 h1:f4mO0LT9q8W0YXav29g7x77z07XQ+nB1mMq0P2kk5vg=
+github.com/Kurami32/go-media v0.0.0-20261226035535-72f947ceff98/go.mod h1:3PBEM1mhSXXaFDV2lOSvlPyvf2es+uXbj+G/XrrS4Xc=
 github.com/KyleBanks/depth v1.2.1 h1:5h8fQADFrWtarTdtDudMmGsC7GPbOAu6RVB3ffsVFHc=
 github.com/KyleBanks/depth v1.2.1/go.mod h1:jzSb9d0L43HxTQfT+oSA1EEp2q+ne2uh6XgeJcm8brE=
 github.com/Sereal/Sereal v0.0.0-20190618215532-0b8ac451a863 h1:BRrxwOZBolJN4gIwvZMJY1tzqBvQgpaZiQRuIDD40jM=

@@ -28,14 +28,17 @@ function parseTime(value: string | null, timing: Timing): number | null {
   if (offset) {
     const [, count, unit = ""] = offset;
     const unitMs = unit === "f" ? 1000 / timing.frameRate : unit === "t" ? 1000 / timing.tickRate : (UNIT_MS[unit] ?? 0);
-    return Math.round(Number(count) * unitMs);
+    const time = Math.round(Number(count) * unitMs);
+    return Number.isFinite(time) ? time : null;
   }
   const parts = value.trim().split(":");
   if (parts.length !== 4) return parts.length > 4 ? null : parseTimestamp(value);
   const [frame = 0, subFrame = 0] = (parts.pop() ?? "").split(".").map(Number);
   const clock = parseTimestamp(parts.join(":"));
   const frames = frame + subFrame / timing.subFrameRate;
-  return clock === null || Number.isNaN(frames) ? null : clock + Math.round((frames * 1000) / timing.frameRate);
+  if (clock === null) return null;
+  const time = clock + Math.round((frames * 1000) / timing.frameRate);
+  return Number.isFinite(time) ? time : null;
 }
 
 function isAlternateText(element: Element): boolean {
@@ -50,8 +53,9 @@ function inAlternateText(element: Element | null): boolean {
 // Relative if most children of any element type begin before their parent, which absolute times should not do.
 function usesRelativeTimes(doc: Document, timing: Timing): boolean {
   const levels = new Map<string, { nested: number; earlier: number }>();
-  for (const element of doc.querySelectorAll("[begin]")) {
-    if (inAlternateText(element)) continue;
+  const body = [...doc.documentElement.children].find((child) => child.localName === "body");
+  for (const element of body?.querySelectorAll("[begin]") ?? []) {
+    if (element.namespaceURI !== body?.namespaceURI || inAlternateText(element)) continue;
     const outer = parseTime(element.parentElement?.closest("[begin]")?.getAttribute("begin") ?? null, timing);
     const own = parseTime(element.getAttribute("begin"), timing);
     if (outer === null || own === null) continue;
