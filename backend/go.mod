@@ -22,7 +22,7 @@ require (
 	github.com/gtsteffaniak/go-cache v1.1.1
 	github.com/gtsteffaniak/go-ffmpeg v1.9.0
 	github.com/gtsteffaniak/go-logger v1.1.0
-	github.com/gtsteffaniak/go-media v1.4.1
+	github.com/gtsteffaniak/go-media v1.5.0
 	github.com/kovidgoyal/imaging v1.11.0
 	github.com/pquerna/otp v1.5.0
 	github.com/spf13/afero v1.15.0
@@ -81,7 +81,6 @@ require (
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
 	github.com/google/go-tpm v0.9.8 // indirect
-	github.com/gtsteffaniak/go-vpx v1.0.1 // indirect
 	github.com/kovidgoyal/go-parallel v1.1.1 // indirect
 	github.com/kovidgoyal/go-shm v1.0.0 // indirect
 	github.com/kovidgoyal/jxl v0.0.0-20261221082836-493582abae12 // indirect
