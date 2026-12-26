@@ -14,7 +14,6 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
-	"golang.org/x/text/unicode/norm"
 )
 
 // IndexDB manages the SQLite database for the file index.
@@ -121,8 +120,11 @@ func NewIndexDB(name string, journalMode string, batchSize int, cacheSizeMB int,
 	if !disableReuse && !isNewDb && idxDB.FTSReady() {
 		if err := idxDB.checkFTSHealth(); err != nil {
 			logger.Warningf("[DB_INIT] FTS search index is unhealthy (%v); rebuilding", err)
-			idxDB.dropSearchIndex()
-			idxDB.syncSearchIndex(true)
+			if dropErr := idxDB.dropSearchIndex(); dropErr != nil {
+				logger.Errorf("[DB_INIT] failed to drop the unhealthy FTS search index (%v); search will use the unindexed fallback", dropErr)
+			} else {
+				idxDB.syncSearchIndex(true)
+			}
 		}
 	}
 	go idxDB.startPeriodicCleanup()
@@ -260,6 +262,7 @@ func (db *IndexDB) CreateIndexTable() error {
 		parent_path TEXT NOT NULL,
 		name TEXT NOT NULL,
 		name_nfc TEXT NOT NULL DEFAULT '',
+		name_fold TEXT NOT NULL DEFAULT '',
 		size INTEGER NOT NULL,
 		created_time INTEGER NOT NULL DEFAULT 0,
 		mod_time INTEGER NOT NULL,
@@ -284,15 +287,16 @@ func (db *IndexDB) CreateIndexTable() error {
 	return db.ensureNameNFCColumn()
 }
 
-// ensureNameNFCColumn adds the name_nfc column (Unicode NFC form of name) used for
-// search matching when it is missing, and backfills it for existing rows. The
-// original name and path are left untouched.
+// ensureNameNFCColumn adds the derived search name columns (name_nfc: Unicode NFC
+// form of name; name_fold: NFC + lowercased search form) when missing, and backfills
+// them for existing rows. The original name and path are left untouched.
 func (db *IndexDB) ensureNameNFCColumn() error {
 	rows, err := db.Query(`PRAGMA table_info(index_items)`)
 	if err != nil {
 		return err
 	}
-	found := false
+	foundNFC := false
+	foundFold := false
 	for rows.Next() {
 		var cid, notNull, pk int
 		var name, columnType string
@@ -302,8 +306,11 @@ func (db *IndexDB) ensureNameNFCColumn() error {
 			rows.Close()
 			return scanErr
 		}
-		if name == "name_nfc" {
-			found = true
+		switch name {
+		case "name_nfc":
+			foundNFC = true
+		case "name_fold":
+			foundFold = true
 		}
 	}
 	if rowsErr := rows.Err(); rowsErr != nil {
@@ -311,12 +318,20 @@ func (db *IndexDB) ensureNameNFCColumn() error {
 		return rowsErr
 	}
 	rows.Close()
-	if !found {
+	if !foundNFC {
 		if _, err := db.Exec(`ALTER TABLE index_items ADD COLUMN name_nfc TEXT NOT NULL DEFAULT ''`); err != nil {
 			return err
 		}
 	}
-	_, err = db.Exec(`UPDATE index_items SET name_nfc = filebrowser_nfc(name) WHERE name_nfc = ''`)
+	if !foundFold {
+		if _, err := db.Exec(`ALTER TABLE index_items ADD COLUMN name_fold TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+	if _, err := db.Exec(`UPDATE index_items SET name_nfc = filebrowser_nfc(name) WHERE name_nfc = ''`); err != nil {
+		return err
+	}
+	_, err = db.Exec(`UPDATE index_items SET name_fold = filebrowser_fold(name) WHERE name_fold = ''`)
 	return err
 }
 
@@ -397,12 +412,13 @@ func createdUnix(created *time.Time) int64 {
 
 func (db *IndexDB) InsertItem(source, path string, info *iteminfo.FileInfo) error {
 	query := `
-	INSERT INTO index_items (source, path, parent_path, name, name_nfc, size, created_time, mod_time, type, is_dir, is_hidden, has_preview, last_updated)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	INSERT INTO index_items (source, path, parent_path, name, name_nfc, name_fold, size, created_time, mod_time, type, is_dir, is_hidden, has_preview, last_updated)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT(source, path) DO UPDATE SET
 		parent_path = excluded.parent_path,
 		name = excluded.name,
 		name_nfc = excluded.name_nfc,
+		name_fold = excluded.name_fold,
 		size = excluded.size,
 		created_time = excluded.created_time,
 		mod_time = excluded.mod_time,
@@ -418,7 +434,8 @@ func (db *IndexDB) InsertItem(source, path string, info *iteminfo.FileInfo) erro
 		path,
 		parentPath,
 		info.Name,
-		norm.NFC.String(info.Name),
+		iteminfo.NormalizeNameNFC(info.Name),
+		iteminfo.FoldNameForSearch(info.Name),
 		info.Size,
 		createdUnix(info.Created),
 		info.ModTime.Unix(),
@@ -502,12 +519,13 @@ func (db *IndexDB) attemptBulkInsert(source string, items []*iteminfo.FileInfo) 
 	}()
 
 	stmt, err := tx.Prepare(`
-	INSERT INTO index_items (source, path, parent_path, name, name_nfc, size, created_time, mod_time, type, is_dir, is_hidden, has_preview, last_updated)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	INSERT INTO index_items (source, path, parent_path, name, name_nfc, name_fold, size, created_time, mod_time, type, is_dir, is_hidden, has_preview, last_updated)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT(source, path) DO UPDATE SET
 		parent_path = excluded.parent_path,
 		name = excluded.name,
 		name_nfc = excluded.name_nfc,
+		name_fold = excluded.name_fold,
 		size = excluded.size,
 		created_time = excluded.created_time,
 		mod_time = excluded.mod_time,
@@ -534,7 +552,8 @@ func (db *IndexDB) attemptBulkInsert(source string, items []*iteminfo.FileInfo) 
 			info.Path,
 			parentPath,
 			info.Name,
-			norm.NFC.String(info.Name),
+			iteminfo.NormalizeNameNFC(info.Name),
+			iteminfo.FoldNameForSearch(info.Name),
 			info.Size,
 			createdUnix(info.Created),
 			info.ModTime.Unix(),

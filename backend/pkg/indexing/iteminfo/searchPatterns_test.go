@@ -76,6 +76,77 @@ func TestBuildNamePatternsNormalizeToNFC(t *testing.T) {
 	}
 }
 
+func TestBuildNamePatternsFoldToLowercaseNFC(t *testing.T) {
+	const (
+		nfcUpper = "\u00c9cole"
+		nfcLower = "\u00e9cole"
+		nfdUpper = "E\u0301cole"
+		nfdLower = "e\u0301cole"
+	)
+	if got, want := BuildNameGlobPattern(nfdUpper, false, false, false), "*"+nfcLower+"*"; got != want {
+		t.Errorf("BuildNameGlobPattern(NFD, case-insensitive) = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern(nfdUpper, false, false, true), "*"+nfcUpper+"*"; got != want {
+		t.Errorf("BuildNameGlobPattern(NFD, case:exact) = %q, want %q", got, want)
+	}
+	if got, want := BuildNameLikePrefilter(nfdUpper, false), "%"+nfcLower+"%"; got != want {
+		t.Errorf("BuildNameLikePrefilter(NFD, case-insensitive) = %q, want %q", got, want)
+	}
+	if got, want := BuildNameLikePrefilter(nfdLower, true), "%"+nfcLower+"%"; got != want {
+		t.Errorf("BuildNameLikePrefilter(NFD, quoted) = %q, want %q", got, want)
+	}
+}
+
+func TestBuildNameGlobPatternPreservesClasses(t *testing.T) {
+	const (
+		class = "[e\u0301]"
+		lit   = "e\u0301"
+		nfc   = "\u00e9"
+		upper = "\u00c9"
+	)
+	// Character-class members must not be composed across each other.
+	if got, want := BuildNameGlobPattern(class, false, true, false), "[e\u0301]"; got != want {
+		t.Errorf("case-insensitive wildcard class = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern(class, false, true, true), "[e\u0301]"; got != want {
+		t.Errorf("case:exact wildcard class = %q, want %q", got, want)
+	}
+	// Literal runs are normalized (and folded unless case:exact).
+	if got, want := BuildNameGlobPattern(lit+"*", false, true, false), nfc+"*"; got != want {
+		t.Errorf("case-insensitive wildcard literal = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern(lit+"*", false, true, true), nfc+"*"; got != want {
+		t.Errorf("case:exact wildcard literal = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("E\u0301*", false, true, true), upper+"*"; got != want {
+		t.Errorf("case:exact wildcard uppercase literal = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("E\u0301*", false, true, false), nfc+"*"; got != want {
+		t.Errorf("case-insensitive wildcard uppercase literal = %q, want %q", got, want)
+	}
+	// Class members are case-folded without composing adjacent members.
+	if got, want := BuildNameGlobPattern("[A-Z]", false, true, false), "[a-z]"; got != want {
+		t.Errorf("case-insensitive class range = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("[A-Z]", false, true, true), "[A-Z]"; got != want {
+		t.Errorf("case:exact class range = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("[E\u0301]", false, true, false), "[e\u0301]"; got != want {
+		t.Errorf("case-insensitive class uppercase member = %q, want %q", got, want)
+	}
+	// ']' can be a member when it is the first character of the class.
+	if got, want := BuildNameGlobPattern("[]]x", false, true, true), "[]]x"; got != want {
+		t.Errorf("class with leading ] = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("[^]]x", false, true, true), "[^]]x"; got != want {
+		t.Errorf("negated class with leading ] = %q, want %q", got, want)
+	}
+	// An unterminated class is handled as a literal without panicking.
+	if got, want := BuildNameGlobPattern("[abc", false, true, true), "[abc"; got != want {
+		t.Errorf("unterminated class = %q, want %q", got, want)
+	}
+}
+
 func TestNameFilterForSearch(t *testing.T) {
 	// Default (case-insensitive substring): LIKE prefilter plus lower(name) exact.
 	f := NameFilterForSearch(SearchOptions{Terms: []string{"house", "car"}}, false, false)

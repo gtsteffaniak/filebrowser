@@ -191,7 +191,7 @@ func TestSearchItemsQueryPlan(t *testing.T) {
 
 	plan, err := db.ExplainQueryPlan(
 		`SELECT i.path FROM index_items_fts f CROSS JOIN index_items i ON i.rowid = f.rowid
-		 WHERE i.source = ? AND i.path GLOB ? AND f.spath LIKE ? AND f.name_nfc LIKE ? AND lower(i.name_nfc) GLOB ?`,
+		 WHERE i.source = ? AND i.path GLOB ? AND f.spath LIKE ? AND f.name_fold LIKE ? AND i.name_fold GLOB ?`,
 		"s1", "/%", "s1:/%", "%report%", "*report*",
 	)
 	if err != nil {
@@ -358,6 +358,9 @@ func TestSearchItemsUnicodeNormalizationMigration(t *testing.T) {
 		"s1", "/nfd/"+unicodeNFDName, "/nfd/", unicodeNFDName, 0, 1, "directory", true, false, false, 1); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := raw.Exec(`INSERT INTO index_items (source, path, parent_path, name, size, mod_time, type, is_dir, is_hidden, has_preview, last_updated) VALUES ('s1', '/acc/` + unicodeAccentNFDName + `', '/acc/', '` + unicodeAccentNFDName + `', 0, 1, 'text/plain', false, false, false, 1)`); err != nil {
+		t.Fatal(err)
+	}
 	if err := raw.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -382,12 +385,138 @@ func TestSearchItemsUnicodeNormalizationMigration(t *testing.T) {
 	if !sameSet(got, want) {
 		t.Fatalf("migrated search got %v, want %v", got, want)
 	}
+	foldFilter := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"\u00e9cole"}}, false, false)
+	if foldFilter == nil || !foldFilter.UseFTS {
+		t.Fatalf("expected FTS filter for backfilled name_fold, got %#v", foldFilter)
+	}
+	if got := runSearchItems(t, db, "s1", "/", foldFilter); !sameSet(got, []string{"/acc/" + unicodeAccentNFDName}) {
+		t.Fatalf("migrated folded search got %v, want [/acc/%s]", got, unicodeAccentNFDName)
+	}
 	item, err := db.GetItem("s1", "/nfd/"+unicodeNFDName)
 	if err != nil {
 		t.Fatalf("GetItem: %v", err)
 	}
 	if item.Name != unicodeNFDName {
 		t.Fatalf("stored name = %q, want original NFD %q", item.Name, unicodeNFDName)
+	}
+}
+
+const (
+	unicodeAccentNFCName = "\u00c9cole.txt"
+	unicodeAccentNFDName = "E\u0301cole.txt"
+	unicodeAccentLower   = "\u00e9cole.txt"
+)
+
+func TestSearchItemsUnicodeCaseFolding(t *testing.T) {
+	if norm.NFC.String(unicodeAccentNFDName) != unicodeAccentNFCName {
+		t.Fatalf("test fixture mismatch: NFC(NFD) = %q, want %q", norm.NFC.String(unicodeAccentNFDName), unicodeAccentNFCName)
+	}
+	for _, tc := range []struct {
+		name string
+		fts  bool
+	}{
+		{"fts", true},
+		{"nofts", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := newSearchTestDBWithFTS(t, "search_fold_"+tc.name, tc.fts)
+			insertSearchItem(t, db, "s1", "/nfd/"+unicodeAccentNFDName, unicodeAccentNFDName)
+			insertSearchItem(t, db, "s1", "/nfc/"+unicodeAccentNFCName, unicodeAccentNFCName)
+			insertSearchItem(t, db, "s1", "/lower/"+unicodeAccentLower, unicodeAccentLower)
+
+			allThree := []string{
+				"/nfd/" + unicodeAccentNFDName,
+				"/nfc/" + unicodeAccentNFCName,
+				"/lower/" + unicodeAccentLower,
+			}
+			for _, term := range []string{"\u00c9cole", "E\u0301cole", "\u00e9cole", "e\u0301cole"} {
+				filter := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{term}}, false, false)
+				if filter == nil || !filter.ExactLower {
+					t.Fatalf("term %q: expected a case-insensitive filter, got %#v", term, filter)
+				}
+				if tc.fts && !filter.UseFTS {
+					t.Fatalf("term %q: expected FTS filter, got %#v", term, filter)
+				}
+				if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, allThree) {
+					t.Fatalf("term %q: got %v, want %v", term, got, allThree)
+				}
+			}
+
+			// The multi-source entry point applies the same folding.
+			multiFilter := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{unicodeAccentNFDName}}, false, false)
+			rows, err := db.SearchItemsMultiSource(context.Background(),
+				[]string{"s1"}, map[string]string{"s1": "/"}, false, multiFilter)
+			if err != nil {
+				t.Fatalf("SearchItemsMultiSource: %v", err)
+			}
+			var gotMulti []string
+			for rows.Next() {
+				var source, path, name string
+				var size, ct, mt int64
+				var mime string
+				var isDir, hasPreview bool
+				if scanErr := rows.Scan(&source, &path, &name, &size, &ct, &mt, &mime, &isDir, &hasPreview); scanErr != nil {
+					rows.Close()
+					t.Fatalf("scan: %v", scanErr)
+				}
+				gotMulti = append(gotMulti, source+":"+path)
+			}
+			rows.Close()
+			var wantMulti []string
+			for _, p := range allThree {
+				wantMulti = append(wantMulti, "s1:"+p)
+			}
+			if !sameSet(gotMulti, wantMulti) {
+				t.Fatalf("multi-source folded search got %v, want %v", gotMulti, wantMulti)
+			}
+
+			// case:exact stays case-sensitive after NFC normalization.
+			for _, ec := range []struct {
+				term string
+				want []string
+			}{
+				{"\u00c9cole", []string{"/nfd/" + unicodeAccentNFDName, "/nfc/" + unicodeAccentNFCName}},
+				{"E\u0301cole", []string{"/nfd/" + unicodeAccentNFDName, "/nfc/" + unicodeAccentNFCName}},
+				{"\u00e9cole", []string{"/lower/" + unicodeAccentLower}},
+			} {
+				exact := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
+					Terms:      []string{ec.term},
+					Conditions: map[string]bool{"exact": true},
+				}, false, false)
+				if exact == nil || exact.ExactLower {
+					t.Fatalf("case:exact term %q: expected a case-sensitive filter, got %#v", ec.term, exact)
+				}
+				if got := runSearchItems(t, db, "s1", "/", exact); !sameSet(got, ec.want) {
+					t.Fatalf("case:exact term %q: got %v, want %v", ec.term, got, ec.want)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchItemsWildcardPreservesGlobClasses(t *testing.T) {
+	db := newSearchTestDBWithFTS(t, "search_glob_class", false)
+	insertSearchItem(t, db, "s1", "/e", "e")
+	insertSearchItem(t, db, "s1", "/eacute", "\u00e9")
+	insertSearchItem(t, db, "s1", "/E", "E")
+
+	// [e + combining acute] means either character; it must not be composed to [é].
+	filter := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"[e\u0301]"}}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, []string{"/e", "/E"}) {
+		t.Fatalf("wildcard class got %v, want [/e /E] (folded names)", got)
+	}
+	// A decomposed literal is normalized to NFC and matches the composited name.
+	filter = iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"e\u0301"}}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, []string{"/eacute"}) {
+		t.Fatalf("decomposed wildcard literal got %v, want [/eacute]", got)
+	}
+	// case:exact keeps class members case-sensitive.
+	filter = iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
+		Terms:      []string{"[E]"},
+		Conditions: map[string]bool{"exact": true},
+	}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, []string{"/E"}) {
+		t.Fatalf("case:exact wildcard class got %v, want [/E]", got)
 	}
 }
 

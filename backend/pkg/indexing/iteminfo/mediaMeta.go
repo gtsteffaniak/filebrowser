@@ -5,8 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"golang.org/x/text/unicode/norm"
 )
 
 // DetectTypeByHeader detects the MIME type of a file based on its header.
@@ -30,14 +28,18 @@ func DetectTypeByHeader(realPath string) string {
 // returns size of file/dir if the file name contains the search term
 func (fi ItemInfo) ContainsSearchTerm(searchTerm string, options SearchOptions) bool {
 	conditions := options.Conditions
-	lowerFileName := norm.NFC.String(strings.ToLower(norm.NFC.String(fi.Name)))
-
-	st := norm.NFC.String(searchTerm)
-	if !conditions["exact"] {
-		st = norm.NFC.String(strings.ToLower(st))
+	var name, term string
+	if conditions["exact"] {
+		// case:exact compares NFC-normalized names case-sensitively.
+		name = NormalizeNameNFC(fi.Name)
+		term = NormalizeNameNFC(searchTerm)
+	} else {
+		// Case-insensitive search uses the same folded form as name_fold.
+		name = FoldNameForSearch(fi.Name)
+		term = FoldNameForSearch(searchTerm)
 	}
 
-	if !strings.Contains(lowerFileName, st) {
+	if !strings.Contains(name, term) {
 		return false
 	}
 

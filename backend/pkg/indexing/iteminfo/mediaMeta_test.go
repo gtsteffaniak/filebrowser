@@ -29,6 +29,10 @@ func TestContainsSearchTermUnicodeNormalization(t *testing.T) {
 		{"NFD name, case:exact NFC query", nfd, nfc, true, true},
 		{"NFD name, unvoiced query does not match", nfd, "\u30c8\u30f3\u30b1\u30c4", false, false},
 		{"NFC name, different query does not match", nfc, "\u30c9\u30f3\u30b1\u30bf", false, false},
+		{"accented NFD name, lowercase query", "E\u0301cole.txt", "\u00e9cole", false, true},
+		{"accented NFC name, NFD uppercase query", "\u00c9cole.txt", "E\u0301cole", false, true},
+		{"accented NFD name, case:exact lowercase query does not match", "E\u0301cole.txt", "\u00e9cole", true, false},
+		{"accented NFD name, case:exact NFC query", "E\u0301cole.txt", "\u00c9cole", true, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

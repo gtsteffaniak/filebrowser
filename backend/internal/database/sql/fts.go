@@ -32,20 +32,20 @@ func (db *IndexDB) FTSReady() bool {
 
 const ftsDDL = `
 	CREATE VIRTUAL TABLE IF NOT EXISTS index_items_fts USING fts5(
-		name_nfc, spath,
+		name_nfc, name_fold, spath,
 		content='index_items', content_rowid='rowid',
 		tokenize='trigram', detail=none
 	);
 	CREATE TRIGGER IF NOT EXISTS index_items_fts_ai AFTER INSERT ON index_items BEGIN
-		INSERT INTO index_items_fts(rowid, name_nfc, spath) VALUES (new.rowid, new.name_nfc, new.spath);
+		INSERT INTO index_items_fts(rowid, name_nfc, name_fold, spath) VALUES (new.rowid, new.name_nfc, new.name_fold, new.spath);
 	END;
 	CREATE TRIGGER IF NOT EXISTS index_items_fts_ad AFTER DELETE ON index_items BEGIN
-		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, spath) VALUES ('delete', old.rowid, old.name_nfc, old.spath);
+		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, name_fold, spath) VALUES ('delete', old.rowid, old.name_nfc, old.name_fold, old.spath);
 	END;
-	CREATE TRIGGER IF NOT EXISTS index_items_fts_au AFTER UPDATE OF name_nfc ON index_items
-	WHEN old.name_nfc IS NOT new.name_nfc BEGIN
-		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, spath) VALUES ('delete', old.rowid, old.name_nfc, old.spath);
-		INSERT INTO index_items_fts(rowid, name_nfc, spath) VALUES (new.rowid, new.name_nfc, new.spath);
+	CREATE TRIGGER IF NOT EXISTS index_items_fts_au AFTER UPDATE OF name_nfc, name_fold ON index_items
+	WHEN old.name_nfc IS NOT new.name_nfc OR old.name_fold IS NOT new.name_fold BEGIN
+		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, name_fold, spath) VALUES ('delete', old.rowid, old.name_nfc, old.name_fold, old.spath);
+		INSERT INTO index_items_fts(rowid, name_nfc, name_fold, spath) VALUES (new.rowid, new.name_nfc, new.name_fold, new.spath);
 	END;
 	`
 
@@ -63,7 +63,7 @@ func (db *IndexDB) ftsHasColumn(column string) bool {
 // rescan), and disabling it removes the table and triggers.
 func (db *IndexDB) syncSearchIndex(enabled bool) {
 	if !enabled {
-		db.dropSearchIndex()
+		_ = db.dropSearchIndex()
 		return
 	}
 	if !db.supportsFTS5() {
@@ -76,10 +76,16 @@ func (db *IndexDB) syncSearchIndex(enabled bool) {
 		db.ftsReady.Store(false)
 		return
 	}
-	// Older FTS tables indexed the raw name column. Recreate them so the trigram
-	// index holds NFC-normalized names (the table is derived data).
-	if db.ftsTableExists() && !db.ftsHasColumn("name_nfc") {
-		db.dropSearchIndex()
+	// Older FTS tables indexed the raw name column or only name_nfc. Recreate them
+	// so the trigram index holds both normalized name columns (the table is derived
+	// data). If the drop fails, leave FTS unready so writes and fallback search keep
+	// working and the next startup retries through the same column check.
+	if db.ftsTableExists() && (!db.ftsHasColumn("name_nfc") || !db.ftsHasColumn("name_fold")) {
+		if err := db.dropSearchIndex(); err != nil {
+			logger.Errorf("failed to drop the legacy FTS search index (%v); search will use the unindexed fallback", err)
+			db.ftsReady.Store(false)
+			return
+		}
 	}
 	existed := db.ftsTableExists()
 	if _, err := db.Exec(ftsDDL); err != nil {
@@ -99,10 +105,10 @@ func (db *IndexDB) syncSearchIndex(enabled bool) {
 
 // dropSearchIndex removes the FTS table and its triggers (used when the feature is
 // disabled or the index needs a rebuild).
-func (db *IndexDB) dropSearchIndex() {
+func (db *IndexDB) dropSearchIndex() error {
 	db.ftsReady.Store(false)
 	if !db.ftsTableExists() {
-		return
+		return nil
 	}
 	if _, err := db.Exec(`
 		DROP TRIGGER IF EXISTS index_items_fts_ai;
@@ -111,7 +117,9 @@ func (db *IndexDB) dropSearchIndex() {
 		DROP TABLE IF EXISTS index_items_fts;
 	`); err != nil {
 		logger.Warningf("failed to drop the FTS search index: %v", err)
+		return err
 	}
+	return nil
 }
 
 // checkFTSHealth compares the FTS index against the base table and runs a cheap

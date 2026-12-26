@@ -68,20 +68,22 @@ func appendNamePrefilter(query string, args []interface{}, filter *iteminfo.Name
 		return query, args
 	}
 	if filter.PrefilterLike {
-		return appendLike(query, args, "f.name_nfc", filter.FTS, filter.JoinAnd)
+		return appendLike(query, args, "f.name_fold", filter.FTS, filter.JoinAnd)
 	}
 	return appendGlob(query, args, "f.name_nfc", filter.FTS, filter.JoinAnd)
 }
 
 // appendNameExact adds the exact name predicate applied to the base table. alias is
-// "" for the single-table query or "i." in the FTS join.
+// "" for the single-table query or "i." in the FTS join. Case-insensitive filters
+// match the stored name_fold column (NFC + Unicode lowercase), because SQLite's
+// built-in lower() only folds ASCII; case:exact matches the NFC name_nfc column.
 func appendNameExact(query string, args []interface{}, filter *iteminfo.NameFilter, alias string) (string, []interface{}) {
 	if filter == nil || len(filter.Exact) == 0 {
 		return query, args
 	}
 	column := alias + "name_nfc"
 	if filter.ExactLower {
-		column = "lower(" + alias + "name_nfc)"
+		column = alias + "name_fold"
 	}
 	return appendGlob(query, args, column, filter.Exact, filter.JoinAnd)
 }
