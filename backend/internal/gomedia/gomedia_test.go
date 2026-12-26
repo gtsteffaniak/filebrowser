@@ -338,3 +338,49 @@ func TestEmbeddedSubtitleIndexMatchesFFprobe(t *testing.T) {
 	require.True(t, strings.HasPrefix(strings.TrimSpace(vtt), "WEBVTT"), "output must be WebVTT")
 	require.Contains(t, vtt, "Hello gomedia")
 }
+
+func buildSubtitleMKV(t *testing.T) (mkv string, streamIndex int) {
+	t.Helper()
+	requireTool(t, "ffmpeg")
+	dir := t.TempDir()
+	srt := filepath.Join(dir, "in.srt")
+	require.NoError(t, os.WriteFile(srt, []byte("1\n00:00:00,000 --> 00:00:01,000\nHello gomedia\n2\n00:00:10,000 --> 00:00:12,000\nLater cue\n"), 0o600))
+	mkv = filepath.Join(dir, "subs.mkv")
+	out, err := exec.Command("ffmpeg", "-v", "error", "-y",
+		"-f", "lavfi", "-i", "color=c=black:s=64x64:d=20",
+		"-i", srt,
+		"-map", "0:v", "-map", "1:s",
+		"-c:v", "mpeg4", "-c:s", "srt", mkv).CombinedOutput()
+	if err != nil {
+		t.Skipf("ffmpeg could not build subtitle fixture: %v\n%s", err, out)
+	}
+	ffIndex := ffprobeValue(t, mkv, "-select_streams", "s:0", "-show_entries", "stream=index")
+	idx, err := strconv.Atoi(ffIndex)
+	require.NoError(t, err)
+	return mkv, idx
+}
+
+func TestExtractSubtitleWindowOnMKV(t *testing.T) {
+	withGate(t, false)
+	mkv, idx := buildSubtitleMKV(t)
+
+	vtt, ok := ExtractSubtitleWindow(mkv, idx, 0, 5, nil)
+	require.True(t, ok)
+	require.Contains(t, vtt, "Hello gomedia")
+	require.NotContains(t, vtt, "Later cue")
+
+	vtt, ok = ExtractSubtitleWindow(mkv, idx, 9, 5, nil)
+	require.True(t, ok)
+	require.Contains(t, vtt, "Later cue")
+
+	vtt, ok = ExtractSubtitleWindow(mkv, idx, 15, 5, nil)
+	require.True(t, ok)
+	require.Equal(t, "WEBVTT\n", vtt)
+}
+
+func TestExtractSubtitleWindowGateOff(t *testing.T) {
+	withGate(t, true)
+	mkv, idx := buildSubtitleMKV(t)
+	_, ok := ExtractSubtitleWindow(mkv, idx, 0, 5, nil)
+	require.False(t, ok, "ExtractSubtitleWindow must skip go-media when the gate is on")
+}

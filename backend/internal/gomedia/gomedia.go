@@ -624,6 +624,42 @@ func extractSubtitleFast(path string, streamIndex int) (string, bool) {
 	return vtt, true
 }
 
+// ExtractSubtitleWindow returns WebVTT for embedded cues starting in
+// [start, start+duration) seconds on the container clock. Times in the output
+// are relative to start. An empty window returns "WEBVTT\n".
+// streamIndex is the same index EmbeddedSubtitles reports.
+// legacy is the ffmpeg window extraction, run only in shadow mode.
+func ExtractSubtitleWindow(path string, streamIndex int, start, duration float64, legacy Legacy[string]) (string, bool) {
+	if declinedByDesign(path, supportsVideoContainer) {
+		return "", false
+	}
+	return timed("subtitle window extract", path, legacy, subtitleExtractDiff, func() (string, bool) {
+		return extractSubtitleWindowFast(path, streamIndex, start, duration)
+	})
+}
+
+func extractSubtitleWindowFast(path string, streamIndex int, start, duration float64) (string, bool) {
+	if !Enabled() {
+		return "", false
+	}
+	if !supportsVideoContainer(path) {
+		return "", false
+	}
+	f, st, err := openFileInfo(path)
+	if err != nil {
+		logFallback("subtitle window extract", path, err)
+		return "", false
+	}
+	defer f.Close()
+
+	vtt, err := media.ExtractEmbeddedSubtitleWindow(f, st.Size(), streamIndex, start, duration)
+	if err != nil {
+		logFallback("subtitle window extract", path, err)
+		return "", false
+	}
+	return vtt, true
+}
+
 // VideoThumbnail returns a JPEG frame at seekPercent that fits inside
 // width x height with aspect ratio kept. Crop is never applied. Quality is JPEG
 // quality 1-100.

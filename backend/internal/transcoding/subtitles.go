@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/ffmpeg"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/gomedia"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/mediacache"
 	"github.com/gtsteffaniak/go-cache/cache"
 )
@@ -114,25 +115,52 @@ func ReadSubtitleWindow(ctx context.Context, path string, index, start int) (str
 	if err != nil {
 		return "", err
 	}
+	var containerStart, mediaEnd float64
 	svc := ffmpeg.Get()
-	info, ok := subtitleMediaInfo.Get(media.String())
-	if !ok {
-		info, err = svc.ProbeMediaStream(ctx, path)
-		if err != nil {
-			return "", err
+	if info, ok := subtitleMediaInfo.Get(media.String()); ok {
+		_, mediaEnd = ffmpeg.PrepareHLSMediaTimeline(nil, info.Duration, info.StartTime)
+		containerStart = info.StartTime
+	} else if svc != nil {
+		info, probeErr := svc.ProbeMediaStream(ctx, path)
+		if probeErr != nil {
+			return "", probeErr
 		}
 		subtitleMediaInfo.Set(media.String(), info)
+		_, mediaEnd = ffmpeg.PrepareHLSMediaTimeline(nil, info.Duration, info.StartTime)
+		containerStart = info.StartTime
+	} else if dur, ok := gomedia.Duration(path, nil); ok && dur > 0 {
+		mediaEnd = dur
 	}
-	_, mediaEnd := ffmpeg.PrepareHLSMediaTimeline(nil, info.Duration, info.StartTime)
 	if mediaEnd <= 0 {
 		// Unknown duration must not force a full-file extraction.
 		mediaEnd = float64(start+SubtitleWindowSeconds) + subtitleReadOverlap
 	}
 	wanted := subtitleInterval{float64(start), min(float64(start+SubtitleWindowSeconds), mediaEnd)}
-	return readSubtitleWindow(ctx, media, index, wanted, info.StartTime, mediaEnd, svc.ExtractSubtitleWindow)
+	return readSubtitleWindow(ctx, media, index, wanted, containerStart, mediaEnd, subtitleWindowExtract)
 }
 
 type subtitleWindowExtractor func(context.Context, string, int, float64, float64) (string, error)
+
+func subtitleWindowExtract(ctx context.Context, path string, index int, start, duration float64) (string, error) {
+	legacy := func() (string, bool) {
+		svc := ffmpeg.Get()
+		if svc == nil {
+			return "", false
+		}
+		legacyCtx, cancel := context.WithTimeout(mediacache.WithoutCache(context.WithoutCancel(ctx)), time.Minute)
+		defer cancel()
+		vtt, extractErr := svc.ExtractSubtitleWindow(legacyCtx, path, index, start, duration)
+		return vtt, extractErr == nil
+	}
+	if vtt, ok := gomedia.ExtractSubtitleWindow(path, index, start, duration, legacy); ok {
+		return vtt, nil
+	}
+	svc := ffmpeg.Get()
+	if svc == nil {
+		return "", fmt.Errorf("ffmpeg service not available")
+	}
+	return svc.ExtractSubtitleWindow(ctx, path, index, start, duration)
+}
 
 // Coalesce identical windows only. A seek to a different window must not
 // wait for the previous window's extraction. Waiters can cancel independently
