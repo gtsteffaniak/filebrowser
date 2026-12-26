@@ -35,6 +35,11 @@ func (s *Service) AuthenticatePassword(r *http.Request, disableOtp bool, skipReq
 	if s == nil || s.users == nil {
 		return nil, fmt.Errorf("auth service not configured")
 	}
+	// Verify the reCAPTCHA response server-side (when configured) before evaluating the password.
+	if err := VerifyRecaptcha(r); err != nil {
+		logger.Debugf("password login rejected: %v", err)
+		return nil, errors.ErrUnauthorized
+	}
 	username := r.URL.Query().Get("username")
 	password := r.Header.Get("X-Password")
 	totpCode := r.Header.Get("X-Secret")
