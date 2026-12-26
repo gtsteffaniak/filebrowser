@@ -2,6 +2,7 @@ package files
 
 import (
 	"context"
+	stderrors "errors"
 	"fmt"
 	"io"
 	"os"
@@ -25,6 +26,15 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 	"github.com/gtsteffaniak/go-media/pkg/media"
 )
+
+// ErrPostDeleteRefresh indicates filesystem deletion and metadata removal
+// succeeded, but refreshing the parent directory index failed afterwards.
+var ErrPostDeleteRefresh = stderrors.New("post-delete index refresh failed")
+
+// IsPostDeleteRefreshError reports whether err is a post-delete refresh failure.
+func IsPostDeleteRefreshError(err error) bool {
+	return stderrors.Is(err, ErrPostDeleteRefresh)
+}
 
 // CheckPermissionsFunc allows tests to override CheckPermissions behavior
 var CheckPermissionsFunc = func(opts utils.FileOptions, user *users.User) (string, string, error) {
@@ -836,8 +846,10 @@ func DeleteFiles(source, boundIndexPath, indexPath string, isDir bool) error {
 		Path:  index.MakeIndexPath(filepath.Dir(strings.TrimSuffix(indexPath, "/")), true).String(),
 		IsDir: true,
 	}
-	err = index.RefreshFileInfo(refreshConfig)
-	return err
+	if err = index.RefreshFileInfo(refreshConfig); err != nil {
+		return fmt.Errorf("%w: %w", ErrPostDeleteRefresh, err)
+	}
+	return nil
 }
 
 func RefreshIndex(source string, path string, isDir bool, recursive bool) error {

@@ -180,6 +180,9 @@ func accessPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 		if err == errors.ErrExist {
 			return http.StatusConflict, fmt.Errorf("rule already contains this entry")
 		}
+		if err == access.ErrManagedRule {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+		}
 		logger.Errorf("failed to add or update rule: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("failed to add or update rule: %w", err)
 	}
@@ -251,6 +254,9 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		}
 
 		if err != nil {
+			if err == access.ErrManagedRule {
+				return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+			}
 			logger.Errorf("failed to cascade delete rule entry: %v", err)
 			return http.StatusInternalServerError, fmt.Errorf("failed to cascade delete rule entry: %w", err)
 		}
@@ -290,6 +296,9 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		}
 	}
 	if err != nil {
+		if err == access.ErrManagedRule {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+		}
 		logger.Errorf("failed to remove rule entry: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("failed to remove rule entry: %w", err)
 	}
@@ -572,6 +581,9 @@ func accessPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	}
 	err = state.UpdateRulePath(index.Path, oldPath, newPath)
 	if err != nil {
+		if err == access.ErrManagedRule {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+		}
 		logger.Errorf("failed to update rule path: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("failed to update rule path: %w", err)
 	}

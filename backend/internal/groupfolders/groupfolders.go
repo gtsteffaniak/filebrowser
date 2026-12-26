@@ -191,12 +191,20 @@ func ProvisionForLogin(config settings.Settings, groups []string) {
 				logger.Warningf("group folders: source %q skipped group %q: path %q collides case-insensitively with an existing directory", source.Name, group, indexPathString)
 				continue
 			}
+			if hasPersistedGroupConflict(source.Path, indexPath, group) {
+				logger.Warningf("group folders: source %q skipped group %q: path %q already has access grants for another group", source.Name, group, indexPathString)
+				continue
+			}
 			claims[canonical] = &pathClaim{path: indexPathString, groups: map[string]struct{}{group: {}}}
 			if err := ensureGroupDirectory(source.Path, indexPathString, gf.CreateMissingDirs, mode); err != nil {
 				logger.Warningf("group folders: source %q skipped group %q: %v", source.Name, group, err)
 				continue
 			}
 			if _, err := state.EnsureManagedAllowGroup(source.Path, indexPath, group, access.RuleOriginDynamic); err != nil {
+				if errors.Is(err, access.ErrManagedGroupConflict) {
+					logger.Warningf("group folders: source %q skipped group %q: path %q already has access grants for another group", source.Name, group, indexPathString)
+					continue
+				}
 				logger.Warningf("group folders: source %q group %q access rule failed: %v", source.Name, group, err)
 				continue
 			}
@@ -204,6 +212,26 @@ func ProvisionForLogin(config settings.Settings, groups []string) {
 			logger.Debugf("group folders: source %q provisioned group %q at %q", source.Name, group, indexPathString)
 		}
 	}
+}
+
+// hasPersistedGroupConflict reports whether the canonical access rule for
+// indexPath already grants a different managed or allowed group.
+func hasPersistedGroupConflict(sourcePath string, indexPath utils.IndexPath, group string) bool {
+	existing, ok := state.GetFrontendRules(sourcePath, indexPath)
+	if !ok {
+		return false
+	}
+	for _, managedGroup := range existing.ManagedGroups {
+		if managedGroup != group {
+			return true
+		}
+	}
+	for _, allowedGroup := range existing.Allow.Groups {
+		if allowedGroup != group {
+			return true
+		}
+	}
+	return false
 }
 
 func configuredPathClaims(mappings map[string]string) map[string]*pathClaim {
@@ -247,7 +275,7 @@ func hasCaseInsensitiveSibling(root, indexPath string) bool {
 				exact = true
 				continue
 			}
-			if strings.EqualFold(entry.Name(), segment) {
+			if strings.ToLower(entry.Name()) == strings.ToLower(segment) {
 				return true
 			}
 		}
@@ -351,7 +379,7 @@ func ensureGroupDirectory(root, indexPath string, create bool, mode os.FileMode)
 	if statErr != nil && !created {
 		return fmt.Errorf("inspect directory: %w", statErr)
 	}
-	if err := rootHandle.MkdirAll(rel, mode); err != nil {
+	if err := rootHandle.MkdirAll(rel, mode.Perm()); err != nil {
 		return fmt.Errorf("create directory: %w", err)
 	}
 	if created {

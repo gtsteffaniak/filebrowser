@@ -3,6 +3,7 @@ package groupfolders
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
@@ -305,5 +306,74 @@ func TestStaticMappingsRejectCaseFoldCollisions(t *testing.T) {
 		if group == "org-upper" {
 			t.Fatalf("case-colliding mapping must be skipped: %+v", rule)
 		}
+	}
+}
+
+func TestProvisionForLoginPersistedCollisionWithoutDirs(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: false,
+			DirMode:           "0770",
+			Dynamic: settings.GroupFoldersDynamic{
+				Enabled:      true,
+				PathTemplate: "/{group}",
+			},
+		},
+	}
+	sourcePath := root
+	setupGroupFoldersTest(t, sourcePath, cfg)
+
+	ProvisionForLogin(settings.Config, []string{"org-A"})
+	ProvisionForLogin(settings.Config, []string{"org-a"})
+
+	rule, ok := state.GetFrontendRules(sourcePath, utils.IndexPathFromNormalized("/org-A", true))
+	if !ok || len(rule.ManagedGroups) != 1 || rule.ManagedGroups[0] != "org-A" || len(rule.Allow.Groups) != 1 || rule.Allow.Groups[0] != "org-A" {
+		t.Fatalf("persisted case collision bypassed: %+v ok=%v", rule, ok)
+	}
+}
+
+func TestEnsureGroupDirectoryPreservesSpecialBits(t *testing.T) {
+	root := t.TempDir()
+	tests := []struct {
+		name    string
+		dirMode settings.DirectoryMode
+		perm    os.FileMode
+		special os.FileMode
+		rel     string
+	}{
+		{name: "setgid", dirMode: "2770", perm: 0o770, special: os.ModeSetgid, rel: "/setgid"},
+		{name: "sticky", dirMode: "1777", perm: 0o777, special: os.ModeSticky, rel: "/sticky"},
+	}
+	for _, tc := range tests {
+		mode, err := tc.dirMode.FileMode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ensureGroupDirectory(root, tc.rel, true, mode); err != nil {
+			t.Fatalf("%s: ensureGroupDirectory: %v", tc.name, err)
+		}
+		info, err := os.Stat(filepath.Join(root, strings.TrimPrefix(tc.rel, "/")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != tc.perm || info.Mode()&tc.special == 0 {
+			t.Fatalf("%s: expected %#o with special bit, got %v", tc.name, tc.perm, info.Mode())
+		}
+	}
+}
+
+func TestHasCaseInsensitiveSiblingUsesCanonicalLowercase(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "org-İ"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !hasCaseInsensitiveSibling(root, "/org-i") {
+		t.Fatal("expected Unicode lowercase collision for /org-i")
+	}
+	if hasCaseInsensitiveSibling(root, "/org-İ") {
+		t.Fatal("exact directory match must not be reported as collision")
 	}
 }

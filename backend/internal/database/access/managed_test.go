@@ -1,7 +1,10 @@
 package access_test
 
 import (
+	"encoding/json"
 	stderrors "errors"
+	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
@@ -10,19 +13,21 @@ import (
 
 type failingAccessPersister struct {
 	access.SQLPersister
-	failSave   bool
-	failDelete bool
+	failSave         bool
+	failDelete       bool
+	failSaveOnPath   string
+	failDeleteOnPath string
 }
 
 func (p *failingAccessPersister) SaveAccessRule(source, path string, rule *access.AccessRule) error {
-	if p.failSave {
+	if p.failSave || (p.failSaveOnPath != "" && path == p.failSaveOnPath) {
 		return stderrors.New("simulated save failure")
 	}
 	return p.SQLPersister.SaveAccessRule(source, path, rule)
 }
 
 func (p *failingAccessPersister) DeleteAccessRule(source, path string) error {
-	if p.failDelete {
+	if p.failDelete || (p.failDeleteOnPath != "" && path == p.failDeleteOnPath) {
 		return stderrors.New("simulated delete failure")
 	}
 	return p.SQLPersister.DeleteAccessRule(source, path)
@@ -248,5 +253,279 @@ func TestDeleteGroupRejectsManagedGroup(t *testing.T) {
 	}
 	if _, ok := s.GetFrontendRules("mnt/storage", idxPath("/managed")); !ok {
 		t.Fatal("managed rule must remain")
+	}
+}
+
+func TestReconcileManagedOriginRollsBackEarlierSQLWrites(t *testing.T) {
+	setupTestSources()
+	s, _, sqlStore := createTestStorageWithSQL(t)
+	persister := &failingAccessPersister{SQLPersister: sqlStore}
+	s.SetSQLStore(persister)
+
+	initial := []access.ManagedGroupRule{
+		{IndexPath: idxPath("/a"), Group: "org-a"},
+		{IndexPath: idxPath("/z"), Group: "org-z"},
+	}
+	if _, _, err := s.ReconcileManagedOrigin("mnt/storage", access.RuleOriginConfig, initial); err != nil {
+		t.Fatal(err)
+	}
+	beforeRules, err := sqlStore.GetAllAccessRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// First key (/a/) saves successfully; second key (/z/) fails.
+	persister.failSaveOnPath = "/z/"
+	updated := []access.ManagedGroupRule{
+		{IndexPath: idxPath("/a"), Group: "org-a2"},
+		{IndexPath: idxPath("/z"), Group: "org-z2"},
+	}
+	if _, _, err := s.ReconcileManagedOrigin("mnt/storage", access.RuleOriginConfig, updated); err == nil {
+		t.Fatal("expected reconcile failure on second SQL save")
+	}
+	afterRules, err := sqlStore.GetAllAccessRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRulesEqual(t, beforeRules, afterRules)
+	memoryA, _ := s.GetFrontendRules("mnt/storage", idxPath("/a"))
+	memoryZ, _ := s.GetFrontendRules("mnt/storage", idxPath("/z"))
+	if len(memoryA.ManagedGroups) != 1 || memoryA.ManagedGroups[0] != "org-a" || len(memoryZ.ManagedGroups) != 1 || memoryZ.ManagedGroups[0] != "org-z" {
+		t.Fatalf("memory rules not restored: a=%+v z=%+v", memoryA, memoryZ)
+	}
+
+	persister.failSaveOnPath = ""
+	if _, _, err := s.ReconcileManagedOrigin("mnt/storage", access.RuleOriginConfig, updated); err != nil {
+		t.Fatalf("reconcile retry failed: %v", err)
+	}
+	retryA, _ := s.GetFrontendRules("mnt/storage", idxPath("/a"))
+	if len(retryA.ManagedGroups) != 1 || retryA.ManagedGroups[0] != "org-a2" {
+		t.Fatalf("retry did not apply updated rule: %+v", retryA)
+	}
+}
+
+func TestManagedRuleGuardsInsideStorageMutations(t *testing.T) {
+	setupTestSources()
+	s, _, _ := createTestStorageWithSQL(t)
+	managed := idxPath("/parent/child")
+	if _, err := s.EnsureManagedAllowGroup("mnt/storage", managed, "org-managed", access.RuleOriginConfig); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AllowGroup("mnt/storage", idxPath("/manual"), "manual"); err != nil {
+		t.Fatal(err)
+	}
+
+	checks := []struct {
+		name string
+		err  error
+	}{
+		{"AllowUser", s.AllowUser("mnt/storage", managed, "bob")},
+		{"AllowGroup", s.AllowGroup("mnt/storage", managed, "other")},
+		{"DenyUser", s.DenyUser("mnt/storage", managed, "bob")},
+		{"DenyGroup", s.DenyGroup("mnt/storage", managed, "other")},
+		{"DenyAll", s.DenyAll("mnt/storage", managed)},
+	}
+	for _, check := range checks {
+		if !stderrors.Is(check.err, access.ErrManagedRule) {
+			t.Fatalf("%s: expected ErrManagedRule, got %v", check.name, check.err)
+		}
+	}
+	if _, err := s.RemoveAllowUser("mnt/storage", managed, "bob"); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveAllowUser: %v", err)
+	}
+	if _, err := s.RemoveAllowGroup("mnt/storage", managed, "org-managed"); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveAllowGroup: %v", err)
+	}
+	if _, err := s.RemoveDenyUser("mnt/storage", managed, "bob"); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveDenyUser: %v", err)
+	}
+	if _, err := s.RemoveDenyGroup("mnt/storage", managed, "other"); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveDenyGroup: %v", err)
+	}
+	if _, err := s.RemoveDenyAll("mnt/storage", managed); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveDenyAll: %v", err)
+	}
+	if _, err := s.RemoveUserCascade("mnt/storage", idxPath("/parent"), "bob", true); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveUserCascade: %v", err)
+	}
+	if _, err := s.RemoveGroupCascade("mnt/storage", idxPath("/parent"), "org-managed", true); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveGroupCascade: %v", err)
+	}
+	if err := s.UpdateRulePath("mnt/storage", managed, idxPath("/moved")); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("UpdateRulePath from managed: %v", err)
+	}
+	if err := s.UpdateRulePath("mnt/storage", idxPath("/manual"), managed); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("UpdateRulePath into managed: %v", err)
+	}
+	if _, ok := s.GetFrontendRules("mnt/storage", managed); !ok {
+		t.Fatal("managed rule must remain after rejected mutations")
+	}
+}
+
+func TestReconcileManagedOriginRollsBackEarlierSQLDeletes(t *testing.T) {
+	setupTestSources()
+	s, _, sqlStore := createTestStorageWithSQL(t)
+	persister := &failingAccessPersister{SQLPersister: sqlStore}
+	s.SetSQLStore(persister)
+
+	initial := []access.ManagedGroupRule{
+		{IndexPath: idxPath("/a"), Group: "org-a"},
+		{IndexPath: idxPath("/b"), Group: "org-b"},
+		{IndexPath: idxPath("/keep"), Group: "org-keep"},
+	}
+	if _, _, err := s.ReconcileManagedOrigin("mnt/storage", access.RuleOriginConfig, initial); err != nil {
+		t.Fatal(err)
+	}
+	beforeRules, err := sqlStore.GetAllAccessRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// /a/ and /b/ deletions persist first, then saving /new/ fails.
+	persister.failSaveOnPath = "/new/"
+	updated := []access.ManagedGroupRule{
+		{IndexPath: idxPath("/keep"), Group: "org-keep"},
+		{IndexPath: idxPath("/new"), Group: "org-new"},
+	}
+	if _, _, err := s.ReconcileManagedOrigin("mnt/storage", access.RuleOriginConfig, updated); err == nil {
+		t.Fatal("expected reconcile failure on later SQL save")
+	}
+	afterRules, err := sqlStore.GetAllAccessRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertRulesEqual(t, beforeRules, afterRules)
+	for _, path := range []string{"/a", "/b"} {
+		if _, ok := s.GetFrontendRules("mnt/storage", idxPath(path)); !ok {
+			t.Fatalf("memory rule %s missing after rollback", path)
+		}
+	}
+
+	persister.failSaveOnPath = ""
+	if _, _, err := s.ReconcileManagedOrigin("mnt/storage", access.RuleOriginConfig, updated); err != nil {
+		t.Fatalf("reconcile retry failed: %v", err)
+	}
+	for _, path := range []string{"/a", "/b"} {
+		if _, ok := s.GetFrontendRules("mnt/storage", idxPath(path)); ok {
+			t.Fatalf("retry did not remove stale rule %s", path)
+		}
+	}
+	ruleNew, ok := s.GetFrontendRules("mnt/storage", idxPath("/new"))
+	if !ok || len(ruleNew.ManagedGroups) != 1 || ruleNew.ManagedGroups[0] != "org-new" {
+		t.Fatalf("retry did not add new rule: %+v ok=%v", ruleNew, ok)
+	}
+}
+
+func TestEnsureDynamicGroupGrantRejectsExistingOtherGroup(t *testing.T) {
+	setupTestSources()
+	s, _, _ := createTestStorageWithSQL(t)
+	path := idxPath("/shared")
+
+	if err := s.AllowGroup("mnt/storage", path, "manual-group"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EnsureManagedAllowGroup("mnt/storage", path, "org-dynamic", access.RuleOriginDynamic); !stderrors.Is(err, access.ErrManagedGroupConflict) {
+		t.Fatalf("expected ErrManagedGroupConflict, got %v", err)
+	}
+	rule, ok := s.GetFrontendRules("mnt/storage", path)
+	if !ok || len(rule.Allow.Groups) != 1 || rule.Allow.Groups[0] != "manual-group" || len(rule.ManagedGroups) != 0 {
+		t.Fatalf("existing manual grant changed on conflict: %+v ok=%v", rule, ok)
+	}
+
+	// The same dynamic group remains idempotent on a clean path.
+	dynamicPath := idxPath("/dynamic")
+	if _, err := s.EnsureManagedAllowGroup("mnt/storage", dynamicPath, "org-dynamic", access.RuleOriginDynamic); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.EnsureManagedAllowGroup("mnt/storage", dynamicPath, "org-dynamic", access.RuleOriginDynamic); err != nil {
+		t.Fatalf("idempotent dynamic grant failed: %v", err)
+	}
+}
+
+func TestManagedRuleGuardsLeaveManualAndManagedRulesIntact(t *testing.T) {
+	setupTestSources()
+	s, _, _ := createTestStorageWithSQL(t)
+	if _, err := s.EnsureManagedAllowGroup("mnt/storage", idxPath("/parent/child"), "org-managed", access.RuleOriginConfig); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AllowGroup("mnt/storage", idxPath("/manual"), "manual-group"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateRulePath("mnt/storage", idxPath("/manual"), idxPath("/parent/child")); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("UpdateRulePath into managed: %v", err)
+	}
+	manual, ok := s.GetFrontendRules("mnt/storage", idxPath("/manual"))
+	if !ok || len(manual.Allow.Groups) != 1 || manual.Allow.Groups[0] != "manual-group" {
+		t.Fatalf("source manual rule changed after rejected move: %+v ok=%v", manual, ok)
+	}
+	before, _ := s.GetFrontendRules("mnt/storage", idxPath("/parent/child"))
+	if _, err := s.RemoveGroupCascade("mnt/storage", idxPath("/parent"), "org-managed", true); !stderrors.Is(err, access.ErrManagedRule) {
+		t.Fatalf("RemoveGroupCascade: %v", err)
+	}
+	after, ok := s.GetFrontendRules("mnt/storage", idxPath("/parent/child"))
+	if !ok || !reflect.DeepEqual(before, after) {
+		t.Fatalf("managed rule changed after rejected cascade: before=%+v after=%+v ok=%v", before, after, ok)
+	}
+}
+
+type normalizedRule struct {
+	DenyAll     bool     `json:"denyAll,omitempty"`
+	DenyUsers   []string `json:"denyUsers,omitempty"`
+	DenyGroups  []string `json:"denyGroups,omitempty"`
+	AllowUsers  []string `json:"allowUsers,omitempty"`
+	AllowGroups []string `json:"allowGroups,omitempty"`
+	Managed     []string `json:"managed,omitempty"`
+}
+
+func normalizeRule(rule *access.AccessRule) normalizedRule {
+	if rule == nil {
+		return normalizedRule{}
+	}
+	out := normalizedRule{DenyAll: rule.DenyAll}
+	out.DenyUsers = sortedSet(rule.Deny.Users)
+	out.DenyGroups = sortedSet(rule.Deny.Groups)
+	out.AllowUsers = sortedSet(rule.Allow.Users)
+	out.AllowGroups = sortedSet(rule.Allow.Groups)
+	for group, origin := range rule.ManagedGroups {
+		out.Managed = append(out.Managed, group+"="+origin)
+	}
+	sort.Strings(out.Managed)
+	return out
+}
+
+func sortedSet(set access.StringSet) []string {
+	if len(set) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(set))
+	for key := range set {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func assertRulesEqual(t *testing.T, want, got access.SourceRuleMap) {
+	t.Helper()
+	normalize := func(rules access.SourceRuleMap) map[string]map[string]normalizedRule {
+		out := make(map[string]map[string]normalizedRule, len(rules))
+		for source, byPath := range rules {
+			out[source] = make(map[string]normalizedRule, len(byPath))
+			for path, rule := range byPath {
+				out[source][path] = normalizeRule(rule)
+			}
+		}
+		return out
+	}
+	wantJSON, err := json.Marshal(normalize(want))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotJSON, err := json.Marshal(normalize(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(wantJSON) != string(gotJSON) {
+		t.Fatalf("SQL rules mismatch:\nwant=%s\ngot =%s", wantJSON, gotJSON)
 	}
 }

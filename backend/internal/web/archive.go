@@ -424,7 +424,11 @@ func archiveCreateHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 				continue
 			}
 			if err := files.DeleteFiles(req.FromSource, userScope, item.indexPath, item.isDir); err != nil {
-				logger.Errorf("Failed to delete source after archive: %v", err)
+				if files.IsPostDeleteRefreshError(err) {
+					logger.Warningf("Deleted source after archive but index refresh failed: %v", err)
+				} else {
+					logger.Errorf("Failed to delete source after archive: %v", err)
+				}
 			}
 		}
 	}
