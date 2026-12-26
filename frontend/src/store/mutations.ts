@@ -1227,11 +1227,13 @@ export const mutations = {
     let sourceLevel = getObjectProperty(prefs, source);
     if (!sourceLevel) sourceLevel = {};
 
-    let pathLevel = getObjectProperty(sourceLevel, path) as Record<string, unknown> | undefined;
-    if (!pathLevel && path !== "/") {
-      pathLevel = getObjectProperty(sourceLevel, `${path}/`) as Record<string, unknown> | undefined;
-    }
-    if (!pathLevel) pathLevel = {};
+    const normalizedLevel = getObjectProperty(sourceLevel, path) as Record<string, unknown> | undefined;
+    const legacyLevel = path !== "/"
+      ? getObjectProperty(sourceLevel, `${path}/`) as Record<string, unknown> | undefined
+      : undefined;
+    // Carry fields from a legacy trailing-slash entry into the normalized key;
+    // existing normalized fields and the new payload take precedence.
+    const pathLevel = { ...(legacyLevel ?? {}), ...(normalizedLevel ?? {}) };
 
     const newPathLevel = { ...pathLevel, ...payload };
     const newSourceLevel = setObjectProperty(sourceLevel, path, newPathLevel);

@@ -170,4 +170,85 @@ describe("per-folder sort order (#3600)", () => {
       viewMode: "list",
     });
   });
+
+  it("merges legacy trailing-slash fields with normalized entries on read", () => {
+    state.displayPreferences = {
+      main: {
+        "/files/main/photos": { viewMode: "list" },
+        "/files/main/photos/": { sorting: { by: "modified", asc: false } },
+      },
+    };
+
+    expect(getters.displayPreferenceFor("main", "/files/main/photos/")).toEqual({
+      viewMode: "list",
+      sorting: { by: "modified", asc: false },
+    });
+    expect(getters.displayPreferenceFor("main", "/files/main/photos")).toEqual({
+      viewMode: "list",
+      sorting: { by: "modified", asc: false },
+    });
+    expect(getters.sortingFor("main", "/files/main/photos/")).toEqual({ by: "modified", asc: false });
+
+    state.route = { ...state.route, path: "/files/main/photos/" };
+    expect(getters.sorting()).toEqual({ by: "modified", asc: false });
+
+    state.route = { ...state.route, path: "/files/main/photos" };
+    expect(getters.sorting()).toEqual({ by: "modified", asc: false });
+  });
+
+  it("prefers normalized fields over legacy trailing-slash fields on read", () => {
+    state.displayPreferences = {
+      main: {
+        "/files/main/photos": { viewMode: "gallery" },
+        "/files/main/photos/": { viewMode: "list", sorting: { by: "modified", asc: false } },
+      },
+    };
+
+    expect(getters.displayPreferenceFor("main", "/files/main/photos/")).toEqual({
+      viewMode: "gallery",
+      sorting: { by: "modified", asc: false },
+    });
+
+    state.route = { ...state.route, path: "/files/main/photos/" };
+    expect(getters.viewMode()).toBe("gallery");
+    expect(getters.sorting()).toEqual({ by: "modified", asc: false });
+  });
+
+  it("keeps legacy trailing-slash fields when writing a normalized preference", () => {
+    state.displayPreferences = {
+      main: {
+        "/files/main/photos/": { sorting: { by: "modified", asc: false }, viewMode: "list" },
+      },
+    };
+    state.route = { ...state.route, path: "/files/main/photos" };
+
+    mutations.updateDisplayPreferences({ sorting: { by: "size", asc: true } });
+
+    expect(getters.displayPreferenceFor("main", "/files/main/photos")).toEqual({
+      sorting: { by: "size", asc: true },
+      viewMode: "list",
+    });
+    const stored = JSON.parse(localStorage.getItem("displayPreferences") || "{}");
+    expect(stored.alice.main["/files/main/photos"]).toEqual({
+      sorting: { by: "size", asc: true },
+      viewMode: "list",
+    });
+  });
+
+  it("keeps existing normalized fields over legacy fields when writing", () => {
+    state.displayPreferences = {
+      main: {
+        "/files/main/photos": { viewMode: "gallery", sorting: { by: "name", asc: false } },
+        "/files/main/photos/": { viewMode: "list", sorting: { by: "modified", asc: false } },
+      },
+    };
+    state.route = { ...state.route, path: "/files/main/photos/" };
+
+    mutations.updateDisplayPreferences({ viewMode: "list" });
+
+    expect(getters.displayPreferenceFor("main", "/files/main/photos")).toEqual({
+      viewMode: "list",
+      sorting: { by: "name", asc: false },
+    });
+  });
 });

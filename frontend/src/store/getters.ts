@@ -80,23 +80,24 @@ export const getters = {
       return null;
     }
     const normalized = normalizePreferencePath(path);
-    const exact = getNestedProperty(state.displayPreferences, sourceKey, normalized) as DisplayPreference | undefined;
-    if (exact) {
-      return exact;
+    const read = (key: string) =>
+      getNestedProperty(state.displayPreferences, sourceKey, key) as DisplayPreference | undefined;
+    const normalizedEntry = read(normalized);
+    const rawEntry = normalized !== path ? read(path) : undefined;
+    const trailingSlashPath = `${normalized}/`;
+    const legacyEntry =
+      normalized !== "/" && path !== trailingSlashPath ? read(trailingSlashPath) : undefined;
+    if (!normalizedEntry && !rawEntry && !legacyEntry) {
+      return null;
     }
-    if (normalized !== path) {
-      const raw = getNestedProperty(state.displayPreferences, sourceKey, path) as DisplayPreference | undefined;
-      if (raw) {
-        return raw;
-      }
-    }
-    if (normalized !== "/") {
-      const legacy = getNestedProperty(state.displayPreferences, sourceKey, `${normalized}/`) as DisplayPreference | undefined;
-      if (legacy) {
-        return legacy;
-      }
-    }
-    return null;
+    // Older builds saved under the raw route path, so a trailing-slash key can
+    // hold fields missing from the normalized entry. Merge both, with the
+    // normalized (and exact requested) entry taking precedence.
+    return {
+      ...(legacyEntry ?? {}),
+      ...(rawEntry ?? {}),
+      ...(normalizedEntry ?? {}),
+    };
   },
   eventThemeAvailable: () => {
     if (getters.isShare() || !globalVars.eventBasedThemes) {
