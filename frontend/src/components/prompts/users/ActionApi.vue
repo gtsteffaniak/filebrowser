@@ -22,6 +22,7 @@
         <span class="api-key-value">{{ $t('api.clickToCopyKey') }}</span>
         <i class="material-symbols">content_paste</i>
       </button>
+      <strong v-if="info.revoked">{{ $t("api.revoked") }}</strong>
     </div>
 
     <!-- Information Section -->

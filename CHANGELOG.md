@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## v2.2.2
+
+ **Security**:
+ - [Moderate] `GET /public/api/resources/items` on upload-only shares now answers 404 like other public routes, closing a gap after GHSA-fxmc-p684-h63x where the items listing could still expose folder names (#3477) (#3461) (#3479)
+
+ **New Features**:
+ - OIDC Authorization Code login sends PKCE (`S256`) and supports public clients with an empty `clientSecret`; the verifier travels in the signed pending-login cookie (#3608) (#2449) (#3583)
+ - Collabora WOPI opens with FileBrowser's light or dark theme via `ui_defaults=UITheme=…` on the editor URL (#3597)
+ - WebDAV COPY and MOVE run through the copymove engine: quota admission before overwrite, descendant access refusals, nested destination quota, symlink-aware sizing, access-rule relocation on rename, reconcile when a transfer fails on disk, and accurate chunked-upload quota (#3579)
+
+ **Bug Fixes**:
+ - Hardware-accelerated HLS: validate the full decode/encode pipeline on the actual input before creating a generation, reuse an existing covering generation when possible, and treat probe timeouts distinctly (#3593) (#3648)
+ - Superseded HLS segment requests no longer cancel and restart the transcode producer in a loop, which could stall playback until the segment timeout (#3592)
+ - Revoked API keys stay listed with a revoked indicator; copy is hidden for revoked keys; removing API access or saving permissions revokes and deletes tokens correctly, including keys already removed on the server (#3596) (#3588)
+ - OIDC pending login state lives in a signed, HttpOnly cookie with one active attempt per browser (newest wins); callbacks no longer consume another attempt's login, invalid pending data is cleared, and redirects with control characters or backslashes are rejected (#3583) (#3586)
+ - Expired sessions: a 401 on folder listing redirects to login instead of showing a permission error (#3587) (#3582)
+ - HTML preview CSS `url()` rewriting no longer uses a regex vulnerable to polynomial backtracking on malicious stylesheets (#3496)
+ - Editing another user's settings through User Management updates reactive fields such as the language dropdown immediately (#3581)
+ - Move/copy destination picker opens folders on a single click when single-click mode is enabled (#3603) (#2547) (#3355) (#3345)
+ - New folder and new file prompts ignore a second submit from Enter (#3630) (#3602)
+ - Chunk uploads allow HTTP connection reuse on success and handle each XHR response once, which helps Safari complete multi-chunk uploads (#3631) (#3607) (#2734) (#3521)
+ - User editor saves login method changes (#3637) (#3393)
+ - Indexing no longer blocks opening named pipes, sockets, or device nodes while sniffing file type or scanning for album art (#3653) (#3613)
+ - Matching `If-None-Match` returns `304 Not Modified` (including with `Range`); stream responses keep appropriate no-cache behavior (#3497)
+ - Updated translations: Simplified Chinese (#3634) (#3654), Japanese (#3636), Korean (#3612) (#3568), and German exit and upload/download chunk size labels (#3595) (#3495)
+
+ **Notes**:
+ - Backend dependency upgrades include go-ffmpeg v1.9.0 (hardware pipeline validation for #3593), go-media v1.4.1, go-cache v1.1.1, and kovidgoyal/imaging v1.10.1 (#3648)
+
 ## v2.2.1
 
  **Security**:

@@ -151,6 +151,7 @@ import MediaTranscodeSettings from "./viewers/MediaTranscodeSettings.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { getObjectProperty, omitObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
+import { isEditableTarget } from "@/utils/editableTarget.ts";
 
 export default {
   name: "Prompts",
@@ -575,6 +576,13 @@ export default {
       if (active?.tagName === 'BUTTON' && this.getPromptElement(top.id)?.contains(active)) {
         return;
       }
+      // Prompts with their own Enter handling on the input (e.g. NewDir/NewFile
+      // submit on keyup) would otherwise submit twice: once from this click
+      // on keydown, once from the input's keyup. Let the input handle Enter.
+      if (isEditableTarget(event.target)) {
+        return;
+      }
+
       const primary = this.findPrimaryActionButton(top.id);
       if (!primary) {
         return;

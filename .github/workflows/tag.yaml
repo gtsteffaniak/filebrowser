@@ -47,6 +47,7 @@ jobs:
   push_release_to_registry:
     name: Push release
     runs-on: ubuntu-latest
+    needs: push_slim_release_to_registry
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -87,8 +88,7 @@ jobs:
         with:
           context: .
           build-args: |
-            VERSION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.version'] }}
-            REVISION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.revision'] }}
+            FILEBROWSER_BASE=gtstef/filebrowser@${{ needs.push_slim_release_to_registry.outputs.digest }}
           platforms: linux/amd64,linux/arm64
           file: ./_docker/Dockerfile
           push: true
@@ -154,6 +154,8 @@ jobs:
   push_slim_release_to_registry:
     name: Push slim release
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -192,13 +194,14 @@ jobs:
           TAGS_CSV=$(bash .github/scripts/docker-release-tags.sh metadata.json slim '${{ steps.floating.outputs.update_track }}' '${{ steps.floating.outputs.update_major }}')
           echo "cleaned_tag=$TAGS_CSV" >> $GITHUB_OUTPUT
       - name: Build and push slim image
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           build-args: |
             VERSION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.version'] }}
             REVISION=${{ fromJSON(steps.meta.outputs.json).labels['org.opencontainers.image.revision'] }}
-          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          platforms: linux/amd64,linux/arm64
           file: ./_docker/Dockerfile.slim
           push: true
           tags: ${{ steps.modify-json-slim.outputs.cleaned_tag }}

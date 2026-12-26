@@ -39,6 +39,10 @@ func TestBackfillHashedTokensPropagatesPersistenceFailure(t *testing.T) {
 	if err := CreateUser(user, "password"); err != nil {
 		t.Fatal(err)
 	}
+	user.Permissions.Api = true
+	if err := UpdateUser(user, "", "permissions"); err != nil {
+		t.Fatal(err)
+	}
 	if err := AddUserToken(username, users.AuthToken{Name: "ci-key", Token: "raw-jwt-token"}); err != nil {
 		t.Fatal(err)
 	}
