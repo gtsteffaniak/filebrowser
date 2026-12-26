@@ -564,6 +564,64 @@ func TestServeStreamByteRangeRejectsFullGET(t *testing.T) {
 	}
 }
 
+func TestServeStreamByteRangeNotModified(t *testing.T) {
+	t.Parallel()
+	const etag = `"1a2b-100"`
+	body := strings.Repeat("d", 256)
+	cases := []struct {
+		name        string
+		ifNoneMatch string
+		rangeHeader string
+		wantStatus  int
+	}{
+		{"match without range", etag, "", http.StatusNotModified},
+		{"match with range", etag, "bytes=0-99", http.StatusNotModified},
+		{"mismatch with range still partial", `"other"`, "bytes=0-99", http.StatusPartialContent},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			req := httptest.NewRequest(http.MethodGet, "/stream", nil)
+			req.Header.Set("If-None-Match", tc.ifNoneMatch)
+			if tc.rangeHeader != "" {
+				req.Header.Set("Range", tc.rangeHeader)
+			}
+			rec := httptest.NewRecorder()
+			rec.Header().Set("ETag", etag)
+			status, _ := serveStreamByteRange(rec, req, strings.NewReader(body), "clip.mp4", int64(len(body)))
+			if status != tc.wantStatus {
+				t.Fatalf("expected %d, got %d", tc.wantStatus, status)
+			}
+			if tc.wantStatus == http.StatusNotModified && rec.Body.Len() != 0 {
+				t.Fatalf("304 must not have a body, got %d bytes", rec.Body.Len())
+			}
+		})
+	}
+}
+
+func TestEtagMatchesIfNoneMatch(t *testing.T) {
+	t.Parallel()
+	const etag = `"abc-1"`
+	cases := []struct {
+		name        string
+		ifNoneMatch string
+		etag        string
+		want        bool
+	}{
+		{"weak client value", `W/"abc-1"`, etag, true},
+		{"in list", `"x", "abc-1", "y"`, etag, true},
+		{"comma inside quotes", `"a,b", "abc-1"`, etag, true},
+		{"wildcard", " * ", etag, true},
+		{"different", `"nope"`, etag, false},
+		{"empty header", "", etag, false},
+	}
+	for _, tc := range cases {
+		if got := etagMatchesIfNoneMatch(tc.ifNoneMatch, tc.etag); got != tc.want {
+			t.Errorf("%s: etagMatchesIfNoneMatch(%q, %q) = %v, want %v", tc.name, tc.ifNoneMatch, tc.etag, got, tc.want)
+		}
+	}
+}
+
 func TestServeStreamByteRangeReturnsPartialContent(t *testing.T) {
 	t.Parallel()
 	body := strings.Repeat("b", 512)

@@ -824,6 +824,7 @@
     "createKeyFailed": "建立 API 權杖失敗。",
     "createKeySuccess": "API 權杖已成功建立。",
     "apiKeyDeleted": "API 權杖已刪除！",
+    "revoked": "已撤銷",
     "description": "API 權杖以建立權杖的使用者為基礎。",
     "swaggerLinkText": "Swagger 頁面",
     "clickToCopyKey": "按一下以複製權杖（隱藏）",

@@ -824,6 +824,7 @@
     "createKeyFailed": "Не вдалося створити токен API.",
     "createKeySuccess": "API токен створено успішно.",
     "apiKeyDeleted": "Токен API видалено!",
+    "revoked": "Відкликано",
     "description": "Токени API залежать від користувача, який їх створює.",
     "swaggerLinkText": "сторінка swagger",
     "clickToCopyKey": "Натисніть, щоб скопіювати токен (приховано)",

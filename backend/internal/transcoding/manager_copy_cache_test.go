@@ -83,6 +83,9 @@ func TestVODCopyHeartbeatKeepsLookaheadParked(t *testing.T) {
 	waitForProducerVODJobAttached(t, mgr, sess.ID)
 	engine.LastJob().Complete()
 	waitForProducerParked(t, mgr, sess.ID)
+	// Janitor ticks must not turn the placeholder start lease into a pause
+	// that makes the next playing heartbeat look like an unpause.
+	mgr.expireSessions()
 
 	for i := 0; i < 3; i++ {
 		if err := mgr.Heartbeat(in.Username, sess.ID, HeartbeatRequest{ClientID: "c1", Paused: false}); err != nil {

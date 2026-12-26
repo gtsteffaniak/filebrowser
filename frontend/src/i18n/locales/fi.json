@@ -824,6 +824,7 @@
     "createKeyFailed": "API-tunnisteen luominen epäonnistui.",
     "createKeySuccess": "API-tunniste luotu.",
     "apiKeyDeleted": "API-tunniste poistettu.",
+    "revoked": "Mitätöity",
     "description": "API-tunnisteet perustuvat ne luoneen käyttäjän tiliin.",
     "swaggerLinkText": "Swagger-sivu",
     "clickToCopyKey": "Kopioi piilotettu tunniste napsauttamalla",

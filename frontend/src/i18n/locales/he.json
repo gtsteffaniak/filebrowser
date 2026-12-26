@@ -824,6 +824,7 @@
     "createKeyFailed": "לא ניתן ליצור אסימון API.",
     "createKeySuccess": "אסימון API נוצר בהצלחה.",
     "apiKeyDeleted": "אסימון API נמחק!",
+    "revoked": "בוטל",
     "description": "אסימוני API מבוססים על המשתמש שיוצר אותם.",
     "swaggerLinkText": "דף סוואגר",
     "clickToCopyKey": "לחץ כדי להעתיק אסימון (מוסתר)",

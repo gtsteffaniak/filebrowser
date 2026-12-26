@@ -824,6 +824,7 @@
     "createKeyFailed": "فشل إنشاء رمز واجهة برمجة التطبيقات (API).",
     "createKeySuccess": "تم إنشاء رمز API المميز بنجاح.",
     "apiKeyDeleted": "تم حذف رمز API المميز!",
+    "revoked": "ملغى",
     "description": "تستند رموز API إلى المستخدم الذي أنشأها.",
     "swaggerLinkText": "صفحة التبختر",
     "clickToCopyKey": "انقر لنسخ الرمز المميز (مخفي)",

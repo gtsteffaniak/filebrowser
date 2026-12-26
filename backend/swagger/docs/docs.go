@@ -5101,7 +5101,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Share not found or source not found",
+                        "description": "Share not found, source not found, or share is an upload share",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -6730,7 +6730,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "clientSecret": {
-                    "description": "secret: client secret of the OIDC application",
+                    "description": "secret: client secret of the OIDC application (optional for public PKCE clients)",
                     "type": "string"
                 },
                 "createUser": {
@@ -8752,6 +8752,9 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "revoked": {
+                    "type": "boolean"
                 },
                 "token": {
                     "type": "string"

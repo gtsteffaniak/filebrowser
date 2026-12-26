@@ -824,6 +824,7 @@
     "createKeyFailed": "Error al crear el Token.",
     "createKeySuccess": "¡Token API creado con éxito!",
     "apiKeyDeleted": "¡Token API borrado!",
+    "revoked": "Revocado",
     "description": "Los Token API se basan en el usuario que los crea",
     "swaggerLinkText": "documentación de Swagger.",
     "clickToCopyKey": "Haz clic para copiar el token",

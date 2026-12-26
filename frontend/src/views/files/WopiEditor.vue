@@ -1,7 +1,7 @@
 <template>
   <div class="wopi-editor">
     <!-- The access token reaches the editor in a form post, never in the URL. -->
-    <form v-if="session" ref="form" :action="session.actionUrl" method="post" :target="frameName" class="wopi-form">
+    <form v-if="session" ref="form" :action="editorUrl" method="post" :target="frameName" class="wopi-form">
       <input name="access_token" :value="session.accessToken" type="hidden" />
       <input name="access_token_ttl" :value="session.accessTokenTtl" type="hidden" />
     </form>
@@ -26,9 +26,10 @@
 
 <script>
 import { router } from "@/router/index.ts";
-import { state, mutations } from "@/store/index.ts";
+import { state, mutations, getters } from "@/store/index.ts";
 import { removeLastDir } from "@/utils/files/url.js";
 import { wopiApi } from "@/api/index.js";
+import { wopiEditorUrl } from "@/utils/wopiEditorUrl.ts";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 
 // Opens the current file in a WOPI editor (Collabora Online, OnlyOffice in
@@ -53,6 +54,10 @@ export default {
   computed: {
     req() {
       return state.req;
+    },
+    // The editor follows FileBrowser's theme when it opens (see wopiEditorUrl)
+    editorUrl() {
+      return this.session ? wopiEditorUrl(this.session.actionUrl, this.session.product, getters.isDarkMode()) : "";
     },
     editorOrigin() {
       return this.session ? new URL(this.session.actionUrl).origin : "";
