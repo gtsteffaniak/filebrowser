@@ -44,7 +44,7 @@ func TestSidecarFilterSymlinkedDir(t *testing.T) {
 	t.Cleanup(func() { SetDefault(previous) })
 
 	idx := &indexing.Index{Source: settings.Source{Path: root}}
-	allow := SidecarFilter(idx, "user", alias)
+	allow := SidecarFilter(idx, "user", alias, "")
 	text, format, err := ExtractLyrics(filepath.Join(realDir, "song.mp3"), allow)
 	if err != nil || format != "lrc" || text != "allowed" {
 		t.Fatalf("got %q (%q), err %v", text, format, err)

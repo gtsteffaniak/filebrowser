@@ -63,6 +63,7 @@ type FileOptions struct {
 	Only                     string // whether to only get files or folders
 	SkipExtendedAttrs        bool   // whether to skip extended attributes
 	ShowSharedAttr           bool   // whether to show share attributes
+	SharePath                string // when set, must resolve inside this share
 }
 
 // SanitizePath cleans and validates a path or path-like filter (index paths, globs, etc.)

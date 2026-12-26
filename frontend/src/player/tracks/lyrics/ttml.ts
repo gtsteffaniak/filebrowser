@@ -75,6 +75,11 @@ function readText(line: LineContent, text: string) {
   if (previous) previous.text += text;
 }
 
+function isAlternateText(element: Element): boolean {
+  const roles = element.getAttributeNS(TTML_METADATA_NS, "role")?.split(/\s+/) ?? [];
+  return roles.some((role) => role === "x-translation" || role === "x-roman");
+}
+
 function readLine(node: Node, line: LineContent, timing: Timing, wordTime?: number) {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
@@ -92,8 +97,7 @@ function readLine(node: Node, line: LineContent, timing: Timing, wordTime?: numb
       readText(line, " ");
       continue;
     }
-    const roles = child.getAttributeNS(TTML_METADATA_NS, "role")?.split(/\s+/);
-    if (roles?.some((role) => role === "x-translation" || role === "x-roman")) continue;
+    if (isAlternateText(child)) continue;
     const time = child.hasAttribute("begin") ? beginOf(child, timing) : wordTime;
     readLine(child, line, timing, time);
   }
@@ -106,6 +110,7 @@ export function parseTtml(raw: string): LyricLine[] {
   timing.relative = usesRelativeTimes(doc, timing);
   const lines: LyricLine[] = [];
   for (const p of doc.getElementsByTagNameNS("*", "p")) {
+    if (isAlternateText(p)) continue;
     const content: LineContent = { text: "", words: [] };
     readLine(p, content, timing);
     const text = content.text.replace(/\s+/g, " ").trim();

@@ -363,7 +363,7 @@ func fileInfoFasterImpl(opts utils.FileOptions, user *users.User, s *Service) (*
 	if info.Type != "directory" {
 		sidecarDir = filepath.Dir(sidecarDir)
 	}
-	allow := SidecarFilter(idx, user.Username, sidecarDir)
+	allow := SidecarFilter(idx, user.Username, sidecarDir, opts.SharePath)
 	// Process directory metadata if requested
 	if info.Type == "directory" {
 		processDirectoryMetadata(response, idx, opts, allow)
@@ -570,12 +570,26 @@ func audioDuration(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPat
 }
 
 // SidecarFilter allows a sidecar only if access rules and source rules permit it where it was requested (requestedDir) and where it resolves to.
-func SidecarFilter(idx *indexing.Index, username, requestedDir string) func(path string) bool {
+func SidecarFilter(idx *indexing.Index, username, requestedDir, sharePath string) func(path string) bool {
 	s := svc()
+	var root string
+	var rootErr error
+	if sharePath != "" {
+		root, rootErr = filepath.EvalSymlinks(utils.JoinUnderSourceRoot(idx.Path, sharePath))
+		if info, err := os.Stat(root); err == nil && !info.IsDir() {
+			root = filepath.Dir(root)
+		}
+	}
 	return func(path string) bool {
 		dir, err := filepath.EvalSymlinks(filepath.Dir(path))
 		if err != nil {
 			return false
+		}
+		if sharePath != "" {
+			rel, err := filepath.Rel(root, dir)
+			if rootErr != nil || err != nil || !filepath.IsLocal(rel) {
+				return false
+			}
 		}
 		name := filepath.Base(path)
 		candidates := []string{path, filepath.Join(dir, name)}

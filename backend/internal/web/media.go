@@ -118,7 +118,7 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		if idx == nil {
 			return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
 		}
-		allow := files.SidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath))
+		allow := files.SidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath), d.Share.Path)
 		if !allow(filepath.Join(filepath.Dir(fileInfo.RealPath), filepath.Base(track.Name))) {
 			return http.StatusForbidden, fmt.Errorf("access denied")
 		}
@@ -322,6 +322,7 @@ func publicMetadataHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		ShowHidden: d.Share.ShowHidden,
 		HideFileExt:              d.User.HideFileExt,
 		FollowSymlinks:           false,
+		SharePath:                d.Share.Path,
 	}, d.ShareUser)
 	if err != nil {
 		return ErrToStatus(err), err
@@ -394,6 +395,7 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 		ShowHidden:        showHidden,
 		HideFileExt:       hideFileExt,
 		SkipExtendedAttrs: false,
+		SharePath:         d.Share.Path,
 	}, fileUser)
 	if err != nil {
 		return ErrToStatus(err), err
@@ -405,7 +407,7 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	if idx == nil {
 		return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
 	}
-	allowSidecar := files.SidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath))
+	allowSidecar := files.SidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath), d.Share.Path)
 	lyrics, format, err := files.ExtractLyrics(fileInfo.RealPath, allowSidecar)
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to extract lyrics: %v", err)
