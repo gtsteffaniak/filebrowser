@@ -3,6 +3,7 @@ package transcoding
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -170,6 +171,17 @@ func TestSubtitlePieceFlightCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	next()
+}
+
+func TestSubtitleWindowExtractGoMediaPathCancels(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	media := mediacache.Key{Path: filepath.Join(t.TempDir(), "missing.mkv"), Size: 1}
+	// A missing file makes go-media return quickly; cancel before the goroutine runs.
+	cancel()
+	_, err := subtitleWindowExtract(ctx, media.Path, 0, 0, 5)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %v", err)
+	}
 }
 
 func TestSubtitlePieceCanceledExtractionIsNotCached(t *testing.T) {

@@ -12,6 +12,7 @@
 package gomedia
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -621,6 +622,49 @@ func extractSubtitleFast(path string, streamIndex int) (string, bool) {
 		return "", false
 	}
 	mediacache.SubtitleContent.Set(key, vtt)
+	return vtt, true
+}
+
+// ExtractSubtitleWindow returns WebVTT for embedded cues starting in
+// [start, start+duration) seconds on the container clock. Times in the output
+// are relative to start. An empty window returns "WEBVTT\n".
+// streamIndex is the same index EmbeddedSubtitles reports.
+// legacy is the ffmpeg window extraction, run only in shadow mode.
+// ctx cancels limiter waits and file reads during extraction.
+func ExtractSubtitleWindow(ctx context.Context, path string, streamIndex int, start, duration float64, legacy Legacy[string]) (string, bool) {
+	if declinedByDesign(path, supportsVideoContainer) {
+		return "", false
+	}
+	return timed("subtitle window extract", path, legacy, subtitleExtractDiff, func() (string, bool) {
+		return extractSubtitleWindowFast(ctx, path, streamIndex, start, duration)
+	})
+}
+
+func extractSubtitleWindowFast(ctx context.Context, path string, streamIndex int, start, duration float64) (string, bool) {
+	if !Enabled() {
+		return "", false
+	}
+	if !supportsVideoContainer(path) {
+		return "", false
+	}
+	if err := ctx.Err(); err != nil {
+		return "", false
+	}
+	f, st, err := openFileInfo(path)
+	if err != nil {
+		logFallback("subtitle window extract", path, err)
+		return "", false
+	}
+	defer f.Close()
+
+	r := media.WithContext(ctx, ctxReaderAt{ctx: ctx, r: f})
+	vtt, err := media.ExtractEmbeddedSubtitleWindow(r, st.Size(), streamIndex, start, duration)
+	if err != nil {
+		if ctx.Err() == nil {
+			logFallback("subtitle window extract", path, err)
+		}
+		return "", false
+	}
 	return vtt, true
 }
 
