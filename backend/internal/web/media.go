@@ -19,6 +19,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/transcoding"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -326,7 +327,22 @@ func publicMetadataHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		return ErrToStatus(err), err
 	}
 	fileInfo.Path = utils.AddTrailingSlashIfNotExists(path)
+	hideBlockedLyrics(d, fileInfo)
 	return RenderJSON(w, r, fileInfo)
+}
+
+func hideBlockedLyrics(d *Context, info *iteminfo.ExtendedFileInfo) {
+	if _, err := publicShareMediaContentPolicy(d); err == nil {
+		return
+	}
+	if info.Metadata != nil {
+		info.Metadata.HasLyrics = false
+	}
+	for _, item := range info.Files {
+		if item.Metadata != nil {
+			item.Metadata.HasLyrics = false
+		}
+	}
 }
 
 // lyricsHandler returns raw lyrics text for an audio file with its format.

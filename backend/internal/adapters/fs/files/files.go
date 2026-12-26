@@ -6,8 +6,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -578,7 +578,11 @@ func SidecarFilter(idx *indexing.Index, username, requestedDir string) func(path
 			return false
 		}
 		name := filepath.Base(path)
-		for _, candidate := range []string{path, filepath.Join(requestedDir, name), filepath.Join(dir, name)} {
+		candidates := []string{path, filepath.Join(dir, name)}
+		if resolved, err := filepath.EvalSymlinks(requestedDir); err == nil && resolved == dir {
+			candidates = append(candidates, filepath.Join(requestedDir, name))
+		}
+		for _, candidate := range candidates {
 			if !s.accessPermittedAtRealPath(idx, username, candidate) || !idx.IsRealPathViewable(candidate) {
 				return false
 			}

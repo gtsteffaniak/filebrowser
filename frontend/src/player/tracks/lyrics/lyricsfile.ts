@@ -15,11 +15,11 @@ export interface Lyricsfile {
   plain?: string;
 }
 
-/** Returns null for invalid YAML or a version other than "1.0" */
+/** Returns null for invalid YAML */
 export function loadLyricsfile(raw: string): Lyricsfile | null {
   try {
     const doc = load(raw) as Lyricsfile | null | undefined;
-    return doc?.version === "1.0" ? doc : null;
+    return doc ?? null;
   } catch {
     return null;
   }

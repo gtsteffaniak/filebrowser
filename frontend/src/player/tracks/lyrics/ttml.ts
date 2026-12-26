@@ -92,8 +92,8 @@ function readLine(node: Node, line: LineContent, timing: Timing, wordTime?: numb
       readText(line, " ");
       continue;
     }
-    const role = child.getAttributeNS(TTML_METADATA_NS, "role");
-    if (role === "x-translation" || role === "x-roman") continue;
+    const roles = child.getAttributeNS(TTML_METADATA_NS, "role")?.split(/\s+/);
+    if (roles?.some((role) => role === "x-translation" || role === "x-roman")) continue;
     const time = child.hasAttribute("begin") ? beginOf(child, timing) : wordTime;
     readLine(child, line, timing, time);
   }
