@@ -429,6 +429,10 @@ func validManagedOrigin(origin string) bool {
 	return origin == RuleOriginConfig || origin == RuleOriginDynamic
 }
 
+// ErrManagedGroup is returned when a group cannot be deleted because it still
+// owns access rules managed by config.yaml.
+var ErrManagedGroup = fmt.Errorf("group has access rules managed by config.yaml")
+
 // EnsureManagedAllowGroup idempotently grants group access to indexPath and
 // records the entry as managed by origin. It never fails when the manual rule
 // already exists; config-managed entries take precedence over dynamic ones.
@@ -442,30 +446,41 @@ func (s *Storage) EnsureManagedAllowGroup(sourcePath string, indexPath utils.Ind
 		return false, err
 	}
 	normalizedPath := s.ruleKeyForNL(sourcePath, indexPath)
-	rule := s.getOrCreateRuleNL(sourcePath, indexPath)
-	changed := false
-	if _, ok := rule.Allow.Groups[group]; !ok {
-		rule.Allow.Groups[group] = struct{}{}
-		changed = true
+	original, existed := s.AllRules[sourcePath][normalizedPath]
+	var snapshot *AccessRule
+	if existed {
+		snapshot = cloneAccessRule(original)
 	}
+	rule := s.getOrCreateRuleNL(sourcePath, indexPath)
+	_, allowed := rule.Allow.Groups[group]
 	currentOrigin, managed := rule.ManagedGroups[group]
-	switch {
-	case !managed:
+	changed := false
+	if !allowed {
+		// This method creates the grant, so it owns it until reconciliation removes it.
+		rule.Allow.Groups[group] = struct{}{}
 		rule.ManagedGroups[group] = origin
 		changed = true
-	case origin == RuleOriginConfig && currentOrigin != RuleOriginConfig:
-		rule.ManagedGroups[group] = RuleOriginConfig
-		changed = true
-	case origin == RuleOriginDynamic && currentOrigin != RuleOriginDynamic:
-		// Keep the config origin; dynamic provisioning must not downgrade it.
+	} else if managed {
+		if origin == RuleOriginConfig && currentOrigin != RuleOriginConfig {
+			rule.ManagedGroups[group] = RuleOriginConfig
+			changed = true
+		}
+	} else {
+		// The grant already existed manually; keep its manual provenance.
+		return false, nil
 	}
 	if !changed {
 		return false, nil
 	}
-	s.clearAllCaches()
 	if err := s.persistRuleSQLErrorNL(sourcePath, normalizedPath); err != nil {
-		return true, err
+		if existed {
+			s.AllRules[sourcePath][normalizedPath] = snapshot
+		} else {
+			s.deleteStoredRuleNL(sourcePath, normalizedPath)
+		}
+		return false, err
 	}
+	s.clearAllCaches()
 	return true, nil
 }
 
@@ -491,19 +506,40 @@ func (s *Storage) ReconcileManagedOrigin(sourcePath, origin string, desired []Ma
 		desiredMap[key][entry.Group] = struct{}{}
 	}
 
+	originalRules, sourceExisted := s.AllRules[sourcePath]
+	var snapshot RuleMap
+	if sourceExisted {
+		snapshot = make(RuleMap, len(originalRules))
+		for key, rule := range originalRules {
+			if rule == nil {
+				snapshot[key] = nil
+				continue
+			}
+			snapshot[key] = cloneAccessRule(rule)
+		}
+	}
+	restore := func() {
+		if sourceExisted {
+			s.AllRules[sourcePath] = snapshot
+		} else {
+			delete(s.AllRules, sourcePath)
+		}
+	}
+
 	touched := make(map[string]struct{})
 	for key, groups := range desiredMap {
 		rule := s.getOrCreateRuleNL(sourcePath, utils.IndexPathFromNormalized(key, true))
 		for group := range groups {
 			changed := false
-			if _, ok := rule.Allow.Groups[group]; !ok {
+			_, allowed := rule.Allow.Groups[group]
+			currentOrigin, managed := rule.ManagedGroups[group]
+			if !allowed {
 				rule.Allow.Groups[group] = struct{}{}
+				rule.ManagedGroups[group] = origin
 				added++
 				changed = true
-			}
-			currentOrigin, managed := rule.ManagedGroups[group]
-			if !managed || (origin == RuleOriginConfig && currentOrigin != RuleOriginConfig) {
-				rule.ManagedGroups[group] = origin
+			} else if managed && origin == RuleOriginConfig && currentOrigin != RuleOriginConfig {
+				rule.ManagedGroups[group] = RuleOriginConfig
 				changed = true
 			}
 			if changed {
@@ -534,21 +570,22 @@ func (s *Storage) ReconcileManagedOrigin(sourcePath, origin string, desired []Ma
 	if len(touched) == 0 {
 		return added, removed, nil
 	}
-	s.clearAllCaches()
-	var firstErr error
-	for key := range touched {
-		rule := s.AllRules[sourcePath][key]
-		if !accessRuleHasPayload(rule) {
-			if rule != nil {
-				s.deleteStoredRuleNL(sourcePath, key)
-			}
-			continue
-		}
-		if persistErr := s.persistRuleSQLErrorNL(sourcePath, key); persistErr != nil && firstErr == nil {
-			firstErr = persistErr
+	keys := slices.Sorted(maps.Keys(touched))
+	for _, key := range keys {
+		// Persist before removing empty rules from memory so SQL deletion also happens.
+		if persistErr := s.persistRuleSQLErrorNL(sourcePath, key); persistErr != nil {
+			restore()
+			return 0, 0, persistErr
 		}
 	}
-	return added, removed, firstErr
+	for _, key := range keys {
+		rule := s.AllRules[sourcePath][key]
+		if !accessRuleHasPayload(rule) {
+			s.deleteStoredRuleNL(sourcePath, key)
+		}
+	}
+	s.clearAllCaches()
+	return added, removed, nil
 }
 
 // PathHasManagedRules reports whether the rule at indexPath contains any
@@ -923,6 +960,15 @@ func (s *Storage) SetGroupMembers(group string, usernames []string) error {
 func (s *Storage) DeleteGroup(group string) error {
 	s.mux.Lock()
 	defer s.mux.Unlock()
+	for _, rulesBySource := range s.AllRules {
+		for _, rule := range rulesBySource {
+			if rule != nil {
+				if _, managed := rule.ManagedGroups[group]; managed {
+					return ErrManagedGroup
+				}
+			}
+		}
+	}
 	previousMembers, existed := s.Groups[group]
 	delete(s.Groups, group)
 	touched, originals := s.removeAllRulesForGroupNL(group)

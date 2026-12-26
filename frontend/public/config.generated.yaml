@@ -40,7 +40,18 @@ server:
         defaultUserScope: "/"             # defaults to root of index "/" should match folders under path
         defaultEnabled: true              # should be added as a default source for new users?
         createUserDir: false              # create a user directory for each user under defaultUserScope + username
+        createDir: false                  # create the source root directory itself if missing
         useLogicalSize: false             # calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
+        groupFolders:                     # OIDC group folder provisioning and declarative group access rules
+          enabled: false                  # enable OIDC group folder provisioning for this source
+          createMissingDirs: false        # create mapped/group directories on disk if missing
+          dirMode: "0755"                 # permissions used when creating group directories (default: 0755)
+          dynamic:                        # claim-driven dynamic folder provisioning
+            enabled: false                # create folders from OIDC groups on login
+            includeRegex: ""              # only matching OIDC groups are provisioned
+            excludeRegex: ""              # matching OIDC groups are ignored
+            pathTemplate: "/{group}"      # subpath template relative to source root (default: /{group})
+          mappings: {}
         defaultPermissions:               # DefaultPermissions is the template for new user scopes on this source (also synced globally via Access settings).
           view: false
           download: false

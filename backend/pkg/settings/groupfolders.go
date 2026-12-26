@@ -88,7 +88,17 @@ func (m DirectoryMode) FileMode() (os.FileMode, error) {
 	if err != nil {
 		return 0, fmt.Errorf("invalid directory mode %q: %w", m, err)
 	}
-	return os.FileMode(n), nil
+	mode := os.FileMode(n & 0o777)
+	if n&0o4000 != 0 {
+		mode |= os.ModeSetuid
+	}
+	if n&0o2000 != 0 {
+		mode |= os.ModeSetgid
+	}
+	if n&0o1000 != 0 {
+		mode |= os.ModeSticky
+	}
+	return mode, nil
 }
 
 type GroupFoldersConfig struct {
@@ -232,6 +242,21 @@ func (s Settings) HasDynamicGroupFolders() bool {
 		}
 		gf := source.Config.GroupFolders
 		if gf.Enabled && gf.Dynamic.Enabled {
+			return true
+		}
+	}
+	return false
+}
+
+// HasGroupFolders reports whether any enabled source has OIDC group folder
+// provisioning enabled, including static-only mappings.
+func (s Settings) HasGroupFolders() bool {
+	for _, source := range s.Server.SourceMap {
+		if source == nil || source.Config.Disabled {
+			continue
+		}
+		gf := source.Config.GroupFolders
+		if gf.Enabled && (len(gf.Mappings) > 0 || gf.Dynamic.Enabled) {
 			return true
 		}
 	}

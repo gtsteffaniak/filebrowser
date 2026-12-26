@@ -69,12 +69,11 @@
           <i class="material-symbols">lock</i>
         </span>
         <button
-          v-else
           type="button"
           class="action"
           @click="editAccess(row.path)"
-          :aria-label="$t('general.edit')"
-          :title="$t('general.edit')"
+          :aria-label="row.managed ? $t('access.managedByConfig') : $t('general.edit')"
+          :title="row.managed ? $t('access.managedByConfig') : $t('general.edit')"
         >
           <i class="material-symbols">edit</i>
         </button>

@@ -239,3 +239,39 @@ func TestGroupFoldersPathHelpersRejectTraversal(t *testing.T) {
 		t.Fatal("expected unsafe group claim to be rejected")
 	}
 }
+
+func TestGroupFolderDirectoryModeSpecialBits(t *testing.T) {
+	tests := []struct {
+		mode DirectoryMode
+		want os.FileMode
+	}{
+		{"2770", os.ModeSetgid | 0o770},
+		{"1777", os.ModeSticky | 0o777},
+		{"4750", os.ModeSetuid | 0o750},
+		{"0755", 0o755},
+	}
+	for _, tc := range tests {
+		got, err := tc.mode.FileMode()
+		if err != nil {
+			t.Fatalf("%s: %v", tc.mode, err)
+		}
+		if got != tc.want {
+			t.Fatalf("%s: got %#o want %#o", tc.mode, got, tc.want)
+		}
+	}
+}
+
+func TestHasGroupFoldersIncludesStaticMappings(t *testing.T) {
+	source := &Source{Name: "static", Config: SourceConfig{GroupFolders: GroupFoldersConfig{
+		Enabled:  true,
+		Mappings: map[string]string{"org": "/Org"},
+	}}}
+	s := Settings{}
+	s.Server.SourceMap = map[string]*Source{"/static": source}
+	if s.HasDynamicGroupFolders() {
+		t.Fatal("static-only mappings must not report dynamic group folders")
+	}
+	if !s.HasGroupFolders() {
+		t.Fatal("static-only mappings must report group folders")
+	}
+}

@@ -49,6 +49,11 @@ func ReconcileStartup(config settings.Settings) error {
 			}
 		}
 		if !gf.Enabled {
+			// Remove config-managed grants left behind after groupFolders was disabled.
+			if _, _, err := state.ReconcileManagedOrigin(source.Path, access.RuleOriginConfig, nil); err != nil {
+				logger.Errorf("group folders: source %q access cleanup failed: %v", source.Name, err)
+				errs = append(errs, fmt.Errorf("source %q access cleanup: %w", source.Name, err))
+			}
 			continue
 		}
 
@@ -58,6 +63,7 @@ func ReconcileStartup(config settings.Settings) error {
 		}
 		sort.Strings(groups)
 
+		claims := make(map[string]*pathClaim)
 		desired := make([]access.ManagedGroupRule, 0, len(groups))
 		for _, group := range groups {
 			indexPathString, err := settings.NormalizeGroupFolderSubpath(gf.Mappings[group])
@@ -66,12 +72,23 @@ func ReconcileStartup(config settings.Settings) error {
 				errs = append(errs, fmt.Errorf("source %q mapping %q: %w", source.Name, group, err))
 				continue
 			}
+			indexPath := utils.IndexPathFromNormalized(indexPathString, true)
+			canonical := access.CanonicalRuleKey(indexPath)
+			if claim, ok := claims[canonical]; ok {
+				if claim.path != indexPathString {
+					logger.Warningf("group folders: source %q mapping %q skipped: path %q collides case-insensitively with %q", source.Name, group, indexPathString, claim.path)
+					errs = append(errs, fmt.Errorf("source %q mapping %q: path %q collides with %q", source.Name, group, indexPathString, claim.path))
+					continue
+				}
+				claim.groups[group] = struct{}{}
+			} else {
+				claims[canonical] = &pathClaim{path: indexPathString, groups: map[string]struct{}{group: {}}}
+			}
 			if err := ensureGroupDirectory(source.Path, indexPathString, gf.CreateMissingDirs, mode); err != nil {
 				logger.Warningf("group folders: source %q mapping %q skipped: %v", source.Name, group, err)
 				errs = append(errs, fmt.Errorf("source %q mapping %q: %w", source.Name, group, err))
 				continue
 			}
-			indexPath := utils.IndexPathFromNormalized(indexPathString, true)
 			refreshSourceDirectory(source.Name, indexPath)
 			desired = append(desired, access.ManagedGroupRule{IndexPath: indexPath, Group: group})
 		}
@@ -82,6 +99,11 @@ func ReconcileStartup(config settings.Settings) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+type pathClaim struct {
+	path   string
+	groups map[string]struct{}
 }
 
 // ProvisionForLogin dynamically provisions group folders and access rules for
@@ -125,7 +147,15 @@ func ProvisionForLogin(config settings.Settings, groups []string) {
 			template = "/{group}"
 		}
 
-		for _, group := range groups {
+		claims := configuredPathClaims(gf.Mappings)
+		sortedGroups := append([]string(nil), groups...)
+		sort.Strings(sortedGroups)
+		seenGroups := make(map[string]struct{}, len(sortedGroups))
+		for _, group := range sortedGroups {
+			if _, seen := seenGroups[group]; seen {
+				continue
+			}
+			seenGroups[group] = struct{}{}
 			if _, mapped := gf.Mappings[group]; mapped {
 				continue
 			}
@@ -140,11 +170,32 @@ func ProvisionForLogin(config settings.Settings, groups []string) {
 				logger.Warningf("group folders: source %q skipped unsafe/invalid group claim %q: %v", source.Name, group, err)
 				continue
 			}
+			indexPathString, err = settings.NormalizeGroupFolderSubpath(indexPathString)
+			if err != nil {
+				logger.Warningf("group folders: source %q skipped unsafe/invalid group claim %q: %v", source.Name, group, err)
+				continue
+			}
+			indexPath := utils.IndexPathFromNormalized(indexPathString, true)
+			canonical := access.CanonicalRuleKey(indexPath)
+			if claim, ok := claims[canonical]; ok {
+				if claim.path != indexPathString || len(claim.groups) > 1 {
+					logger.Warningf("group folders: source %q skipped group %q: path %q collides case-insensitively with %q", source.Name, group, indexPathString, claim.path)
+					continue
+				}
+				if _, sameGroup := claim.groups[group]; !sameGroup {
+					logger.Warningf("group folders: source %q skipped group %q: path %q collides case-insensitively with %q", source.Name, group, indexPathString, claim.path)
+					continue
+				}
+			}
+			if hasCaseInsensitiveSibling(source.Path, indexPathString) {
+				logger.Warningf("group folders: source %q skipped group %q: path %q collides case-insensitively with an existing directory", source.Name, group, indexPathString)
+				continue
+			}
+			claims[canonical] = &pathClaim{path: indexPathString, groups: map[string]struct{}{group: {}}}
 			if err := ensureGroupDirectory(source.Path, indexPathString, gf.CreateMissingDirs, mode); err != nil {
 				logger.Warningf("group folders: source %q skipped group %q: %v", source.Name, group, err)
 				continue
 			}
-			indexPath := utils.IndexPathFromNormalized(indexPathString, true)
 			if _, err := state.EnsureManagedAllowGroup(source.Path, indexPath, group, access.RuleOriginDynamic); err != nil {
 				logger.Warningf("group folders: source %q group %q access rule failed: %v", source.Name, group, err)
 				continue
@@ -153,6 +204,59 @@ func ProvisionForLogin(config settings.Settings, groups []string) {
 			logger.Debugf("group folders: source %q provisioned group %q at %q", source.Name, group, indexPathString)
 		}
 	}
+}
+
+func configuredPathClaims(mappings map[string]string) map[string]*pathClaim {
+	claims := make(map[string]*pathClaim)
+	groups := make([]string, 0, len(mappings))
+	for group := range mappings {
+		groups = append(groups, group)
+	}
+	sort.Strings(groups)
+	for _, group := range groups {
+		indexPathString, err := settings.NormalizeGroupFolderSubpath(mappings[group])
+		if err != nil {
+			continue
+		}
+		canonical := access.CanonicalRuleKey(utils.IndexPathFromNormalized(indexPathString, true))
+		if claim, ok := claims[canonical]; ok {
+			if claim.path == indexPathString {
+				claim.groups[group] = struct{}{}
+			}
+			continue
+		}
+		claims[canonical] = &pathClaim{path: indexPathString, groups: map[string]struct{}{group: {}}}
+	}
+	return claims
+}
+
+// hasCaseInsensitiveSibling reports whether an existing directory entry along
+// indexPath differs only by case from the requested segment.
+func hasCaseInsensitiveSibling(root, indexPath string) bool {
+	trimmed := strings.TrimPrefix(indexPath, "/")
+	segments := strings.Split(trimmed, "/")
+	current := root
+	for _, segment := range segments {
+		entries, err := os.ReadDir(current)
+		if err != nil {
+			return false
+		}
+		exact := false
+		for _, entry := range entries {
+			if entry.Name() == segment {
+				exact = true
+				continue
+			}
+			if strings.EqualFold(entry.Name(), segment) {
+				return true
+			}
+		}
+		if !exact {
+			return false
+		}
+		current = filepath.Join(current, segment)
+	}
+	return false
 }
 
 func compileOptionalRegex(pattern string) (*regexp.Regexp, error) {
@@ -230,25 +334,33 @@ func resolveWithinRoot(root, indexPath string) (string, error) {
 }
 
 func ensureGroupDirectory(root, indexPath string, create bool, mode os.FileMode) error {
-	target, err := resolveWithinRoot(root, indexPath)
-	if err != nil {
+	if _, err := resolveWithinRoot(root, indexPath); err != nil {
 		return err
 	}
 	if !create {
 		return nil
 	}
-	_, statErr := os.Stat(target)
+	rootHandle, err := os.OpenRoot(root)
+	if err != nil {
+		return fmt.Errorf("open source root: %w", err)
+	}
+	defer rootHandle.Close()
+	rel := strings.TrimPrefix(indexPath, "/")
+	_, statErr := rootHandle.Lstat(rel)
 	created := os.IsNotExist(statErr)
-	if err := os.MkdirAll(target, mode); err != nil {
+	if statErr != nil && !created {
+		return fmt.Errorf("inspect directory: %w", statErr)
+	}
+	if err := rootHandle.MkdirAll(rel, mode); err != nil {
 		return fmt.Errorf("create directory: %w", err)
 	}
 	if created {
 		// MkdirAll applies the process umask; enforce the configured mode.
-		if err := os.Chmod(target, mode); err != nil {
+		if err := rootHandle.Chmod(rel, mode); err != nil {
 			return fmt.Errorf("set directory mode: %w", err)
 		}
 	}
-	// Re-validate after creation so a concurrent symlink swap cannot escape.
+	// Defense in depth after creation; os.Root prevents symlink escapes during creation.
 	if _, err := resolveWithinRoot(root, indexPath); err != nil {
 		return err
 	}

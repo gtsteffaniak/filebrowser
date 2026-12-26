@@ -726,7 +726,9 @@ func (idx *Index) indexDirectory(indexPath string, opts Options, scanner *Scanne
 	if err2 != nil {
 		return 0, false, err2
 	}
-	idx.UpdateMetadata(dirFileInfo, scanner, !opts.Recursive)
+	if !idx.UpdateMetadata(dirFileInfo, scanner, !opts.Recursive) {
+		return 0, false, fmt.Errorf("failed to persist directory metadata for %s", indexPath)
+	}
 
 	// Always store the calculated directory size in the in-memory map
 	// This ensures parent directories are updated after copy/move operations.

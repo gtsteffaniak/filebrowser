@@ -597,6 +597,23 @@ func TestAccessHandlers_RejectManagedRuleMutations(t *testing.T) {
 	status, handlerErr = accessPatchHandler(patchRec, patchReq, ctx)
 	assertConflict("PATCH", status, handlerErr)
 
+	manualPath := "/manual-move"
+	manualIndexPath, err := utils.ParseSanitizedIndexPath(manualPath, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.AllowGroup("/downloads", manualIndexPath, "manual-group"); err != nil {
+		t.Fatal(err)
+	}
+	patchIntoManaged := `{"source":"Downloads","oldPath":"/manual-move","newPath":"/groups/org-asta"}`
+	patchReq = httptest.NewRequest(http.MethodPatch, "/api/access", strings.NewReader(patchIntoManaged))
+	patchRec = httptest.NewRecorder()
+	status, handlerErr = accessPatchHandler(patchRec, patchReq, ctx)
+	assertConflict("PATCH into managed", status, handlerErr)
+	if _, ok := state.GetFrontendRules("/downloads", manualIndexPath); !ok {
+		t.Fatal("rejected PATCH into managed path must leave source rule intact")
+	}
+
 	groupReq := httptest.NewRequest(http.MethodDelete, "/api/access/group?group=org-asta", nil)
 	groupRec := httptest.NewRecorder()
 	status, handlerErr = groupDeleteHandler(groupRec, groupReq, ctx)

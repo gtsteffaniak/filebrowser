@@ -461,6 +461,9 @@ func groupDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		}
 		// No user given: delete the whole group and its access rule entries.
 		if err := state.DeleteGroup(group); err != nil {
+			if err == access.ErrManagedGroup {
+				return http.StatusConflict, fmt.Errorf("group %q has access rules managed by config.yaml (groupFolders); update the configuration and restart instead", group)
+			}
 			return http.StatusInternalServerError, err
 		}
 		return RenderJSON(w, r, map[string]string{"message": "group deleted"})
@@ -564,7 +567,7 @@ func accessPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		return status, err
 	}
 
-	if state.PathHasManagedRules(index.Path, oldPath) {
+	if state.PathHasManagedRules(index.Path, oldPath) || state.PathHasManagedRules(index.Path, newPath) {
 		return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
 	}
 	err = state.UpdateRulePath(index.Path, oldPath, newPath)

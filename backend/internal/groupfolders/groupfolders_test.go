@@ -206,3 +206,104 @@ func TestReconcileStartupRejectsSymlinkEscape(t *testing.T) {
 		t.Fatal("unsafe mapping must not create access rule")
 	}
 }
+
+func TestReconcileStartupDisabledRemovesConfigGrantsOnly(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "0770",
+			Mappings:          map[string]string{"org-config": "/Config"},
+		},
+	}
+	sourcePath := root
+	setupGroupFoldersTest(t, sourcePath, cfg)
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.EnsureManagedAllowGroup(sourcePath, utils.IndexPathFromNormalized("/Dynamic", true), "org-dynamic", "dynamic"); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.AllowGroup(sourcePath, utils.IndexPathFromNormalized("/Manual", true), "manual-group"); err != nil {
+		t.Fatal(err)
+	}
+
+	source := settings.Config.Server.SourceMap[sourcePath]
+	source.Config.GroupFolders.Enabled = false
+	source.Config.GroupFolders.Mappings = nil
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := state.GetFrontendRules(sourcePath, utils.IndexPathFromNormalized("/Config", true)); ok {
+		t.Fatal("disabled groupFolders must remove config-managed grant")
+	}
+	if _, ok := state.GetFrontendRules(sourcePath, utils.IndexPathFromNormalized("/Manual", true)); !ok {
+		t.Fatal("manual grant must survive disabling groupFolders")
+	}
+	if _, ok := state.GetFrontendRules(sourcePath, utils.IndexPathFromNormalized("/Dynamic", true)); !ok {
+		t.Fatal("dynamic grant must survive disabling groupFolders")
+	}
+}
+
+func TestProvisionForLoginRejectsCaseFoldCollisions(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "0770",
+			Dynamic: settings.GroupFoldersDynamic{
+				Enabled:      true,
+				PathTemplate: "/{group}",
+			},
+		},
+	}
+	sourcePath := root
+	setupGroupFoldersTest(t, sourcePath, cfg)
+	ProvisionForLogin(settings.Config, []string{"org-A", "org-a"})
+
+	if _, err := os.Stat(filepath.Join(root, "org-A")); err != nil {
+		t.Fatalf("expected first group dir: %v", err)
+	}
+	rule, ok := state.GetFrontendRules(sourcePath, utils.IndexPathFromNormalized("/org-A", true))
+	if !ok || len(rule.ManagedGroups) != 1 || rule.ManagedGroups[0] != "org-A" || len(rule.Allow.Groups) != 1 {
+		t.Fatalf("unexpected rule for colliding groups: %+v ok=%v", rule, ok)
+	}
+}
+
+func TestStaticMappingsRejectCaseFoldCollisions(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "0770",
+			Mappings: map[string]string{
+				"org-upper":  "/Team",
+				"org-lower":  "/team",
+				"org-shared": "/team",
+			},
+		},
+	}
+	sourcePath := root
+	setupGroupFoldersTest(t, sourcePath, cfg)
+	if err := ReconcileStartup(settings.Config); err == nil {
+		t.Fatal("expected collision error for differing-case static targets")
+	}
+	if _, err := os.Stat(filepath.Join(root, "team")); err != nil {
+		t.Fatalf("expected selected target dir: %v", err)
+	}
+	rule, ok := state.GetFrontendRules(sourcePath, utils.IndexPathFromNormalized("/team", true))
+	if !ok || len(rule.ManagedGroups) != 2 || len(rule.Allow.Groups) != 2 {
+		t.Fatalf("explicitly shared mapping should keep both groups, got %+v ok=%v", rule, ok)
+	}
+	for _, group := range rule.ManagedGroups {
+		if group == "org-upper" {
+			t.Fatalf("case-colliding mapping must be skipped: %+v", rule)
+		}
+	}
+}
