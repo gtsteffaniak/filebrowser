@@ -35,13 +35,16 @@ func (s *Service) AuthenticatePassword(r *http.Request, disableOtp bool, skipReq
 	if s == nil || s.users == nil {
 		return nil, fmt.Errorf("auth service not configured")
 	}
+	username := r.URL.Query().Get("username")
+	password := r.Header.Get("X-Password")
 	// Verify the reCAPTCHA response server-side (when configured) before evaluating the password.
-	if err := VerifyRecaptcha(r); err != nil {
+	if err := verifyRecaptcha(r, username); err != nil {
+		if err == ErrRecaptchaUnavailable {
+			return nil, err
+		}
 		logger.Debugf("password login rejected: %v", err)
 		return nil, errors.ErrUnauthorized
 	}
-	username := r.URL.Query().Get("username")
-	password := r.Header.Get("X-Password")
 	totpCode := r.Header.Get("X-Secret")
 	password, err := url.QueryUnescape(password)
 	if err != nil {
@@ -69,6 +72,9 @@ func (s *Service) AuthenticatePassword(r *http.Request, disableOtp bool, skipReq
 	if getErr != nil {
 		return nil, fmt.Errorf("unable to get user from store: %v", err)
 	}
+	// Token and password are both valid: allow the rest of this login (TOTP, OTP
+	// enrollment, required password change) to reuse the same reCAPTCHA token.
+	rememberRecaptchaContinuation(r, username)
 	if user.RequirePasswordChange && user.LoginMethod == users.LoginMethodPassword && !skipRequirePasswordChange {
 		return nil, errors.ErrPasswordChangeRequired
 	}

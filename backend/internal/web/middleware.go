@@ -487,6 +487,10 @@ func LoginHelper(disableOtp bool, fn handleFunc) handleFunc {
 				if err == errors.ErrPasswordChangeRequired {
 					return 403, err
 				}
+				if err == auth.ErrRecaptchaUnavailable {
+					// Not a credential failure: do not count it towards the failed-login lockout.
+					return http.StatusServiceUnavailable, err
+				}
 				if status, mapped := loginMethodHTTPStatus(err); status != 0 {
 					return status, mapped
 				}

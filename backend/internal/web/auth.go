@@ -235,6 +235,7 @@ func loginHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, erro
 	if err != nil || status != 0 {
 		return status, err
 	}
+	auth.ConsumeRecaptchaContinuation(r)
 	activity.RecordLogin(r, d.User)
 	return 0, nil
 }

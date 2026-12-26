@@ -410,6 +410,7 @@ export default {
             props: {
               username: this.username,
               password: this.password,
+              recaptcha: captcha,
               redirect: redirect,
             },
           });

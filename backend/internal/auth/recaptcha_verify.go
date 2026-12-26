@@ -4,7 +4,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,25 +20,39 @@ import (
 // Server-side reCAPTCHA v2 verification.
 //
 // The login page renders the reCAPTCHA widget and sends its response token as the
-// "recaptcha" query parameter, but the token was never verified by the backend, so
-// any client calling /api/auth/login directly could skip the captcha. When
-// auth.methods.password.recaptcha has host, key and secret configured, every password
-// authentication now requires a token that Google's siteverify endpoint accepts.
+// "recaptcha" query parameter. When auth.methods.password.recaptcha has host, key and
+// secret configured, every password authentication requires that token to be accepted
+// by Google's siteverify endpoint.
+//
+// Tokens are single-use on Google's side, but a login may need more than one request
+// with the same token (TOTP prompt, OTP enrollment, required password change). After the
+// token AND the password have been verified, a short-lived continuation is stored, bound
+// to the token, the username and the client IP. Only requests matching all three can skip
+// siteverify, and the continuation is consumed when the login completes. A token that was
+// used with a wrong password is never reusable.
+
+// ErrRecaptchaUnavailable is returned when the verification endpoint cannot be reached or
+// returns an unusable response. Callers should not treat it as a credential failure.
+var ErrRecaptchaUnavailable = stderrors.New("recaptcha verification unavailable")
+
+var errRecaptchaRejected = stderrors.New("recaptcha verification failed")
 
 var (
 	recaptchaHTTPClient = &http.Client{Timeout: 10 * time.Second}
 	// recaptchaVerifyEndpoint can be overridden in tests.
 	recaptchaVerifyEndpoint = ""
 
-	// A token is single-use on Google's side, but the TOTP flow re-sends the same
-	// login request (with the same token) after asking for the one-time code.
-	// Remember successfully verified tokens for a short window so that second
-	// request is not rejected as "timeout-or-duplicate".
-	recaptchaVerified   = map[string]time.Time{}
-	recaptchaVerifiedMu sync.Mutex
+	recaptchaMu            sync.Mutex
+	recaptchaContinuations = map[string]time.Time{}
+	recaptchaInFlight      = map[string]*recaptchaCall{}
 )
 
-const recaptchaReuseWindow = 3 * time.Minute
+type recaptchaCall struct {
+	done chan struct{}
+	err  error
+}
+
+const recaptchaContinuationWindow = 3 * time.Minute
 
 func recaptchaConfigured() (bool, string) {
 	rc := settings.Config.Auth.Methods.PasswordAuth.Recaptcha
@@ -56,52 +72,139 @@ func recaptchaVerifyURL() string {
 	return "https://www.google.com/recaptcha/api/siteverify"
 }
 
-// VerifyRecaptcha returns nil when reCAPTCHA is not configured or when the request
-// carries a valid reCAPTCHA response token.
-func VerifyRecaptcha(r *http.Request) error {
+// recaptchaClientIP mirrors the trusted-proxy aware client IP resolution used elsewhere.
+func recaptchaClientIP(r *http.Request) string {
+	if settings.Config.Http.TrustProxyHeaders && settings.IsTrustedProxyPeer(r) {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			if ip := settings.TrustedProxyClientIP(xff); ip != "" {
+				return ip
+			}
+		}
+		if xri := r.Header.Get("X-Real-IP"); xri != "" {
+			return xri
+		}
+	}
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
+}
+
+func hashParts(parts ...string) string {
+	h := sha256.New()
+	for _, p := range parts {
+		h.Write([]byte(p))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func recaptchaToken(r *http.Request) string {
+	return r.URL.Query().Get("recaptcha")
+}
+
+func continuationKey(r *http.Request, username string) string {
+	return hashParts(recaptchaToken(r), username, recaptchaClientIP(r))
+}
+
+func pruneContinuationsLocked(now time.Time) {
+	for k, t := range recaptchaContinuations {
+		if now.After(t) {
+			delete(recaptchaContinuations, k)
+		}
+	}
+}
+
+// verifyRecaptcha checks the request's token before credentials are evaluated. It returns
+// nil when reCAPTCHA is not configured, when a matching continuation exists, or when
+// siteverify accepts the token.
+func verifyRecaptcha(r *http.Request, username string) error {
 	enabled, secret := recaptchaConfigured()
 	if !enabled {
 		return nil
 	}
-	token := r.URL.Query().Get("recaptcha")
+	token := recaptchaToken(r)
 	if token == "" {
-		return fmt.Errorf("recaptcha token missing")
+		return errRecaptchaRejected
 	}
-	sum := sha256.Sum256([]byte(token))
-	key := hex.EncodeToString(sum[:])
 	now := time.Now()
+	key := continuationKey(r, username)
+	tokenKey := hashParts(token)
 
-	recaptchaVerifiedMu.Lock()
-	for k, t := range recaptchaVerified {
-		if now.Sub(t) > recaptchaReuseWindow {
-			delete(recaptchaVerified, k)
-		}
-	}
-	_, seen := recaptchaVerified[key]
-	recaptchaVerifiedMu.Unlock()
-	if seen {
+	recaptchaMu.Lock()
+	pruneContinuationsLocked(now)
+	if exp, ok := recaptchaContinuations[key]; ok && now.Before(exp) {
+		recaptchaMu.Unlock()
 		return nil
 	}
+	// Share one siteverify call between concurrent requests carrying the same token,
+	// otherwise the second call would be rejected as a duplicate.
+	if call, ok := recaptchaInFlight[tokenKey]; ok {
+		recaptchaMu.Unlock()
+		<-call.done
+		return call.err
+	}
+	call := &recaptchaCall{done: make(chan struct{})}
+	recaptchaInFlight[tokenKey] = call
+	recaptchaMu.Unlock()
 
-	resp, err := recaptchaHTTPClient.PostForm(recaptchaVerifyURL(), url.Values{"secret": {secret}, "response": {token}})
+	call.err = siteverify(secret, token, recaptchaClientIP(r))
+
+	recaptchaMu.Lock()
+	delete(recaptchaInFlight, tokenKey)
+	recaptchaMu.Unlock()
+	close(call.done)
+	return call.err
+}
+
+func siteverify(secret, token, remoteIP string) error {
+	form := url.Values{"secret": {secret}, "response": {token}}
+	if remoteIP != "" {
+		form.Set("remoteip", remoteIP)
+	}
+	resp, err := recaptchaHTTPClient.PostForm(recaptchaVerifyURL(), form)
 	if err != nil {
 		logger.Errorf("recaptcha: unable to reach verification endpoint: %v", err)
-		return fmt.Errorf("recaptcha verification unavailable")
+		return ErrRecaptchaUnavailable
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		logger.Errorf("recaptcha: verification endpoint returned %d", resp.StatusCode)
+		return ErrRecaptchaUnavailable
+	}
 	var out struct {
 		Success    bool     `json:"success"`
 		ErrorCodes []string `json:"error-codes"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return fmt.Errorf("recaptcha: invalid verification response: %v", err)
+		logger.Errorf("recaptcha: invalid verification response: %v", err)
+		return ErrRecaptchaUnavailable
 	}
 	if !out.Success {
-		return fmt.Errorf("recaptcha token rejected: %v", out.ErrorCodes)
+		logger.Debugf("recaptcha: token rejected: %v", out.ErrorCodes)
+		return fmt.Errorf("%w: %v", errRecaptchaRejected, out.ErrorCodes)
 	}
-
-	recaptchaVerifiedMu.Lock()
-	recaptchaVerified[key] = now
-	recaptchaVerifiedMu.Unlock()
 	return nil
+}
+
+// rememberRecaptchaContinuation is called once the token and the password have both been
+// verified, so the remaining steps of the same login can reuse the token.
+func rememberRecaptchaContinuation(r *http.Request, username string) {
+	if enabled, _ := recaptchaConfigured(); !enabled || recaptchaToken(r) == "" {
+		return
+	}
+	recaptchaMu.Lock()
+	recaptchaContinuations[continuationKey(r, username)] = time.Now().Add(recaptchaContinuationWindow)
+	recaptchaMu.Unlock()
+}
+
+// ConsumeRecaptchaContinuation removes the continuation for a login that has completed.
+func ConsumeRecaptchaContinuation(r *http.Request) {
+	if enabled, _ := recaptchaConfigured(); !enabled || recaptchaToken(r) == "" {
+		return
+	}
+	recaptchaMu.Lock()
+	delete(recaptchaContinuations, continuationKey(r, r.URL.Query().Get("username")))
+	recaptchaMu.Unlock()
 }
