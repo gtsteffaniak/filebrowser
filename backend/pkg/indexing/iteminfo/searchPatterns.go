@@ -75,9 +75,10 @@ func globClassEnd(runes []rune, start int) int {
 // composing it with neighboring members. With exactCase it applies NFC; otherwise
 // it folds the rune the same way as FoldNameForSearch. Runes whose normalized form
 // spans multiple runes (rare canonical decompositions such as U+0344) are kept as
-// is so a single member never expands into several. GLOB class syntax characters
-// ('^' at the start, a leading ']', and '-' range separators) are unchanged by
-// both transforms.
+// is so a single member never expands into several; a GLOB class member can only
+// match one character, so multi-rune sequences are a known limitation of class
+// patterns. GLOB class syntax characters ('^' at the start, a leading ']', and
+// '-' range separators) are unchanged by both transforms.
 func normalizeClassMember(r rune, exactCase bool) rune {
 	var s string
 	if exactCase {
@@ -91,12 +92,66 @@ func normalizeClassMember(r rune, exactCase bool) rune {
 	return r
 }
 
+// normalizeClassRange returns the endpoints of a character-class range segment
+// ("lo-hi"). With exactCase the endpoints are kept exactly as written: rewriting
+// them can widen, shrink, or invert the range and change which names match (for
+// example [U+2126-U+212B] would become [U+03A9-U+00C5]). Without exactCase, endpoints are
+// folded only for ranges of uppercase ASCII letters, where folding maps the range
+// onto its contiguous lowercase counterpart ([A-Z] -> [a-z]) to match name_fold;
+// other endpoints are kept as written to preserve the written range membership.
+func normalizeClassRange(lo, hi rune, exactCase bool) (rune, rune) {
+	if exactCase {
+		return lo, hi
+	}
+	if lo >= 'A' && lo <= 'Z' && hi >= 'A' && hi <= 'Z' {
+		return lo + ('a' - 'A'), hi + ('a' - 'A')
+	}
+	return lo, hi
+}
+
+// writeNormalizedClassBody writes the body of a GLOB character class (the runes
+// between '[' and ']') with each member normalized without composing neighboring
+// members. An optional leading '^' negation is syntax and kept as written; the
+// first remaining rune is a member even when it is ']'. Range segments are
+// written via normalizeClassRange, and a '-' in the first member position or
+// immediately after a range is a literal member, following SQLite GLOB rules.
+func writeNormalizedClassBody(b *strings.Builder, body []rune, exactCase bool) {
+	i := 0
+	if i < len(body) && body[i] == '^' {
+		b.WriteRune('^')
+		i++
+	}
+	first := i
+	afterRange := false
+	for i < len(body) {
+		if body[i] == '-' && (i == first || afterRange) {
+			b.WriteRune('-')
+			i++
+			afterRange = false
+			continue
+		}
+		if i+2 < len(body) && body[i+1] == '-' {
+			lo, hi := normalizeClassRange(body[i], body[i+2], exactCase)
+			b.WriteRune(lo)
+			b.WriteRune('-')
+			b.WriteRune(hi)
+			i += 3
+			afterRange = true
+			continue
+		}
+		b.WriteRune(normalizeClassMember(body[i], exactCase))
+		i++
+		afterRange = false
+	}
+}
+
 // normalizeGlobPattern normalizes literal runs of a SQLite GLOB pattern while
 // preserving character-class syntax. Normalizing a whole class would compose
 // across class members (for example [e + combining acute] into [acute e]), so
-// each member rune is normalized individually instead. Unless exactCase is set,
-// literal runs are case-folded to match name_fold and class members are folded
-// per rune.
+// each member rune is normalized individually instead and range segments keep
+// endpoints that normalizing would widen or invert. Unless exactCase is set,
+// literal runs are case-folded to match name_fold and singleton class members
+// (plus ASCII letter ranges) are folded per rune.
 func normalizeGlobPattern(pattern string, exactCase bool) string {
 	runes := []rune(pattern)
 	var b strings.Builder
@@ -139,9 +194,7 @@ func normalizeGlobPattern(pattern string, exactCase bool) string {
 			}
 			flushLiteral()
 			b.WriteByte('[')
-			for _, r := range runes[i+1 : end] {
-				b.WriteRune(normalizeClassMember(r, exactCase))
-			}
+			writeNormalizedClassBody(&b, runes[i+1:end], exactCase)
 			b.WriteByte(']')
 			i = end + 1
 		default:

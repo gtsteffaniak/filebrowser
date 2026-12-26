@@ -179,6 +179,54 @@ func TestBuildNameGlobPatternPreservesClasses(t *testing.T) {
 	}
 }
 
+func TestBuildNameGlobPatternPreservesClassRanges(t *testing.T) {
+	tests := []struct {
+		name      string
+		term      string
+		exactCase bool
+		want      string
+	}{
+		// Rewriting range endpoints would widen or invert these ranges: U+2126
+		// normalizes to U+03A9 and U+212B to U+00C5, so [U+2126-U+212B] would
+		// become the reversed range [U+03A9-U+00C5], while [U+212A-U+212B]
+		// would become [K-Å] and match unrelated characters such as 'Z'.
+		{"exact kelvin-angstrom range", "[\u212a-\u212b]", true, "[\u212a-\u212b]"},
+		{"exact ohm-angstrom range", "[\u2126-\u212b]", true, "[\u2126-\u212b]"},
+		{"exact negated range", "[^\u212a-\u212b]", true, "[^\u212a-\u212b]"},
+		// Case folding those endpoints would likewise widen or invert the range
+		// (U+212A -> 'k', U+212B -> 'å', U+2126 -> 'ω'), so they stay unchanged.
+		{"folded kelvin-angstrom range", "[\u212a-\u212b]", false, "[\u212a-\u212b]"},
+		{"folded ohm-angstrom range", "[\u2126-\u212b]", false, "[\u2126-\u212b]"},
+		// Singleton members are still normalized alongside unchanged ranges.
+		{"exact range with trailing singleton", "[a-z\u212b]", true, "[a-z\u00c5]"},
+		{"exact range with leading singleton", "[\u212bA-Z]", true, "[\u00c5A-Z]"},
+		{"folded range with trailing singleton", "[A-Z\u212b]", false, "[a-z\u00e5]"},
+		// ASCII letters still fold uppercase ranges onto lowercase ranges to
+		// match the folded name column.
+		{"folded uppercase range", "[A-Z]", false, "[a-z]"},
+		{"folded lowercase range", "[a-z]", false, "[a-z]"},
+		{"folded uppercase subrange", "[A-M]", false, "[a-m]"},
+		{"folded range with leading hyphen", "[-A-Z]", false, "[-a-z]"},
+		{"folded range with trailing hyphen", "[A-Z-]", false, "[a-z-]"},
+		{"folded range with following hyphen", "[A-Z-0]", false, "[a-z-0]"},
+		{"exact uppercase range", "[A-Z]", true, "[A-Z]"},
+		// Mixed-case and non-ASCII ranges are kept as written because folding
+		// their endpoints could reshape the range rather than just case-fold it.
+		{"folded mixed-case range", "[A-z]", false, "[A-z]"},
+		{"folded accented range", "[\u00c9-\u00de]", false, "[\u00c9-\u00de]"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := BuildNameGlobPattern(tt.term, false, true, tt.exactCase)
+			if got != tt.want {
+				t.Errorf("BuildNameGlobPattern(%q, exact=%v) = %q, want %q",
+					tt.term, tt.exactCase, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestBuildNameGlobPatternManyUnterminatedClasses(t *testing.T) {
 	const count = 20000
 	runes := strings.Repeat("[", count)

@@ -535,6 +535,50 @@ func TestSearchItemsWildcardPreservesGlobClasses(t *testing.T) {
 	}
 }
 
+func TestSearchItemsWildcardPreservesClassRanges(t *testing.T) {
+	db := newSearchTestDBWithFTS(t, "search_glob_class_ranges", false)
+	// U+2127 INVERTED OHM SIGN is inside the U+2126..U+212B range and is
+	// unchanged by NFC normalization and case folding.
+	if nfc := norm.NFC.String("\u2127"); nfc != "\u2127" {
+		t.Fatalf("test fixture mismatch: NFC(U+2127) = %q, want U+2127", nfc)
+	}
+	insertSearchItem(t, db, "s1", "/inverted-ohm", "\u2127")
+	insertSearchItem(t, db, "s1", "/upper-z", "Z")
+	insertSearchItem(t, db, "s1", "/lower-z", "z")
+
+	// case:exact keeps the written range, so U+2126..U+212B still matches its
+	// interior member U+2127 after normalization.
+	exactRange := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
+		Terms:      []string{"[\u2126-\u212b]"},
+		Conditions: map[string]bool{"exact": true},
+	}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", exactRange); !sameSet(got, []string{"/inverted-ohm"}) {
+		t.Fatalf("case:exact range got %v, want [/inverted-ohm]", got)
+	}
+
+	// case:exact must not rewrite U+212A..U+212B into the wider [K-Å] range
+	// that would match unrelated characters like 'Z'.
+	exactKelvin := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
+		Terms:      []string{"[\u212a-\u212b]"},
+		Conditions: map[string]bool{"exact": true},
+	}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", exactKelvin); len(got) != 0 {
+		t.Fatalf("case:exact kelvin range got %v, want no matches", got)
+	}
+
+	// Folded mode keeps the range membership as written as well.
+	foldedRange := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"[\u2126-\u212b]"}}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", foldedRange); !sameSet(got, []string{"/inverted-ohm"}) {
+		t.Fatalf("folded range got %v, want [/inverted-ohm]", got)
+	}
+
+	// ASCII letter ranges still fold so [A-Z] matches lowercase names.
+	foldedAscii := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"[A-Z]"}}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", foldedAscii); !sameSet(got, []string{"/upper-z", "/lower-z"}) {
+		t.Fatalf("folded [A-Z] got %v, want [/upper-z /lower-z]", got)
+	}
+}
+
 func sameSet(got, want []string) bool {
 	if len(got) != len(want) {
 		return false
