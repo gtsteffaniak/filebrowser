@@ -196,3 +196,60 @@ func TestPublicDeleteChildThenParentKeepsQuotaConsistentAfterRefreshFailure(t *t
 		t.Fatalf("usage after public parent delete=%d, want 10", used)
 	}
 }
+
+func TestResourceDeleteEmptyFolderBoundaryWithIgnoreAllZeroSizeFolders(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	if preview.GetService() == nil {
+		if err := preview.StartPreviewGenerator(1, t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx := indexing.GetIndex("Downloads")
+	idx.Config.ResolvedRules.IgnoreAllZeroSizeFolders = true
+	for path, content := range map[string]string{"dir/only.txt": "0123456789", "other.txt": "0123456789"} {
+		full := filepath.Join(sourcePath, filepath.FromSlash(path))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := idx.RefreshDirectory("/", true); err != nil {
+		t.Fatal(err)
+	}
+	q, err := state.CreateFolderQuota(sourcePath, "/", user.ID, 1000, "accounted")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, size := range map[string]int64{"/dir": 10, "/other.txt": 10} {
+		if err := state.ApplyAccountedUsageDelta(&user, "Downloads", sourcePath, path, "", size); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/resources?source=Downloads&path=/dir/only.txt", nil)
+	status, err := resourceDeleteHandler(httptest.NewRecorder(), req, &requestContext{User: &user})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("delete child: status=%d err=%v", status, err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(q.ID); used != 10 {
+		t.Fatalf("usage after child delete=%d, want 10", used)
+	}
+	if size, ok := idx.GetFolderSizeForIndexPath("/dir"); !ok || size != 0 {
+		t.Fatalf("cached /dir size=%d ok=%v, want 0", size, ok)
+	}
+
+	req = httptest.NewRequest(http.MethodDelete, "/api/resources?source=Downloads&path=/dir", nil)
+	status, err = resourceDeleteHandler(httptest.NewRecorder(), req, &requestContext{User: &user})
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("delete parent: status=%d err=%v", status, err)
+	}
+	if used, _ := state.GetQuotaCounterSnapshot(q.ID); used != 10 {
+		t.Fatalf("usage after parent delete=%d, want 10", used)
+	}
+}

@@ -50,6 +50,13 @@ func ReconcileManagedOrigin(sourcePath, origin string, desired []access.ManagedG
 	return accessDb.ReconcileManagedOrigin(sourcePath, origin, desired)
 }
 
+func ManagedGroupOriginsAt(sourcePath string, indexPath utils.IndexPath) map[string]string {
+	if accessDb == nil {
+		return nil
+	}
+	return accessDb.ManagedGroupOriginsAt(sourcePath, indexPath)
+}
+
 func PathHasManagedRules(sourcePath string, indexPath utils.IndexPath) bool {
 	if accessDb == nil {
 		return false

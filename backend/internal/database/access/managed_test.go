@@ -580,3 +580,22 @@ func TestManagedRuleGuardsConcurrentWithProvisioning(t *testing.T) {
 		}
 	}
 }
+
+func TestManagedGroupOriginsAtReturnsCopy(t *testing.T) {
+	setupTestSources()
+	s, _, _ := createTestStorageWithSQL(t)
+	path := idxPath("/origins")
+	if _, err := s.EnsureManagedAllowGroup("mnt/storage", path, "org-origin", access.RuleOriginDynamic); err != nil {
+		t.Fatal(err)
+	}
+	origins := s.ManagedGroupOriginsAt("mnt/storage", path)
+	if len(origins) != 1 || origins["org-origin"] != access.RuleOriginDynamic {
+		t.Fatalf("unexpected origins: %v", origins)
+	}
+	origins["org-origin"] = "tampered"
+	origins["new"] = "config"
+	again := s.ManagedGroupOriginsAt("mnt/storage", path)
+	if len(again) != 1 || again["org-origin"] != access.RuleOriginDynamic {
+		t.Fatalf("ManagedGroupOriginsAt must return a copy, got %v", again)
+	}
+}

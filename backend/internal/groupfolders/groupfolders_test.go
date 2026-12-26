@@ -634,3 +634,88 @@ func TestProvisionForLoginRetriesChmodBeforeGrantingRule(t *testing.T) {
 		t.Fatalf("expected retried directory mode 2770, got %v", info.Mode())
 	}
 }
+
+func TestReconcileStartupRemovesStaleSharedConfigMapping(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "0770",
+			Mappings: map[string]string{
+				"org-one": "/Shared",
+				"org-two": "/Shared",
+			},
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatalf("initial ReconcileStartup: %v", err)
+	}
+	source := settings.Config.Server.SourceMap[root]
+	source.Config.GroupFolders.Mappings = map[string]string{
+		"org-two": "/Shared",
+	}
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatalf("ReconcileStartup after mapping removal: %v", err)
+	}
+	rule, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/Shared", true))
+	if !ok || len(rule.ManagedGroups) != 1 || rule.ManagedGroups[0] != "org-two" || len(rule.Allow.Groups) != 1 || rule.Allow.Groups[0] != "org-two" {
+		t.Fatalf("stale shared mapping not reconciled cleanly: %+v ok=%v", rule, ok)
+	}
+}
+
+func TestReconcileStartupRemovesSourceRootOnModeVerificationFailure(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "verify-root")
+	cfg := settings.SourceConfig{
+		CreateDir: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled: false,
+			DirMode: "2770",
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	originalChmod := chmodSourceRoot
+	t.Cleanup(func() { chmodSourceRoot = originalChmod })
+	chmodSourceRoot = func(string, os.FileMode) error { return nil }
+	if err := ReconcileStartup(settings.Config); err == nil {
+		t.Fatal("expected source root mode verification failure")
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("freshly created root should be removed after verification failure, stat err=%v", err)
+	}
+
+	chmodSourceRoot = originalChmod
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatalf("ReconcileStartup retry: %v", err)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("expected retried root mode 2770, got %v", info.Mode())
+	}
+}
+
+func TestReconcileStartupReportsSourceRootCleanupFailure(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "busy-root")
+	cfg := settings.SourceConfig{
+		CreateDir: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled: false,
+			DirMode: "2770",
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	originalChmod := chmodSourceRoot
+	t.Cleanup(func() { chmodSourceRoot = originalChmod })
+	chmodSourceRoot = func(path string, _ os.FileMode) error {
+		return os.WriteFile(filepath.Join(path, "keep.txt"), []byte("x"), 0o644)
+	}
+	err := ReconcileStartup(settings.Config)
+	if err == nil || !strings.Contains(err.Error(), "cleanup failed") {
+		t.Fatalf("expected cleanup failure in error, got %v", err)
+	}
+}

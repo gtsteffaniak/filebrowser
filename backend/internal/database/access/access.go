@@ -666,6 +666,27 @@ func (s *Storage) subtreeHasManagedRulesNL(sourcePath, prefix string) bool {
 	return false
 }
 
+// ManagedGroupOriginsAt returns a copy of the group->origin map for the rule
+// at indexPath. The caller can distinguish config-owned (reconcilable) entries
+// from dynamically-owned entries that must not be taken over silently.
+func (s *Storage) ManagedGroupOriginsAt(sourcePath string, indexPath utils.IndexPath) map[string]string {
+	s.mux.RLock()
+	defer s.mux.RUnlock()
+	rulesBySource, ok := s.AllRules[sourcePath]
+	if !ok {
+		return nil
+	}
+	rule, ok := rulesBySource[s.ruleKeyForNL(sourcePath, indexPath)]
+	if !ok || rule == nil || len(rule.ManagedGroups) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(rule.ManagedGroups))
+	for group, origin := range rule.ManagedGroups {
+		out[group] = origin
+	}
+	return out
+}
+
 // PathHasManagedRules reports whether the rule at indexPath contains any
 // config- or dynamically-managed allow groups.
 func (s *Storage) PathHasManagedRules(sourcePath string, indexPath utils.IndexPath) bool {

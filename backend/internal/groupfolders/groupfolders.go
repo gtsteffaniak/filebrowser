@@ -256,15 +256,17 @@ func hasPersistedGroupConflict(sourcePath string, indexPath utils.IndexPath, gro
 }
 
 // hasPersistedManagedGroupConflict reports whether an existing rule for
-// indexPath contains managed groups outside the set configured for that path.
-// Manual grants are intentionally ignored so scripts and admins can share a
-// folder with an individual group or user without blocking config mappings.
+// indexPath contains non-config managed groups outside the set configured for
+// that path. Config-owned groups are reconcilable and will be pruned by
+// ReconcileManagedOrigin; dynamic/unknown origins are real conflicts. Manual
+// grants are intentionally ignored so scripts and admins can share a folder
+// with an individual group or user without blocking config mappings.
 func hasPersistedManagedGroupConflict(sourcePath string, indexPath utils.IndexPath, allowed map[string]struct{}) bool {
-	existing, ok := state.GetFrontendRules(sourcePath, indexPath)
-	if !ok {
-		return false
-	}
-	for _, managedGroup := range existing.ManagedGroups {
+	origins := state.ManagedGroupOriginsAt(sourcePath, indexPath)
+	for managedGroup, origin := range origins {
+		if origin == access.RuleOriginConfig {
+			continue
+		}
 		if _, ok := allowed[managedGroup]; !ok {
 			return true
 		}
@@ -409,6 +411,15 @@ func directoryModeMatches(info os.FileInfo, mode os.FileMode) bool {
 	return got.Perm() == mode.Perm() && got&special == mode&special
 }
 
+var chmodSourceRoot = os.Chmod
+
+func cleanupCreatedSourceRoot(root string, cause error) error {
+	if removeErr := os.Remove(root); removeErr != nil {
+		return fmt.Errorf("%w (cleanup failed: %v)", cause, removeErr)
+	}
+	return cause
+}
+
 func ensureSourceRoot(root string, mode os.FileMode) error {
 	_, statErr := os.Stat(root)
 	created := os.IsNotExist(statErr)
@@ -421,19 +432,16 @@ func ensureSourceRoot(root string, mode os.FileMode) error {
 	if !created {
 		return nil
 	}
-	if err := os.Chmod(root, mode); err != nil {
+	if err := chmodSourceRoot(root, mode); err != nil {
 		// Remove an empty freshly-created root so a later startup can retry creation with the full mode.
-		if removeErr := os.Remove(root); removeErr == nil {
-			return fmt.Errorf("set source root mode: %w", err)
-		}
-		return fmt.Errorf("set source root mode: %w", err)
+		return cleanupCreatedSourceRoot(root, fmt.Errorf("set source root mode: %w", err))
 	}
 	info, err := os.Stat(root)
 	if err != nil {
-		return fmt.Errorf("verify source root mode: %w", err)
+		return cleanupCreatedSourceRoot(root, fmt.Errorf("verify source root mode: %w", err))
 	}
 	if !info.IsDir() || !directoryModeMatches(info, mode) {
-		return fmt.Errorf("source root mode %v was not applied", mode)
+		return cleanupCreatedSourceRoot(root, fmt.Errorf("source root mode %v was not applied", mode))
 	}
 	return nil
 }
