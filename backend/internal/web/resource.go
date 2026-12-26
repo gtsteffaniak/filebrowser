@@ -2037,7 +2037,7 @@ func itemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, e
 // @Param only query string false "Filter: 'files', 'folders', or omit for both"
 // @Success 200 {object} files.Items "lists files and folders"
 // @Failure 403 {object} map[string]string "Forbidden (access denied)"
-// @Failure 404 {object} map[string]string "Share not found or source not found"
+// @Failure 404 {object} map[string]string "Share not found, source not found, or share is an upload share"
 // @Failure 500 {object} map[string]string "Internal server error"
 // @Router /public/api/resources/items [get]
 func publicItemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {

@@ -265,6 +265,10 @@ func RevokeToken(token string) error {
 	return accessDb.RevokeToken(token)
 }
 
+func RevokeApiToken(token string) error {
+	return accessDb.RevokeApiToken(token)
+}
+
 // CheckChildItemAccess filters directory listings using in-memory access rules.
 func CheckChildItemAccess(response *iteminfo.FileInfo, idx *indexing.Index, username string) error {
 	if accessDb == nil {

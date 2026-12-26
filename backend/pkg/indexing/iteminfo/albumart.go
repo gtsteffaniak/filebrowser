@@ -51,7 +51,7 @@ func CouldHaveAlbumArt(extension string) bool {
 // (moov/udta/meta/ilst/covr, wherever moov is in the file) are supported. Other
 // formats and any read or parse error report false.
 func HasAlbumArt(filePath string, extension string) bool {
-	if !CouldHaveAlbumArt(extension) {
+	if !CouldHaveAlbumArt(extension) || isSpecialFile(filePath) {
 		return false
 	}
 	file, err := os.Open(filePath)

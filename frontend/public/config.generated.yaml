@@ -117,7 +117,7 @@ auth:
       disableVerifyTLS: false             # disable TLS verification (insecure, for testing only)
       logoutRedirectUrl: ""               # if provider logout url is provided, filebrowser will also redirect to logout url. Custom logout query params are respected.
       clientId: ""                        # secret: client id of the OIDC application
-      clientSecret: ""                    # secret: client secret of the OIDC application
+      clientSecret: ""                    # secret: client secret of the OIDC application (optional for public PKCE clients)
       issuerUrl: ""                       # authorization URL of the OIDC provider
       scopes: "openid email profile"      # scopes to request from the OIDC provider
     ldap:                                 #  validate:omitempty

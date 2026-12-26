@@ -106,6 +106,12 @@ func backfillUserTokenHashes(user *users.User) (int, error) {
 	added := 0
 	now := time.Now()
 	for _, raw := range CollectStoredRawTokens(user) {
+		if IsTokenRevoked(raw) {
+			if err := RevokeApiToken(raw); err != nil {
+				return added, err
+			}
+			continue
+		}
 		expiresAt := access.TokenExpiryUnix(raw)
 		if access.TokenExpiredPastGrace(expiresAt, now) {
 			if err := RemoveApiToken(raw); err != nil {

@@ -823,6 +823,7 @@
     "createKeyFailed": "Απέτυχε η δημιουργία token API.",
     "createKeySuccess": "Το κουπόνι API δημιουργήθηκε με επιτυχία.",
     "apiKeyDeleted": "Το κωδικό API διαγράφηκε!",
+    "revoked": "Ανακλήθηκε",
     "description": "Τα κουπόνια API βασίζονται στον χρήστη που τα δημιουργεί.",
     "swaggerLinkText": "σελίδα swagger",
     "clickToCopyKey": "Κάντε κλικ για να αντιγράψετε το σύμβολο (κρυφό)",

@@ -1259,9 +1259,12 @@ func (idx *Index) getRealPathInternal(boundIndexPath string, enforceScope bool, 
 		bound = "/"
 	}
 	cacheKey := fmt.Sprintf("realpath|scoped=%t|bound=%q|path=%q", enforceScope, bound, joinedPath)
-	isDir, _ := IsDirCache.Get(cacheKey + ":isdir")
+	// In go-cache v1.1.1, Get returns the zero value for an expired entry. If we
+	// ignore the IsDirCache hit flag, a directory can be returned as isDir=false
+	// when RealPathCache is still warm (or was refreshed by a concurrent call).
+	isDir, dirOk := IsDirCache.Get(cacheKey + ":isdir")
 	cached, ok := RealPathCache.Get(cacheKey)
-	if ok && cached != "" {
+	if ok && cached != "" && dirOk {
 		return cached, isDir, nil
 	}
 	generation := realPathGeneration.Load()
