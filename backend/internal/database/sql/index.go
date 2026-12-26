@@ -233,15 +233,19 @@ func (db *IndexDB) deleteCorruptedDatabase() error {
 	return fmt.Errorf("database was corrupted and deleted - will be recreated")
 }
 
+// StaleItemMaxAge is how long an item of any source is kept without being refreshed by a scan.
+// Quick scans don't refresh the files of unchanged folders, and full scans on the slowest tier are
+// 120 hours apart: five runs, each up to 24 hours after the last.
+const StaleItemMaxAge = 120 * time.Hour
+
 // startPeriodicCleanup starts a background goroutine that cleans up stale database entries every 24 hours.
-// Stale entries are items where last_updated is older than 24 hours.
 func (db *IndexDB) startPeriodicCleanup() {
 	cleanupInterval := 24 * time.Hour
 	ticker := time.NewTicker(cleanupInterval)
 	time.Sleep(cleanupInterval)
 	for range ticker.C {
-		logger.Infof("[DB_MAINTENANCE] Starting periodic cleanup of stale index entries (older than 24 hours)")
-		deletedCount, err := db.DeleteStaleItemsOlderThan(cleanupInterval)
+		logger.Infof("[DB_MAINTENANCE] Starting periodic cleanup of stale index entries")
+		deletedCount, err := db.DeleteStaleItems(cleanupInterval, indexedSources())
 		if err != nil {
 			logger.Errorf("[DB_MAINTENANCE] Failed to cleanup stale entries: %v", err)
 		} else if deletedCount > 0 {
@@ -886,24 +890,68 @@ func (db *IndexDB) DeleteStaleEntries(source string, pathPrefix string, scanStar
 	return totalDeleted, nil
 }
 
-// DeleteStaleItemsOlderThan deletes all items across all sources where last_updated is older than the specified duration.
-// This is used for periodic cleanup of stale database entries.
-func (db *IndexDB) DeleteStaleItemsOlderThan(olderThan time.Duration) (int, error) {
-	cutoffTime := time.Now().Add(-olderThan).Unix()
-	query := `
-	DELETE FROM index_items 
-	WHERE last_updated < ?
-	`
+// indexedSources returns the names of the configured sources that are scanned.
+func indexedSources() []string {
+	var names []string
+	for _, source := range settings.Config.Server.Sources {
+		if !source.Config.ResolvedRules.IndexingDisabled {
+			names = append(names, source.Name)
+		}
+	}
+	return names
+}
 
-	result, err := db.Exec(query, cutoffTime)
+// DeleteStaleItems deletes items that no scan has refreshed for olderThan, for periodic cleanup.
+// Quick scans don't refresh the files of unchanged folders, so an old item of a source in
+// indexedSources can still be valid. There, only items whose parent folder is no longer in the
+// index are deleted, and items older than StaleItemMaxAge, in case the scans miss them.
+func (db *IndexDB) DeleteStaleItems(olderThan time.Duration, indexedSources []string) (int, error) {
+	now := time.Now()
+	cutoffTime := now.Add(-olderThan).Unix()
+
+	query := "DELETE FROM index_items WHERE last_updated < ?"
+	args := []interface{}{cutoffTime}
+	if len(indexedSources) > 0 {
+		query += " AND (last_updated < ? OR source NOT IN (?" + strings.Repeat(", ?", len(indexedSources)-1) + "))"
+		args = append(args, now.Add(-StaleItemMaxAge).Unix())
+		for _, source := range indexedSources {
+			args = append(args, source)
+		}
+	}
+	totalDeleted, err := db.execCleanup(query, args...)
+	if err != nil {
+		return totalDeleted, err
+	}
+
+	// Deleting a folder can leave its own items without a parent, so repeat until none are left.
+	for {
+		deleted, err := db.execCleanup(`
+		DELETE FROM index_items
+		WHERE last_updated < ?
+		AND parent_path != ''
+		AND NOT EXISTS (
+			SELECT 1 FROM index_items AS parent
+			WHERE parent.source = index_items.source
+			AND parent.path = index_items.parent_path
+		)
+		`, cutoffTime)
+		totalDeleted += deleted
+		if err != nil || deleted == 0 {
+			return totalDeleted, err
+		}
+	}
+}
+
+// execCleanup runs a cleanup statement and returns the number of deleted rows.
+func (db *IndexDB) execCleanup(query string, args ...interface{}) (int, error) {
+	result, err := db.Exec(query, args...)
 	if err != nil {
 		if sqlitebusy.IsBusyOrLocked(err) {
-			logger.Debugf("[DB_MAINTENANCE] DeleteStaleItemsOlderThan: DB busy: %v", err)
+			logger.Debugf("[DB_MAINTENANCE] DeleteStaleItems: DB busy: %v", err)
 			return 0, sqlitebusy.Wrap(err)
 		}
 		return 0, err
 	}
-
 	rowsAffected, _ := result.RowsAffected()
 	return int(rowsAffected), nil
 }
