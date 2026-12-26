@@ -23,6 +23,9 @@ type webAuthnSession struct {
 	SessionData *webauthn.SessionData
 	UserID      uint
 	ExpiresAt   time.Time
+	// RecaptchaKey is the reCAPTCHA continuation of the password step that started a passkey
+	// MFA login (empty when not applicable). It is ended when that login completes.
+	RecaptchaKey string
 }
 
 type WebAuthnService struct {
@@ -108,7 +111,9 @@ func (s *WebAuthnService) userByID(id uint64) (*users.User, error) {
 	return &u, nil
 }
 
-func (s *WebAuthnService) BeginMFALogin(username, password string, rpID string) (sessionID string, assertion *protocol.CredentialAssertion, err error) {
+// BeginMFALogin checks the password and starts a passkey assertion. recaptchaKey (see
+// RecaptchaContinuationKey) is stored with the session and returned by FinishMFALogin.
+func (s *WebAuthnService) BeginMFALogin(username, password string, rpID string, recaptchaKey string) (sessionID string, assertion *protocol.CredentialAssertion, err error) {
 	id, resErr := users.ResolveUsernameToID(username)
 	if resErr != nil {
 		return "", nil, resErr
@@ -141,48 +146,51 @@ func (s *WebAuthnService) BeginMFALogin(username, password string, rpID string) 
 
 	sessionID = generateSessionID()
 	s.sessions.Store(sessionID, &webAuthnSession{
-		SessionData: sessionData,
-		UserID:      uint(user.ID),
-		ExpiresAt:   time.Now().Add(5 * time.Minute),
+		SessionData:  sessionData,
+		UserID:       uint(user.ID),
+		ExpiresAt:    time.Now().Add(5 * time.Minute),
+		RecaptchaKey: recaptchaKey,
 	})
 
 	return sessionID, assertion, nil
 }
 
-func (s *WebAuthnService) FinishMFALogin(sessionID string, r *http.Request) (*users.User, error) {
+// FinishMFALogin verifies the passkey assertion. It also returns the reCAPTCHA continuation
+// key stored by BeginMFALogin, so the caller can end it once the login has completed.
+func (s *WebAuthnService) FinishMFALogin(sessionID string, r *http.Request) (*users.User, string, error) {
 	sessionVal, ok := s.sessions.Load(sessionID)
 	if !ok {
-		return nil, errors.ErrPasskeyInvalidSession
+		return nil, "", errors.ErrPasskeyInvalidSession
 	}
 	sess, ok := sessionVal.(*webAuthnSession)
 	if !ok {
-		return nil, errors.ErrPasskeyInvalidSession
+		return nil, "", errors.ErrPasskeyInvalidSession
 	}
 	defer s.sessions.Delete(sessionID)
 
 	if time.Now().After(sess.ExpiresAt) {
-		return nil, errors.ErrPasskeyInvalidSession
+		return nil, "", errors.ErrPasskeyInvalidSession
 	}
 
 	user, err := s.userByID(uint64(sess.UserID))
 	if err != nil {
-		return nil, fmt.Errorf("user not found: %w", err)
+		return nil, "", fmt.Errorf("user not found: %w", err)
 	}
 
 	credential, err := s.wa.FinishLogin(user, *sess.SessionData, r)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", errors.ErrPasskeyVerification, err)
+		return nil, "", fmt.Errorf("%w: %v", errors.ErrPasskeyVerification, err)
 	}
 
 	credB64 := base64.RawURLEncoding.EncodeToString(credential.ID)
 	for i := range user.PasskeyCredentials {
 		if user.PasskeyCredentials[i].ID == credB64 {
 			users.UpdateCredentialFromLibrary(&user.PasskeyCredentials[i], credential)
-			return user, nil
+			return user, sess.RecaptchaKey, nil
 		}
 	}
 
-	return user, nil
+	return user, sess.RecaptchaKey, nil
 }
 
 func (s *WebAuthnService) BeginRegistration(user *users.User, rpID string) (sessionID string, creation *protocol.CredentialCreation, err error) {

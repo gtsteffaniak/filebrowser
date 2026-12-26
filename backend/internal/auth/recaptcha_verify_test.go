@@ -302,24 +302,33 @@ func TestVerifyRecaptcha_ConcurrentDifferentAttemptRejected(t *testing.T) {
 	}
 }
 
+// fakeClock replaces recaptchaNow for the duration of a test.
+func fakeClock(t *testing.T) *time.Time {
+	t.Helper()
+	now := time.Now()
+	prev := recaptchaNow
+	recaptchaNow = func() time.Time { return now }
+	t.Cleanup(func() { recaptchaNow = prev })
+	return &now
+}
+
 func TestRememberRecaptchaContinuation_DeadlineCrossingDoesNotRenew(t *testing.T) {
 	setupRecaptcha(t)
+	now := fakeClock(t)
 	r := req("admin", "good-12", "")
-	if err := vr(r, "admin"); err != nil {
+	deadline, err := verifyRecaptcha(r, "admin")
+	if err != nil {
 		t.Fatal(err)
 	}
+	rememberRecaptchaContinuation(r, "admin", deadline)
 	key := continuationKey(r, "admin")
-	// A retry passed verifyRecaptcha with a continuation that expires almost immediately...
-	deadline := time.Now().Add(20 * time.Millisecond)
-	recaptchaMu.Lock()
-	recaptchaContinuations[key] = deadline
-	recaptchaMu.Unlock()
+	// A retry passes verifyRecaptcha through the continuation and gets the original deadline...
 	got, err := verifyRecaptcha(req("admin", "good-12", ""), "admin")
 	if err != nil || !got.Equal(deadline) {
 		t.Fatalf("expected continuation hit with original deadline, got %v %v", got, err)
 	}
-	// ...and its password check finished after the expiry.
-	time.Sleep(40 * time.Millisecond)
+	// ...and its password check finishes after the expiry.
+	*now = deadline.Add(time.Second)
 	rememberRecaptchaContinuation(req("admin", "good-12", ""), "admin", got)
 	recaptchaMu.Lock()
 	exp, exists := recaptchaContinuations[key]
@@ -330,6 +339,69 @@ func TestRememberRecaptchaContinuation_DeadlineCrossingDoesNotRenew(t *testing.T
 	if err := vr(req("admin", "good-12", ""), "admin"); err == nil {
 		t.Fatal("token must not be accepted after the continuation expired")
 	}
+}
+
+func TestPreverifyRecaptcha_SharedWithinSubmission(t *testing.T) {
+	f := setupRecaptcha(t)
+	if _, err := PreverifyRecaptcha(req("alice", "", "")); err == nil {
+		t.Fatal("missing token must be rejected before any credential backend runs")
+	}
+	if _, err := PreverifyRecaptcha(req("alice", "bad-1", "")); err == nil {
+		t.Fatal("invalid token must be rejected")
+	}
+	r := req("alice", "good-13", "203.0.113.9:1000")
+	verified, err := PreverifyRecaptcha(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := atomic.LoadInt32(&f.calls)
+	// The password fallback of the same submission reuses the result...
+	if err := vr(verified, "alice"); err != nil {
+		t.Fatalf("same submission should reuse the verification, got %v", err)
+	}
+	if n := atomic.LoadInt32(&f.calls); n != calls {
+		t.Fatalf("siteverify must not be called again, got %d calls (was %d)", n, calls)
+	}
+	// ...but only for the username it was verified for, and not for other requests.
+	if err := vr(verified, "bob"); err == nil {
+		t.Fatal("verification must not apply to another username")
+	}
+	if err := vr(req("alice", "good-13", "203.0.113.9:1000"), "alice"); err == nil {
+		t.Fatal("verification must not carry over to a new request")
+	}
+}
+
+func TestPreverifyRecaptcha_OutageIsUnavailable(t *testing.T) {
+	setupRecaptcha(t)
+	recaptchaVerifyEndpoint = "http://127.0.0.1:1/unreachable"
+	if _, err := PreverifyRecaptcha(req("alice", "good-14", "")); err != ErrRecaptchaUnavailable {
+		t.Fatalf("expected ErrRecaptchaUnavailable, got %v", err)
+	}
+}
+
+func TestConsumeRecaptchaContinuationKey_UsesStoredKey(t *testing.T) {
+	setupRecaptcha(t)
+	begin := req("admin", "good-15", "203.0.113.9:1000")
+	if err := vr(begin, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	rem(begin, "admin")
+	// Key stored with the passkey session at begin-login.
+	key := RecaptchaContinuationKey(begin)
+	if key == "" {
+		t.Fatal("expected a continuation key")
+	}
+	// finish-login carries no username or token: consuming by request is a no-op...
+	ConsumeRecaptchaContinuation(req("", "", "203.0.113.9:1000"))
+	if err := vr(req("admin", "good-15", "203.0.113.9:1000"), "admin"); err != nil {
+		t.Fatalf("continuation should still be alive, got %v", err)
+	}
+	// ...while the stored key ends it.
+	ConsumeRecaptchaContinuationKey(key)
+	if err := vr(req("admin", "good-15", "203.0.113.9:1000"), "admin"); err == nil {
+		t.Fatal("continuation must end once the passkey login completed")
+	}
+	ConsumeRecaptchaContinuationKey("") // no-op
 }
 
 func TestRememberRecaptchaContinuation_KeepsOriginalExpiry(t *testing.T) {
@@ -452,5 +524,44 @@ func TestAuthenticatePassword_ContinuationOnlyAfterValidPassword(t *testing.T) {
 	// ...and the change-required request can continue with the same token.
 	if _, err := svc.AuthenticatePassword(withPwd("good-7", "correct-password"), false, true); err != nil {
 		t.Fatalf("change-required continuation should pass, got %v", err)
+	}
+}
+
+func TestAuthenticatePassword_UsesPreverifiedRecaptcha(t *testing.T) {
+	f := setupRecaptcha(t)
+	prevCost := utils.BcryptCost
+	utils.BcryptCost = 4
+	t.Cleanup(func() { utils.BcryptCost = prevCost })
+	if err := utils.SetInvalidPasswordHash(); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := utils.HashPwd("correct-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := users.User{ID: 8, LoginMethod: users.LoginMethodPassword}
+	u.Username = "carol"
+	u.Password = hash
+	svc := New(fakeUsers{byName: map[string]users.User{"carol": u}})
+	users.SetUsernameToID(func(name string) (uint64, error) {
+		if name == "carol" {
+			return 8, nil
+		}
+		return 0, errors.ErrNotExist
+	})
+	t.Cleanup(func() { users.SetUsernameToID(nil) })
+
+	// LDAP is tried first and fails; the password fallback must accept the same submission.
+	r := req("carol", "good-16", "203.0.113.9:1000")
+	r.Header.Set("X-Password", "correct-password")
+	verified, err := PreverifyRecaptcha(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AuthenticatePassword(verified, false, false); err != nil {
+		t.Fatalf("password fallback after a preverified token should pass, got %v", err)
+	}
+	if n := atomic.LoadInt32(&f.calls); n != 1 {
+		t.Fatalf("expected a single siteverify call, got %d", n)
 	}
 }

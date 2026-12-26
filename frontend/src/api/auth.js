@@ -323,7 +323,7 @@ export async function beginPasskeyLogin(username, password, recaptcha) {
   const credential = await navigator.credentials.get({ publicKey: preprocessPublicKeyOptions(body.publicKey) })
   const formatted = formatCredentialResponse(credential)
 
-  const finishPath = getApiPath('auth/webauthn/finish-login', { ...params, session_id: body.sessionID })
+  const finishPath = getApiPath('auth/webauthn/finish-login', { session_id: body.sessionID })
   const finishRes = await fetch(finishPath, {
     method: 'POST',
     credentials: 'same-origin',

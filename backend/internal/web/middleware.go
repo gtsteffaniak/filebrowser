@@ -460,11 +460,22 @@ func LoginHelper(disableOtp bool, fn handleFunc) handleFunc {
 
 		// Try LDAP first if enabled; on success set d.User and continue to handler
 		if settings.Config.Auth.Methods.LdapAuth.Enabled {
+			// The login form shows the same reCAPTCHA for every account, so LDAP credentials must
+			// not be evaluated without it. The result is kept on the request for the password
+			// fallback below, since the token cannot be sent to siteverify twice.
+			verified, err := auth.PreverifyRecaptcha(r)
+			if err != nil {
+				if err == auth.ErrRecaptchaUnavailable {
+					return http.StatusServiceUnavailable, err
+				}
+				return 401, errors.ErrUnauthorized
+			}
+			r = verified
 			// No valid admin token - proceed with username/password authentication
 			username := r.URL.Query().Get("username")
 			password := r.Header.Get("X-Password")
 			// URL-decode password to support special characters in headers
-			password, err := url.QueryUnescape(password)
+			password, err = url.QueryUnescape(password)
 			if err != nil {
 				return 401, fmt.Errorf("invalid password encoding")
 			}

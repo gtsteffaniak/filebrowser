@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -44,6 +45,8 @@ var (
 	recaptchaVerifyEndpoint = ""
 	// recaptchaJoinHook is called when a request joins an in-flight verification (tests only).
 	recaptchaJoinHook func()
+	// recaptchaNow is the clock used for continuation windows (overridden in tests).
+	recaptchaNow = time.Now
 
 	recaptchaMu            sync.Mutex
 	recaptchaContinuations = map[string]time.Time{} // attempt key -> expiry
@@ -59,6 +62,15 @@ type recaptchaCall struct {
 }
 
 const recaptchaContinuationWindow = 3 * time.Minute
+
+// recaptchaVerifiedCtxKey marks a request whose token was already verified earlier in the
+// same submission (for example before LDAP, when LDAP fails and password auth runs next).
+type recaptchaVerifiedCtxKey struct{}
+
+type recaptchaVerified struct {
+	key      string
+	deadline time.Time
+}
 
 func recaptchaConfigured() (bool, string) {
 	rc := settings.Config.Auth.Methods.PasswordAuth.Recaptcha
@@ -140,8 +152,12 @@ func verifyRecaptcha(r *http.Request, username string) (time.Time, error) {
 	if token == "" {
 		return time.Time{}, errRecaptchaRejected
 	}
-	now := time.Now()
+	now := recaptchaNow()
 	key := continuationKey(r, username)
+	// The token was already verified for this exact submission (same request).
+	if v, ok := r.Context().Value(recaptchaVerifiedCtxKey{}).(recaptchaVerified); ok && v.key == key {
+		return v.deadline, nil
+	}
 	// In-flight sharing is limited to exact duplicates of a credential submission.
 	attempt := hashParts(key, r.Header.Get("X-Password"))
 	tokenKey := hashParts(token)
@@ -173,7 +189,7 @@ func verifyRecaptcha(r *http.Request, username string) (time.Time, error) {
 
 	call.err = siteverify(secret, token, recaptchaClientIP(r))
 	if call.err == nil {
-		call.deadline = time.Now().Add(recaptchaContinuationWindow)
+		call.deadline = recaptchaNow().Add(recaptchaContinuationWindow)
 	}
 
 	recaptchaMu.Lock()
@@ -222,7 +238,7 @@ func rememberRecaptchaContinuation(r *http.Request, username string, deadline ti
 		return
 	}
 	key := continuationKey(r, username)
-	now := time.Now()
+	now := recaptchaNow()
 	if !now.Before(deadline) {
 		return
 	}
@@ -246,15 +262,46 @@ func RequireRecaptcha(r *http.Request) error {
 	return err
 }
 
+// PreverifyRecaptcha verifies the token for a submission that may be evaluated by more than
+// one credential backend (LDAP, then password auth). The returned request carries the result,
+// so later checks of the same request do not call siteverify again with the single-use token.
+func PreverifyRecaptcha(r *http.Request) (*http.Request, error) {
+	username := r.URL.Query().Get("username")
+	deadline, err := verifyRecaptcha(r, username)
+	if err != nil {
+		return r, err
+	}
+	if enabled, _ := recaptchaConfigured(); !enabled {
+		return r, nil
+	}
+	v := recaptchaVerified{key: continuationKey(r, username), deadline: deadline}
+	return r.WithContext(context.WithValue(r.Context(), recaptchaVerifiedCtxKey{}, v)), nil
+}
+
+// RecaptchaContinuationKey returns the continuation key of the request's login attempt, or ""
+// when reCAPTCHA is not configured or no token was sent. Flows that finish in a later request
+// (passkey MFA) store it at the start and pass it to ConsumeRecaptchaContinuationKey.
+func RecaptchaContinuationKey(r *http.Request) string {
+	if enabled, _ := recaptchaConfigured(); !enabled || recaptchaToken(r) == "" {
+		return ""
+	}
+	return continuationKey(r, r.URL.Query().Get("username"))
+}
+
 // ConsumeRecaptchaContinuation ends the continuation for a login that has completed (or no
 // longer needs the token). Later requests cannot recreate it within the window.
 func ConsumeRecaptchaContinuation(r *http.Request) {
-	if enabled, _ := recaptchaConfigured(); !enabled || recaptchaToken(r) == "" {
+	ConsumeRecaptchaContinuationKey(RecaptchaContinuationKey(r))
+}
+
+// ConsumeRecaptchaContinuationKey ends the continuation identified by key (see
+// RecaptchaContinuationKey). An empty key is a no-op.
+func ConsumeRecaptchaContinuationKey(key string) {
+	if key == "" {
 		return
 	}
-	key := continuationKey(r, r.URL.Query().Get("username"))
 	recaptchaMu.Lock()
 	delete(recaptchaContinuations, key)
-	recaptchaConsumed[key] = time.Now().Add(recaptchaContinuationWindow)
+	recaptchaConsumed[key] = recaptchaNow().Add(recaptchaContinuationWindow)
 	recaptchaMu.Unlock()
 }
