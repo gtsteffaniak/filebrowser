@@ -60,7 +60,7 @@ func startOidcTwoTabLogin(t *testing.T) *oidcTwoTabLogin {
 		settings.Config.Http = oldHTTP
 	})
 	settings.Config.Auth.Methods.OidcAuth.Enabled = true
-	settings.Config.Auth.Methods.OidcAuth.Provider = provider
+	useOidcProvider(t, provider, "isolated-test")
 	settings.Config.Auth.Methods.OidcAuth.ClientID = "isolated-test"
 	settings.Config.Auth.Methods.OidcAuth.Scopes = "openid"
 	settings.Config.Http.BaseURL = "/"

@@ -142,7 +142,7 @@ func TestOidcRepeatedLoginsKeepSinglePendingCookie(t *testing.T) {
 		settings.Config.Http = oldHTTP
 	})
 	settings.Config.Auth.Methods.OidcAuth.Enabled = true
-	settings.Config.Auth.Methods.OidcAuth.Provider = provider
+	useOidcProvider(t, provider, "single-pending-test")
 	settings.Config.Auth.Methods.OidcAuth.ClientID = "single-pending-test"
 	settings.Config.Auth.Methods.OidcAuth.Scopes = "openid"
 	settings.Config.Http.BaseURL = "/files/"
@@ -268,7 +268,7 @@ func TestOidcLoginClearsLegacyPerAttemptCookies(t *testing.T) {
 	old := settings.Config.Auth.Methods.OidcAuth
 	t.Cleanup(func() { settings.Config.Auth.Methods.OidcAuth = old })
 	settings.Config.Auth.Methods.OidcAuth.Enabled = true
-	settings.Config.Auth.Methods.OidcAuth.Provider = provider
+	useOidcProvider(t, provider, "test")
 	settings.Config.Auth.Methods.OidcAuth.ClientID = "test"
 	settings.Config.Auth.Methods.OidcAuth.Scopes = "openid"
 

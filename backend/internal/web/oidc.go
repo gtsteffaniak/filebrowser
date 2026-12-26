@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -393,8 +394,24 @@ func OidcRedirectURL(r *http.Request) string {
 	return fmt.Sprintf("%s://%s%sapi/auth/oidc/callback", scheme, host, settings.Config.Http.BaseURL)
 }
 
-func oidcOAuth2Config(r *http.Request, oidcCfg settings.OidcConfig) *oauth2.Config {
-	endpoint := oidcCfg.Provider.Endpoint()
+// errOidcProviderUnavailable answers OIDC requests while settings is still retrying discovery of an unreachable issuer.
+var errOidcProviderUnavailable = errors.New("OIDC provider unavailable, retrying")
+
+// availableOidcProvider returns the discovered provider, or the status and error the OIDC
+// routes answer while OIDC is disabled or its issuer is still being discovered.
+func availableOidcProvider() (*settings.OidcProvider, int, error) {
+	if !settings.Config.Auth.Methods.OidcAuth.Enabled {
+		return nil, http.StatusForbidden, fmt.Errorf("oidc authentication is not enabled")
+	}
+	provider := settings.GetOidcProvider()
+	if provider == nil {
+		return nil, http.StatusServiceUnavailable, errOidcProviderUnavailable
+	}
+	return provider, 0, nil
+}
+
+func oidcOAuth2Config(r *http.Request, oidcCfg settings.OidcConfig, provider *settings.OidcProvider) *oauth2.Config {
+	endpoint := provider.Endpoint()
 	if oidcCfg.ClientSecret == "" {
 		// Public clients authenticate via client_id in the form body rather than
 		// HTTP Basic auth with an empty secret (RFC 6749 section 2.3.1).
@@ -419,11 +436,12 @@ func oidcOAuth2Config(r *http.Request, oidcCfg settings.OidcConfig) *oauth2.Conf
 // @Router /api/auth/oidc/login [get]
 func oidcLoginHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	oidcCfg := settings.Config.Auth.Methods.OidcAuth
-	if !oidcCfg.Enabled {
-		return http.StatusForbidden, fmt.Errorf("oidc authentication is not enabled")
+	provider, status, err := availableOidcProvider()
+	if err != nil {
+		return status, err
 	}
 
-	oauth2Config := oidcOAuth2Config(r, oidcCfg)
+	oauth2Config := oidcOAuth2Config(r, oidcCfg, provider)
 
 	state, err := utils.RandomHex(oidcStateBytes)
 	if err != nil {
@@ -461,11 +479,9 @@ func oidcLoginHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	ctx := r.Context()
 	oidcCfg := settings.Config.Auth.Methods.OidcAuth
-	if oidcCfg.Provider == nil || oidcCfg.Verifier == nil {
-		// Ensure Provider and Verifier are initialized on application startup
-		// This check is good, keep it.
-		logger.Error("OIDC provider or verifier not initialized.")
-		return http.StatusInternalServerError, fmt.Errorf("OIDC provider or verifier not initialized")
+	provider, status, err := availableOidcProvider()
+	if err != nil {
+		return status, err
 	}
 	// If disableVerifyTLS is true, create a custom HTTP client
 	// and set it in the context for the OIDC provider.
@@ -493,7 +509,7 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		return http.StatusBadRequest, fmt.Errorf("missing OIDC authorization code")
 	}
 
-	oauth2Config := oidcOAuth2Config(r, oidcCfg)
+	oauth2Config := oidcOAuth2Config(r, oidcCfg, provider)
 
 	// Exchange the authorization code for tokens. In-flight flows started before
 	// upgrading to PKCE have no stored verifier and exchange without code_verifier.
@@ -525,7 +541,7 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	if ok && rawIDToken != "" {
 		// Verify the ID token
 		// This uses the verifier initialized with the provider's JWKS endpoint and client ID
-		idToken, verify_err := oidcCfg.Verifier.Verify(ctx, rawIDToken)
+		idToken, verify_err := provider.Verifier.Verify(ctx, rawIDToken)
 		if verify_err != nil {
 			// this might not be necessary for certain providers like authentik
 			logger.Debugf("failed to verify ID token: %v. This might be expected, falling back to UserInfo endpoint.", verify_err)
@@ -565,7 +581,7 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	if !claimsFromIDToken {
 		// Use the access token obtained from the initial exchange
 		// oauth2Config.TokenSource creates a token source that uses the provided token.
-		userInfoResp, err := oidcCfg.Provider.UserInfo(ctx, oauth2Config.TokenSource(ctx, token))
+		userInfoResp, err := provider.UserInfo(ctx, oauth2Config.TokenSource(ctx, token))
 		if err != nil {
 			logger.Errorf("failed to fetch user info from endpoint: %v", err)
 			return http.StatusInternalServerError, fmt.Errorf("failed to fetch user info from endpoint: %v", err)
