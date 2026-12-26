@@ -1,6 +1,7 @@
 package iteminfo
 
 import (
+	"strings"
 	"testing"
 
 	"golang.org/x/text/unicode/norm"
@@ -144,6 +145,79 @@ func TestBuildNameGlobPatternPreservesClasses(t *testing.T) {
 	// An unterminated class is handled as a literal without panicking.
 	if got, want := BuildNameGlobPattern("[abc", false, true, true), "[abc"; got != want {
 		t.Errorf("unterminated class = %q, want %q", got, want)
+	}
+	// Canonically equivalent singleton class members are normalized per rune so
+	// they match the NFC name column (U+212B ANGSTROM SIGN -> U+00C5).
+	if norm.NFC.String("\u212b") != "\u00c5" {
+		t.Fatalf("test fixture mismatch: NFC(U+212B) = %q, want U+00C5", norm.NFC.String("\u212b"))
+	}
+	if got, want := BuildNameGlobPattern("[\u212b]", false, true, true), "[\u00c5]"; got != want {
+		t.Errorf("case:exact singleton class = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("[\u212b]", false, true, false), "[\u00e5]"; got != want {
+		t.Errorf("case-insensitive singleton class = %q, want %q", got, want)
+	}
+	// Class syntax stays intact while members are normalized individually.
+	if got, want := BuildNameGlobPattern("x[\u212bA-Z]y", false, true, true), "x[\u00c5A-Z]y"; got != want {
+		t.Errorf("case:exact mixed class = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("x[\u212bA-Z]y", false, true, false), "x[\u00e5a-z]y"; got != want {
+		t.Errorf("case-insensitive mixed class = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("[^\u212b]-", false, true, true), "[^\u00c5]-"; got != want {
+		t.Errorf("negated singleton class = %q, want %q", got, want)
+	}
+	// A member whose normalized form is multiple runes is kept as a single rune.
+	if norm.NFC.String("\u0344") == "\u0344" {
+		t.Fatalf("test fixture mismatch: expected NFC(U+0344) to decompose")
+	}
+	if got, want := BuildNameGlobPattern("[\u0344]", false, true, true), "[\u0344]"; got != want {
+		t.Errorf("case:exact decomposing member = %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern("[\u0344]", false, true, false), "[\u0344]"; got != want {
+		t.Errorf("case-insensitive decomposing member = %q, want %q", got, want)
+	}
+}
+
+func TestBuildNameGlobPatternManyUnterminatedClasses(t *testing.T) {
+	const count = 20000
+	runes := strings.Repeat("[", count)
+
+	// Every '[' has no closing ']' anywhere after it, so all of them are literals.
+	if got := BuildNameGlobPattern(runes, false, true, true); got != runes {
+		t.Errorf("case:exact repeated '[' = %d runes, want %d runes", len(got), len(runes))
+	}
+	if got := BuildNameGlobPattern(runes, false, true, false); got != runes {
+		t.Errorf("case-insensitive repeated '[' = %d runes, want %d runes", len(got), len(runes))
+	}
+
+	// Literal runs after an unterminated '[' are still normalized.
+	const (
+		pfx  = "\u212b"
+		nfc  = "\u00c5"
+		fold = "\u00e5"
+	)
+	pattern := runes + pfx + "E\u0301"
+	if got, want := BuildNameGlobPattern(pattern, false, true, true), runes+nfc+"\u00c9"; got != want {
+		t.Errorf("case:exact trailing literal mismatch: got %q, want %q", got, want)
+	}
+	if got, want := BuildNameGlobPattern(pattern, false, true, false), runes+fold+"\u00e9"; got != want {
+		t.Errorf("case-insensitive trailing literal mismatch: got %q, want %q", got, want)
+	}
+
+	// Mixed input: a terminated class still parses, and a later unterminated '[' is literal.
+	mixed := "[\u212bA-Z]\u212b" + runes + "E\u0301"
+	if got, want := BuildNameGlobPattern(mixed, false, true, true), "[\u00c5A-Z]"+nfc+runes+"\u00c9"; got != want {
+		t.Errorf("case:exact mixed pattern: got %d bytes, want %d bytes", len(got), len(want))
+	}
+	if got, want := BuildNameGlobPattern(mixed, false, true, false), "[\u00e5a-z]"+fold+runes+"\u00e9"; got != want {
+		t.Errorf("case-insensitive mixed pattern: got %d bytes, want %d bytes", len(got), len(want))
+	}
+
+	// A class before an unterminated bracket still normalizes its members; a
+	// valid class after a terminated one is still parsed.
+	if got, want := BuildNameGlobPattern("[\u212b][", false, true, true), "[\u00c5]["; got != want {
+		t.Errorf("class then unterminated '[' = %q, want %q", got, want)
 	}
 }
 

@@ -518,6 +518,21 @@ func TestSearchItemsWildcardPreservesGlobClasses(t *testing.T) {
 	if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, []string{"/E"}) {
 		t.Fatalf("case:exact wildcard class got %v, want [/E]", got)
 	}
+
+	// Canonically equivalent singleton class members are normalized so they match
+	// the NFC name column: U+212B in a class matches a U+00C5 filename.
+	insertSearchItem(t, db, "s1", "/angstrom", "\u00c5ngstrom")
+	filter = iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
+		Terms:      []string{"[\u212b]ngstrom"},
+		Conditions: map[string]bool{"exact": true},
+	}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, []string{"/angstrom"}) {
+		t.Fatalf("case:exact singleton class got %v, want [/angstrom]", got)
+	}
+	filter = iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"[\u212b]NGSTROM"}}, true, false)
+	if got := runSearchItems(t, db, "s1", "/", filter); !sameSet(got, []string{"/angstrom"}) {
+		t.Fatalf("folded singleton class got %v, want [/angstrom]", got)
+	}
 }
 
 func sameSet(got, want []string) bool {

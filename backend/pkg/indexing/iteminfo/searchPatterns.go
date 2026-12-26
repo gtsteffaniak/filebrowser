@@ -71,11 +71,32 @@ func globClassEnd(runes []rune, start int) int {
 	return -1
 }
 
+// normalizeClassMember normalizes a single character-class member rune without
+// composing it with neighboring members. With exactCase it applies NFC; otherwise
+// it folds the rune the same way as FoldNameForSearch. Runes whose normalized form
+// spans multiple runes (rare canonical decompositions such as U+0344) are kept as
+// is so a single member never expands into several. GLOB class syntax characters
+// ('^' at the start, a leading ']', and '-' range separators) are unchanged by
+// both transforms.
+func normalizeClassMember(r rune, exactCase bool) rune {
+	var s string
+	if exactCase {
+		s = norm.NFC.String(string(r))
+	} else {
+		s = FoldNameForSearch(string(r))
+	}
+	if runes := []rune(s); len(runes) == 1 {
+		return runes[0]
+	}
+	return r
+}
+
 // normalizeGlobPattern normalizes literal runs of a SQLite GLOB pattern while
-// leaving character classes intact: normalizing the whole pattern would compose
-// bytes across class members (for example [e + combining acute] into [acute e]).
-// Unless exactCase is set, literal runs are case-folded to match name_fold and
-// class members are lowercased without NFC composition.
+// preserving character-class syntax. Normalizing a whole class would compose
+// across class members (for example [e + combining acute] into [acute e]), so
+// each member rune is normalized individually instead. Unless exactCase is set,
+// literal runs are case-folded to match name_fold and class members are folded
+// per rune.
 func normalizeGlobPattern(pattern string, exactCase bool) string {
 	runes := []rune(pattern)
 	var b strings.Builder
@@ -92,6 +113,10 @@ func normalizeGlobPattern(pattern string, exactCase bool) string {
 		}
 		literal = literal[:0]
 	}
+	// Once a class has no closing ']', no later '[' can start a terminated class
+	// either: globClassEnd scans the whole suffix for ']'. Remember that so patterns
+	// full of '[' are processed in linear time instead of rescanning per bracket.
+	noClassTerminator := false
 	for i := 0; i < len(runes); {
 		switch runes[i] {
 		case '*', '?':
@@ -99,7 +124,13 @@ func normalizeGlobPattern(pattern string, exactCase bool) string {
 			b.WriteRune(runes[i])
 			i++
 		case '[':
-			end := globClassEnd(runes, i)
+			end := -1
+			if !noClassTerminator {
+				end = globClassEnd(runes, i)
+				if end < 0 {
+					noClassTerminator = true
+				}
+			}
 			if end < 0 {
 				// Unterminated class: treat the bracket as a literal character.
 				literal = append(literal, runes[i])
@@ -107,11 +138,11 @@ func normalizeGlobPattern(pattern string, exactCase bool) string {
 				continue
 			}
 			flushLiteral()
-			class := string(runes[i : end+1])
-			if !exactCase {
-				class = strings.ToLower(class)
+			b.WriteByte('[')
+			for _, r := range runes[i+1 : end] {
+				b.WriteRune(normalizeClassMember(r, exactCase))
 			}
-			b.WriteString(class)
+			b.WriteByte(']')
 			i = end + 1
 		default:
 			literal = append(literal, runes[i])
@@ -125,7 +156,8 @@ func normalizeGlobPattern(pattern string, exactCase bool) string {
 // BuildNameGlobPattern converts a search term into a SQLite GLOB pattern for indexed file names.
 // The term is normalized to Unicode NFC to match the normalized name column; when exactCase is
 // false it is also case-folded to match the name_fold column. Wildcard patterns keep their GLOB
-// structure: only literal runs are normalized, character-class members are left untouched.
+// structure: literal runs are normalized together, and character-class members are normalized
+// one rune at a time without composing across members.
 func BuildNameGlobPattern(term string, quoted, useWildcard, exactCase bool) string {
 	if term == "" {
 		return ""
