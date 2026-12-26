@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -362,7 +363,7 @@ func fileInfoFasterImpl(opts utils.FileOptions, user *users.User, s *Service) (*
 	if info.Type != "directory" {
 		sidecarDir = filepath.Dir(sidecarDir)
 	}
-	allow := LyricsSidecarFilter(idx, user.Username, sidecarDir)
+	allow := SidecarFilter(idx, user.Username, sidecarDir)
 	// Process directory metadata if requested
 	if info.Type == "directory" {
 		processDirectoryMetadata(response, idx, opts, allow)
@@ -406,6 +407,10 @@ func processContent(info *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts u
 		parentInfo, exists := idx.GetMetadataInfo(parentPath, true, false)
 		if exists {
 			info.GetSubtitles(parentInfo)
+			dir := filepath.Dir(info.RealPath)
+			info.Subtitles = slices.DeleteFunc(info.Subtitles, func(track utils.SubtitleTrack) bool {
+				return !allow(filepath.Join(dir, track.Name))
+			})
 		}
 		subtitles, ok := gomedia.EmbeddedSubtitles(info.RealPath, info.ModTime, func() ([]utils.SubtitleTrack, bool) {
 			// Shadow run: bypass the shared cache so ffprobe is compared fresh.
@@ -564,8 +569,8 @@ func audioDuration(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPat
 	}
 }
 
-// LyricsSidecarFilter allows a sidecar only if access rules and source rules permit it where it was requested (requestedDir) and where it resolves to.
-func LyricsSidecarFilter(idx *indexing.Index, username, requestedDir string) func(path string) bool {
+// SidecarFilter allows a sidecar only if access rules and source rules permit it where it was requested (requestedDir) and where it resolves to.
+func SidecarFilter(idx *indexing.Index, username, requestedDir string) func(path string) bool {
 	s := svc()
 	return func(path string) bool {
 		dir, err := filepath.EvalSymlinks(filepath.Dir(path))

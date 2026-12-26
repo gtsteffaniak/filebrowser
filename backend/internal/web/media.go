@@ -113,13 +113,17 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	var content string
 	if !embedded {
 		var subtitlePath string
+		idx := indexing.GetIndex(source)
+		if idx == nil {
+			return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
+		}
+		allow := files.SidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath))
+		if !allow(filepath.Join(filepath.Dir(fileInfo.RealPath), filepath.Base(track.Name))) {
+			return http.StatusForbidden, fmt.Errorf("access denied")
+		}
 		if d.Share.Hash != "" {
 			if d.Share.Path == "" {
 				return http.StatusForbidden, fmt.Errorf("share has no path scope")
-			}
-			idx := indexing.GetIndex(source)
-			if idx == nil {
-				return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
 			}
 			bound, sidecarIndexPath, scopeErr := shareSubtitleSidecarIndexPaths(d, source, path, track.Name)
 			if scopeErr != nil {
@@ -129,7 +133,7 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			if err != nil {
 				return realPathErrStatus(err), err
 			}
-			if !state.AccessPermittedAtRealPath(idx, d.ShareUser.Username, subtitlePath, false) {
+			if !state.AccessPermittedAtRealPath(idx, d.ShareUser.Username, subtitlePath, false) || !idx.IsRealPathViewable(subtitlePath) {
 				return http.StatusForbidden, fmt.Errorf("access denied")
 			}
 		} else {
@@ -385,7 +389,7 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	if idx == nil {
 		return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
 	}
-	allowSidecar := files.LyricsSidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath))
+	allowSidecar := files.SidecarFilter(idx, fileUser.Username, filepath.Dir(fileInfo.RequestedPath))
 	lyrics, format, err := files.ExtractLyrics(fileInfo.RealPath, allowSidecar)
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to extract lyrics: %v", err)

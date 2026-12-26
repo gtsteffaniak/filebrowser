@@ -20,7 +20,7 @@ func (g sidecarGate) AccessPermittedAtRealPath(idx *indexing.Index, username, re
 	return g.store.PermittedAtRealPath(idx, username, realPath, isDir)
 }
 
-func TestLyricsSidecarFilterSymlinkedDir(t *testing.T) {
+func TestSidecarFilterSymlinkedDir(t *testing.T) {
 	root := t.TempDir()
 	realDir, alias := filepath.Join(root, "real"), filepath.Join(root, "alias")
 	if err := os.Mkdir(realDir, 0o755); err != nil {
@@ -44,7 +44,7 @@ func TestLyricsSidecarFilterSymlinkedDir(t *testing.T) {
 	t.Cleanup(func() { SetDefault(previous) })
 
 	idx := &indexing.Index{Source: settings.Source{Path: root}}
-	allow := LyricsSidecarFilter(idx, "user", alias)
+	allow := SidecarFilter(idx, "user", alias)
 	text, format, err := ExtractLyrics(filepath.Join(realDir, "song.mp3"), allow)
 	if err != nil || format != "lrc" || text != "allowed" {
 		t.Fatalf("got %q (%q), err %v", text, format, err)
