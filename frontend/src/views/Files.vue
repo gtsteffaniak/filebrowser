@@ -408,13 +408,6 @@ export default {
         return;
       }
 
-      if (!state.user.sorting) {
-        mutations.updateListingSortConfig({
-          field: "name",
-          asc: true,
-        });
-      }
-
       // keep the list mounted
       const wasReload = state.reload;
       const keepList =

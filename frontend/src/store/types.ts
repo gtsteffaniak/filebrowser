@@ -335,10 +335,6 @@ export interface UserObject {
   lockPassword?: boolean;
   requirePasswordChange?: boolean;
   hideDotfiles?: boolean;
-  sorting?: {
-    by: string;
-    asc: boolean;
-  };
   dateFormat?: boolean;
   perm?: unknown;
   email?: string;

@@ -23,7 +23,7 @@ import {
   confirmCloseUploadPrompt,
   hasCloseWithActiveUploadsPrompt,
 } from "@/utils/uploadNavigationGuard.ts";
-import { getters } from "./getters.ts";
+import { getters, normalizePreferencePath } from "./getters.ts";
 import { state } from "./state.ts";
 
 /** Monotonic id so stale syncMediaSettings responses cannot overwrite newer state. */
@@ -636,9 +636,6 @@ export const mutations = {
       }
       await setLocale(value.locale);
       state.user = value as UserObject;
-      state.user.sorting = {} as { by: string; asc: boolean };
-      state.user.sorting.by = "name";
-      state.user.sorting.asc = true;
 
       // Ensure fileLoading defaults are set
       if (!state.user.fileLoading) {
@@ -935,7 +932,6 @@ export const mutations = {
         "singleClick",
         "darkMode",
         "showHidden",
-        "sorting",
         "showFirstLogin",
         "sidebarLinks",
         "showToolsInSidebar",
@@ -1007,7 +1003,7 @@ export const mutations = {
       setActiveViewGrantScope(value?.source ?? "");
       return
     }
-    const sorting = getters.sorting();
+    const sorting = getters.sortingFor(value.source || state.sources.current, state.route?.path ?? "");
     const sortby = sorting.by;
     const asc = sorting.asc;
     // Separate directories and files
@@ -1137,12 +1133,9 @@ export const mutations = {
     state.route = value;
   },
   updateListingSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
-    if (!state.user.sorting) {
-      state.user.sorting = {} as { by: string; asc: boolean };
-    }
-    state.user.sorting.by = field;
-    state.user.sorting.asc = asc;
-    mutations.updateDisplayPreferences({ sorting: { by: field, asc: asc } });
+    mutations.updateDisplayPreferences({
+      sorting: { by: field, asc },
+    });
   },
   updateNavigationSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
     state.navigation.sorting = { by: field, asc };
@@ -1224,17 +1217,23 @@ export const mutations = {
     if (getters.isShare()) {
       source = getters.currentHash();
     }
-    const path = state.route.path;
+    const rawPath = state.route?.path;
 
-    if (!source || path === null || path === "") return;
+    if (!source || rawPath == null || rawPath === "") return;
+    const path = normalizePreferencePath(rawPath);
 
     let prefs = state.displayPreferences || {};
 
     let sourceLevel = getObjectProperty(prefs, source);
     if (!sourceLevel) sourceLevel = {};
 
-    let pathLevel = getObjectProperty(sourceLevel, path) as Record<string, unknown> | undefined;
-    if (!pathLevel) pathLevel = {};
+    const normalizedLevel = getObjectProperty(sourceLevel, path) as Record<string, unknown> | undefined;
+    const legacyLevel = path !== "/"
+      ? getObjectProperty(sourceLevel, `${path}/`) as Record<string, unknown> | undefined
+      : undefined;
+    // Carry fields from a legacy trailing-slash entry into the normalized key;
+    // existing normalized fields and the new payload take precedence.
+    const pathLevel = { ...(legacyLevel ?? {}), ...(normalizedLevel ?? {}) };
 
     const newPathLevel = { ...pathLevel, ...payload };
     const newSourceLevel = setObjectProperty(sourceLevel, path, newPathLevel);
@@ -1243,9 +1242,13 @@ export const mutations = {
 
     const isAnonymous = state.user.username === 'anonymous';
     if (!isAnonymous) {
-      let allPrefs = JSON.parse(localStorage.getItem("displayPreferences") || "{}");
-      allPrefs = setObjectProperty(allPrefs, state.user.username, prefs);
-      localStorage.setItem("displayPreferences", JSON.stringify(allPrefs));
+      try {
+        let allPrefs = JSON.parse(localStorage.getItem("displayPreferences") || "{}");
+        allPrefs = setObjectProperty(allPrefs, state.user.username, prefs);
+        localStorage.setItem("displayPreferences", JSON.stringify(allPrefs));
+      } catch (error) {
+        console.error('Failed to save display preferences:', error);
+      }
     }
   },
   setNavigationEnabled: (enabled: boolean) => {
