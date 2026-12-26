@@ -2,6 +2,7 @@ package gomedia
 
 import (
 	"bytes"
+	"context"
 	"image/jpeg"
 	"os"
 	"os/exec"
@@ -364,16 +365,16 @@ func TestExtractSubtitleWindowOnMKV(t *testing.T) {
 	withGate(t, false)
 	mkv, idx := buildSubtitleMKV(t)
 
-	vtt, ok := ExtractSubtitleWindow(mkv, idx, 0, 5, nil)
+	vtt, ok := ExtractSubtitleWindow(context.Background(), mkv, idx, 0, 5, nil)
 	require.True(t, ok)
 	require.Contains(t, vtt, "Hello gomedia")
 	require.NotContains(t, vtt, "Later cue")
 
-	vtt, ok = ExtractSubtitleWindow(mkv, idx, 9, 5, nil)
+	vtt, ok = ExtractSubtitleWindow(context.Background(), mkv, idx, 9, 5, nil)
 	require.True(t, ok)
 	require.Contains(t, vtt, "Later cue")
 
-	vtt, ok = ExtractSubtitleWindow(mkv, idx, 15, 5, nil)
+	vtt, ok = ExtractSubtitleWindow(context.Background(), mkv, idx, 15, 5, nil)
 	require.True(t, ok)
 	require.Equal(t, "WEBVTT\n", vtt)
 }
@@ -381,6 +382,15 @@ func TestExtractSubtitleWindowOnMKV(t *testing.T) {
 func TestExtractSubtitleWindowGateOff(t *testing.T) {
 	withGate(t, true)
 	mkv, idx := buildSubtitleMKV(t)
-	_, ok := ExtractSubtitleWindow(mkv, idx, 0, 5, nil)
+	_, ok := ExtractSubtitleWindow(context.Background(), mkv, idx, 0, 5, nil)
 	require.False(t, ok, "ExtractSubtitleWindow must skip go-media when the gate is on")
+}
+
+func TestExtractSubtitleWindowContextCancel(t *testing.T) {
+	withGate(t, false)
+	mkv, idx := buildSubtitleMKV(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, ok := ExtractSubtitleWindow(ctx, mkv, idx, 0, 5, nil)
+	require.False(t, ok)
 }

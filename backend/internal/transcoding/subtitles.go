@@ -152,8 +152,25 @@ func subtitleWindowExtract(ctx context.Context, path string, index int, start, d
 		vtt, extractErr := svc.ExtractSubtitleWindow(legacyCtx, path, index, start, duration)
 		return vtt, extractErr == nil
 	}
-	if vtt, ok := gomedia.ExtractSubtitleWindow(path, index, start, duration, legacy); ok {
-		return vtt, nil
+	type extractOut struct {
+		vtt string
+		ok  bool
+	}
+	ch := make(chan extractOut, 1)
+	go func() {
+		vtt, ok := gomedia.ExtractSubtitleWindow(ctx, path, index, start, duration, legacy)
+		ch <- extractOut{vtt, ok}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case res := <-ch:
+		if res.ok {
+			return res.vtt, nil
+		}
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 	}
 	svc := ffmpeg.Get()
 	if svc == nil {
