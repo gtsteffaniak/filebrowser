@@ -55,6 +55,24 @@ export function normalizePreferencePath(path: string): string {
   return path.replace(/\/+$/, "") || "/";
 }
 
+const DEFAULT_SORTING = Object.freeze({
+  by: "name",
+  asc: true,
+});
+
+function resolveSorting(preference: DisplayPreference | null) {
+  const sorting = preference?.sorting ?? DEFAULT_SORTING;
+
+  if (
+    (sorting.by === "kind" && !state.user?.showTypeColumn) ||
+    (sorting.by === "created" && !state.user?.showCreationDateColumn)
+  ) {
+    return { by: "name", asc: sorting.asc };
+  }
+
+  return sorting;
+}
+
 export const getters = {
   displayPreferenceFor: (source: string, path: string): DisplayPreference | null => {
     const sourceKey = getters.isShare() ? getters.currentHash() : source;
@@ -183,22 +201,10 @@ export const getters = {
     // Priority 3: Use user's default viewMode
     return state.user?.viewMode || "normal";
   },
-  sortingFor: (source: string, path: string) => {
-    const sorting = getters.displayPreferenceFor(source, path)?.sorting || state.user?.sorting || { by: "name", asc: true };
-    if ((sorting.by === "kind" && !state.user?.showTypeColumn) ||
-        (sorting.by === "created" && !state.user?.showCreationDateColumn)) {
-      return { by: "name", asc: sorting.asc };
-    }
-    return sorting;
-  },
-  sorting: () => {
-    const sorting = getters.displayPreference()?.sorting || state.user?.sorting || { by: "name", asc: true };
-    if ((sorting.by === "kind" && !state.user?.showTypeColumn) ||
-        (sorting.by === "created" && !state.user?.showCreationDateColumn)) {
-      return { by: "name", asc: sorting.asc };
-    }
-    return sorting;
-  },
+  sortingFor: (source: string, path: string) =>
+    resolveSorting(getters.displayPreferenceFor(source, path)),
+  sorting: () =>
+    resolveSorting(getters.displayPreference()),
   /** Sort used by nextPrevious and quick jump */
   navigationSorting: () => {
     const searchSorting = getters.searchNavigationItems(state.req) ? state.searchResults?.sorting : undefined;
@@ -656,10 +662,6 @@ export const getters = {
       id: 0,
       username: "anonymous",
       locale: detectLocale(),
-      sorting: {
-        by: "name",
-        asc: true
-      },
       viewMode: "normal",
       singleClick: globalVars.singleClick === true,
       quickDownload: false,

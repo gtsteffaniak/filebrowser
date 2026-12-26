@@ -636,9 +636,6 @@ export const mutations = {
       }
       await setLocale(value.locale);
       state.user = value as UserObject;
-      state.user.sorting = {} as { by: string; asc: boolean };
-      state.user.sorting.by = "name";
-      state.user.sorting.asc = true;
 
       // Ensure fileLoading defaults are set
       if (!state.user.fileLoading) {
@@ -935,7 +932,6 @@ export const mutations = {
         "singleClick",
         "darkMode",
         "showHidden",
-        "sorting",
         "showFirstLogin",
         "sidebarLinks",
         "showToolsInSidebar",
@@ -1137,15 +1133,9 @@ export const mutations = {
     state.route = value;
   },
   updateListingSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
-    const saved = mutations.updateDisplayPreferences({ sorting: { by: field, asc } });
-    if (!saved) {
-      if (!state.user.sorting) {
-        state.user.sorting = { by: field, asc };
-      } else {
-        state.user.sorting.by = field;
-        state.user.sorting.asc = asc;
-      }
-    }
+    mutations.updateDisplayPreferences({
+      sorting: { by: field, asc },
+    });
   },
   updateNavigationSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
     state.navigation.sorting = { by: field, asc };
@@ -1222,14 +1212,14 @@ export const mutations = {
     }
     state.user.fileLoading.maxConcurrentUpload = value;
   },
-  updateDisplayPreferences: (payload: Partial<DisplayPreference>): boolean => {
+  updateDisplayPreferences: (payload: Partial<DisplayPreference>) => {
     let source = state.sources.current;
     if (getters.isShare()) {
       source = getters.currentHash();
     }
     const rawPath = state.route?.path;
 
-    if (!source || rawPath == null || rawPath === "") return false;
+    if (!source || rawPath == null || rawPath === "") return;
     const path = normalizePreferencePath(rawPath);
 
     let prefs = state.displayPreferences || {};
@@ -1258,7 +1248,6 @@ export const mutations = {
         console.error('Failed to save display preferences:', error);
       }
     }
-    return true;
   },
   setNavigationEnabled: (enabled: boolean) => {
     if (state.navigation.enabled === enabled) {

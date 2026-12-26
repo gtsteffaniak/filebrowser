@@ -16,8 +16,10 @@ describe("per-folder sort order (#3600)", () => {
     state.user = {
       ...state.user,
       username: "alice",
-      sorting: { by: "name", asc: true },
+      showTypeColumn: false,
+      showCreationDateColumn: false,
     };
+    state.pickerSorting = null;
     state.route = {
       name: "Files",
       path: "/files/main/photos",
@@ -32,19 +34,46 @@ describe("per-folder sort order (#3600)", () => {
     } as unknown as ReqObject;
   });
 
-  it("keeps custom folder sorting scoped to that folder without overwriting the global default", () => {
+  it("keeps custom folder sorting scoped to that folder", () => {
     mutations.updateListingSortConfig({ field: "modified", asc: false });
 
     expect(getters.sorting()).toEqual({ by: "modified", asc: false });
-    expect(state.user.sorting).toEqual({ by: "name", asc: true });
 
-    // Navigating to another folder without a saved preference uses the user's default sorting.
+    // Navigating to another folder without a saved preference uses the name-ascending default.
     state.route = { ...state.route, path: "/files/main/documents" };
     expect(getters.sorting()).toEqual({ by: "name", asc: true });
 
     // Navigating back to /photos restores its custom sorting.
     state.route = { ...state.route, path: "/files/main/photos" };
     expect(getters.sorting()).toEqual({ by: "modified", asc: false });
+  });
+
+  it("defaults to name ascending and ignores any legacy user.sorting value", () => {
+    (state.user as unknown as { sorting?: { by: string; asc: boolean } }).sorting = {
+      by: "size",
+      asc: false,
+    };
+
+    expect(getters.sorting()).toEqual({ by: "name", asc: true });
+    expect(getters.sortingFor("main", "/files/main/photos")).toEqual({ by: "name", asc: true });
+
+    mutations.updateListingSortConfig({ field: "modified", asc: false });
+    expect(getters.sorting()).toEqual({ by: "modified", asc: false });
+  });
+
+  it("does not fall back to a global sort when there is no valid source or path", () => {
+    state.route = { ...state.route, path: "" };
+    mutations.updateListingSortConfig({ field: "modified", asc: false });
+
+    expect(state.displayPreferences).toEqual({});
+    expect(getters.sorting()).toEqual({ by: "name", asc: true });
+
+    state.sources.current = "";
+    state.route = { ...state.route, path: "/files/main/photos" };
+    mutations.updateListingSortConfig({ field: "size", asc: false });
+
+    expect(state.displayPreferences).toEqual({});
+    expect(getters.sorting()).toEqual({ by: "name", asc: true });
   });
 
   it("matches folder preferences regardless of trailing slash and when viewing a file inside the folder", () => {
@@ -60,6 +89,25 @@ describe("per-folder sort order (#3600)", () => {
       path: "/photos/sunset.jpg",
     } as unknown as ReqObject;
     expect(getters.sorting()).toEqual({ by: "size", asc: false });
+  });
+
+  it("falls back to name while preserving direction when the saved column is hidden", () => {
+    state.displayPreferences = {
+      main: {
+        "/files/main/photos": { sorting: { by: "kind", asc: false } },
+        "/files/main/documents": { sorting: { by: "created", asc: false } },
+      },
+    };
+
+    expect(getters.sortingFor("main", "/files/main/photos")).toEqual({ by: "name", asc: false });
+    expect(getters.sortingFor("main", "/files/main/documents")).toEqual({ by: "name", asc: false });
+
+    state.route = { ...state.route, path: "/files/main/photos" };
+    expect(getters.sorting()).toEqual({ by: "name", asc: false });
+
+    state.user = { ...state.user, showTypeColumn: true, showCreationDateColumn: true };
+    expect(getters.sortingFor("main", "/files/main/photos")).toEqual({ by: "kind", asc: false });
+    expect(getters.sortingFor("main", "/files/main/documents")).toEqual({ by: "created", asc: false });
   });
 
   it("sorts replaceRequest items using the target directory preference even when leaving a file view", () => {
