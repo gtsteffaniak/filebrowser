@@ -165,10 +165,8 @@ github.com/gtsteffaniak/go-ffmpeg v1.9.0 h1:ONydOlsp389znNJkljMum2yiUWjKgof8Aj5h
 github.com/gtsteffaniak/go-ffmpeg v1.9.0/go.mod h1:FefhoD+KZzHWqBaUpntcKp6lXtUzdFW00F74axnENUQ=
 github.com/gtsteffaniak/go-logger v1.1.0 h1:baFds+iibuLLNpNLwygz32bDqdsunI6dGWcdxwMIVKI=
 github.com/gtsteffaniak/go-logger v1.1.0/go.mod h1:rapapTju4D7bwt6h4JOdZNUXDjnp0WkTBd6TN5yWglI=
-github.com/gtsteffaniak/go-media v1.4.1 h1:uU+R56wsrg/hZzpXjLWuOPMrD7YaZp5IvC/37cK7zos=
-github.com/gtsteffaniak/go-media v1.4.1/go.mod h1:3PBEM1mhSXXaFDV2lOSvlPyvf2es+uXbj+G/XrrS4Xc=
-github.com/gtsteffaniak/go-vpx v1.0.1 h1:9lSI8yoz6omDChaeV0AJrhdfe2YTrWvJrDENI/bnkAM=
-github.com/gtsteffaniak/go-vpx v1.0.1/go.mod h1:tRCdDZ15oZZTsiwmQAwyH56PTt1jn1C1O0P03oOkoJ8=
+github.com/gtsteffaniak/go-media v1.5.0 h1:4Wft0SvZxK0d1L67UzqoqXMbi6TYWvLvXc8ejJaqBBo=
+github.com/gtsteffaniak/go-media v1.5.0/go.mod h1:SIddYtJIe5ZnYkjuWGOwyXlPleS4Scq/t7Y6ADtsWtM=
 github.com/hashicorp/go-uuid v1.0.3 h1:2gKiV6YVmrJ1i2CKKa9obLvRieoRGviZFL26PcT/Co8=
 github.com/hashicorp/go-uuid v1.0.3/go.mod h1:6SBZvOh/SIDV7/2o3Jml5SYk/TvGqwFJ/bN7x4byOro=
 github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs4luLUK2k=

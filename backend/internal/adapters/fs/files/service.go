@@ -14,9 +14,15 @@ type ChildAccessChecker interface {
 	CheckChildItemAccess(response *iteminfo.FileInfo, idx *indexing.Index, username string) error
 }
 
+// AccessGate adds the symlink-resolved check
+type AccessGate interface {
+	ports.AccessGate
+	AccessPermittedAtRealPath(idx *indexing.Index, username, realPath string, isDir bool) bool
+}
+
 // Service performs filesystem operations with injected access and share dependencies.
 type Service struct {
-	access ports.AccessGate
+	access AccessGate
 	child  ChildAccessChecker
 	shares ports.ShareReader
 }
@@ -24,7 +30,7 @@ type Service struct {
 var defaultService *Service
 
 // New constructs a file service with the given port implementations.
-func New(access ports.AccessGate, child ChildAccessChecker, shares ports.ShareReader) *Service {
+func New(access AccessGate, child ChildAccessChecker, shares ports.ShareReader) *Service {
 	return &Service{access: access, child: child, shares: shares}
 }
 
@@ -45,6 +51,13 @@ func (s *Service) accessPermitted(sourcePath string, indexPath utils.IndexPath, 
 		return true
 	}
 	return s.access.AccessPermitted(sourcePath, indexPath, username)
+}
+
+func (s *Service) accessPermittedAtRealPath(idx *indexing.Index, username, realPath string) bool {
+	if s.access == nil {
+		return true
+	}
+	return s.access.AccessPermittedAtRealPath(idx, username, realPath, false)
 }
 
 func (s *Service) checkChildItemAccess(response *iteminfo.FileInfo, idx *indexing.Index, username string) error {

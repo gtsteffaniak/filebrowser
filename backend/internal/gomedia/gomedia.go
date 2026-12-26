@@ -426,10 +426,10 @@ type AudioInfo struct {
 // is true. A missing cover is not an error.
 // legacy is the dhowden tag read, run only in shadow mode.
 func Audio(path string, withArt bool, legacy Legacy[AudioInfo]) (AudioInfo, bool) {
-	return timed("tags", path, legacy, audioDiffer(withArt), func() (AudioInfo, bool) { return audioFast(path, withArt, true) })
+	return timed("tags", path, legacy, audioDiffer(withArt), func() (AudioInfo, bool) { return audioFast(path, withArt) })
 }
 
-func audioFast(path string, withArt, withSidecar bool) (AudioInfo, bool) {
+func audioFast(path string, withArt bool) (AudioInfo, bool) {
 	if !Enabled() {
 		return AudioInfo{}, false
 	}
@@ -463,10 +463,6 @@ func audioFast(path string, withArt, withSidecar bool) (AudioInfo, bool) {
 			info.Artwork = audio.Artwork
 		}
 	}
-	if withSidecar && !info.HasLyrics {
-		// Sidecar lyrics are only checked when the file has no embedded lyrics.
-		_, _, info.HasLyrics = media.LyricsSidecar(path)
-	}
 	return info, true
 }
 
@@ -477,13 +473,11 @@ func tagsCacheKey(path string, modTimeNanos, size int64) string {
 
 // VideoTags reads embedded tags and cover from a video container
 func VideoTags(path string, withArt bool) (AudioInfo, bool) {
-	return timed("tags", path, nil, nil, func() (AudioInfo, bool) { return audioFast(path, withArt, false) })
+	return timed("tags", path, nil, nil, func() (AudioInfo, bool) { return audioFast(path, withArt) })
 }
 
-// Lyrics returns lyrics from a sidecar file, or else from embedded tags. The
-// format is "embedded" for tags or the sidecar extension. An empty result with
-// ok=true means go-media checked and found no lyrics.
-// legacy is the sidecar and dhowden lyrics read, run only in shadow mode.
+// Lyrics returns lyrics from embedded tags, with "embedded" as the format.
+// legacy is the dhowden lyrics read, run only in shadow mode.
 func Lyrics(path string, legacy Legacy[LyricsResult]) (text, format string, ok bool) {
 	res, ok := timed("lyrics", path, legacy, lyricsDiff, func() (LyricsResult, bool) {
 		t, f, found := lyricsFast(path)
@@ -495,9 +489,6 @@ func Lyrics(path string, legacy Legacy[LyricsResult]) (text, format string, ok b
 func lyricsFast(path string) (text, format string, ok bool) {
 	if !Enabled() {
 		return "", "", false
-	}
-	if sidecarText, ext, found := media.LyricsSidecar(path); found {
-		return sidecarText, ext, true
 	}
 	f, size, err := openFile(path)
 	if err != nil {

@@ -1545,7 +1545,7 @@ const docTemplate = `{
         },
         "/api/media/lyrics": {
             "get": {
-                "description": "Returns raw lyrics text and its format (lrc, elrc, srt, vtt, embedded) from a sidecar file or embedded tags.",
+                "description": "Returns raw lyrics text and its format (yaml, yml, ttml, elrc, lrc, srt, vtt, embedded) from a sidecar file or embedded tags.",
                 "consumes": [
                     "application/json"
                 ],

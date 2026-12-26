@@ -169,6 +169,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			FollowSymlinks:           true,
 			ShowPinnedItems:          true,
 			ShareHash:                hash,
+			SharePath:                data.Share.Path,
 		}, data.ShareUser)
 		if err != nil {
 			logger.Errorf("error fetching file info for share. hash=%v path=%v error=%v", hash, path, err)
@@ -185,6 +186,7 @@ func withHashFileHelper(fn handleFunc) handleFunc {
 			AttachViewTokensForDirectory(data, source.Name, file)
 		}
 		file.Path = utils.AddTrailingSlashIfNotExists(path)
+		hideBlockedLyrics(data, file)
 		// Set the file info in the `data` object
 		data.FileInfo = *file
 		// Call the next handler with the data

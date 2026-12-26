@@ -11,6 +11,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
+	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -109,7 +110,8 @@ func mockVideoWithExternalSubtitle(t *testing.T, trackName, videoRealPath string
 			Subtitles: []utils.SubtitleTrack{
 				{Name: trackName, Embedded: false},
 			},
-			RealPath: videoRealPath,
+			RealPath:      videoRealPath,
+			RequestedPath: videoRealPath,
 		}, nil
 	}
 }
@@ -360,5 +362,82 @@ func TestSubtitlesHandler_RejectsBitmapBeforeExtraction(t *testing.T) {
 	status, err := subtitlesHandler(rec, req, &Context{User: adminUser})
 	if status != http.StatusUnsupportedMediaType || err == nil {
 		t.Fatalf("status=%d err=%v, want unsupported media type", status, err)
+	}
+}
+
+func TestSubtitles_DeniedSidecarIsNotListedOrServed(t *testing.T) {
+	root, user := setupSubtitlesHTTPTest(t)
+	settings.Config.Server.CacheDir = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(settings.Config.Server.CacheDir, "sql"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldDB := indexing.GetIndexDB()
+	db, _, err := dbsql.NewIndexDB("subtitle_deny", "OFF", 1000, 32, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexing.SetIndexDBForTesting(db)
+	t.Cleanup(func() {
+		indexing.SetIndexDBForTesting(oldDB)
+		_ = db.Close()
+	})
+
+	realDir := filepath.Join(root, "real")
+	if err = os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"clip.mp4": "video", "clip.en.srt": "DENIED_EN", "clip.fr.srt": "ALLOWED_FR"} {
+		if err = os.WriteFile(filepath.Join(realDir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = state.DenyUser(root, utils.IndexPathFromNormalized("/real/clip.en.srt", false), "admin"); err != nil {
+		t.Fatal(err)
+	}
+	indexing.ClearTestIndices()
+	source := settings.Config.Server.NameToSource["Downloads"]
+	source.Config.ResolvedRules.IndexingDisabled = true
+	indexing.Initialize(source, true, false)
+	indexing.GetIndex("Downloads").Config.ResolvedRules.IndexingDisabled = false
+	if err = indexing.GetIndex("Downloads").RefreshDirectory("/", true); err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := files.FileInfoFaster(utils.FileOptions{Source: "Downloads", Path: "/real/clip.mp4", FollowSymlinks: true, Expand: true, Metadata: true}, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(info.Subtitles) != 1 || info.Subtitles[0].Name != "clip.fr.srt" {
+		t.Fatalf("listed subtitles = %+v", info.Subtitles)
+	}
+
+	for name, want := range map[string]int{"clip.en.srt": http.StatusNotFound, "clip.fr.srt": http.StatusOK} {
+		req := httptest.NewRequest(http.MethodGet, "/api/media/subtitles?source=Downloads&path=/real/clip.mp4&name="+name+"&embedded=false", nil)
+		rec := httptest.NewRecorder()
+		status, err := subtitlesHandler(rec, req, &Context{User: user})
+		if status != want || strings.Contains(rec.Body.String(), "DENIED_EN") {
+			t.Fatalf("%s: status=%d err=%v body=%q", name, status, err, rec.Body.String())
+		}
+	}
+}
+
+func TestSubtitlesHandler_DeniesSidecarByAccessRule(t *testing.T) {
+	root, user := setupSubtitlesHTTPTest(t)
+	video := filepath.Join(root, "clip.mov")
+	for path, body := range map[string]string{video: "video", filepath.Join(root, "clip.srt"): "DENIED_TEXT"} {
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := state.DenyUser(root, utils.IndexPathFromNormalized("/clip.srt", false), "admin"); err != nil {
+		t.Fatal(err)
+	}
+	mockVideoWithExternalSubtitle(t, "clip.srt", video)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/media/subtitles?source=Downloads&path=/clip.mov&name=clip.srt&embedded=false", nil)
+	rec := httptest.NewRecorder()
+	status, err := subtitlesHandler(rec, req, &Context{User: user})
+	if status != http.StatusForbidden || strings.Contains(rec.Body.String(), "DENIED_TEXT") {
+		t.Fatalf("status=%d err=%v body=%q", status, err, rec.Body.String())
 	}
 }

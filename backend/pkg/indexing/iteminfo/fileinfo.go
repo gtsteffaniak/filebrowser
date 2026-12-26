@@ -67,4 +67,5 @@ type ExtendedFileInfo struct {
 	RealPath     string                `json:"-"`
 	PinnedItems  []string              `json:"pinnedItems,omitempty"` // pinned item names in this directory listing
 	ViewToken    string                `json:"viewToken,omitempty"`   // opaque token for inline viewing via /resources/view or /media/stream
+	RequestedPath string               `json:"-"`                     // RealPath before symlink resolution
 }
