@@ -17,10 +17,16 @@ builds:
       - CGO_ENABLED=0
     flags:
       - -trimpath
+      # Version/commit come from -X below; skip redundant VCS stamps in buildinfo.
+      - -buildvcs=false
     tags:
       - analytics
     ldflags:
-      - -s -w -X github.com/gtsteffaniak/filebrowser/backend/internal/version.Version=v{{ .Version }} -X github.com/gtsteffaniak/filebrowser/backend/internal/version.CommitSHA={{ .ShortCommit }}
+      # -s: omit symbol table; -w: omit DWARF (same as release Docker/make builds).
+      - -s
+      - -w
+      - -X github.com/gtsteffaniak/filebrowser/backend/internal/version.Version=v{{ .Version }}
+      - -X github.com/gtsteffaniak/filebrowser/backend/internal/version.CommitSHA={{ .ShortCommit }}
     goos:
       - linux
       - windows
@@ -61,5 +67,4 @@ archives:
 # instead of a single combined checksums.txt. These sit next to the archives
 # on the release — not inside them — so they can actually verify the download.
 checksum:
-  split: true
   algorithm: sha256
