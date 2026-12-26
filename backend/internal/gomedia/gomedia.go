@@ -465,7 +465,7 @@ func audioFast(path string, withArt, withSidecar bool, allow func(path string) b
 	}
 	if withSidecar && !info.HasLyrics {
 		// Sidecar lyrics are only checked when the file has no embedded lyrics.
-		_, _, info.HasLyrics = media.LyricsSidecar(path, allow)
+		info.HasLyrics = media.HasLyricsSidecar(path, allow)
 	}
 	return info, true
 }

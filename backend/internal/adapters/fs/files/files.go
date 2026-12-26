@@ -518,8 +518,7 @@ func extractAudioMetadata(ctx context.Context, item *iteminfo.ExtendedItemInfo, 
 	item.Metadata.Track = track
 
 	// Check if lyrics are available without extract them
-	_, _, hasSidecar := media.LyricsSidecar(realPath, allow)
-	item.Metadata.HasLyrics = hasSidecar || m.Lyrics() != ""
+	item.Metadata.HasLyrics = media.HasLyricsSidecar(realPath, allow) || m.Lyrics() != ""
 
 	// Extract duration ONLY if explicitly requested using the ffmpeg VideoService
 	// This respects concurrency limits and gracefully handles missing ffmpeg
@@ -644,7 +643,6 @@ func legacyAudioInfo(realPath string, withArt bool, allow func(path string) bool
 		return gomedia.AudioInfo{}, false
 	}
 	track, _ := m.Track()
-	_, _, hasSidecar := media.LyricsSidecar(realPath, allow)
 	info := gomedia.AudioInfo{
 		Tags: media.Tags{
 			Title:  m.Title(),
@@ -654,7 +652,7 @@ func legacyAudioInfo(realPath string, withArt bool, allow func(path string) bool
 			Genre:  m.Genre(),
 			Track:  track,
 		},
-		HasLyrics: strings.TrimSpace(m.Lyrics()) != "" || hasSidecar,
+		HasLyrics: strings.TrimSpace(m.Lyrics()) != "" || media.HasLyricsSidecar(realPath, allow),
 	}
 	if withArt {
 		if pic := m.Picture(); pic != nil {
