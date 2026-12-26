@@ -514,6 +514,8 @@ func PrepForFrontend(u users.User) users.User {
 		u.PasskeyCredentials[i].PublicKeyAlg = 0
 		u.PasskeyCredentials[i].AttestationObj = ""
 	}
+	// GET handlers serialize only FrontendUser, which has its own PasskeyCredentials field.
+	u.FrontendUser.PasskeyCredentials = u.PasskeyCredentials
 	return u
 }
 
