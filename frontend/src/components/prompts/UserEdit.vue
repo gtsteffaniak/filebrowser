@@ -37,7 +37,7 @@
       </div>
       <hr />
     </div>
-    <div v-if="globalVars.passkeyAvailable" style="margin-top: 0.5em;">
+    <div v-if="showPasskeySection" style="margin-top: 0.5em;">
       <span>{{ $t("profileSettings.passkeys") }}</span>
       <div v-if="user.passkeyCredentials && user.passkeyCredentials.length > 0" class="passkey-list">
         <div v-for="pk in user.passkeyCredentials" :key="pk.id" class="passkey-item">
@@ -522,6 +522,10 @@ export default {
         return false;
       }
       return this.stateUser.loginMethod === "password";
+    },
+    /** The passkey endpoints only act on the signed-in user. */
+    showPasskeySection() {
+      return this.globalVars.passkeyAvailable && !this.isNew && this.stateUser.username === this.user.username;
     },
     firstAvailableLoginMethod() {
       if (this.globalVars.passwordAvailable) return "password";
