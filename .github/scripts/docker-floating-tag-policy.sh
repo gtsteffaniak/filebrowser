@@ -17,18 +17,19 @@ write_outputs() {
   echo "update_major=${update_major}" >> "$GITHUB_OUTPUT"
 }
 
-# Multi-arch indexes expose .Image as a platform map; single-arch tags (gpu)
-# expose .Image as a v1.Image, so index .Image "linux/amd64" fails.
+# {{json .}} uses JSON tags: image/config. Multi-arch indexes expose image as a
+# platform map; single-arch tags (gpu) expose image as one OCI config object.
+# Labels stays capitalized (OCI ImageConfig).
 image_version_from_inspect_json() {
   jq -r '
     def version_from_image:
-      .Config.Labels["org.opencontainers.image.version"] // empty;
-    if .Image == null then
+      .config.Labels["org.opencontainers.image.version"] // empty;
+    if .image == null then
       empty
-    elif (.Image | type) == "object" and (.Image | has("linux/amd64")) then
-      .Image["linux/amd64"] | version_from_image
-    elif .Image.Config? then
-      .Image | version_from_image
+    elif (.image | type) == "object" and (.image | has("linux/amd64")) then
+      .image["linux/amd64"] | version_from_image
+    elif .image.config? then
+      .image | version_from_image
     else
       empty
     end
