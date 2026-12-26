@@ -164,7 +164,7 @@ export default {
       }
       this.verifyInFlight = true;
       try {
-        await authApi.beginPasskeyLogin(this.username, this.password);
+        await authApi.beginPasskeyLogin(this.username, this.password, this.recaptcha);
         if (this.redirect !== "") {
           await initAuth();
           window.location.replace(postLoginRedirectForServer(sanitizePostLoginRedirect(this.redirect), globalVars.baseURL));

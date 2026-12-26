@@ -454,7 +454,7 @@ export default {
           });
         } else if (e.message.includes("passkey MFA is required")) {
           try {
-            await authApi.beginPasskeyLogin(this.username, this.password);
+            await authApi.beginPasskeyLogin(this.username, this.password, captcha);
             await initAuth();
             window.location.replace(postLoginRedirectForServer(redirect, globalVars.baseURL));
           } catch (passkeyErr) {

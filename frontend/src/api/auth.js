@@ -300,8 +300,12 @@ function formatAttestationResponse(cred) {
   }
 }
 
-export async function beginPasskeyLogin(username, password) {
-  const apiPath = getApiPath('auth/webauthn/begin-login', { username })
+export async function beginPasskeyLogin(username, password, recaptcha) {
+  const params = { username }
+  if (recaptcha) {
+    params.recaptcha = recaptcha
+  }
+  const apiPath = getApiPath('auth/webauthn/begin-login', params)
   const res = await fetch(apiPath, {
     method: 'POST',
     credentials: 'same-origin',

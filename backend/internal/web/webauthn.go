@@ -23,6 +23,7 @@ import (
 // @Produce json
 // @Param username query string true "Username"
 // @Param X-Password header string true "URL-encoded password"
+// @Param recaptcha query string false "ReCaptcha response token (if enabled)"
 // @Success 200 {object} map[string]interface{} "Passkey assertion options"
 // @Failure 403 {object} map[string]string "Forbidden"
 // @Router /api/auth/webauthn/begin-login [post]
@@ -32,6 +33,14 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 	}
 
 	registerRequestOrigin(r)
+
+	// This step checks the password too, so it must enforce reCAPTCHA like password login.
+	if err := auth.RequireRecaptcha(r); err != nil {
+		if err == auth.ErrRecaptchaUnavailable {
+			return http.StatusServiceUnavailable, err
+		}
+		return http.StatusUnauthorized, errors.ErrUnauthorized
+	}
 
 	username := r.URL.Query().Get("username")
 	password := r.Header.Get("X-Password")
@@ -49,6 +58,8 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 		}
 		return http.StatusForbidden, err
 	}
+	// The passkey session now carries the login; the reCAPTCHA token is no longer needed.
+	auth.ConsumeRecaptchaContinuation(r)
 
 	response := map[string]interface{}{
 		"sessionID": sessionID,
