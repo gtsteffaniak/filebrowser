@@ -32,29 +32,38 @@ func (db *IndexDB) FTSReady() bool {
 
 const ftsDDL = `
 	CREATE VIRTUAL TABLE IF NOT EXISTS index_items_fts USING fts5(
-		name, spath,
+		name_nfc, name_fold, spath,
 		content='index_items', content_rowid='rowid',
 		tokenize='trigram', detail=none
 	);
 	CREATE TRIGGER IF NOT EXISTS index_items_fts_ai AFTER INSERT ON index_items BEGIN
-		INSERT INTO index_items_fts(rowid, name, spath) VALUES (new.rowid, new.name, new.spath);
+		INSERT INTO index_items_fts(rowid, name_nfc, name_fold, spath) VALUES (new.rowid, new.name_nfc, new.name_fold, new.spath);
 	END;
 	CREATE TRIGGER IF NOT EXISTS index_items_fts_ad AFTER DELETE ON index_items BEGIN
-		INSERT INTO index_items_fts(index_items_fts, rowid, name, spath) VALUES ('delete', old.rowid, old.name, old.spath);
+		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, name_fold, spath) VALUES ('delete', old.rowid, old.name_nfc, old.name_fold, old.spath);
 	END;
-	CREATE TRIGGER IF NOT EXISTS index_items_fts_au AFTER UPDATE OF name ON index_items
-	WHEN old.name IS NOT new.name BEGIN
-		INSERT INTO index_items_fts(index_items_fts, rowid, name, spath) VALUES ('delete', old.rowid, old.name, old.spath);
-		INSERT INTO index_items_fts(rowid, name, spath) VALUES (new.rowid, new.name, new.spath);
+	CREATE TRIGGER IF NOT EXISTS index_items_fts_au AFTER UPDATE OF name_nfc, name_fold ON index_items
+	WHEN old.name_nfc IS NOT new.name_nfc OR old.name_fold IS NOT new.name_fold BEGIN
+		INSERT INTO index_items_fts(index_items_fts, rowid, name_nfc, name_fold, spath) VALUES ('delete', old.rowid, old.name_nfc, old.name_fold, old.spath);
+		INSERT INTO index_items_fts(rowid, name_nfc, name_fold, spath) VALUES (new.rowid, new.name_nfc, new.name_fold, new.spath);
 	END;
 	`
+
+// ftsHasColumn reports whether the FTS search table has the given column.
+func (db *IndexDB) ftsHasColumn(column string) bool {
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_table_info('index_items_fts') WHERE name = ?`, column).Scan(&n); err != nil {
+		return false
+	}
+	return n > 0
+}
 
 // syncSearchIndex creates the FTS5 trigram index when enabled and drops it when
 // disabled. The index is derived data: enabling it builds from existing rows (no
 // rescan), and disabling it removes the table and triggers.
 func (db *IndexDB) syncSearchIndex(enabled bool) {
 	if !enabled {
-		db.dropSearchIndex()
+		_ = db.dropSearchIndex()
 		return
 	}
 	if !db.supportsFTS5() {
@@ -66,6 +75,17 @@ func (db *IndexDB) syncSearchIndex(enabled bool) {
 		logger.Errorf("failed to add the spath column (%v); search will use the unindexed fallback", err)
 		db.ftsReady.Store(false)
 		return
+	}
+	// Older FTS tables indexed the raw name column or only name_nfc. Recreate them
+	// so the trigram index holds both normalized name columns (the table is derived
+	// data). If the drop fails, leave FTS unready so writes and fallback search keep
+	// working and the next startup retries through the same column check.
+	if db.ftsTableExists() && (!db.ftsHasColumn("name_nfc") || !db.ftsHasColumn("name_fold")) {
+		if err := db.dropSearchIndex(); err != nil {
+			logger.Errorf("failed to drop the legacy FTS search index (%v); search will use the unindexed fallback", err)
+			db.ftsReady.Store(false)
+			return
+		}
 	}
 	existed := db.ftsTableExists()
 	if _, err := db.Exec(ftsDDL); err != nil {
@@ -85,10 +105,10 @@ func (db *IndexDB) syncSearchIndex(enabled bool) {
 
 // dropSearchIndex removes the FTS table and its triggers (used when the feature is
 // disabled or the index needs a rebuild).
-func (db *IndexDB) dropSearchIndex() {
+func (db *IndexDB) dropSearchIndex() error {
 	db.ftsReady.Store(false)
 	if !db.ftsTableExists() {
-		return
+		return nil
 	}
 	if _, err := db.Exec(`
 		DROP TRIGGER IF EXISTS index_items_fts_ai;
@@ -97,7 +117,9 @@ func (db *IndexDB) dropSearchIndex() {
 		DROP TABLE IF EXISTS index_items_fts;
 	`); err != nil {
 		logger.Warningf("failed to drop the FTS search index: %v", err)
+		return err
 	}
+	return nil
 }
 
 // checkFTSHealth compares the FTS index against the base table and runs a cheap
