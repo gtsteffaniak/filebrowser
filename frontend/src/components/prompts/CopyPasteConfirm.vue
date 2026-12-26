@@ -91,7 +91,7 @@ export default {
     async confirm() {
       try {
         await this.onConfirm();
-        mutations.closeTopPrompt();
+        mutations.closeTopPrompt(this.promptId ?? undefined);
       } catch (error) {
         notifyMoveCopyFailure(error);
       }

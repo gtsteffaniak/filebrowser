@@ -1414,6 +1414,7 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		Succeeded: make([]MoveCopyItem, 0),
 		Failed:    make([]MoveCopyItem, 0),
 	}
+	var written []os.FileInfo // destinations of this request, see checkDestinationFree
 
 	// Process each item
 	for _, item := range req.Items {
@@ -1718,6 +1719,15 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 			continue
 		}
 
+		// Checked after admission, so a caller without access is told "access
+		// denied" and never learns whether the destination exists.
+		if err = checkDestinationFree(req.Action, realSrc, realDest, req.Overwrite, written); err != nil {
+			copymove.Abort(admission)
+			item.Message = err.Error()
+			appendMoveCopyFailure(d, &response, item, clientFromPath, clientToPath)
+			continue
+		}
+
 		// Perform the action
 		err = patchAction(r.Context(), patchActionParams{
 			action:   req.Action,
@@ -1766,6 +1776,9 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		}
 
 		// Success
+		if destInfo, statErr := os.Lstat(realDest); statErr == nil {
+			written = append(written, destInfo)
+		}
 		response.Succeeded = append(response.Succeeded, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
 		activity.RecordPatchItem(r, toActor(d), req.Action, activity.MoveCopyItem{FromSource: item.FromSource, FromPath: clientFromPath, ToPath: clientToPath})
 	}
@@ -1872,6 +1885,37 @@ func publicPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	}
 
 	return status, err
+}
+
+var (
+	errDestinationExists  = stderrors.New("an item with this name already exists in the destination folder")
+	errDestinationWritten = stderrors.New("another selected item with this name was already placed in the destination folder")
+	errSameItem           = stderrors.New("the source and the destination are the same item")
+)
+
+// checkDestinationFree refuses to replace an existing destination unless overwrite
+// is set. Overwrite only answers for what was there before the request, so it does
+// not cover a second item with the same destination as an earlier one.
+func checkDestinationFree(action, realSrc, realDest string, overwrite bool, written []os.FileInfo) error {
+	destInfo, err := os.Lstat(realDest)
+	if err != nil {
+		return nil // nothing there to replace
+	}
+	if srcInfo, srcErr := os.Lstat(realSrc); srcErr == nil && os.SameFile(srcInfo, destInfo) {
+		if action == "copy" {
+			return errSameItem // a hard link: opening the destination for writing empties the source
+		}
+		return nil // renaming "a.txt" to "A.txt" on a case-insensitive filesystem
+	}
+	for _, info := range written {
+		if os.SameFile(info, destInfo) {
+			return errDestinationWritten
+		}
+	}
+	if !overwrite {
+		return errDestinationExists
+	}
+	return nil
 }
 
 func addVersionSuffix(source string) string {

@@ -90,6 +90,7 @@ import {
   notifyMoveCopyComplete,
   notifyOperationError,
   notifyMoveCopyFailure,
+  notifyMoveCopyResult,
   extractMoveCopyErrorMessage,
 } from "@/utils/appNotifications.js";
 import { goToItemNotificationButton } from "@/utils/notificationActions.js";
@@ -397,11 +398,7 @@ export default {
           return;
         } else if (hasFailures && hasSuccesses) {
           // Partial failure - show warning and continue
-          const failedCount = result.failed.length;
-          const succeededCount = result.succeeded.length;
-          notify.showError(
-            this.$t("prompts.partialSuccess", { succeeded: succeededCount, failed: failedCount })
-          );
+          notifyMoveCopyResult(result);
         }
 
         const movedItems = hasFailures
@@ -435,7 +432,7 @@ export default {
           mutations.closeTopPrompt(); // close conflict prompt
           mutations.closeTopPrompt(); // close moveCopy prompt
 
-          if (!hasFailures || hasSuccesses) {
+          if (!hasFailures) {
             notify.showSuccessToast(this.$t("prompts.moveSuccess"));
             notifyMoveCopyComplete("move", this.localItems.length);
           }
@@ -457,7 +454,7 @@ export default {
           mutations.setSearch(false); // close search if open
 
           // Only show success notification if there were no failures (or partial success was already shown)
-          if (!hasFailures || hasSuccesses) {
+          if (!hasFailures) {
             // Store destination info for the button action
             const destSource = this.destSource;
             const destPath = this.destPath;

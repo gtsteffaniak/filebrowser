@@ -91,7 +91,7 @@ import type { FileListItem } from '@/store/types.ts';
 import { buildItemUrl, goToItem, joinPath } from "@/utils/url.js";
 import { goToItemNotificationButton } from "@/utils/notificationActions.js";
 import { notify } from "@/notify/index.ts";
-import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
+import { notifyMoveCopyFailure, notifyMoveCopyResult } from "@/utils/appNotifications.js";
 import { getObjectProperty } from '@/utils/object.js';
 import { sortedItems } from '@/utils/sort.ts';
 import { findScrollParents, useListingVirtualization } from '@/composables/useListingVirtualization.ts';
@@ -702,10 +702,11 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
     });
 
     try {
+      let result = null;
       if (isShare.value) {
-        await resourcesApi.moveCopyPublic(shareHash.value, items, 'move', overwrite, rename);
+        result = await resourcesApi.moveCopyPublic(shareHash.value, items, 'move', overwrite, rename);
       } else {
-        await resourcesApi.moveCopy(items, 'move', overwrite, rename);
+        result = await resourcesApi.moveCopy(items, 'move', overwrite, rename);
       }
       const buttonProps = {
         icon: 'folder',
@@ -718,7 +719,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
           ),
         ],
       };
-      notify.showSuccess(t('prompts.moveSuccess'), buttonProps);
+      notifyMoveCopyResult(result, t('prompts.moveSuccess'), buttonProps);
       mutations.closeTopPrompt();
       mutations.setReload(true);
     } catch (err) {

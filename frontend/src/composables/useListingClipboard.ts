@@ -1,7 +1,7 @@
 import { resourcesApi } from "@/api/index.js";
 import { checkConflict } from "@/utils/upload.ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import { notifyMoveCopyFailure } from "@/utils/appNotifications.js";
+import { notifyMoveCopyFailure, notifyMoveCopyResult } from "@/utils/appNotifications.js";
 
 interface ClipboardEntry {
   from: string;
@@ -97,25 +97,27 @@ async function handleInternalPaste() {
       operation: operation,
       items: items,
       onConfirm: () => {
-        return new Promise<void>((resolve, reject) => {
+        return new Promise<void>((resolve) => {
 
           const action = async (overwrite: boolean, rename: boolean) => {
             try {
+              let result = null;
               if (getters.isShare()) {
-                await resourcesApi.moveCopyPublic(state.shareInfo.hash, items, operation, overwrite, rename);
+                result = await resourcesApi.moveCopyPublic(state.shareInfo.hash, items, operation, overwrite, rename);
               } else {
-                await resourcesApi.moveCopy(items, operation, overwrite, rename);
+                result = await resourcesApi.moveCopy(items, operation, overwrite, rename);
               }
+              notifyMoveCopyResult(result);
               if (operation === "move") {
                 clipboard = { items: [] };
                 internalClipboardTimestamp = 0;
               }
-              mutations.setReload(true);
-              resolve();
             } catch (error) {
               notifyMoveCopyFailure(error);
-              reject(error);
             }
+            // Also after a failure, so that a file which got in the way shows up
+            mutations.setReload(true);
+            resolve();
           };
 
           if (clipboard.path === state.route.path) {
