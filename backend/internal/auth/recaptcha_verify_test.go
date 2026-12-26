@@ -21,10 +21,20 @@ type fakeSiteverify struct {
 	mu    sync.Mutex
 	used  map[string]bool
 	delay time.Duration
+	// When set, each call signals started and blocks until release is closed.
+	started chan struct{}
+	release chan struct{}
 }
 
 func (f *fakeSiteverify) handler(w http.ResponseWriter, r *http.Request) {
 	atomic.AddInt32(&f.calls, 1)
+	if f.started != nil {
+		f.started <- struct{}{}
+		select {
+		case <-f.release:
+		case <-time.After(5 * time.Second):
+		}
+	}
 	if f.delay > 0 {
 		time.Sleep(f.delay)
 	}
@@ -55,6 +65,7 @@ func setupRecaptcha(t *testing.T) *fakeSiteverify {
 		Host: "https://www.google.com/recaptcha/api.js", Key: "test-key", Secret: "test-secret",
 	}
 	recaptchaVerifyEndpoint = srv.URL
+	recaptchaJoinHook = nil
 	recaptchaMu.Lock()
 	recaptchaContinuations = map[string]time.Time{}
 	recaptchaConsumed = map[string]time.Time{}
@@ -64,8 +75,19 @@ func setupRecaptcha(t *testing.T) *fakeSiteverify {
 		srv.Close()
 		settings.Config.Auth.Methods.PasswordAuth.Recaptcha = prevRC
 		recaptchaVerifyEndpoint = prevEndpoint
+		recaptchaJoinHook = nil
 	})
 	return f
+}
+
+// vr and rem adapt the internal API for tests.
+func vr(r *http.Request, username string) error {
+	_, err := verifyRecaptcha(r, username)
+	return err
+}
+
+func rem(r *http.Request, username string) {
+	rememberRecaptchaContinuation(r, username, time.Now().Add(recaptchaContinuationWindow))
 }
 
 func req(username, token, remoteAddr string) *http.Request {
@@ -84,31 +106,31 @@ func TestVerifyRecaptcha_DisabledWhenNotConfigured(t *testing.T) {
 	prev := settings.Config.Auth.Methods.PasswordAuth.Recaptcha
 	settings.Config.Auth.Methods.PasswordAuth.Recaptcha = settings.Recaptcha{}
 	defer func() { settings.Config.Auth.Methods.PasswordAuth.Recaptcha = prev }()
-	if err := verifyRecaptcha(req("admin", "", ""), "admin"); err != nil {
+	if err := vr(req("admin", "", ""), "admin"); err != nil {
 		t.Fatalf("expected nil when recaptcha is not configured, got %v", err)
 	}
 }
 
 func TestVerifyRecaptcha_MissingAndInvalidToken(t *testing.T) {
 	f := setupRecaptcha(t)
-	if err := verifyRecaptcha(req("admin", "", ""), "admin"); err == nil {
+	if err := vr(req("admin", "", ""), "admin"); err == nil {
 		t.Fatal("expected error for missing token")
 	}
 	if atomic.LoadInt32(&f.calls) != 0 {
 		t.Fatal("verification endpoint must not be called without a token")
 	}
-	if err := verifyRecaptcha(req("admin", "bad-token", ""), "admin"); err == nil || err == ErrRecaptchaUnavailable {
+	if err := vr(req("admin", "bad-token", ""), "admin"); err == nil || err == ErrRecaptchaUnavailable {
 		t.Fatalf("expected rejection for invalid token, got %v", err)
 	}
 }
 
 func TestVerifyRecaptcha_NoReuseWithoutContinuation(t *testing.T) {
 	setupRecaptcha(t)
-	if err := verifyRecaptcha(req("admin", "good-1", ""), "admin"); err != nil {
+	if err := vr(req("admin", "good-1", ""), "admin"); err != nil {
 		t.Fatalf("first use should pass, got %v", err)
 	}
 	// e.g. the password was wrong: no continuation was stored, the token is spent.
-	if err := verifyRecaptcha(req("admin", "good-1", ""), "admin"); err == nil {
+	if err := vr(req("admin", "good-1", ""), "admin"); err == nil {
 		t.Fatal("reusing a token without a continuation must fail")
 	}
 }
@@ -116,23 +138,23 @@ func TestVerifyRecaptcha_NoReuseWithoutContinuation(t *testing.T) {
 func TestVerifyRecaptcha_ContinuationIsScoped(t *testing.T) {
 	f := setupRecaptcha(t)
 	r := req("admin", "good-2", "203.0.113.5:1234")
-	if err := verifyRecaptcha(r, "admin"); err != nil {
+	if err := vr(r, "admin"); err != nil {
 		t.Fatalf("first use should pass, got %v", err)
 	}
-	rememberRecaptchaContinuation(r, "admin")
+	rem(r, "admin")
 
-	if err := verifyRecaptcha(req("admin", "good-2", "203.0.113.5:4321"), "admin"); err != nil {
+	if err := vr(req("admin", "good-2", "203.0.113.5:4321"), "admin"); err != nil {
 		t.Fatalf("same token, user and IP should continue, got %v", err)
 	}
-	if err := verifyRecaptcha(req("other", "good-2", "203.0.113.5:1234"), "other"); err == nil {
+	if err := vr(req("other", "good-2", "203.0.113.5:1234"), "other"); err == nil {
 		t.Fatal("continuation must not apply to a different username")
 	}
-	if err := verifyRecaptcha(req("admin", "good-2", "198.51.100.7:1234"), "admin"); err == nil {
+	if err := vr(req("admin", "good-2", "198.51.100.7:1234"), "admin"); err == nil {
 		t.Fatal("continuation must not apply to a different client IP")
 	}
 	ConsumeRecaptchaContinuation(req("admin", "good-2", "203.0.113.5:1234"))
 	before := atomic.LoadInt32(&f.calls)
-	if err := verifyRecaptcha(req("admin", "good-2", "203.0.113.5:1234"), "admin"); err == nil {
+	if err := vr(req("admin", "good-2", "203.0.113.5:1234"), "admin"); err == nil {
 		t.Fatal("consumed continuation must not be reusable")
 	}
 	if atomic.LoadInt32(&f.calls) != before+1 {
@@ -143,16 +165,16 @@ func TestVerifyRecaptcha_ContinuationIsScoped(t *testing.T) {
 func TestVerifyRecaptcha_ContinuationExpires(t *testing.T) {
 	setupRecaptcha(t)
 	r := req("admin", "good-3", "")
-	if err := verifyRecaptcha(r, "admin"); err != nil {
+	if err := vr(r, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	rememberRecaptchaContinuation(r, "admin")
+	rem(r, "admin")
 	recaptchaMu.Lock()
 	for k := range recaptchaContinuations {
 		recaptchaContinuations[k] = time.Now().Add(-time.Second)
 	}
 	recaptchaMu.Unlock()
-	if err := verifyRecaptcha(req("admin", "good-3", ""), "admin"); err == nil {
+	if err := vr(req("admin", "good-3", ""), "admin"); err == nil {
 		t.Fatal("expired continuation must not be accepted")
 	}
 }
@@ -163,31 +185,43 @@ func TestVerifyRecaptcha_OutageIsUnavailable(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	recaptchaVerifyEndpoint = down.URL
-	if err := verifyRecaptcha(req("admin", "good-4", ""), "admin"); err != ErrRecaptchaUnavailable {
+	if err := vr(req("admin", "good-4", ""), "admin"); err != ErrRecaptchaUnavailable {
 		t.Fatalf("expected ErrRecaptchaUnavailable for 500, got %v", err)
 	}
 	down.Close()
-	if err := verifyRecaptcha(req("admin", "good-4", ""), "admin"); err != ErrRecaptchaUnavailable {
+	if err := vr(req("admin", "good-4", ""), "admin"); err != ErrRecaptchaUnavailable {
 		t.Fatalf("expected ErrRecaptchaUnavailable for unreachable endpoint, got %v", err)
 	}
 }
 
 func TestVerifyRecaptcha_ConcurrentFirstUseSharesResult(t *testing.T) {
 	f := setupRecaptcha(t)
-	f.delay = 100 * time.Millisecond
-	var wg sync.WaitGroup
-	errs := make([]error, 5)
-	for i := range errs {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
-			errs[i] = verifyRecaptcha(req("admin", "good-5", ""), "admin")
-		}(i)
+	first := startInFlight(t, f, "admin", "good-5", "", "pw")
+	const dups = 4
+	joined := make(chan struct{}, dups)
+	recaptchaJoinHook = func() { joined <- struct{}{} }
+	errs := make(chan error, dups)
+	for i := 0; i < dups; i++ {
+		go func() {
+			r := req("admin", "good-5", "")
+			r.Header.Set("X-Password", "pw")
+			errs <- vr(r, "admin")
+		}()
 	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("request %d: expected shared success, got %v", i, err)
+	for i := 0; i < dups; i++ {
+		select {
+		case <-joined:
+		case <-time.After(5 * time.Second):
+			t.Fatal("duplicates did not join the in-flight verification")
+		}
+	}
+	close(f.release)
+	if err := <-first; err != nil {
+		t.Fatalf("first request: expected success, got %v", err)
+	}
+	for i := 0; i < dups; i++ {
+		if err := <-errs; err != nil {
+			t.Fatalf("duplicate %d: expected shared success, got %v", i, err)
 		}
 	}
 	if n := atomic.LoadInt32(&f.calls); n != 1 {
@@ -195,39 +229,122 @@ func TestVerifyRecaptcha_ConcurrentFirstUseSharesResult(t *testing.T) {
 	}
 }
 
+// startInFlight begins a verification for (user, token, IP, password) and waits until the
+// fake endpoint has received it, so the call is guaranteed to be in flight.
+func startInFlight(t *testing.T, f *fakeSiteverify, user, token, addr, pwd string) <-chan error {
+	t.Helper()
+	f.started = make(chan struct{}, 4)
+	f.release = make(chan struct{})
+	t.Cleanup(func() {
+		select {
+		case <-f.release:
+		default:
+			close(f.release)
+		}
+	})
+	done := make(chan error, 1)
+	go func() {
+		r := req(user, token, addr)
+		r.Header.Set("X-Password", pwd)
+		done <- vr(r, user)
+	}()
+	select {
+	case <-f.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("verification did not reach the endpoint")
+	}
+	return done
+}
+
 func TestVerifyRecaptcha_ConcurrentDifferentAttemptRejected(t *testing.T) {
 	f := setupRecaptcha(t)
-	f.delay = 150 * time.Millisecond
-	first := make(chan error, 1)
-	go func() { first <- verifyRecaptcha(req("alice", "good-8", "203.0.113.1:1"), "alice") }()
-	time.Sleep(30 * time.Millisecond) // let the first call get in flight
-	if err := verifyRecaptcha(req("bob", "good-8", "203.0.113.1:1"), "bob"); err == nil {
+	first := startInFlight(t, f, "alice", "good-8", "203.0.113.1:1", "pw-1")
+
+	other := func(user, addr, pwd string) error {
+		r := req(user, "good-8", addr)
+		r.Header.Set("X-Password", pwd)
+		return vr(r, user)
+	}
+	if err := other("bob", "203.0.113.1:1", "pw-1"); err == nil {
 		t.Fatal("a different username must not share an in-flight verification")
 	}
-	if err := verifyRecaptcha(req("alice", "good-8", "198.51.100.2:1"), "alice"); err == nil {
+	if err := other("alice", "198.51.100.2:1", "pw-1"); err == nil {
 		t.Fatal("a different client IP must not share an in-flight verification")
 	}
+	if err := other("alice", "203.0.113.1:1", "pw-2"); err == nil {
+		t.Fatal("a different password must not share an in-flight verification")
+	}
+
+	// An exact duplicate shares the result.
+	joined := make(chan struct{}, 1)
+	recaptchaJoinHook = func() { joined <- struct{}{} }
+	dup := make(chan error, 1)
+	go func() { dup <- other("alice", "203.0.113.1:2", "pw-1") }()
+	select {
+	case <-joined:
+	case <-time.After(5 * time.Second):
+		t.Fatal("duplicate did not join the in-flight verification")
+	}
+	close(f.release)
 	if err := <-first; err != nil {
 		t.Fatalf("original attempt should pass, got %v", err)
+	}
+	select {
+	case err := <-dup:
+		if err != nil {
+			t.Fatalf("exact duplicate should share the result, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("duplicate did not finish")
 	}
 	if n := atomic.LoadInt32(&f.calls); n != 1 {
 		t.Fatalf("expected a single siteverify call, got %d", n)
 	}
 }
 
+func TestRememberRecaptchaContinuation_DeadlineCrossingDoesNotRenew(t *testing.T) {
+	setupRecaptcha(t)
+	r := req("admin", "good-12", "")
+	if err := vr(r, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	key := continuationKey(r, "admin")
+	// A retry passed verifyRecaptcha with a continuation that expires almost immediately...
+	deadline := time.Now().Add(20 * time.Millisecond)
+	recaptchaMu.Lock()
+	recaptchaContinuations[key] = deadline
+	recaptchaMu.Unlock()
+	got, err := verifyRecaptcha(req("admin", "good-12", ""), "admin")
+	if err != nil || !got.Equal(deadline) {
+		t.Fatalf("expected continuation hit with original deadline, got %v %v", got, err)
+	}
+	// ...and its password check finished after the expiry.
+	time.Sleep(40 * time.Millisecond)
+	rememberRecaptchaContinuation(req("admin", "good-12", ""), "admin", got)
+	recaptchaMu.Lock()
+	exp, exists := recaptchaContinuations[key]
+	recaptchaMu.Unlock()
+	if exists && !exp.Equal(deadline) {
+		t.Fatalf("a retry crossing the expiry must not renew the continuation: got %v, want %v", exp, deadline)
+	}
+	if err := vr(req("admin", "good-12", ""), "admin"); err == nil {
+		t.Fatal("token must not be accepted after the continuation expired")
+	}
+}
+
 func TestRememberRecaptchaContinuation_KeepsOriginalExpiry(t *testing.T) {
 	setupRecaptcha(t)
 	r := req("admin", "good-9", "")
-	if err := verifyRecaptcha(r, "admin"); err != nil {
+	if err := vr(r, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	rememberRecaptchaContinuation(r, "admin")
+	rem(r, "admin")
 	key := continuationKey(r, "admin")
 	recaptchaMu.Lock()
 	original := time.Now().Add(30 * time.Second)
 	recaptchaContinuations[key] = original
 	recaptchaMu.Unlock()
-	rememberRecaptchaContinuation(req("admin", "good-9", ""), "admin") // retry
+	rem(req("admin", "good-9", ""), "admin") // retry
 	recaptchaMu.Lock()
 	got := recaptchaContinuations[key]
 	recaptchaMu.Unlock()
@@ -239,19 +356,19 @@ func TestRememberRecaptchaContinuation_KeepsOriginalExpiry(t *testing.T) {
 func TestConsumeRecaptchaContinuation_LateRequestCannotRestore(t *testing.T) {
 	setupRecaptcha(t)
 	r := req("admin", "good-10", "")
-	if err := verifyRecaptcha(r, "admin"); err != nil {
+	if err := vr(r, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	rememberRecaptchaContinuation(r, "admin")
-	ConsumeRecaptchaContinuation(req("admin", "good-10", ""))           // login completed
-	rememberRecaptchaContinuation(req("admin", "good-10", ""), "admin") // late password check
+	rem(r, "admin")
+	ConsumeRecaptchaContinuation(req("admin", "good-10", "")) // login completed
+	rem(req("admin", "good-10", ""), "admin")                 // late password check
 	recaptchaMu.Lock()
 	_, exists := recaptchaContinuations[continuationKey(r, "admin")]
 	recaptchaMu.Unlock()
 	if exists {
 		t.Fatal("a consumed continuation must not be recreated")
 	}
-	if err := verifyRecaptcha(req("admin", "good-10", ""), "admin"); err == nil {
+	if err := vr(req("admin", "good-10", ""), "admin"); err == nil {
 		t.Fatal("token must not be accepted after the login completed")
 	}
 }
@@ -265,7 +382,7 @@ func TestRequireRecaptcha_UsesQueryUsername(t *testing.T) {
 	if err := RequireRecaptcha(r); err != nil {
 		t.Fatalf("valid token should pass, got %v", err)
 	}
-	rememberRecaptchaContinuation(r, "admin")
+	rem(r, "admin")
 	if err := RequireRecaptcha(req("admin", "good-11", "")); err != nil {
 		t.Fatalf("continuation should apply to the passkey begin step, got %v", err)
 	}

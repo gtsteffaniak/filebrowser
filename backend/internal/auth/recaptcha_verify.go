@@ -28,8 +28,8 @@ import (
 // with the same token (TOTP prompt, OTP enrollment, required password change). After the
 // token AND the password have been verified, a short-lived continuation is stored, bound
 // to the token, the username and the client IP. Only requests matching all three can skip
-// siteverify. The continuation keeps its original expiry, and once it is consumed (login
-// completed) it cannot be recreated by a late request. A token that was used with a wrong
+// siteverify. The continuation never outlives the window started by the siteverify call, and
+// once it is consumed (login completed) it cannot be recreated by a late request. A token that was used with a wrong
 // password is never reusable.
 
 // ErrRecaptchaUnavailable is returned when the verification endpoint cannot be reached or
@@ -42,6 +42,8 @@ var (
 	recaptchaHTTPClient = &http.Client{Timeout: 10 * time.Second}
 	// recaptchaVerifyEndpoint can be overridden in tests.
 	recaptchaVerifyEndpoint = ""
+	// recaptchaJoinHook is called when a request joins an in-flight verification (tests only).
+	recaptchaJoinHook func()
 
 	recaptchaMu            sync.Mutex
 	recaptchaContinuations = map[string]time.Time{} // attempt key -> expiry
@@ -50,9 +52,10 @@ var (
 )
 
 type recaptchaCall struct {
-	attempt string // continuation key of the request that started the call
-	done    chan struct{}
-	err     error
+	attempt  string // hash of continuation key + password of the request that started the call
+	done     chan struct{}
+	err      error
+	deadline time.Time
 }
 
 const recaptchaContinuationWindow = 3 * time.Minute
@@ -126,49 +129,58 @@ func pruneContinuationsLocked(now time.Time) {
 
 // verifyRecaptcha checks the request's token before credentials are evaluated. It returns
 // nil when reCAPTCHA is not configured, when a matching continuation exists, or when
-// siteverify accepts the token.
-func verifyRecaptcha(r *http.Request, username string) error {
+// siteverify accepts the token. The returned deadline is the latest time a continuation for
+// this login may live: the existing continuation's expiry, or now+window after siteverify.
+func verifyRecaptcha(r *http.Request, username string) (time.Time, error) {
 	enabled, secret := recaptchaConfigured()
 	if !enabled {
-		return nil
+		return time.Time{}, nil
 	}
 	token := recaptchaToken(r)
 	if token == "" {
-		return errRecaptchaRejected
+		return time.Time{}, errRecaptchaRejected
 	}
 	now := time.Now()
 	key := continuationKey(r, username)
+	// In-flight sharing is limited to exact duplicates of a credential submission.
+	attempt := hashParts(key, r.Header.Get("X-Password"))
 	tokenKey := hashParts(token)
 
 	recaptchaMu.Lock()
 	pruneContinuationsLocked(now)
 	if exp, ok := recaptchaContinuations[key]; ok && now.Before(exp) {
 		recaptchaMu.Unlock()
-		return nil
+		return exp, nil
 	}
-	// Share one siteverify call between concurrent duplicates of the same attempt (same
-	// token, username and client IP); otherwise the second call would be rejected as a
-	// duplicate. A different attempt reusing an in-flight token is rejected, as Google
+	// Share one siteverify call between concurrent duplicates of the same submission (same
+	// token, username, client IP and password); otherwise the second call would be rejected
+	// as a duplicate. Any other request reusing an in-flight token is rejected, as Google
 	// would reject the duplicate anyway.
 	if call, ok := recaptchaInFlight[tokenKey]; ok {
 		recaptchaMu.Unlock()
-		if call.attempt != key {
-			return errRecaptchaRejected
+		if call.attempt != attempt {
+			return time.Time{}, errRecaptchaRejected
+		}
+		if recaptchaJoinHook != nil {
+			recaptchaJoinHook()
 		}
 		<-call.done
-		return call.err
+		return call.deadline, call.err
 	}
-	call := &recaptchaCall{attempt: key, done: make(chan struct{})}
+	call := &recaptchaCall{attempt: attempt, done: make(chan struct{})}
 	recaptchaInFlight[tokenKey] = call
 	recaptchaMu.Unlock()
 
 	call.err = siteverify(secret, token, recaptchaClientIP(r))
+	if call.err == nil {
+		call.deadline = time.Now().Add(recaptchaContinuationWindow)
+	}
 
 	recaptchaMu.Lock()
 	delete(recaptchaInFlight, tokenKey)
 	recaptchaMu.Unlock()
 	close(call.done)
-	return call.err
+	return call.deadline, call.err
 }
 
 func siteverify(secret, token, remoteIP string) error {
@@ -202,14 +214,18 @@ func siteverify(secret, token, remoteIP string) error {
 }
 
 // rememberRecaptchaContinuation is called once the token and the password have both been
-// verified, so the remaining steps of the same login can reuse the token. Retries keep the
-// original expiry, and a continuation that was already consumed is not recreated.
-func rememberRecaptchaContinuation(r *http.Request, username string) {
+// verified, so the remaining steps of the same login can reuse the token. The deadline comes
+// from verifyRecaptcha, so retries never extend the window (even if the password check ends
+// after the original expiry), and a continuation that was already consumed is not recreated.
+func rememberRecaptchaContinuation(r *http.Request, username string, deadline time.Time) {
 	if enabled, _ := recaptchaConfigured(); !enabled || recaptchaToken(r) == "" {
 		return
 	}
 	key := continuationKey(r, username)
 	now := time.Now()
+	if !now.Before(deadline) {
+		return
+	}
 	recaptchaMu.Lock()
 	defer recaptchaMu.Unlock()
 	pruneContinuationsLocked(now)
@@ -219,14 +235,15 @@ func rememberRecaptchaContinuation(r *http.Request, username string) {
 	if _, exists := recaptchaContinuations[key]; exists {
 		return
 	}
-	recaptchaContinuations[key] = now.Add(recaptchaContinuationWindow)
+	recaptchaContinuations[key] = deadline
 }
 
 // RequireRecaptcha verifies the request's reCAPTCHA token (or a matching continuation) for
 // endpoints that check credentials outside AuthenticatePassword, such as the passkey MFA
 // begin step. It returns nil when reCAPTCHA is not configured.
 func RequireRecaptcha(r *http.Request) error {
-	return verifyRecaptcha(r, r.URL.Query().Get("username"))
+	_, err := verifyRecaptcha(r, r.URL.Query().Get("username"))
+	return err
 }
 
 // ConsumeRecaptchaContinuation ends the continuation for a login that has completed (or no

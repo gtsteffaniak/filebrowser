@@ -58,8 +58,6 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 		}
 		return http.StatusForbidden, err
 	}
-	// The passkey session now carries the login; the reCAPTCHA token is no longer needed.
-	auth.ConsumeRecaptchaContinuation(r)
 
 	response := map[string]interface{}{
 		"sessionID": sessionID,
@@ -77,6 +75,8 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 // @Accept json
 // @Produce json
 // @Param session_id query string true "Passkey session ID from begin-login"
+// @Param username query string false "Username (to end the reCAPTCHA continuation, if enabled)"
+// @Param recaptcha query string false "ReCaptcha response token used at begin-login (if enabled)"
 // @Success 200 {string} string "JWT token"
 // @Failure 403 {object} map[string]string "Forbidden"
 // @Router /api/auth/webauthn/finish-login [post]
@@ -97,6 +97,9 @@ func finishPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Contex
 	if err != nil {
 		return http.StatusForbidden, err
 	}
+	// The passkey login completed: end the reCAPTCHA continuation (username and recaptcha are
+	// forwarded by the client). Until then a cancelled passkey prompt can still be retried.
+	auth.ConsumeRecaptchaContinuation(r)
 	if err = state.UpdateUser(user, "", "PasskeyCredentials"); err != nil {
 		return http.StatusInternalServerError, err
 	}
