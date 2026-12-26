@@ -847,6 +847,9 @@ func DeleteFiles(source, boundIndexPath, indexPath string, isDir bool) error {
 		IsDir: true,
 	}
 	if err = index.RefreshFileInfo(refreshConfig); err != nil {
+		// The filesystem deletion already succeeded; keep the in-memory size
+		// cache consistent even if persisting or reading metadata failed.
+		index.RecalculateFolderSize(refreshConfig.Path)
 		return fmt.Errorf("%w: %w", ErrPostDeleteRefresh, err)
 	}
 	return nil

@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -180,7 +181,7 @@ func accessPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 		if err == errors.ErrExist {
 			return http.StatusConflict, fmt.Errorf("rule already contains this entry")
 		}
-		if err == access.ErrManagedRule {
+		if stderrors.Is(err, access.ErrManagedRule) {
 			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
 		}
 		logger.Errorf("failed to add or update rule: %v", err)
@@ -254,7 +255,7 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		}
 
 		if err != nil {
-			if err == access.ErrManagedRule {
+			if stderrors.Is(err, access.ErrManagedRule) {
 				return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
 			}
 			logger.Errorf("failed to cascade delete rule entry: %v", err)
@@ -296,7 +297,7 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		}
 	}
 	if err != nil {
-		if err == access.ErrManagedRule {
+		if stderrors.Is(err, access.ErrManagedRule) {
 			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
 		}
 		logger.Errorf("failed to remove rule entry: %v", err)
@@ -470,7 +471,7 @@ func groupDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		}
 		// No user given: delete the whole group and its access rule entries.
 		if err := state.DeleteGroup(group); err != nil {
-			if err == access.ErrManagedGroup {
+			if stderrors.Is(err, access.ErrManagedGroup) {
 				return http.StatusConflict, fmt.Errorf("group %q has access rules managed by config.yaml (groupFolders); update the configuration and restart instead", group)
 			}
 			return http.StatusInternalServerError, err
@@ -581,7 +582,7 @@ func accessPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	}
 	err = state.UpdateRulePath(index.Path, oldPath, newPath)
 	if err != nil {
-		if err == access.ErrManagedRule {
+		if stderrors.Is(err, access.ErrManagedRule) {
 			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
 		}
 		logger.Errorf("failed to update rule path: %v", err)

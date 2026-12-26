@@ -1,11 +1,13 @@
 package groupfolders
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -375,5 +377,260 @@ func TestHasCaseInsensitiveSiblingUsesCanonicalLowercase(t *testing.T) {
 	}
 	if hasCaseInsensitiveSibling(root, "/org-İ") {
 		t.Fatal("exact directory match must not be reported as collision")
+	}
+}
+
+func TestEnsureGroupDirectoryRetriesFailedChmod(t *testing.T) {
+	root := t.TempDir()
+	mode, err := settings.DirectoryMode("2770").FileMode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalChmod := chmodDir
+	t.Cleanup(func() { chmodDir = originalChmod })
+	fail := true
+	calls := 0
+	chmodDir = func(r *os.Root, name string, m os.FileMode) error {
+		calls++
+		if fail {
+			return errors.New("simulated chmod failure")
+		}
+		return r.Chmod(name, m)
+	}
+	if err := ensureGroupDirectory(root, "/retry", true, mode); err == nil {
+		t.Fatal("expected chmod failure on first attempt")
+	}
+	if calls != 1 {
+		t.Fatalf("expected one chmod attempt, got %d", calls)
+	}
+	fail = false
+	if err := ensureGroupDirectory(root, "/retry", true, mode); err != nil {
+		t.Fatalf("retry failed: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("expected chmod retry, got %d calls", calls)
+	}
+	info, err := os.Stat(filepath.Join(root, "retry"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("expected retried mode 2770, got %v", info.Mode())
+	}
+}
+
+func TestEnsureGroupDirectoryModesExistingTargetAndSkipsWhenDisabled(t *testing.T) {
+	root := t.TempDir()
+	mode, err := settings.DirectoryMode("2770").FileMode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	existing := filepath.Join(root, "existing")
+	if err := os.Mkdir(existing, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(existing, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureGroupDirectory(root, "/existing", true, mode); err != nil {
+		t.Fatalf("ensureGroupDirectory existing: %v", err)
+	}
+	info, err := os.Stat(existing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("expected existing target to adopt configured mode 2770, got %v", info.Mode())
+	}
+
+	kept := filepath.Join(root, "kept")
+	if err := os.Mkdir(kept, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(kept, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureGroupDirectory(root, "/kept", false, mode); err != nil {
+		t.Fatalf("ensureGroupDirectory disabled: %v", err)
+	}
+	info, err = os.Stat(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Fatalf("existing directory must not be chmodded when create is disabled, got %v", info.Mode())
+	}
+}
+
+func TestReconcileStartupCreateDirPreservesSpecialBits(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "new-root")
+	cfg := settings.SourceConfig{
+		CreateDir: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled: false,
+			DirMode: "2770",
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatalf("ReconcileStartup: %v", err)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("expected source root mode 2770, got %v", info.Mode())
+	}
+}
+
+func TestReconcileStartupDoesNotChmodExistingSourceRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "existing-root")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := settings.SourceConfig{
+		CreateDir: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled: false,
+			DirMode: "2770",
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatalf("ReconcileStartup: %v", err)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Fatalf("existing source root must keep its mode, got %v", info.Mode())
+	}
+}
+
+func TestReconcileStartupRejectsStaticCaseSibling(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "team"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "0770",
+			Mappings: map[string]string{
+				"org-static": "/Team",
+			},
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	if err := ReconcileStartup(settings.Config); err == nil {
+		t.Fatal("expected static mapping collision with existing case sibling")
+	}
+	if _, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/Team", true)); ok {
+		t.Fatal("colliding static mapping must not receive an access rule")
+	}
+}
+
+func TestReconcileStartupRejectsPersistedDynamicConflictWithoutDirs(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: false,
+			DirMode:           "0770",
+			Mappings: map[string]string{
+				"org-static": "/org-a",
+			},
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+
+	if _, err := state.EnsureManagedAllowGroup(root, utils.IndexPathFromNormalized("/org-A", true), "org-dynamic", access.RuleOriginDynamic); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReconcileStartup(settings.Config); err == nil {
+		t.Fatal("expected static mapping to conflict with persisted dynamic rule")
+	}
+	rule, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/org-A", true))
+	if !ok || len(rule.ManagedGroups) != 1 || rule.ManagedGroups[0] != "org-dynamic" || len(rule.Allow.Groups) != 1 || rule.Allow.Groups[0] != "org-dynamic" {
+		t.Fatalf("persisted dynamic rule changed after conflicting static mapping: %+v ok=%v", rule, ok)
+	}
+}
+
+func TestReconcileStartupAllowsSharedStaticMappingsOnRerun(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "0770",
+			Mappings: map[string]string{
+				"org-one": "/Shared",
+				"org-two": "/Shared",
+			},
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	for attempt := 1; attempt <= 2; attempt++ {
+		if err := ReconcileStartup(settings.Config); err != nil {
+			t.Fatalf("ReconcileStartup attempt %d: %v", attempt, err)
+		}
+	}
+	rule, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/Shared", true))
+	if !ok || len(rule.ManagedGroups) != 2 || len(rule.Allow.Groups) != 2 {
+		t.Fatalf("shared mappings should persist across reruns, got %+v ok=%v", rule, ok)
+	}
+}
+
+func TestProvisionForLoginRetriesChmodBeforeGrantingRule(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "2770",
+			Dynamic: settings.GroupFoldersDynamic{
+				Enabled:      true,
+				PathTemplate: "/{group}",
+			},
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	originalChmod := chmodDir
+	t.Cleanup(func() { chmodDir = originalChmod })
+	fail := true
+	chmodDir = func(r *os.Root, name string, m os.FileMode) error {
+		if fail {
+			return errors.New("simulated chmod failure")
+		}
+		return r.Chmod(name, m)
+	}
+
+	ProvisionForLogin(settings.Config, []string{"org-retry"})
+	if _, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/org-retry", true)); ok {
+		t.Fatal("rule must not be granted while chmod is failing")
+	}
+
+	fail = false
+	ProvisionForLogin(settings.Config, []string{"org-retry"})
+	rule, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/org-retry", true))
+	if !ok || len(rule.ManagedGroups) != 1 || rule.ManagedGroups[0] != "org-retry" {
+		t.Fatalf("rule was not granted after chmod retry: %+v ok=%v", rule, ok)
+	}
+	info, err := os.Stat(filepath.Join(root, "org-retry"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o770 || info.Mode()&os.ModeSetgid == 0 {
+		t.Fatalf("expected retried directory mode 2770, got %v", info.Mode())
 	}
 }

@@ -43,8 +43,8 @@ func ReconcileStartup(config settings.Settings) error {
 			continue
 		}
 		if source.Config.CreateDir {
-			if err := os.MkdirAll(source.Path, mode); err != nil {
-				errs = append(errs, fmt.Errorf("source %q: create source root: %w", source.Name, err))
+			if err := ensureSourceRoot(source.Path, mode); err != nil {
+				errs = append(errs, fmt.Errorf("source %q: %w", source.Name, err))
 				continue
 			}
 		}
@@ -63,8 +63,14 @@ func ReconcileStartup(config settings.Settings) error {
 		}
 		sort.Strings(groups)
 
+		type staticMapping struct {
+			group     string
+			path      string
+			indexPath utils.IndexPath
+			canonical string
+		}
+		entries := make([]staticMapping, 0, len(groups))
 		claims := make(map[string]*pathClaim)
-		desired := make([]access.ManagedGroupRule, 0, len(groups))
 		for _, group := range groups {
 			indexPathString, err := settings.NormalizeGroupFolderSubpath(gf.Mappings[group])
 			if err != nil {
@@ -84,13 +90,28 @@ func ReconcileStartup(config settings.Settings) error {
 			} else {
 				claims[canonical] = &pathClaim{path: indexPathString, groups: map[string]struct{}{group: {}}}
 			}
-			if err := ensureGroupDirectory(source.Path, indexPathString, gf.CreateMissingDirs, mode); err != nil {
-				logger.Warningf("group folders: source %q mapping %q skipped: %v", source.Name, group, err)
-				errs = append(errs, fmt.Errorf("source %q mapping %q: %w", source.Name, group, err))
+			entries = append(entries, staticMapping{group: group, path: indexPathString, indexPath: indexPath, canonical: canonical})
+		}
+
+		desired := make([]access.ManagedGroupRule, 0, len(entries))
+		for _, entry := range entries {
+			if hasCaseInsensitiveSibling(source.Path, entry.path) {
+				logger.Warningf("group folders: source %q mapping %q skipped: path %q collides case-insensitively with an existing directory", source.Name, entry.group, entry.path)
+				errs = append(errs, fmt.Errorf("source %q mapping %q: path %q collides with an existing directory", source.Name, entry.group, entry.path))
 				continue
 			}
-			refreshSourceDirectory(source.Name, indexPath)
-			desired = append(desired, access.ManagedGroupRule{IndexPath: indexPath, Group: group})
+			if hasPersistedManagedGroupConflict(source.Path, entry.indexPath, claims[entry.canonical].groups) {
+				logger.Warningf("group folders: source %q mapping %q skipped: path %q already has managed grants for another group", source.Name, entry.group, entry.path)
+				errs = append(errs, fmt.Errorf("source %q mapping %q: path %q has conflicting managed grants", source.Name, entry.group, entry.path))
+				continue
+			}
+			if err := ensureGroupDirectory(source.Path, entry.path, gf.CreateMissingDirs, mode); err != nil {
+				logger.Warningf("group folders: source %q mapping %q skipped: %v", source.Name, entry.group, err)
+				errs = append(errs, fmt.Errorf("source %q mapping %q: %w", source.Name, entry.group, err))
+				continue
+			}
+			refreshSourceDirectory(source.Name, entry.indexPath)
+			desired = append(desired, access.ManagedGroupRule{IndexPath: entry.indexPath, Group: entry.group})
 		}
 
 		if _, _, err := state.ReconcileManagedOrigin(source.Path, access.RuleOriginConfig, desired); err != nil {
@@ -234,6 +255,23 @@ func hasPersistedGroupConflict(sourcePath string, indexPath utils.IndexPath, gro
 	return false
 }
 
+// hasPersistedManagedGroupConflict reports whether an existing rule for
+// indexPath contains managed groups outside the set configured for that path.
+// Manual grants are intentionally ignored so scripts and admins can share a
+// folder with an individual group or user without blocking config mappings.
+func hasPersistedManagedGroupConflict(sourcePath string, indexPath utils.IndexPath, allowed map[string]struct{}) bool {
+	existing, ok := state.GetFrontendRules(sourcePath, indexPath)
+	if !ok {
+		return false
+	}
+	for _, managedGroup := range existing.ManagedGroups {
+		if _, ok := allowed[managedGroup]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
 func configuredPathClaims(mappings map[string]string) map[string]*pathClaim {
 	claims := make(map[string]*pathClaim)
 	groups := make([]string, 0, len(mappings))
@@ -361,6 +399,45 @@ func resolveWithinRoot(root, indexPath string) (string, error) {
 	return target, nil
 }
 
+var chmodDir = func(root *os.Root, name string, mode os.FileMode) error {
+	return root.Chmod(name, mode)
+}
+
+func directoryModeMatches(info os.FileInfo, mode os.FileMode) bool {
+	got := info.Mode()
+	const special = os.ModeSetuid | os.ModeSetgid | os.ModeSticky
+	return got.Perm() == mode.Perm() && got&special == mode&special
+}
+
+func ensureSourceRoot(root string, mode os.FileMode) error {
+	_, statErr := os.Stat(root)
+	created := os.IsNotExist(statErr)
+	if statErr != nil && !created {
+		return fmt.Errorf("inspect source root: %w", statErr)
+	}
+	if err := os.MkdirAll(root, mode.Perm()); err != nil {
+		return fmt.Errorf("create source root: %w", err)
+	}
+	if !created {
+		return nil
+	}
+	if err := os.Chmod(root, mode); err != nil {
+		// Remove an empty freshly-created root so a later startup can retry creation with the full mode.
+		if removeErr := os.Remove(root); removeErr == nil {
+			return fmt.Errorf("set source root mode: %w", err)
+		}
+		return fmt.Errorf("set source root mode: %w", err)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		return fmt.Errorf("verify source root mode: %w", err)
+	}
+	if !info.IsDir() || !directoryModeMatches(info, mode) {
+		return fmt.Errorf("source root mode %v was not applied", mode)
+	}
+	return nil
+}
+
 func ensureGroupDirectory(root, indexPath string, create bool, mode os.FileMode) error {
 	if _, err := resolveWithinRoot(root, indexPath); err != nil {
 		return err
@@ -382,10 +459,26 @@ func ensureGroupDirectory(root, indexPath string, create bool, mode os.FileMode)
 	if err := rootHandle.MkdirAll(rel, mode.Perm()); err != nil {
 		return fmt.Errorf("create directory: %w", err)
 	}
-	if created {
-		// MkdirAll applies the process umask; enforce the configured mode.
-		if err := rootHandle.Chmod(rel, mode); err != nil {
+	info, err := rootHandle.Stat(rel)
+	if err != nil {
+		return fmt.Errorf("inspect directory: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("group folder path %q is not a directory", indexPath)
+	}
+	// When createMissingDirs is enabled, dirMode is authoritative for the
+	// target directory. Re-checking existing directories makes a failed Chmod
+	// retryable on the next login/startup before the access rule is granted.
+	if created || !directoryModeMatches(info, mode) {
+		if err := chmodDir(rootHandle, rel, mode); err != nil {
 			return fmt.Errorf("set directory mode: %w", err)
+		}
+		info, err = rootHandle.Stat(rel)
+		if err != nil {
+			return fmt.Errorf("verify directory mode: %w", err)
+		}
+		if !directoryModeMatches(info, mode) {
+			return fmt.Errorf("directory mode %v was not applied to %q", mode, indexPath)
 		}
 	}
 	// Defense in depth after creation; os.Root prevents symlink escapes during creation.

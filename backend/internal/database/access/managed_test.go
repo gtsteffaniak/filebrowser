@@ -3,8 +3,10 @@ package access_test
 import (
 	"encoding/json"
 	stderrors "errors"
+	"fmt"
 	"reflect"
 	"sort"
+	"sync"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
@@ -527,5 +529,54 @@ func assertRulesEqual(t *testing.T, want, got access.SourceRuleMap) {
 	}
 	if string(wantJSON) != string(gotJSON) {
 		t.Fatalf("SQL rules mismatch:\nwant=%s\ngot =%s", wantJSON, gotJSON)
+	}
+}
+
+func TestManagedRuleGuardsConcurrentWithProvisioning(t *testing.T) {
+	setupTestSources()
+	s, _, _ := createTestStorageWithSQL(t)
+	for i := 0; i < 50; i++ {
+		path := idxPath(fmt.Sprintf("/race-%02d", i))
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		var manualErr, dynamicErr error
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			manualErr = s.AllowGroup("mnt/storage", path, "manual-race")
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			_, dynamicErr = s.EnsureManagedAllowGroup("mnt/storage", path, "org-race", access.RuleOriginDynamic)
+		}()
+		close(start)
+		wg.Wait()
+
+		rule, ok := s.GetFrontendRules("mnt/storage", path)
+		if !ok {
+			t.Fatalf("path %s: expected winning rule", path)
+		}
+		if manualErr == nil && dynamicErr == nil {
+			// A manual allow first may be accepted idempotently? dynamic must conflict.
+			t.Fatalf("path %s: both concurrent grants succeeded: rule=%+v", path, rule)
+		}
+		switch {
+		case manualErr == nil:
+			if !stderrors.Is(dynamicErr, access.ErrManagedGroupConflict) {
+				t.Fatalf("path %s: expected dynamic conflict after manual grant, got %v", path, dynamicErr)
+			}
+			if len(rule.Allow.Groups) != 1 || len(rule.ManagedGroups) != 0 {
+				t.Fatalf("path %s: manual-only rule expected, got %+v", path, rule)
+			}
+		default:
+			if !stderrors.Is(manualErr, access.ErrManagedRule) {
+				t.Fatalf("path %s: expected manual guard error after dynamic grant, got %v", path, manualErr)
+			}
+			if len(rule.ManagedGroups) != 1 || rule.ManagedGroups[0] != "org-race" || len(rule.Allow.Groups) != 1 {
+				t.Fatalf("path %s: dynamic-only rule expected, got %+v", path, rule)
+			}
+		}
 	}
 }

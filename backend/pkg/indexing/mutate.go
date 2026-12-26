@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -11,6 +12,29 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
+
+var (
+	testBulkInsertHookMu sync.Mutex
+	testBulkInsertHook   func(source string, items []*iteminfo.FileInfo) error
+)
+
+// SetTestBulkInsertHook installs a test-only hook to simulate metadata write
+// failures. Pass nil to clear it.
+func SetTestBulkInsertHook(hook func(source string, items []*iteminfo.FileInfo) error) {
+	testBulkInsertHookMu.Lock()
+	defer testBulkInsertHookMu.Unlock()
+	testBulkInsertHook = hook
+}
+
+func runTestBulkInsertHook(source string, items []*iteminfo.FileInfo) error {
+	testBulkInsertHookMu.Lock()
+	hook := testBulkInsertHook
+	testBulkInsertHookMu.Unlock()
+	if hook == nil {
+		return nil
+	}
+	return hook(source, items)
+}
 
 // UpdateMetadata persists a completed directory listing to the index. The directory row's has_preview
 // reflects direct previewable children only (see GetDirInfoCore).
@@ -60,6 +84,10 @@ func (idx *Index) UpdateMetadata(info *iteminfo.FileInfo, scanner *Scanner, pers
 		return true
 	}
 
+	if err := runTestBulkInsertHook(idx.Name, items); err != nil {
+		logger.Errorf("Failed to update metadata for %s: %v", info.Path, err)
+		return false
+	}
 	if err := idx.db.BulkInsertItems(idx.Name, items); err != nil {
 		logger.Errorf("Failed to update metadata for %s: %v", info.Path, err)
 		return false

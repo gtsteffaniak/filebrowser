@@ -726,18 +726,17 @@ func (idx *Index) indexDirectory(indexPath string, opts Options, scanner *Scanne
 	if err2 != nil {
 		return 0, false, err2
 	}
-	if !idx.UpdateMetadata(dirFileInfo, scanner, !opts.Recursive) {
-		return 0, false, fmt.Errorf("failed to persist directory metadata for %s", indexPath)
-	}
 
-	// Always store the calculated directory size in the in-memory map
-	// This ensures parent directories are updated after copy/move operations.
-	// API-driven refreshes (no scanner) also propagate the delta to ancestors so
-	// parent folder sizes reflect changes below the refreshed directory.
+	// Commit the calculated directory size to the in-memory cache before any
+	// metadata persistence check. A failed SQL write must not leave delete
+	// accounting using a stale parent size.
 	if scanner == nil {
 		idx.updateFolderSizeDelta(indexPath, uint64(dirFileInfo.Size))
 	} else {
 		idx.SetFolderSize(indexPath, uint64(dirFileInfo.Size))
+	}
+	if !idx.UpdateMetadata(dirFileInfo, scanner, !opts.Recursive) {
+		return 0, false, fmt.Errorf("failed to persist directory metadata for %s", indexPath)
 	}
 
 	return dirFileInfo.Size, dirFileInfo.HasPreview, nil
@@ -1422,6 +1421,34 @@ func EnsureDirectoryIndexed(sourceName string, indexPath string) error {
 		return nil
 	}
 	return idx.RefreshDirectory(indexPath, false)
+}
+
+// RecalculateFolderSize refreshes only the in-memory folder size cache for
+// indexPath from the filesystem. It is used as a best-effort fallback after a
+// post-delete refresh error and never writes metadata to SQL.
+func (idx *Index) RecalculateFolderSize(indexPath string) {
+	if idx == nil || idx.Config.ResolvedRules.IndexingDisabled || idx.db == nil {
+		return
+	}
+	if !strings.HasSuffix(indexPath, "/") {
+		indexPath += "/"
+	}
+	realPath := utils.JoinUnderSourceRoot(idx.Path, indexPath)
+	dir, err := os.Open(realPath)
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	stat, err := dir.Stat()
+	if err != nil || !stat.IsDir() {
+		return
+	}
+	opts := Options{Recursive: false, IsRoutineScan: false, CheckViewable: false}
+	dirInfo, err := idx.GetDirInfo(dir, stat, indexPath, opts, nil)
+	if err != nil {
+		return
+	}
+	idx.updateFolderSizeDelta(indexPath, uint64(dirInfo.Size))
 }
 
 func (idx *Index) RefreshDirectory(indexPath string, recursive bool) error {

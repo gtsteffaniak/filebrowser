@@ -104,7 +104,7 @@ func (m DirectoryMode) FileMode() (os.FileMode, error) {
 type GroupFoldersConfig struct {
 	Enabled           bool                `json:"enabled" yaml:"enabled"`                       // enable OIDC group folder provisioning for this source
 	CreateMissingDirs bool                `json:"createMissingDirs" yaml:"createMissingDirs"`   // create mapped/group directories on disk if missing
-	DirMode           DirectoryMode       `json:"dirMode,omitempty" yaml:"dirMode,omitempty"`   // permissions used when creating group directories (default: 0755)
+	DirMode           DirectoryMode       `json:"dirMode,omitempty" yaml:"dirMode,omitempty"`   // permissions applied to group directories when createMissingDirs is enabled (default: 0755)
 	Dynamic           GroupFoldersDynamic `json:"dynamic" yaml:"dynamic"`                       // claim-driven dynamic folder provisioning
 	Mappings          map[string]string   `json:"mappings,omitempty" yaml:"mappings,omitempty"` // OIDC group name -> folder path relative to the source root
 }
