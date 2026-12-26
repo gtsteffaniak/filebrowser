@@ -254,17 +254,12 @@ func rememberRecaptchaContinuation(r *http.Request, username string, deadline ti
 	recaptchaContinuations[key] = deadline
 }
 
-// RequireRecaptcha verifies the request's reCAPTCHA token (or a matching continuation) for
-// endpoints that check credentials outside AuthenticatePassword, such as the passkey MFA
-// begin step. It returns nil when reCAPTCHA is not configured.
-func RequireRecaptcha(r *http.Request) error {
-	_, err := verifyRecaptcha(r, r.URL.Query().Get("username"))
-	return err
-}
-
-// PreverifyRecaptcha verifies the token for a submission that may be evaluated by more than
-// one credential backend (LDAP, then password auth). The returned request carries the result,
-// so later checks of the same request do not call siteverify again with the single-use token.
+// PreverifyRecaptcha verifies the request's reCAPTCHA token (or a matching continuation) for
+// credential checks outside AuthenticatePassword: LDAP (which may fall back to password auth)
+// and the passkey MFA begin step. The returned request carries the result, so later checks of
+// the same request do not call siteverify again with the single-use token, and
+// RememberRecaptchaContinuation can keep the original deadline. It returns r unchanged when
+// reCAPTCHA is not configured.
 func PreverifyRecaptcha(r *http.Request) (*http.Request, error) {
 	username := r.URL.Query().Get("username")
 	deadline, err := verifyRecaptcha(r, username)
@@ -276,6 +271,22 @@ func PreverifyRecaptcha(r *http.Request) (*http.Request, error) {
 	}
 	v := recaptchaVerified{key: continuationKey(r, username), deadline: deadline}
 	return r.WithContext(context.WithValue(r.Context(), recaptchaVerifiedCtxKey{}, v)), nil
+}
+
+// RememberRecaptchaContinuation stores the continuation for a request returned by
+// PreverifyRecaptcha, once its credentials were accepted, so the remaining steps of the same
+// login can reuse the token. The deadline is the one fixed at verification. It is a no-op when
+// the request was not preverified.
+func RememberRecaptchaContinuation(r *http.Request) {
+	v, ok := r.Context().Value(recaptchaVerifiedCtxKey{}).(recaptchaVerified)
+	if !ok {
+		return
+	}
+	username := r.URL.Query().Get("username")
+	if continuationKey(r, username) != v.key {
+		return
+	}
+	rememberRecaptchaContinuation(r, username, v.deadline)
 }
 
 // RecaptchaContinuationKey returns the continuation key of the request's login attempt, or ""

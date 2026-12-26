@@ -434,6 +434,9 @@ func withoutUserHelper(fn handleFunc) handleFunc {
 	}
 }
 
+// ldapAuthenticate is AuthenticateLDAPUser; tests can replace it.
+var ldapAuthenticate = AuthenticateLDAPUser
+
 // LoginHelper authenticates login/signup requests. When disableOtp is false, users with TOTPSecret must supply X-Secret.
 func LoginHelper(disableOtp bool, fn handleFunc) handleFunc {
 	return func(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
@@ -480,9 +483,11 @@ func LoginHelper(disableOtp bool, fn handleFunc) handleFunc {
 				return 401, fmt.Errorf("invalid password encoding")
 			}
 			logger.Debug("ldap auth, calling AuthenticateLDAPUser")
-			ldapUser, err := AuthenticateLDAPUser(username, password)
+			ldapUser, err := ldapAuthenticate(username, password)
 			if err == nil {
 				logger.Debugf("ldap auth successful, calling handler")
+				// Later steps of this login (e.g. passkey MFA) may reuse the token.
+				auth.RememberRecaptchaContinuation(r)
 				d.User = ldapUser
 				return fn(w, r, d)
 			}

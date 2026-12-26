@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -19,6 +20,14 @@ func TestLoginHelperLDAPRequiresRecaptcha(t *testing.T) {
 		Host: "https://www.google.com/recaptcha/api.js", Key: "test-key", Secret: "test-secret",
 	}
 
+	ldapCalls := 0
+	prevLDAP := ldapAuthenticate
+	ldapAuthenticate = func(username, password string) (*users.User, error) {
+		ldapCalls++
+		return &users.User{}, nil // would accept any credentials
+	}
+	t.Cleanup(func() { ldapAuthenticate = prevLDAP })
+
 	called := false
 	h := LoginHelper(false, func(w http.ResponseWriter, r *http.Request, d *requestContext) (int, error) {
 		called = true
@@ -32,5 +41,8 @@ func TestLoginHelperLDAPRequiresRecaptcha(t *testing.T) {
 	}
 	if called {
 		t.Fatal("handler must not run without a reCAPTCHA token")
+	}
+	if ldapCalls != 0 {
+		t.Fatalf("LDAP must not be evaluated without a reCAPTCHA token, got %d calls", ldapCalls)
 	}
 }

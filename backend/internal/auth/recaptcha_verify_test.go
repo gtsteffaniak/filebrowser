@@ -445,18 +445,57 @@ func TestConsumeRecaptchaContinuation_LateRequestCannotRestore(t *testing.T) {
 	}
 }
 
-func TestRequireRecaptcha_UsesQueryUsername(t *testing.T) {
+func TestPreverifyRecaptcha_UsesQueryUsername(t *testing.T) {
 	setupRecaptcha(t)
-	if err := RequireRecaptcha(req("admin", "", "")); err == nil {
+	if _, err := PreverifyRecaptcha(req("admin", "", "")); err == nil {
 		t.Fatal("missing token must be rejected")
 	}
 	r := req("admin", "good-11", "")
-	if err := RequireRecaptcha(r); err != nil {
+	if _, err := PreverifyRecaptcha(r); err != nil {
 		t.Fatalf("valid token should pass, got %v", err)
 	}
 	rem(r, "admin")
-	if err := RequireRecaptcha(req("admin", "good-11", "")); err != nil {
+	if _, err := PreverifyRecaptcha(req("admin", "good-11", "")); err != nil {
 		t.Fatalf("continuation should apply to the passkey begin step, got %v", err)
+	}
+}
+
+func TestRememberRecaptchaContinuation_AfterPreverify(t *testing.T) {
+	setupRecaptcha(t)
+	now := fakeClock(t)
+	// Without preverification nothing is stored.
+	RememberRecaptchaContinuation(req("admin", "good-17", ""))
+	recaptchaMu.Lock()
+	n := len(recaptchaContinuations)
+	recaptchaMu.Unlock()
+	if n != 0 {
+		t.Fatal("a request that was not preverified must not create a continuation")
+	}
+	// Direct passkey begin (or LDAP): verified, then the credentials were accepted later.
+	verified, err := PreverifyRecaptcha(req("admin", "good-18", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(time.Minute)
+	RememberRecaptchaContinuation(verified)
+	key := continuationKey(verified, "admin")
+	recaptchaMu.Lock()
+	exp, ok := recaptchaContinuations[key]
+	recaptchaMu.Unlock()
+	if !ok {
+		t.Fatal("expected a continuation after the credentials were accepted")
+	}
+	if want := now.Add(recaptchaContinuationWindow - time.Minute); !exp.Equal(want) {
+		t.Fatalf("continuation must keep the verification deadline: got %v, want %v", exp, want)
+	}
+	// A retry of the same step (e.g. after a cancelled passkey prompt) is accepted.
+	if _, err := PreverifyRecaptcha(req("admin", "good-18", "")); err != nil {
+		t.Fatalf("retry should use the continuation, got %v", err)
+	}
+	// Past the deadline it is gone.
+	*now = exp.Add(time.Second)
+	if _, err := PreverifyRecaptcha(req("admin", "good-18", "")); err == nil {
+		t.Fatal("continuation must expire at the original deadline")
 	}
 }
 

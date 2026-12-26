@@ -35,7 +35,8 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 	registerRequestOrigin(r)
 
 	// This step checks the password too, so it must enforce reCAPTCHA like password login.
-	if err := auth.RequireRecaptcha(r); err != nil {
+	r, err := auth.PreverifyRecaptcha(r)
+	if err != nil {
 		if err == auth.ErrRecaptchaUnavailable {
 			return http.StatusServiceUnavailable, err
 		}
@@ -44,7 +45,7 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 
 	username := r.URL.Query().Get("username")
 	password := r.Header.Get("X-Password")
-	password, err := url.QueryUnescape(password)
+	password, err = url.QueryUnescape(password)
 	if err != nil {
 		return http.StatusBadRequest, err
 	}
@@ -60,6 +61,9 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 		}
 		return http.StatusForbidden, err
 	}
+	// The password was accepted: keep the token usable (with its original deadline) for a retry
+	// of this step, e.g. after a cancelled passkey prompt, when the client started here directly.
+	auth.RememberRecaptchaContinuation(r)
 
 	response := map[string]interface{}{
 		"sessionID": sessionID,
