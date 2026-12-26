@@ -64,6 +64,8 @@ type FileOptions struct {
 	SkipExtendedAttrs        bool   // whether to skip extended attributes
 	ShowSharedAttr           bool   // whether to show share attributes
 	SharePath                string // when set, must resolve inside this share
+	SidecarDir               string // folder the sidecars are requested
+	Username                 string // whose access rules apply
 }
 
 // SanitizePath cleans and validates a path or path-like filter (index paths, globs, etc.)
