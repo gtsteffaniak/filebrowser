@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-ARG FILEBROWSER_BASE=gtstef/filebrowser:testing-slim
+ARG FILEBROWSER_BASE=gtstef/filebrowser:slim
 FROM gtstef/ffmpeg:9.1 AS ffmpeg
 FROM ${FILEBROWSER_BASE}
 USER root

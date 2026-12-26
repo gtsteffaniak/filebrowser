@@ -154,7 +154,7 @@ jobs:
           file: ./_docker/Dockerfile.slim
           push: false
           load: true
-          tags: gtstef/filebrowser:testing-slim
+          tags: gtstef/filebrowser:slim
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ steps.meta.outputs.version }}
@@ -162,7 +162,7 @@ jobs:
           cache-from: type=gha,scope=release-slim
       - name: Build full docker image from local slim
         run: |
-          docker build --build-arg FILEBROWSER_BASE=gtstef/filebrowser:testing-slim \
+          docker build --build-arg FILEBROWSER_BASE=gtstef/filebrowser:slim \
             -t gtstef/filebrowser:testing -f _docker/Dockerfile .
 
   build_gpu_docker_image:

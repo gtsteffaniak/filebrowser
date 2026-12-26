@@ -45,11 +45,11 @@ build: build-frontend build-backend
 
 build-docker: build-docker-slim
 	docker build --build-arg="VERSION=testing" --build-arg="REVISION=n/a" \
-		--build-arg="FILEBROWSER_BASE=gtstef/filebrowser:testing-slim" \
+		--build-arg="FILEBROWSER_BASE=gtstef/filebrowser:slim" \
 		-t gtstef/filebrowser -f _docker/Dockerfile .
 
 build-docker-slim:
-	docker build --build-arg="VERSION=testing" --build-arg="REVISION=n/a" -t gtstef/filebrowser:testing-slim -f _docker/Dockerfile.slim .
+	docker build --build-arg="VERSION=testing" --build-arg="REVISION=n/a" -t gtstef/filebrowser:slim -f _docker/Dockerfile.slim .
 
 build-docker-gpu:
 	DOCKER_BUILDKIT=1 docker build --build-arg="VERSION=testing" --build-arg="REVISION=n/a" -t gtstef/filebrowser:testing-gpu -f _docker/Dockerfile.gpu .

@@ -166,7 +166,7 @@ make build-backend   # Build Go binary with embedded assets
 ### Docker
 ```bash
 make build-docker        # Image with ffmpeg (builds slim locally, then layers ffmpeg)
-make build-docker-slim   # Slim image: gtstef/filebrowser:testing-slim
+make build-docker-slim   # Slim image: gtstef/filebrowser:slim
 make build-docker-gpu    # GPU image: gtstef/filebrowser:testing-gpu (amd64, ffmpeg-gpu base)
 ```
 
