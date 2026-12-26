@@ -60,12 +60,20 @@
         >warning</i>
       </template>
       <template #cell-edit="{ row }">
+        <span
+          v-if="row.managed"
+          class="managed-lock"
+          :title="$t('access.managedByConfig')"
+          :aria-label="$t('access.managedByConfig')"
+        >
+          <i class="material-symbols">lock</i>
+        </span>
         <button
           type="button"
           class="action"
           @click="editAccess(row.path)"
-          :aria-label="$t('general.edit')"
-          :title="$t('general.edit')"
+          :aria-label="row.managed ? $t('access.managedByConfig') : $t('general.edit')"
+          :title="row.managed ? $t('access.managedByConfig') : $t('general.edit')"
         >
           <i class="material-symbols">edit</i>
         </button>
@@ -152,6 +160,7 @@ export default {
         denyTotal:
           rule.deny.users.length + rule.deny.groups.length + (rule.denyAll ? 1 : 0),
         allowTotal: rule.allow.users.length + rule.allow.groups.length,
+        managed: (rule.managedGroups?.length ?? 0) > 0,
       }));
     },
     accessTableColumns() {
@@ -346,6 +355,12 @@ export default {
 };
 </script>
 <style scoped>
+.managed-lock {
+  display: inline-flex;
+  align-items: center;
+  color: var(--textSecondary);
+}
+
 .card-title .form-flex-group {
   width: 100%;
   margin-bottom: 0.5em;

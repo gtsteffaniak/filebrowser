@@ -7,7 +7,7 @@
       <div v-if="!pathExists && baseEntries.length > 0 && !isEditingPath" class="warning-banner">
         <i class="material-symbols-outlined">warning</i>
         <span>{{ t("messages.pathNotFoundMessage") }}</span>
-        <button type="button" class="button button--flat button--blue" @click="startPathReassignment">
+        <button v-if="!managed" type="button" class="button button--flat button--blue" @click="startPathReassignment">
           {{ t("messages.reassignPath") }}
         </button>
       </div>
@@ -35,6 +35,10 @@
       <div v-if="!embedded" class="settings-items">
         <ActivityViewerButton class="item" :href="activityViewerHref" />
       </div>
+      <div v-if="managed" class="warning-banner managed-banner">
+        <i class="material-symbols-outlined">lock</i>
+        <span>{{ t("access.managedReadOnly") }}</span>
+      </div>
       <!-- Default behavior banner -->
       <div class="card item">
         <div class="card-content banner-content">
@@ -44,7 +48,7 @@
           <HelpTooltipIcon :text="t('access.defaultBehaviorDescription')" />
         </div>
       </div>
-      <div class="form-flex-group">
+      <div v-if="!managed" class="form-flex-group">
         <ExpandDropdown
           v-model="addType"
           class="flat-right form-compact access-type"
@@ -73,7 +77,7 @@
         </button>
       </div>
       <!-- Cascade Delete Toggle -->
-      <div v-if="entries.length > 0" class="cascade-toggle-section settings-items">
+      <div v-if="!managed && entries.length > 0" class="cascade-toggle-section settings-items">
         <ToggleSwitch class="item" v-model="cascadeDelete"
           :name="t('access.cascadeDelete')"
           :description="t('access.cascadeDeleteDescription')" />
@@ -85,7 +89,7 @@
         :aria-label="t('general.access')"
       >
         <template #cell-edit="{ row }">
-          <button type="button" @click="deleteAccess(row.entry)" class="action" :aria-label="t('general.delete')"
+          <button v-if="!managed" type="button" @click="deleteAccess(row.entry)" class="action" :aria-label="t('general.delete')"
             :title="t('general.delete')">
             <i class="material-symbols">delete</i>
           </button>
@@ -107,7 +111,7 @@
       <button v-if="!embedded" type="button" class="button button--flat button--grey" @click="cancelChanges" :aria-label="t('general.cancel')" :title="t('general.cancel')">
         {{ t("general.cancel") }}
       </button>
-      <button type="button" class="button button--flat" :disabled="!dirty || saving" @click="saveChanges" :aria-label="t('general.save')" :title="t('general.save')">
+      <button type="button" class="button button--flat" :disabled="!dirty || saving || managed" @click="saveChanges" :aria-label="t('general.save')" :title="t('general.save')">
         {{ t("general.save") }}
       </button>
     </template>
@@ -245,6 +249,7 @@ const entries = computed(() => {
 });
 const sourceDenyDefault = computed(() => rule.value.sourceDenyDefault);
 const pathExists = computed(() => rule.value.pathExists);
+const managed = computed(() => (rule.value.managedGroups?.length ?? 0) > 0);
 const dirty = computed(() => pendingAdds.value.length > 0 || pendingDeletes.value.length > 0);
 const columns = computed<TableColumn[]>(() => [
   { key: "allowDeny", label: t("access.allowDeny"), sortable: true },

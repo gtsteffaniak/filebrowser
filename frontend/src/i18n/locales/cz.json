@@ -888,7 +888,9 @@
     "defaultBehavior": "Výchozí akce{suffix}",
     "defaultBehaviorDescription": "Určuje, co se stane, když uživatel otevře cestu, pro kterou neexistují žádná konkrétní pravidla přístupu. „Povolit“ znamená, že uživatelé mají ve výchozím stavu přístup, „Odmítnout“ znamená, že jsou ve výchozím stavu zablokováni, pokud jim přístup nebyl výslovně povolen.",
     "cascadeDelete": "Rekurzivní mazání",
-    "cascadeDeleteDescription": "Smazání pravidla přístupu ho odstraní i ze všech podsložek. Tak lze uživatele nebo skupinu odebrat z celého stromu složek."
+    "cascadeDeleteDescription": "Smazání pravidla přístupu ho odstraní i ze všech podsložek. Tak lze uživatele nebo skupinu odebrat z celého stromu složek.",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "Nahrávání a stahování",

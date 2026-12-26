@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	stderrors "errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -15,6 +16,8 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
+
+const managedAccessRuleMessage = "access rule is managed by config.yaml (groupFolders); update the configuration and restart instead"
 
 type GroupListResponse struct {
 	Groups []string `json:"groups"`
@@ -139,6 +142,9 @@ func accessPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if err != nil {
 		return status, err
 	}
+	if state.PathHasManagedRules(index.Path, parsedPath) {
+		return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+	}
 	if body.RuleCategory == "user" {
 		if _, err = state.GetUserByUsername(body.Value); err != nil {
 			if err == errors.ErrNotExist {
@@ -174,6 +180,9 @@ func accessPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if err != nil {
 		if err == errors.ErrExist {
 			return http.StatusConflict, fmt.Errorf("rule already contains this entry")
+		}
+		if stderrors.Is(err, access.ErrManagedRule) {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
 		}
 		logger.Errorf("failed to add or update rule: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("failed to add or update rule: %w", err)
@@ -220,6 +229,13 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	if err != nil {
 		return status, err
 	}
+	if cascade {
+		if state.SubtreeHasManagedRules(index.Path, parsedPath) {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+		}
+	} else if state.PathHasManagedRules(index.Path, parsedPath) {
+		return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+	}
 
 	// Handle cascade delete
 	if cascade {
@@ -239,6 +255,9 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		}
 
 		if err != nil {
+			if stderrors.Is(err, access.ErrManagedRule) {
+				return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+			}
 			logger.Errorf("failed to cascade delete rule entry: %v", err)
 			return http.StatusInternalServerError, fmt.Errorf("failed to cascade delete rule entry: %w", err)
 		}
@@ -278,6 +297,9 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 		}
 	}
 	if err != nil {
+		if stderrors.Is(err, access.ErrManagedRule) {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+		}
 		logger.Errorf("failed to remove rule entry: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("failed to remove rule entry: %w", err)
 	}
@@ -444,8 +466,14 @@ func groupDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		return http.StatusBadRequest, fmt.Errorf("group is required")
 	}
 	if user == "" {
+		if state.GroupHasManagedRules(group) {
+			return http.StatusConflict, fmt.Errorf("group %q has access rules managed by config.yaml (groupFolders); update the configuration and restart instead", group)
+		}
 		// No user given: delete the whole group and its access rule entries.
 		if err := state.DeleteGroup(group); err != nil {
+			if stderrors.Is(err, access.ErrManagedGroup) {
+				return http.StatusConflict, fmt.Errorf("group %q has access rules managed by config.yaml (groupFolders); update the configuration and restart instead", group)
+			}
 			return http.StatusInternalServerError, err
 		}
 		return RenderJSON(w, r, map[string]string{"message": "group deleted"})
@@ -549,8 +577,14 @@ func accessPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		return status, err
 	}
 
+	if state.PathHasManagedRules(index.Path, oldPath) || state.PathHasManagedRules(index.Path, newPath) {
+		return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+	}
 	err = state.UpdateRulePath(index.Path, oldPath, newPath)
 	if err != nil {
+		if stderrors.Is(err, access.ErrManagedRule) {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+		}
 		logger.Errorf("failed to update rule path: %v", err)
 		return http.StatusInternalServerError, fmt.Errorf("failed to update rule path: %w", err)
 	}

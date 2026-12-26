@@ -13,9 +13,11 @@ import (
 
 	activityrec "github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
@@ -538,5 +540,87 @@ func TestUserGroupsPutHandler(t *testing.T) {
 	}
 	if status := do(`{"groups":["editors"]}`); status != http.StatusBadRequest {
 		t.Fatalf("expected 400 for missing user, got %d", status)
+	}
+}
+
+func TestAccessHandlers_RejectManagedRuleMutations(t *testing.T) {
+	setupAccessHTTPTest(t)
+
+	adminUser, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := &requestContext{User: &adminUser}
+	managedPath := "/groups/org-asta"
+
+	indexPath, err := utils.ParseSanitizedIndexPath(managedPath, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.EnsureManagedAllowGroup("/downloads", indexPath, "org-asta", access.RuleOriginConfig); err != nil {
+		t.Fatal(err)
+	}
+	frontendRule, ok := state.GetFrontendRules("/downloads", indexPath)
+	if !ok || len(frontendRule.ManagedGroups) != 1 || frontendRule.ManagedGroups[0] != "org-asta" {
+		t.Fatalf("expected managed group metadata in frontend rule, got %#v (ok=%v)", frontendRule, ok)
+	}
+
+	assertConflict := func(name string, status int, handlerErr error) {
+		t.Helper()
+		if status != http.StatusConflict {
+			t.Fatalf("%s: expected 409, got %d (err=%v)", name, status, handlerErr)
+		}
+		if handlerErr == nil || !strings.Contains(handlerErr.Error(), "managed by config.yaml") {
+			t.Fatalf("%s: expected managed-by-config error, got %v", name, handlerErr)
+		}
+	}
+
+	body, _ := json.Marshal(map[string]any{"allow": true, "ruleCategory": "user", "value": "admin"})
+	postReq := httptest.NewRequest(http.MethodPost, "/api/access?source=Downloads&path="+url.QueryEscape(managedPath), bytes.NewReader(body))
+	postRec := httptest.NewRecorder()
+	status, handlerErr := accessPostHandler(postRec, postReq, ctx)
+	assertConflict("POST", status, handlerErr)
+
+	delReq := httptest.NewRequest(http.MethodDelete, "/api/access?source=Downloads&path="+url.QueryEscape(managedPath)+"&ruleType=allow&ruleCategory=group&value=org-asta", nil)
+	delRec := httptest.NewRecorder()
+	status, handlerErr = accessDeleteHandler(delRec, delReq, ctx)
+	assertConflict("DELETE", status, handlerErr)
+
+	cascadeReq := httptest.NewRequest(http.MethodDelete, "/api/access?source=Downloads&path=%2Fgroups&ruleType=allow&ruleCategory=group&value=org-asta&cascade=true", nil)
+	cascadeRec := httptest.NewRecorder()
+	status, handlerErr = accessDeleteHandler(cascadeRec, cascadeReq, ctx)
+	assertConflict("DELETE cascade", status, handlerErr)
+
+	patchBody := `{"source":"Downloads","oldPath":"/groups/org-asta","newPath":"/groups/moved"}`
+	patchReq := httptest.NewRequest(http.MethodPatch, "/api/access", strings.NewReader(patchBody))
+	patchRec := httptest.NewRecorder()
+	status, handlerErr = accessPatchHandler(patchRec, patchReq, ctx)
+	assertConflict("PATCH", status, handlerErr)
+
+	manualPath := "/manual-move"
+	manualIndexPath, err := utils.ParseSanitizedIndexPath(manualPath, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.AllowGroup("/downloads", manualIndexPath, "manual-group"); err != nil {
+		t.Fatal(err)
+	}
+	patchIntoManaged := `{"source":"Downloads","oldPath":"/manual-move","newPath":"/groups/org-asta"}`
+	patchReq = httptest.NewRequest(http.MethodPatch, "/api/access", strings.NewReader(patchIntoManaged))
+	patchRec = httptest.NewRecorder()
+	status, handlerErr = accessPatchHandler(patchRec, patchReq, ctx)
+	assertConflict("PATCH into managed", status, handlerErr)
+	if _, ok := state.GetFrontendRules("/downloads", manualIndexPath); !ok {
+		t.Fatal("rejected PATCH into managed path must leave source rule intact")
+	}
+
+	groupReq := httptest.NewRequest(http.MethodDelete, "/api/access/group?group=org-asta", nil)
+	groupRec := httptest.NewRecorder()
+	status, handlerErr = groupDeleteHandler(groupRec, groupReq, ctx)
+	assertConflict("DELETE group", status, handlerErr)
+
+	// Managed rule metadata must survive rejected mutations.
+	if !state.PathHasManagedRules("/downloads", indexPath) {
+		t.Fatal("managed rule was unexpectedly removed")
 	}
 }

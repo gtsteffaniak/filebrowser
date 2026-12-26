@@ -68,12 +68,12 @@ type Environment struct {
 
 type Server struct {
 	SearchResultsLimit           int            `json:"searchResultsLimit" yaml:"searchResultsLimit" validate:"gte=1,lte=5000"` // maximum requested search results across all sources, hard max 5000 (default: 1000); quick search defaults to 100, advanced search to 500; size viewer remains limited to 200
-	MinSearchLength              int            `json:"minSearchLength" yaml:"minSearchLength"`                        // minimum length of search query to begin searching (default: 3)
-	DisableUpdateCheck           bool           `json:"disableUpdateCheck"`                                            // disables backend update check service
-	NumImageProcessors           int            `json:"numImageProcessors"`                                            // number of concurrent image processing jobs used to create previews, default is 4.
-	DisablePreviews              bool           `json:"disablePreviews"`                                               // disable all previews thumbnails, simple icons will be used
-	DisableResize                bool           `json:"disablePreviewResize"`                                          // disable resizing of previews for faster loading over slow connections
-	DisableTypeDetectionByHeader bool           `json:"disableTypeDetectionByHeader"`                                  // disable type detection by header, useful if filesystem is slow.
+	MinSearchLength              int            `json:"minSearchLength" yaml:"minSearchLength"`                                 // minimum length of search query to begin searching (default: 3)
+	DisableUpdateCheck           bool           `json:"disableUpdateCheck"`                                                     // disables backend update check service
+	NumImageProcessors           int            `json:"numImageProcessors"`                                                     // number of concurrent image processing jobs used to create previews, default is 4.
+	DisablePreviews              bool           `json:"disablePreviews"`                                                        // disable all previews thumbnails, simple icons will be used
+	DisableResize                bool           `json:"disablePreviewResize"`                                                   // disable resizing of previews for faster loading over slow connections
+	DisableTypeDetectionByHeader bool           `json:"disableTypeDetectionByHeader"`                                           // disable type detection by header, useful if filesystem is slow.
 	Logging                      []LogConfig    `json:"logging" yaml:"logging"`
 	Sources                      []*Source      `json:"sources" validate:"required,dive"`
 	CacheDir                     string         `json:"cacheDir"`          // path to the cache directory, used for thumbnails and other cached files
@@ -335,15 +335,17 @@ type Source struct {
 }
 
 type SourceConfig struct {
-	DenyByDefault    bool              `json:"denyByDefault,omitempty"` // deny access unless an "allow" access rule was specifically created.
-	Private          bool              `json:"private"`                 // designate as source as private -- currently just means no sharing permitted.
-	ReadOnly         bool              `json:"readOnly,omitempty"`      // read-only source, changes from the UI, webdav, and API will be disabled.
-	Disabled         bool              `json:"disabled,omitempty"`      // disable the source, this is useful so you don't need to remove it from the config file
-	Rules            []ConditionalRule `json:"rules"`                   // list of item rules to apply to specific paths
-	DefaultUserScope string            `json:"defaultUserScope"`        // defaults to root of index "/" should match folders under path
-	DefaultEnabled   bool              `json:"defaultEnabled"`          // should be added as a default source for new users?
-	CreateUserDir    bool              `json:"createUserDir"`           // create a user directory for each user under defaultUserScope + username
-	UseLogicalSize   bool              `json:"useLogicalSize"`          // calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
+	DenyByDefault    bool               `json:"denyByDefault,omitempty"`                              // deny access unless an "allow" access rule was specifically created.
+	Private          bool               `json:"private"`                                              // designate as source as private -- currently just means no sharing permitted.
+	ReadOnly         bool               `json:"readOnly,omitempty"`                                   // read-only source, changes from the UI, webdav, and API will be disabled.
+	Disabled         bool               `json:"disabled,omitempty"`                                   // disable the source, this is useful so you don't need to remove it from the config file
+	Rules            []ConditionalRule  `json:"rules"`                                                // list of item rules to apply to specific paths
+	DefaultUserScope string             `json:"defaultUserScope"`                                     // defaults to root of index "/" should match folders under path
+	DefaultEnabled   bool               `json:"defaultEnabled"`                                       // should be added as a default source for new users?
+	CreateUserDir    bool               `json:"createUserDir"`                                        // create a user directory for each user under defaultUserScope + username
+	CreateDir        bool               `json:"createDir,omitempty"`                                  // create the source root directory itself if missing
+	UseLogicalSize   bool               `json:"useLogicalSize"`                                       // calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
+	GroupFolders     GroupFoldersConfig `json:"groupFolders,omitempty" yaml:"groupFolders,omitempty"` // OIDC group folder provisioning and declarative group access rules
 	// DefaultPermissions is the template for new user scopes on this source (also synced globally via Access settings).
 	DefaultPermissions users.SourceFilePermissions `json:"defaultPermissions,omitempty" yaml:"defaultPermissions,omitempty"`
 	// DefaultPermissionsFromConfig holds permission flags explicitly set under defaultPermissions in config YAML.

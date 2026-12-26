@@ -846,6 +846,8 @@ export interface MessageParams {
   "access.defaultBehaviorDescription": never;
   "access.cascadeDelete": never;
   "access.cascadeDeleteDescription": never;
+  "access.managedByConfig": never;
+  "access.managedReadOnly": never;
   "fileLoading.title": never;
   "fileLoading.maxConcurrentUpload": never;
   "fileLoading.maxConcurrentUploadHelp": never;

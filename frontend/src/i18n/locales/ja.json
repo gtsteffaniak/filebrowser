@@ -888,7 +888,9 @@
     "defaultBehavior": "デフォルト動作{suffix}",
     "defaultBehaviorDescription": "これは、特定のアクセスルールが存在しないパスにユーザーがアクセスしようとした時の動作を示しています。「許可」はユーザーがデフォルトでアクセスできることを意味し、「拒否」は明示的に許可されない限り、ユーザーがデフォルトでブロックされることを意味します。",
     "cascadeDelete": "再帰的削除",
-    "cascadeDeleteDescription": "有効な場合、アクセスルールを削除すると、すべてのサブディレクトリからも削除される。これにより、ディレクトリツリー全体からユーザーまたはグループを 完全に削除することができる。"
+    "cascadeDeleteDescription": "有効な場合、アクセスルールを削除すると、すべてのサブディレクトリからも削除される。これにより、ディレクトリツリー全体からユーザーまたはグループを 完全に削除することができる。",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "アップロードとダウンロード",

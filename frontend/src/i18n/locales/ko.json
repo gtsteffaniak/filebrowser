@@ -885,10 +885,12 @@
     "allow": "허용",
     "allowDeny": "허용/거부",
     "userGroup": "사용자/그룹",
-    "defaultBehavior": "기본 동작{suffix}",
-    "defaultBehaviorDescription": "이 경로와 상위 경로에 적용되는 접근 규칙이 없을 때의 기본 동작입니다. '허용'이면 기본적으로 접근할 수 있고, '거부'이면 명시적으로 허용된 경우에만 접근할 수 있습니다.",
-    "cascadeDelete": "하위 폴더의 규칙도 삭제",
-    "cascadeDeleteDescription": "접근 규칙을 삭제하면 모든 하위 폴더에서도 해당 규칙이 삭제됩니다. 이 옵션으로 폴더 트리 전체에서 사용자나 그룹의 규칙을 제거할 수 있습니다."
+    "defaultBehavior": "기본 작업{suffix}",
+    "defaultBehaviorDescription": "사용자가 특정 액세스 규칙이 없는 경로에 액세스하려고 할 때 어떤 일이 발생하는지 보여줍니다. '허용'은 사용자가 기본적으로 액세스할 수 있음을 의미하며, '거부'는 명시적으로 허용되지 않는 한 기본적으로 차단됨을 의미합니다.",
+    "cascadeDelete": "재귀적 삭제",
+    "cascadeDeleteDescription": "이 기능을 활성화하면 액세스 규칙을 삭제하면 모든 하위 디렉터리에서도 해당 규칙이 제거됩니다. 이렇게 하면 전체 디렉터리 트리에서 사용자 또는 그룹을 완전히 제거할 수 있습니다.",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "업로드 및 다운로드",

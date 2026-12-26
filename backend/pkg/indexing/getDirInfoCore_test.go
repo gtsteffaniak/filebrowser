@@ -206,10 +206,13 @@ func TestProcessDirectoryItem(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			itemInfo, size, shouldCount := idx.processDirectoryItem(
+			itemInfo, size, shouldCount, err := idx.processDirectoryItem(
 				tt.file, tt.combinedPath,
 				tt.subdirHasPreviewMap, tt.opts, nil,
 			)
+			if err != nil {
+				t.Fatalf("processDirectoryItem returned error: %v", err)
+			}
 
 			if tt.expectNil {
 				if itemInfo != nil {

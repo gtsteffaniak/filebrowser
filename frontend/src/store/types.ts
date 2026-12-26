@@ -87,6 +87,7 @@ export interface AccessRule {
   allow: AccessRuleSet;
   sourceDenyDefault: boolean;
   pathExists: boolean;
+  managedGroups?: string[];
 }
 
 /** List items have their position in `req.items` (by mutations.replaceRequest) */

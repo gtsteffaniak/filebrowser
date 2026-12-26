@@ -314,7 +314,10 @@ func resourceDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 	adjustments := prepareDeleteQuotaAdjustments(d, source, fullIndexPath, fileInfo)
 	err = files.DeleteFiles(source, userScope, fullIndexPath, fileInfo.Type == "directory")
 	if err != nil {
-		return ErrToStatus(err), err
+		if !files.IsPostDeleteRefreshError(err) {
+			return ErrToStatus(err), err
+		}
+		logger.Warningf("delete handler: deleted %s but index refresh failed: %v", fullIndexPath, err)
 	}
 	applyDeleteQuotaAdjustments(adjustments)
 	activity.RecordDelete(r, toActor(d), source, path)
@@ -358,8 +361,11 @@ func publicDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
 	err = files.DeleteFiles(d.Share.SourcePath, boundIndexPath, fullIndexPath, fileInfo.Type == "directory")
 	if err != nil {
-		logger.Errorf("public delete handler: error deleting resource with error %v", err)
-		return http.StatusInternalServerError, fmt.Errorf("an error occured while deleting the resource")
+		if !files.IsPostDeleteRefreshError(err) {
+			logger.Errorf("public delete handler: error deleting resource with error %v", err)
+			return http.StatusInternalServerError, fmt.Errorf("an error occured while deleting the resource")
+		}
+		logger.Warningf("public delete handler: deleted %s but index refresh failed: %v", fullIndexPath, err)
 	}
 	applyDeleteQuotaAdjustments(adjustments)
 	preview.DelThumbs(r.Context(), *fileInfo)
@@ -540,13 +546,16 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			adjustments := prepareDeleteQuotaAdjustments(d, sourceName, fullIndexPath, fileInfo)
 			err = files.DeleteFiles(sourceName, boundIndexPath, fullIndexPath, isDir)
 			if err != nil {
-				logger.Errorf("resource bulk delete handler: error deleting file/directory: %v", err)
-				response.Failed = append(response.Failed, BulkDeleteItem{
-					Source:  item.Source,
-					Path:    rawPath,
-					Message: "error deleting file/directory, admin must check the logs",
-				})
-				continue
+				if !files.IsPostDeleteRefreshError(err) {
+					logger.Errorf("resource bulk delete handler: error deleting file/directory: %v", err)
+					response.Failed = append(response.Failed, BulkDeleteItem{
+						Source:  item.Source,
+						Path:    rawPath,
+						Message: "error deleting file/directory, admin must check the logs",
+					})
+					continue
+				}
+				logger.Warningf("resource bulk delete handler: deleted %s but index refresh failed: %v", fullIndexPath, err)
 			}
 			applyDeleteQuotaAdjustments(adjustments)
 			// Delete thumbnails
@@ -630,12 +639,15 @@ func ResourceBulkDeleteHandler(w http.ResponseWriter, r *http.Request, d *Contex
 			adjustments := prepareDeleteQuotaAdjustments(d, item.Source, fullIndexPath, fileInfo)
 			err = files.DeleteFiles(item.Source, userScope, fullIndexPath, isDir)
 			if err != nil {
-				response.Failed = append(response.Failed, BulkDeleteItem{
-					Source:  item.Source,
-					Path:    rawPath,
-					Message: err.Error(),
-				})
-				continue
+				if !files.IsPostDeleteRefreshError(err) {
+					response.Failed = append(response.Failed, BulkDeleteItem{
+						Source:  item.Source,
+						Path:    rawPath,
+						Message: err.Error(),
+					})
+					continue
+				}
+				logger.Warningf("resource bulk delete handler: deleted %s but index refresh failed: %v", fullIndexPath, err)
 			}
 			applyDeleteQuotaAdjustments(adjustments)
 			preview.DelThumbs(r.Context(), *fileInfo)

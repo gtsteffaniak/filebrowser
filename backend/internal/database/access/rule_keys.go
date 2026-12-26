@@ -170,6 +170,12 @@ func mergeAccessRulesInPlace(dst, src *AccessRule) {
 	if dst.Allow.Groups == nil {
 		dst.Allow.Groups = StringSet{}
 	}
+	if dst.ManagedGroups == nil {
+		dst.ManagedGroups = map[string]string{}
+	}
+	for group, origin := range src.ManagedGroups {
+		dst.ManagedGroups[group] = origin
+	}
 	for u := range src.Deny.Users {
 		dst.Deny.Users[u] = struct{}{}
 	}

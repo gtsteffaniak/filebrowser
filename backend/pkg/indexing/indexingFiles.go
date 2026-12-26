@@ -25,6 +25,15 @@ import (
 )
 
 var (
+	// ErrMetadataPersist marks a failure to persist directory metadata to SQL.
+	ErrMetadataPersist = stderrors.New("failed to persist directory metadata")
+	// ErrEmptyFolderExcluded marks a verified empty folder excluded by
+	// IgnoreAllZeroSizeFolders. It still wraps errors.ErrNotIndexed so existing
+	// callers keep treating it as an excluded folder.
+	ErrEmptyFolderExcluded = fmt.Errorf("%w: empty folder excluded", errors.ErrNotIndexed)
+)
+
+var (
 	RealPathCache      = cache.NewCache[string](48*time.Hour, 72*time.Hour)
 	IsDirCache         = cache.NewCache[bool](48*time.Hour, 72*time.Hour)
 	realPathGeneration atomic.Uint64
@@ -724,18 +733,26 @@ func (idx *Index) indexDirectory(indexPath string, opts Options, scanner *Scanne
 
 	dirFileInfo, err2 := idx.GetDirInfo(dir, dirInfo, indexPath, opts, scanner)
 	if err2 != nil {
+		if stderrors.Is(err2, ErrEmptyFolderExcluded) && dirFileInfo != nil {
+			if scanner == nil {
+				idx.updateFolderSizeDelta(indexPath, 0)
+			} else {
+				idx.SetFolderSize(indexPath, 0)
+			}
+		}
 		return 0, false, err2
 	}
-	idx.UpdateMetadata(dirFileInfo, scanner, !opts.Recursive)
 
-	// Always store the calculated directory size in the in-memory map
-	// This ensures parent directories are updated after copy/move operations.
-	// API-driven refreshes (no scanner) also propagate the delta to ancestors so
-	// parent folder sizes reflect changes below the refreshed directory.
+	// Commit the calculated directory size to the in-memory cache before any
+	// metadata persistence check. A failed SQL write must not leave delete
+	// accounting using a stale parent size.
 	if scanner == nil {
 		idx.updateFolderSizeDelta(indexPath, uint64(dirFileInfo.Size))
 	} else {
 		idx.SetFolderSize(indexPath, uint64(dirFileInfo.Size))
+	}
+	if !idx.UpdateMetadata(dirFileInfo, scanner, !opts.Recursive) {
+		return 0, false, fmt.Errorf("%w: %s", ErrMetadataPersist, indexPath)
 	}
 
 	return dirFileInfo.Size, dirFileInfo.HasPreview, nil
@@ -891,17 +908,17 @@ func (idx *Index) fetchDirectoryCache(indexPath string, opts Options) (map[strin
 }
 
 // processDirectoryItem processes a directory item and returns the itemInfo, size, and whether it should be counted
-func (idx *Index) processDirectoryItem(file os.FileInfo, indexPath string, subdirHasPreviewMap map[string]bool, opts Options, scanner *Scanner) (*iteminfo.ItemInfo, int64, bool) {
+func (idx *Index) processDirectoryItem(file os.FileInfo, indexPath string, subdirHasPreviewMap map[string]bool, opts Options, scanner *Scanner) (*iteminfo.ItemInfo, int64, bool, error) {
 	dirPath := indexPath + file.Name()
 
 	// Check NeverWatchPaths for recursive scans (scanner only)
 	if opts.IsRoutineScan && idx.IsNeverWatchPath(indexPath) {
-		return nil, 0, false
+		return nil, 0, false, nil
 	}
 
 	// Skip non-indexable dirs
 	if omitList[file.Name()] {
-		return nil, 0, false
+		return nil, 0, false, nil
 	}
 
 	itemInfo := &iteminfo.ItemInfo{
@@ -916,8 +933,11 @@ func (idx *Index) processDirectoryItem(file os.FileInfo, indexPath string, subdi
 		// Recursive: index the subdirectory
 		subdirSize, subdirHasPreview, err := idx.indexDirectory(dirPath, opts, scanner)
 		if err != nil {
+			if stderrors.Is(err, ErrMetadataPersist) {
+				return nil, 0, false, err
+			}
 			logger.Errorf("Failed to index directory %s: %v", dirPath, err)
-			return nil, 0, false
+			return nil, 0, false, nil
 		}
 		// Apply minimum 4KB for directories only in disk usage mode
 		if !idx.Config.UseLogicalSize && subdirSize < 4096 {
@@ -925,7 +945,7 @@ func (idx *Index) processDirectoryItem(file os.FileInfo, indexPath string, subdi
 		}
 		itemInfo.Size = subdirSize
 		itemInfo.HasPreview = subdirHasPreview
-		return itemInfo, itemInfo.Size, true
+		return itemInfo, itemInfo.Size, true, nil
 	}
 
 	// Non-recursive: get folder size and hasPreview from cache
@@ -939,7 +959,7 @@ func (idx *Index) processDirectoryItem(file os.FileInfo, indexPath string, subdi
 		}
 	}
 
-	return itemInfo, itemInfo.Size, true
+	return itemInfo, itemInfo.Size, true, nil
 }
 
 // processFileItem processes a file item and returns the itemInfo, size, shouldCount, and whether it bubbles up hasPreview
@@ -1044,6 +1064,7 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 	processedCount := 0
 	hasPreview := false
 	indexableHasPreview := false
+	var childPersistErr error
 
 	for _, file := range files {
 		subfileBaseName := file.Name()
@@ -1087,7 +1108,13 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 		processedCount++
 
 		if isDir {
-			itemInfo, size, shouldCount := idx.processDirectoryItem(file, indexPath, subdirHasPreviewMap, opts, scanner)
+			itemInfo, size, shouldCount, procErr := idx.processDirectoryItem(file, indexPath, subdirHasPreviewMap, opts, scanner)
+			if procErr != nil {
+				if childPersistErr == nil {
+					childPersistErr = procErr
+				}
+				continue
+			}
 			if itemInfo == nil {
 				continue
 			}
@@ -1129,6 +1156,11 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 		}
 	}
 
+	emptyExcluded := false
+	if childPersistErr != nil {
+		return nil, nil, childPersistErr
+	}
+
 	// Check ignoreZeroSizeFolders: works consistently regardless of size calculation mode
 	// In logical mode: folders with no files will have totalSize=0
 	// In disk usage mode: folders with no files will have totalSize>0 from 4KB minimums,
@@ -1146,7 +1178,9 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 		}
 
 		if isEmpty {
-			return nil, nil, errors.ErrNotIndexed
+			// Build a zero-size directory info so callers can reconcile cached
+			// folder sizes while still treating the folder as excluded.
+			emptyExcluded = true
 		}
 	}
 
@@ -1162,6 +1196,12 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 		Created:    getCreatedTime(stat, dirInfo.Name()),
 		ModTime:    stat.ModTime(),
 		HasPreview: hasPreview,
+	}
+	if emptyExcluded {
+		dirFileInfo.Size = 0
+		dirFileInfo.Files = nil
+		dirFileInfo.Folders = nil
+		return dirFileInfo, nil, ErrEmptyFolderExcluded
 	}
 	dirFileInfo.SortItems()
 
@@ -1411,6 +1451,51 @@ func (idx *Index) RefreshFileInfo(opts utils.FileOptions) error {
 // RefreshDirectory re-indexes a directory and updates its cached size
 // Use recursive=true for copy/move operations to capture entire tree
 // Use recursive=false for simple metadata updates (like after file edits)
+// EnsureDirectoryIndexed synchronously refreshes a directory in the in-memory
+// and persisted index for the named source. Test/mock indexes without a
+// backing database are treated as a no-op.
+func EnsureDirectoryIndexed(sourceName string, indexPath string) error {
+	idx := GetIndex(sourceName)
+	if idx == nil {
+		return fmt.Errorf("index for source %q not initialized", sourceName)
+	}
+	if idx.mock || idx.db == nil {
+		return nil
+	}
+	return idx.RefreshDirectory(indexPath, false)
+}
+
+// RecalculateFolderSize refreshes only the in-memory folder size cache for
+// indexPath from the filesystem. It is used as a best-effort fallback after a
+// post-delete refresh error and never writes metadata to SQL.
+func (idx *Index) RecalculateFolderSize(indexPath string) {
+	if idx == nil || idx.Config.ResolvedRules.IndexingDisabled || idx.db == nil {
+		return
+	}
+	if !strings.HasSuffix(indexPath, "/") {
+		indexPath += "/"
+	}
+	realPath := utils.JoinUnderSourceRoot(idx.Path, indexPath)
+	dir, err := os.Open(realPath)
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	stat, err := dir.Stat()
+	if err != nil || !stat.IsDir() {
+		return
+	}
+	opts := Options{Recursive: false, IsRoutineScan: false, CheckViewable: false}
+	dirInfo, err := idx.GetDirInfo(dir, stat, indexPath, opts, nil)
+	if err != nil {
+		if stderrors.Is(err, ErrEmptyFolderExcluded) && dirInfo != nil {
+			idx.updateFolderSizeDelta(indexPath, 0)
+		}
+		return
+	}
+	idx.updateFolderSizeDelta(indexPath, uint64(dirInfo.Size))
+}
+
 func (idx *Index) RefreshDirectory(indexPath string, recursive bool) error {
 	if idx.Config.ResolvedRules.IndexingDisabled {
 		return nil

@@ -12,6 +12,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/analytics"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/groupfolders"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/icons"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/preview"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
@@ -139,7 +140,11 @@ func StartFilebrowser() {
 	}
 
 	for _, source := range settings.Config.Server.SourceMap {
-		go indexing.Initialize(source, false, isNewDb)
+		// Initialize installs the index synchronously and starts scanning in a goroutine.
+		indexing.Initialize(source, false, isNewDb)
+	}
+	if err := groupfolders.ReconcileStartup(settings.Config); err != nil {
+		logger.Errorf("group folders startup reconciliation completed with errors: %v", err)
 	}
 	analytics.StartReporter()
 	validateUserInfo(!dbExists)

@@ -888,7 +888,9 @@
     "defaultBehavior": "Default action{suffix}",
     "defaultBehaviorDescription": "This shows what happens when a user tries to access a path where no specific access rules exist. 'Allow' means users can access by default, 'Deny' means users are blocked by default unless explicitly allowed.",
     "cascadeDelete": "Recursive Delete",
-    "cascadeDeleteDescription": "When enabled, deleting an access rule will also remove it from all subfolders. This allows you to completely remove a user or group from the entire folder tree."
+    "cascadeDeleteDescription": "When enabled, deleting an access rule will also remove it from all subfolders. This allows you to completely remove a user or group from the entire folder tree.",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "Uploads & Downloads",

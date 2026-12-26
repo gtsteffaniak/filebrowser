@@ -888,7 +888,9 @@
     "defaultBehavior": "默认操作{suffix}",
     "defaultBehaviorDescription": "当用户访问未设置特定访问规则的路径时的默认行为：“允许”表示默认允许访问，“拒绝”表示除非明确允许否则默认拦截。",
     "cascadeDelete": "递归删除",
-    "cascadeDeleteDescription": "启用后，删除访问规则也会从所有子目录中删除该规则。这样就可以从整个目录树中完全删除用户或组。"
+    "cascadeDeleteDescription": "启用后，删除访问规则也会从所有子目录中删除该规则。这样就可以从整个目录树中完全删除用户或组。",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "上传和下载",
