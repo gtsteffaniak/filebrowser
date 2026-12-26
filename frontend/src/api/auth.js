@@ -6,11 +6,14 @@ import { mutations } from "@/store/mutations.ts"
 import i18n from "@/i18n/index.ts"
 
 // POST /api/auth/password/change-required
-export async function changeRequiredPassword(username, currentPassword, newPassword, otp) {
+export async function changeRequiredPassword(username, currentPassword, newPassword, otp, recaptcha) {
   if (!otp) {
     otp = "";
   }
   const params = { username };
+  if (recaptcha) {
+    params.recaptcha = recaptcha;
+  }
   const apiPath = getApiPath("auth/password/change-required", params);
   const res = await fetch(apiPath, {
     method: "POST",
@@ -297,8 +300,12 @@ function formatAttestationResponse(cred) {
   }
 }
 
-export async function beginPasskeyLogin(username, password) {
-  const apiPath = getApiPath('auth/webauthn/begin-login', { username })
+export async function beginPasskeyLogin(username, password, recaptcha) {
+  const params = { username }
+  if (recaptcha) {
+    params.recaptcha = recaptcha
+  }
+  const apiPath = getApiPath('auth/webauthn/begin-login', params)
   const res = await fetch(apiPath, {
     method: 'POST',
     credentials: 'same-origin',

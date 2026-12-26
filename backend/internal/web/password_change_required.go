@@ -42,6 +42,9 @@ func changeRequiredPasswordHandler(w http.ResponseWriter, r *http.Request, d *Co
 		if err == errors.ErrNoTotpProvided {
 			return http.StatusForbidden, err
 		}
+		if err == auth.ErrRecaptchaUnavailable {
+			return http.StatusServiceUnavailable, err
+		}
 		return http.StatusUnauthorized, errors.ErrUnauthorized
 	}
 	if settings.Config.Auth.Methods.PasswordAuth.EnforcedOtp && user.TOTPSecret == "" {
@@ -99,6 +102,7 @@ func changeRequiredPasswordHandler(w http.ResponseWriter, r *http.Request, d *Co
 	if err != nil || status != 0 {
 		return status, err
 	}
+	auth.ConsumeRecaptchaContinuation(r)
 	activity.RecordLogin(r, d.User)
 	return 0, nil
 }

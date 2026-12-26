@@ -23,6 +23,7 @@ import (
 // @Produce json
 // @Param username query string true "Username"
 // @Param X-Password header string true "URL-encoded password"
+// @Param recaptcha query string false "ReCaptcha response token (if enabled)"
 // @Success 200 {object} map[string]interface{} "Passkey assertion options"
 // @Failure 403 {object} map[string]string "Forbidden"
 // @Router /api/auth/webauthn/begin-login [post]
@@ -33,22 +34,36 @@ func beginPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Context
 
 	registerRequestOrigin(r)
 
+	// This step checks the password too, so it must enforce reCAPTCHA like password login.
+	r, err := auth.PreverifyRecaptcha(r)
+	if err != nil {
+		if err == auth.ErrRecaptchaUnavailable {
+			return http.StatusServiceUnavailable, err
+		}
+		return http.StatusUnauthorized, errors.ErrUnauthorized
+	}
+
 	username := r.URL.Query().Get("username")
 	password := r.Header.Get("X-Password")
-	password, err := url.QueryUnescape(password)
+	password, err = url.QueryUnescape(password)
 	if err != nil {
 		return http.StatusBadRequest, err
 	}
 
 	rpID := deriveRPID(r)
 	svc := auth.GetWebAuthn()
-	sessionID, assertion, err := svc.BeginMFALogin(username, password, rpID)
+	// Bind the session to this login's reCAPTCHA continuation, so finish-login ends exactly
+	// that continuation regardless of the parameters it receives.
+	sessionID, assertion, err := svc.BeginMFALogin(username, password, rpID, auth.RecaptchaContinuationKey(r))
 	if err != nil {
 		if err == errors.ErrPasskeyNoCredential {
 			return http.StatusForbidden, err
 		}
 		return http.StatusForbidden, err
 	}
+	// The password was accepted: keep the token usable (with its original deadline) for a retry
+	// of this step, e.g. after a cancelled passkey prompt, when the client started here directly.
+	auth.RememberRecaptchaContinuation(r)
 
 	response := map[string]interface{}{
 		"sessionID": sessionID,
@@ -82,7 +97,7 @@ func finishPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Contex
 	}
 
 	svc := auth.GetWebAuthn()
-	user, err := svc.FinishMFALogin(sessionID, r)
+	user, recaptchaKey, err := svc.FinishMFALogin(sessionID, r)
 	if err != nil {
 		return http.StatusForbidden, err
 	}
@@ -95,6 +110,9 @@ func finishPasskeyLoginHandler(w http.ResponseWriter, r *http.Request, d *Contex
 	if err != nil || status != 0 {
 		return status, err
 	}
+	// The passkey login completed: end the reCAPTCHA continuation stored with the session.
+	// Until then a cancelled passkey prompt can still be retried.
+	auth.ConsumeRecaptchaContinuationKey(recaptchaKey)
 	activity.RecordLogin(r, d.User)
 	return 0, nil
 }

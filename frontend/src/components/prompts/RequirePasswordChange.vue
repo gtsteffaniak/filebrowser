@@ -77,6 +77,11 @@ export default {
       type: String,
       default: "",
     },
+    /** reCAPTCHA token from the login form, forwarded so the server can continue the same login. */
+    recaptcha: {
+      type: String,
+      default: "",
+    },
     /** When true, show the TOTP field immediately (user already uses 2FA). */
     otpRequired: {
       type: Boolean,
@@ -153,7 +158,7 @@ export default {
       }
       this.submitInFlight = true;
       try {
-        await authApi.changeRequiredPassword(this.username, this.password, this.newPassword, this.otp);
+        await authApi.changeRequiredPassword(this.username, this.password, this.newPassword, this.otp, this.recaptcha);
         await initAuth();
         const path = this.redirect !== "" ? this.redirect : "/files/";
         notify.queueToastForNextPage("success", this.$t("login.requirePasswordChangeSuccess"));

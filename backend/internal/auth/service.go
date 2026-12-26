@@ -37,8 +37,17 @@ func (s *Service) AuthenticatePassword(r *http.Request, disableOtp bool, skipReq
 	}
 	username := r.URL.Query().Get("username")
 	password := r.Header.Get("X-Password")
+	// Verify the reCAPTCHA response server-side (when configured) before evaluating the password.
+	recaptchaDeadline, err := verifyRecaptcha(r, username)
+	if err != nil {
+		if err == ErrRecaptchaUnavailable {
+			return nil, err
+		}
+		logger.Debugf("password login rejected: %v", err)
+		return nil, errors.ErrUnauthorized
+	}
 	totpCode := r.Header.Get("X-Secret")
-	password, err := url.QueryUnescape(password)
+	password, err = url.QueryUnescape(password)
 	if err != nil {
 		return nil, fmt.Errorf("invalid password encoding: %v", err)
 	}
@@ -64,6 +73,9 @@ func (s *Service) AuthenticatePassword(r *http.Request, disableOtp bool, skipReq
 	if getErr != nil {
 		return nil, fmt.Errorf("unable to get user from store: %v", err)
 	}
+	// Token and password are both valid: allow the rest of this login (TOTP, OTP
+	// enrollment, required password change) to reuse the same reCAPTCHA token.
+	rememberRecaptchaContinuation(r, username, recaptchaDeadline)
 	if user.RequirePasswordChange && user.LoginMethod == users.LoginMethodPassword && !skipRequirePasswordChange {
 		return nil, errors.ErrPasswordChangeRequired
 	}
