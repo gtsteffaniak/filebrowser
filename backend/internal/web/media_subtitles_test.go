@@ -383,15 +383,15 @@ func TestSubtitles_DeniedSidecarIsNotListedOrServed(t *testing.T) {
 	})
 
 	realDir := filepath.Join(root, "real")
-	if err := os.MkdirAll(realDir, 0o755); err != nil {
+	if err = os.MkdirAll(realDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{"clip.mp4": "video", "clip.en.srt": "DENIED_EN", "clip.fr.srt": "ALLOWED_FR"} {
-		if err := os.WriteFile(filepath.Join(realDir, name), []byte(body), 0o644); err != nil {
+		if err = os.WriteFile(filepath.Join(realDir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := state.DenyUser(root, utils.IndexPathFromNormalized("/real/clip.en.srt", false), "admin"); err != nil {
+	if err = state.DenyUser(root, utils.IndexPathFromNormalized("/real/clip.en.srt", false), "admin"); err != nil {
 		t.Fatal(err)
 	}
 	indexing.ClearTestIndices()
@@ -399,7 +399,7 @@ func TestSubtitles_DeniedSidecarIsNotListedOrServed(t *testing.T) {
 	source.Config.ResolvedRules.IndexingDisabled = true
 	indexing.Initialize(source, true, false)
 	indexing.GetIndex("Downloads").Config.ResolvedRules.IndexingDisabled = false
-	if err := indexing.GetIndex("Downloads").RefreshDirectory("/", true); err != nil {
+	if err = indexing.GetIndex("Downloads").RefreshDirectory("/", true); err != nil {
 		t.Fatal(err)
 	}
 
