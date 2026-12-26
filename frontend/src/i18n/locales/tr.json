@@ -824,6 +824,7 @@
     "createKeyFailed": "API belirteci oluşturulamadı.",
     "createKeySuccess": "API belirteci başarıyla oluşturuldu.",
     "apiKeyDeleted": "API belirteci silindi!",
+    "revoked": "İptal edildi",
     "description": "API belirteçleri, onları oluşturan kullanıcıyı temel alır.",
     "swaggerLinkText": "swagger sayfası",
     "clickToCopyKey": "Belirteci kopyalamak için tıklayın (gizli)",

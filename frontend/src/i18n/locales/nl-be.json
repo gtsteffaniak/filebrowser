@@ -824,6 +824,7 @@
     "createKeyFailed": "API-token is niet aangemaakt.",
     "createKeySuccess": "API-token succesvol aangemaakt.",
     "apiKeyDeleted": "API token verwijderd!",
+    "revoked": "Ingetrokken",
     "description": "API-tokens zijn gebaseerd op de gebruiker die ze aanmaakt.",
     "swaggerLinkText": "swagger pagina",
     "clickToCopyKey": "Klik om token te kopiëren (verborgen)",

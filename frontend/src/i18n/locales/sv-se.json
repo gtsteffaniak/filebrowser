@@ -824,6 +824,7 @@
     "createKeyFailed": "Det gick inte att skapa API-nyckeln.",
     "createKeySuccess": "API-nyckeln har skapats.",
     "apiKeyDeleted": "API-nyckeln har tagits bort!",
+    "revoked": "Återkallad",
     "description": "API-nycklar är knutna till det användarkonto som skapar dem.",
     "swaggerLinkText": "Swagger-sidan",
     "clickToCopyKey": "Klicka för att kopiera den dolda nyckeln",

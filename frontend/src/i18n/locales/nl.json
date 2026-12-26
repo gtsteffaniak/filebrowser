@@ -824,6 +824,7 @@
     "createKeyFailed": "API-sleutel is niet aangemaakt.",
     "createKeySuccess": "API-sleutel met succes aangemaakt.",
     "apiKeyDeleted": "API-sleutel verwijderd!",
+    "revoked": "Ingetrokken",
     "description": "API-sleutels zijn gebaseerd op de gebruiker die ze aanmaakt. Zie",
     "swaggerLinkText": "branie-pagina",
     "clickToCopyKey": "Klik om sleutel te kopiëren (verborgen)",

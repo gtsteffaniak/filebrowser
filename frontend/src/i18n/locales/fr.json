@@ -824,6 +824,7 @@
     "createKeyFailed": "Échec de la création du jeton API.",
     "createKeySuccess": "Le jeton API a été créé avec succès.",
     "apiKeyDeleted": "Jeton API supprimé !",
+    "revoked": "Révoqué",
     "description": "Les jetons d'API sont basés sur l'utilisateur qui les crée.",
     "swaggerLinkText": "page swagger",
     "clickToCopyKey": "Cliquez pour copier le jeton (masqué)",

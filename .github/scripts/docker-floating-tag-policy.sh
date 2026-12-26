@@ -17,12 +17,31 @@ write_outputs() {
   echo "update_major=${update_major}" >> "$GITHUB_OUTPUT"
 }
 
+# {{json .}} uses JSON tags: image/config. Multi-arch indexes expose image as a
+# platform map; single-arch tags (gpu) expose image as one OCI config object.
+# Labels stays capitalized (OCI ImageConfig).
+image_version_from_inspect_json() {
+  jq -r '
+    def version_from_image:
+      .config.Labels["org.opencontainers.image.version"] // empty;
+    if .image == null then
+      empty
+    elif (.image | type) == "object" and (.image | has("linux/amd64")) then
+      .image["linux/amd64"] | version_from_image
+    elif .image.config? then
+      .image | version_from_image
+    else
+      empty
+    end
+  '
+}
+
 registry_version() {
   local tag="$1"
-  local ver err err_file
+  local ver err err_file inspect_json
   err_file="$(mktemp)"
-  if ! ver="$(docker buildx imagetools inspect "${IMAGE_REPO}:${tag}" \
-    --format '{{ with index .Image "linux/amd64" }}{{ index .Config.Labels "org.opencontainers.image.version" }}{{ end }}' 2>"$err_file")"; then
+  if ! inspect_json="$(docker buildx imagetools inspect "${IMAGE_REPO}:${tag}" \
+    --format '{{json .}}' 2>"$err_file")"; then
     err="$(cat "$err_file")"
     rm -f "$err_file"
     if grep -qiE 'not found|manifest unknown' <<<"$err"; then
@@ -33,7 +52,8 @@ registry_version() {
     fi
   else
     rm -f "$err_file"
-    if [[ -z "$ver" ]]; then
+    ver="$(printf '%s' "$inspect_json" | image_version_from_inspect_json)"
+    if [[ -z "$ver" || "$ver" == "null" ]]; then
       echo "Missing org.opencontainers.image.version on ${IMAGE_REPO}:${tag} (linux/amd64)" >&2
       exit 1
     fi

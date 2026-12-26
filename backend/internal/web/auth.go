@@ -252,7 +252,11 @@ func sessionCookieDomain(r *http.Request) string {
 // @Success 200 {object} map[string]string "{"logoutUrl": "http://..."}"
 // @Router /api/auth/logout [post]
 func logoutHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	if err := state.RevokeToken(d.Token); err != nil {
+	revoke := state.RevokeToken
+	if _, isSession, ok := state.HashedTokenOwner(d.Token); ok && !isSession {
+		revoke = state.RevokeApiToken
+	}
+	if err := revoke(d.Token); err != nil {
 		logger.Errorf("Failed to revoke token on logout: %v", err)
 	}
 

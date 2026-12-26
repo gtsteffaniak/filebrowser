@@ -163,7 +163,7 @@
           input-id="loginMethod"
           :options="loginMethodOptions"
           :aria-label="$t('settings.loginMethod')"
-          @update:model-value="emitUpdate"
+          @update:model-value="onLoginMethodChange"
         />
       </div>
 
@@ -1173,6 +1173,11 @@ export default {
     onEditAccountChange(field, value) {
       this.applyEditAccountField(field, value);
       this.applyEditAccountToUser();
+      this.emitUpdate();
+      this.syncSessionState();
+    },
+    onLoginMethodChange(value) {
+      this.profileUser.loginMethod = value;
       this.emitUpdate();
       this.syncSessionState();
     },

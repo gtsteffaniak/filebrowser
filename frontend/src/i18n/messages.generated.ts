@@ -787,6 +787,7 @@ export interface MessageParams {
   "api.createKeyFailed": never;
   "api.createKeySuccess": never;
   "api.apiKeyDeleted": never;
+  "api.revoked": never;
   "api.description": never;
   "api.swaggerLinkText": never;
   "api.clickToCopyKey": never;

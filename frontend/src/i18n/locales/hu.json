@@ -824,6 +824,7 @@
     "createKeyFailed": "Sikertelen API token létrehozása.",
     "createKeySuccess": "Sikeresen létrehozott API token.",
     "apiKeyDeleted": "API token törölve!",
+    "revoked": "Visszavonva",
     "description": "Az API-tokenek az őket létrehozó felhasználó alapján készülnek.",
     "swaggerLinkText": "swagger oldal",
     "clickToCopyKey": "Kattintson a token másolásához (rejtett)",
