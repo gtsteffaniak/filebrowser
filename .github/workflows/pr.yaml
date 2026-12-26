@@ -147,19 +147,23 @@ jobs:
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@v6
-      - name: Build docker image
+      - name: Build slim docker image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ./_docker/Dockerfile.slim
           push: false
-          load: false
-          tags: ${{ steps.meta.outputs.tags }}
+          load: true
+          tags: gtstef/filebrowser:testing-slim
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ steps.meta.outputs.version }}
             REVISION=${{ steps.meta.outputs.revision }}
           cache-from: type=gha,scope=release-slim
+      - name: Build full docker image from local slim
+        run: |
+          docker build --build-arg FILEBROWSER_BASE=gtstef/filebrowser:testing-slim \
+            -t gtstef/filebrowser:testing -f _docker/Dockerfile .
 
   build_gpu_docker_image:
     name: Build gpu docker image
