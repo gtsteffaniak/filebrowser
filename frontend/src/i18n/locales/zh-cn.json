@@ -71,8 +71,6 @@
     "types": "类型{suffix}",
     "admin": "管理员{suffix}",
     "language": "语言{suffix}",
-    "dark": "深色{suffix}",
-    "light": "浅色{suffix}",
     "expires": "到期{suffix}",
     "downloads": "下载{suffix}",
     "submit": "提交{suffix}",
@@ -639,8 +637,7 @@
     "passkeyDeleteFailed": "删除通行密钥失败",
     "created": "创建时间",
     "lastUsed": "上次使用",
-    "passkeyDefaultName": "通行密钥",
-    "passkeysDescription": "使用通行密钥进行安全、无密码的多因素认证。在您的设备上注册通行密钥，使用生物识别或 PIN 验证代替 OTP 代码。"
+    "passkeyDefaultName": "通行密钥"
   },
   "settings": {
     "systemAdmin": "系统与管理",
@@ -1078,8 +1075,7 @@
       "maxDecibelsDescription": "条形记录的最高音量（dBFS）",
       "showScalesDescription": "在可视化工具上显示坐标轴和网格线",
       "showPeaksDescription": "每个条形上方的小白色峰值指示器"
-    },
-    "LoopDisabled": "循环已禁用"
+    }
   },
   "fileSizeAnalyzer": {
     "title": "文件大小分析器",

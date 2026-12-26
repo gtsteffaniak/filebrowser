@@ -98,7 +98,7 @@ describe('validateLogin session-expiry handling', () => {
   });
 });
 
-describe('handleUnauthorizedError', () => {
+describe(handleUnauthorizedError, () => {
   beforeEach(() => {
     storeMock.mutations.setCurrentUser.mockClear();
     storeMock.getters.isLoggedIn.mockReturnValue(true);

@@ -7,7 +7,7 @@ function element(html: string): HTMLElement {
   return host.firstElementChild as HTMLElement;
 }
 
-describe("isEditableTarget", () => {
+describe(isEditableTarget, () => {
   it("treats text-like inputs, textareas, selects, and contenteditable as editable", () => {
     expect(isEditableTarget(element("<input type=\"text\">"))).toBe(true);
     expect(isEditableTarget(element("<input>"))).toBe(true);

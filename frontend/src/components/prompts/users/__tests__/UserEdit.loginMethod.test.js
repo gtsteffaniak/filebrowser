@@ -94,7 +94,9 @@ describe("login method changes in the user editor", () => {
     const [url, request] = fetchURL.mock.calls[0];
     expect(url).toMatch(/\/api\/users$/);
     expect(request.method).toBe("POST");
-    expect(JSON.parse(request.body).data.loginMethod).toBe("oidc");
+    expect(JSON.parse(request.body)).toEqual(expect.objectContaining({
+      data: expect.objectContaining({ loginMethod: "oidc" }),
+    }));
   });
 
   it("sends nothing after switching away and back", async () => {

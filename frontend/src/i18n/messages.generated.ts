@@ -72,8 +72,6 @@ export interface MessageParams {
   "general.types": "suffix";
   "general.admin": "suffix";
   "general.language": "suffix";
-  "general.dark": "suffix";
-  "general.light": "suffix";
   "general.expires": "suffix";
   "general.downloads": "suffix";
   "general.submit": "suffix";
@@ -605,7 +603,6 @@ export interface MessageParams {
   "profileSettings.showThumbnails": never;
   "profileSettings.showThumbnailsDescription": never;
   "profileSettings.passkeys": never;
-  "profileSettings.passkeysDescription": never;
   "profileSettings.noPasskeys": never;
   "profileSettings.addPasskey": never;
   "profileSettings.addingPasskey": never;
@@ -956,7 +953,6 @@ export interface MessageParams {
   "player.playbackMode": never;
   "player.clearQueue": never;
   "player.LoopSingle": never;
-  "player.LoopDisabled": never;
   "player.PlayAllOncePlayback": never;
   "player.ShuffleAllPlayback": never;
   "player.PlayAllLoopedPlayback": never;

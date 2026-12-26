@@ -4,7 +4,7 @@ import { wopiEditorUrl } from "./wopiEditorUrl.ts";
 const actionUrl =
   "https://office.example.com/browser/abc/cool.html?WOPISrc=https%3A%2F%2Ffiles.example.com%2Fwopi%2Ffiles%2F123&lang=en&closebutton=1";
 
-describe("wopiEditorUrl", () => {
+describe(wopiEditorUrl, () => {
   it("asks Collabora for its dark theme in dark mode", () => {
     const url = new URL(wopiEditorUrl(actionUrl, "collabora", true));
     expect(url.searchParams.get("ui_defaults")).toBe("UITheme=dark");
