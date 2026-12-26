@@ -250,8 +250,10 @@ func TestRefreshDirectoryProcessesSiblingsAfterChildPersistenceError(t *testing.
 	if !errors.Is(err, ErrMetadataPersist) {
 		t.Fatalf("expected ErrMetadataPersist, got %v", err)
 	}
-	if !slices.Contains(attempted, "/b/") || !slices.Contains(attempted, "/c/") {
-		t.Fatalf("siblings were not processed after child error: %v", attempted)
+	for _, want := range []string{"/a/", "/b/", "/c/"} {
+		if !slices.Contains(attempted, want) {
+			t.Fatalf("sibling %s was not processed (attempted=%v)", want, attempted)
+		}
 	}
 	if slices.Contains(attempted, "/") {
 		t.Fatalf("parent metadata must not be written after child persistence error: %v", attempted)
