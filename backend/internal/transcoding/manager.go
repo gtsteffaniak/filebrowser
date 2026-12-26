@@ -49,6 +49,9 @@ type producer struct {
 	lastDemandAt time.Time
 	// vodRestartIndex >= 0 means the job was cancelled to reposition; runProducer retries.
 	vodRestartIndex int
+	// restartDemand protects an active seek from a different viewer until its
+	// requested fragment is available or its request has ended.
+	restartDemand *vodSegmentDemand
 	// clearSegmentsOnStart makes the next job unlink segments >= startIndex
 	// before writing, per the HLSVODSession restart contract.
 	clearSegmentsOnStart bool
@@ -95,6 +98,10 @@ type playbackSession struct {
 	// vodSession leases open segment paths; nil until the session commits to a
 	// live producer (completed-generation viewers never see rewrites).
 	vodSession *ffmpeg.HLSVODSession
+	// Segment request ordering is scoped to the playback client, not the
+	// shared producer. Accessed only under Manager.mu.
+	vodDemandSequence uint64
+	vodDemands        map[string]*vodDemandState
 }
 
 type inflightStart struct {
@@ -391,22 +398,41 @@ func soleLiveClient(sess *playbackSession, clientID string) bool {
 }
 
 func (m *Manager) commitStart(ctx context.Context, ps pendingStart) (SessionInfo, error) {
-	plan, err := m.engine.BuildPlan(ctx, ps.in.RealPath, ps.in.Profile)
+	var plan hlsPlan
+	var err error
+	if ps.sessionID, err = newRandomID(); err != nil {
+		m.finishInflight(ps.in.Username, ps.reuseKey, ps.flight, SessionInfo{}, err)
+		return SessionInfo{}, err
+	}
+
+	if engine, ok := m.engine.(preparedPlanEngine); ok {
+		var candidates []hlsPlan
+		candidates, err = engine.preparePlans(ctx, ps.in.RealPath, ps.in.Profile)
+		if err == nil {
+			// A compatible generation does not need another encode lease,
+			// including when an earlier session selected a fallback pipeline.
+			if info, attached, attachErr := m.attachPreparedGeneration(ps, candidates); attached || attachErr != nil {
+				return info, attachErr
+			}
+			plan, err = engine.validatePlans(ctx, ps.in.RealPath, candidates)
+			// Another producer may have become reusable while the probe
+			// waited for resources. Retry attachment without another probe.
+			if errors.Is(err, ErrPipelineProbeBusy) && ctx.Err() == nil {
+				if info, attached, attachErr := m.attachPreparedGeneration(ps, candidates); attached || attachErr != nil {
+					return info, attachErr
+				}
+			}
+		}
+	} else {
+		plan, err = m.engine.BuildPlan(ctx, ps.in.RealPath, ps.in.Profile)
+	}
 	if err != nil {
 		m.finishInflight(ps.in.Username, ps.reuseKey, ps.flight, SessionInfo{}, err)
 		return SessionInfo{}, err
 	}
 	ps.plan = plan
 
-	if ps.sessionID, err = newRandomID(); err != nil {
-		m.finishInflight(ps.in.Username, ps.reuseKey, ps.flight, SessionInfo{}, err)
-		return SessionInfo{}, err
-	}
-
-	// Any requested playhead may already be covered by a live producer or a
-	// completed generation left in the cache. Generations are keyed only by
-	// file identity plus transcode parameters, so any user playing the same
-	// file with the same profile reuses them.
+	// Recheck after validation in case another session committed meanwhile.
 	if info, attached, attachErr := m.attachCoveringGeneration(ps); attached || attachErr != nil {
 		return info, attachErr
 	}
@@ -479,6 +505,18 @@ func (m *Manager) finishAttachLocked(ps pendingStart, sess *playbackSession) Ses
 	info := m.emitSessionEventLocked(sess, eventSessionStarted)
 	m.finishInflightLocked(ps.reuseKey, ps.flight, info, nil)
 	return info
+}
+
+// attachPreparedGeneration tries all eligible cache identities in preference
+// order before admitting a hardware validation job.
+func (m *Manager) attachPreparedGeneration(ps pendingStart, candidates []hlsPlan) (SessionInfo, bool, error) {
+	for _, plan := range candidates {
+		ps.plan = plan
+		if info, attached, err := m.attachCoveringGeneration(ps); attached || err != nil {
+			return info, attached, err
+		}
+	}
+	return SessionInfo{}, false, nil
 }
 
 // attachCoveringGeneration attaches a new session to a generation — a live
@@ -822,6 +860,11 @@ func (m *Manager) runProducerJob(ctx context.Context, gen, jobDir, realPath stri
 		p.job = job
 		p.cancel = cancel
 		p.jobStartedAt = time.Now()
+		// A newer seek may have arrived while StartVODJob was outside the lock.
+		// Cancel the newly installed job, not just its already-ended predecessor.
+		if p.vodRestartIndex >= 0 {
+			job.Cancel()
+		}
 	} else {
 		// The session went away (or was superseded) while ffmpeg started.
 		job.Cancel()
@@ -1342,23 +1385,36 @@ func (m *Manager) OpenInitWait(ctx context.Context, username, sessionID string, 
 // The caller must Close it; the lease is released when the file closes (after
 // the handler finishes copying the response).
 func (m *Manager) OpenSegment(ctx context.Context, username, sessionID, name string) (io.ReadCloser, error) {
-	jobDir, err := m.touchJobDir(username, sessionID)
-	if err != nil {
-		return nil, err
-	}
+	return m.OpenSegmentForClient(ctx, username, sessionID, name, "")
+}
+
+// OpenSegmentForClient associates segment demand with an existing playback
+// client lease. The client ID is only a scheduling hint, not authorization.
+func (m *Manager) OpenSegmentForClient(ctx context.Context, username, sessionID, name, clientID string) (io.ReadCloser, error) {
+	waitCtx, cancel := context.WithTimeout(ctx, time.Duration(vodSegmentWaitTimeout)*time.Second)
+	defer cancel()
 	m.mu.Lock()
 	sess, sessErr := m.ownedSessionLocked(username, sessionID)
-	m.mu.Unlock()
 	if sessErr != nil {
+		m.mu.Unlock()
 		return nil, sessErr
 	}
 	segIndex, parseErr := parseSegmentIndex(name)
-	if parseErr != nil {
-		return nil, parseErr
+	if parseErr != nil || segIndex < 0 || segIndex >= sess.plan.vodList.Count() {
+		m.mu.Unlock()
+		return nil, ErrInvalidSegment
 	}
-	waitCtx, cancel := context.WithTimeout(ctx, time.Duration(vodSegmentWaitTimeout)*time.Second)
-	defer cancel()
-	f, err := m.openVODSegment(waitCtx, sess, jobDir, segIndex)
+	sess.lastActivity = time.Now()
+	jobDir := sess.jobDir
+	demand := beginVODDemandLocked(waitCtx, sess, clientID, segIndex)
+	m.mu.Unlock()
+	defer func() {
+		cancel()
+		m.mu.Lock()
+		endVODDemandLocked(sess, demand)
+		m.mu.Unlock()
+	}()
+	f, err := m.openVODSegment(waitCtx, sess, jobDir, segIndex, demand)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			if errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
@@ -1554,14 +1610,21 @@ func sessionExpired(sess *playbackSession, now time.Time) bool {
 	// after reconnectGrace instead of holding it until the inactivity
 	// timeouts. Without this pruning clients only ever grew, so a dead
 	// session held its user-limit slot for up to pauseInactivityTimeout.
+	pruned := false
 	for clientID, lease := range sess.clients {
 		if now.Sub(lease.seen) > reconnectGrace {
 			delete(sess.clients, clientID)
+			if demand := sess.vodDemands[clientID]; demand != nil && demand.active == 0 {
+				delete(sess.vodDemands, clientID)
+			}
+			pruned = true
 		}
 	}
-	// Recompute pause state after pruning: a stale playing client must not
-	// keep the session (and shared producer) awake once its lease is gone.
-	if len(sess.clients) > 0 {
+	// Recompute pause state only after membership changes. Start registers a
+	// placeholder paused lease until the first heartbeat; copying that into
+	// sess.paused on every janitor tick made the first playing heartbeat look
+	// like an unpause and relaunched copy jobs parked at the lookahead limit.
+	if pruned && len(sess.clients) > 0 {
 		sess.paused = true
 		for _, lease := range sess.clients {
 			if !lease.paused {

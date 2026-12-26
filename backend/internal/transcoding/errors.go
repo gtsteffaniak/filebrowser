@@ -13,6 +13,9 @@ var (
 	ErrUnsupportedMedia = errors.New("unsupported media for transcoding")
 	ErrInvalidSegment   = errors.New("invalid segment name")
 	ErrNotReady         = errors.New("segment not ready")
+	// ErrPipelineProbeBusy is transient: the validation job could not start or
+	// finish within its budget, rather than proving the pipeline incompatible.
+	ErrPipelineProbeBusy = errors.New("hardware pipeline validation timed out")
 	// ErrNeedsRestart is returned when the segment is before the generation's
 	// produced range and no live producer can reposition — the client should
 	// start a replacement session at the requested playhead.

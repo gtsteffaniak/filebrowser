@@ -22,7 +22,8 @@ vi.mock('hls.js', () => {
 
     static ErrorTypes = { NETWORK_ERROR: 'networkError' };
 
-    constructor() {
+    constructor(config) {
+      this.config = config;
       this.handlers = new Map();
       this.startLoad = vi.fn();
       this.stopLoad = vi.fn();
@@ -137,6 +138,22 @@ describe('attachHlsToVideo', () => {
     // abandons the not-yet-ready fragment hls.js is already retrying.
     expect(hls.startLoad).not.toHaveBeenCalledWith(18.593);
 
+    controller.abort();
+    await expect(attach).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('identifies the playback client on segment requests', async () => {
+    const controller = new AbortController();
+    const attach = attachHlsToVideo({
+      video: document.createElement('video'),
+      session: { id: 'sess-1', deliveryBaseUrl: '/api/media/transcode/sessions/sess-1' },
+      clientId: 'plyr-client',
+      signal: controller.signal,
+    });
+    const hls = Hls.instances.at(-1);
+    const xhr = { setRequestHeader: vi.fn() };
+    hls.config.xhrSetup(xhr, '/segment.m4s');
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith('X-Transcode-Client-ID', 'plyr-client');
     controller.abort();
     await expect(attach).rejects.toMatchObject({ name: 'AbortError' });
   });

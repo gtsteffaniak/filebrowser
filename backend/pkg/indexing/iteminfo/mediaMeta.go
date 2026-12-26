@@ -7,8 +7,22 @@ import (
 	"strings"
 )
 
+// isSpecialFile reports whether path, following symlinks, is a named pipe,
+// socket or device. Opening a named pipe blocks until something writes to it,
+// so check this before opening a scanned path. It does not use IsRegular, which
+// is false for Windows cloud placeholders (OneDrive) that open normally.
+func isSpecialFile(path string) bool {
+	const special = os.ModeNamedPipe | os.ModeSocket | os.ModeDevice | os.ModeCharDevice
+	info, err := os.Stat(path)
+	return err == nil && info.Mode()&special != 0
+}
+
 // DetectTypeByHeader detects the MIME type of a file based on its header.
+// Named pipes, sockets and devices are reported as "blob" without opening them.
 func DetectTypeByHeader(realPath string) string {
+	if isSpecialFile(realPath) {
+		return "blob"
+	}
 	file, err := os.Open(realPath)
 	if err != nil {
 		return "blob"
