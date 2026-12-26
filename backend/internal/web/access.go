@@ -16,6 +16,8 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
+const managedAccessRuleMessage = "access rule is managed by config.yaml (groupFolders); update the configuration and restart instead"
+
 type GroupListResponse struct {
 	Groups []string `json:"groups"`
 	// Members maps group name to usernames; only set when ?members=true.
@@ -139,6 +141,9 @@ func accessPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if err != nil {
 		return status, err
 	}
+	if state.PathHasManagedRules(index.Path, parsedPath) {
+		return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+	}
 	if body.RuleCategory == "user" {
 		if _, err = state.GetUserByUsername(body.Value); err != nil {
 			if err == errors.ErrNotExist {
@@ -219,6 +224,13 @@ func accessDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	parsedPath, status, err := parseAccessQueryPathOrBadRequest(indexPath)
 	if err != nil {
 		return status, err
+	}
+	if cascade {
+		if state.SubtreeHasManagedRules(index.Path, parsedPath) {
+			return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+		}
+	} else if state.PathHasManagedRules(index.Path, parsedPath) {
+		return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
 	}
 
 	// Handle cascade delete
@@ -444,6 +456,9 @@ func groupDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		return http.StatusBadRequest, fmt.Errorf("group is required")
 	}
 	if user == "" {
+		if state.GroupHasManagedRules(group) {
+			return http.StatusConflict, fmt.Errorf("group %q has access rules managed by config.yaml (groupFolders); update the configuration and restart instead", group)
+		}
 		// No user given: delete the whole group and its access rule entries.
 		if err := state.DeleteGroup(group); err != nil {
 			return http.StatusInternalServerError, err
@@ -549,6 +564,9 @@ func accessPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 		return status, err
 	}
 
+	if state.PathHasManagedRules(index.Path, oldPath) {
+		return http.StatusConflict, fmt.Errorf("%s", managedAccessRuleMessage)
+	}
 	err = state.UpdateRulePath(index.Path, oldPath, newPath)
 	if err != nil {
 		logger.Errorf("failed to update rule path: %v", err)

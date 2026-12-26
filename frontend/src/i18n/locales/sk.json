@@ -887,7 +887,9 @@
     "defaultBehavior": "Predvolená akcia{suffix}",
     "defaultBehaviorDescription": "Toto ukazuje, čo sa stane, keď sa používateľ pokúsi získať prístup k ceste, kde neexistujú žiadne špecifické pravidlá prístupu. \"Allow\" (Povoliť) znamená, že používatelia majú predvolený prístup, \"Deny\" (Odmietnuť) znamená, že používatelia sú predvolene blokovaní, pokiaľ to nie je výslovne povolené.",
     "cascadeDelete": "Rekurzívne vymazanie",
-    "cascadeDeleteDescription": "Ak je táto možnosť povolená, odstránením pravidla prístupu sa odstráni aj zo všetkých podadresárov. To umožňuje úplne odstrániť používateľa alebo skupinu z celého stromu adresárov."
+    "cascadeDeleteDescription": "Ak je táto možnosť povolená, odstránením pravidla prístupu sa odstráni aj zo všetkých podadresárov. To umožňuje úplne odstrániť používateľa alebo skupinu z celého stromu adresárov.",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "Nahrávanie a sťahovanie",

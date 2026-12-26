@@ -1408,6 +1408,20 @@ func (idx *Index) RefreshFileInfo(opts utils.FileOptions) error {
 // RefreshDirectory re-indexes a directory and updates its cached size
 // Use recursive=true for copy/move operations to capture entire tree
 // Use recursive=false for simple metadata updates (like after file edits)
+// EnsureDirectoryIndexed synchronously refreshes a directory in the in-memory
+// and persisted index for the named source. Test/mock indexes without a
+// backing database are treated as a no-op.
+func EnsureDirectoryIndexed(sourceName string, indexPath string) error {
+	idx := GetIndex(sourceName)
+	if idx == nil {
+		return fmt.Errorf("index for source %q not initialized", sourceName)
+	}
+	if idx.mock || idx.db == nil {
+		return nil
+	}
+	return idx.RefreshDirectory(indexPath, false)
+}
+
 func (idx *Index) RefreshDirectory(indexPath string, recursive bool) error {
 	if idx.Config.ResolvedRules.IndexingDisabled {
 		return nil

@@ -887,7 +887,9 @@
     "defaultBehavior": "Ekintza lehenetsia{suffix}",
     "defaultBehaviorDescription": "Hemen ikusten da zer gertatzen den erabiltzaile bat sarbide-arau zehatzik ez duen bide batera sartzen saiatzen denean. 'Baimendu' aukerak esan nahi du erabiltzaileak berez sar daitezkeela; 'Ukatu' aukerak, berriz, erabiltzaileak berez blokeatuta daudela, esplizituki baimendu ezean.",
     "cascadeDelete": "Ezabatze errekurtsiboa",
-    "cascadeDeleteDescription": "Gaituta dagoenean, sarbide-arau bat ezabatzean azpikarpeta guztietatik ere kenduko da. Horrela, erabiltzaile edo talde bat karpeta-zuhaitz osotik guztiz ken dezakezu."
+    "cascadeDeleteDescription": "Gaituta dagoenean, sarbide-arau bat ezabatzean azpikarpeta guztietatik ere kenduko da. Horrela, erabiltzaile edo talde bat karpeta-zuhaitz osotik guztiz ken dezakezu.",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "Igoerak eta deskargak",

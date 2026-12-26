@@ -36,6 +36,41 @@ func AllowGroup(sourcePath string, indexPath utils.IndexPath, groupname string) 
 	return accessDb.AllowGroup(sourcePath, indexPath, groupname)
 }
 
+func EnsureManagedAllowGroup(sourcePath string, indexPath utils.IndexPath, group, origin string) (bool, error) {
+	if accessDb == nil {
+		return false, fmt.Errorf("access database is not initialized")
+	}
+	return accessDb.EnsureManagedAllowGroup(sourcePath, indexPath, group, origin)
+}
+
+func ReconcileManagedOrigin(sourcePath, origin string, desired []access.ManagedGroupRule) (int, int, error) {
+	if accessDb == nil {
+		return 0, 0, fmt.Errorf("access database is not initialized")
+	}
+	return accessDb.ReconcileManagedOrigin(sourcePath, origin, desired)
+}
+
+func PathHasManagedRules(sourcePath string, indexPath utils.IndexPath) bool {
+	if accessDb == nil {
+		return false
+	}
+	return accessDb.PathHasManagedRules(sourcePath, indexPath)
+}
+
+func SubtreeHasManagedRules(sourcePath string, indexPath utils.IndexPath) bool {
+	if accessDb == nil {
+		return false
+	}
+	return accessDb.SubtreeHasManagedRules(sourcePath, indexPath)
+}
+
+func GroupHasManagedRules(group string) bool {
+	if accessDb == nil {
+		return false
+	}
+	return accessDb.GroupHasManagedRules(group)
+}
+
 func DenyUser(sourcePath string, indexPath utils.IndexPath, username string) error {
 	return accessDb.DenyUser(sourcePath, indexPath, username)
 }

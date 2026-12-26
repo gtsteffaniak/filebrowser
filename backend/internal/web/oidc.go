@@ -14,6 +14,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/groupfolders"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
@@ -362,7 +363,7 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 				// Even if parsing succeeded, if essential claims are missing, use UserInfo
 				if _, ok := userdata.Claims[oidcCfg.UserIdentifier]; ok {
 					claimsFromIDToken = true
-					needsGroups := oidcCfg.AdminGroup != "" || len(oidcCfg.UserGroups) > 0
+					needsGroups := oidcCfg.AdminGroup != "" || len(oidcCfg.UserGroups) > 0 || settings.Config.HasDynamicGroupFolders()
 					if needsGroups && len(userdata.Groups) == 0 {
 						logger.Debugf("OIDC: ID token missing groups claim (adminGroup/userGroups configured); fetching UserInfo")
 						claimsFromIDToken = false
@@ -460,6 +461,10 @@ func loginWithOidcUser(w http.ResponseWriter, r *http.Request, username string, 
 		}
 		return http.StatusUnauthorized, err
 	}
+
+	// Provision configured/dynamic group folders after the user's groups are synced.
+	// Provisioning failures are logged per group and never block login.
+	groupfolders.ProvisionForLogin(settings.Config, groups)
 
 	expires := time.Hour * time.Duration(settings.Config.Auth.TokenExpirationHours)
 	tokenString, err2 := mintAndRegisterSessionToken(user)

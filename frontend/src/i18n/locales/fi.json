@@ -887,7 +887,9 @@
     "defaultBehavior": "Oletustoiminto{suffix}",
     "defaultBehaviorDescription": "Toiminto, jota sovelletaan, kun käyttäjä yrittää avata polun, jolle ei ole määritetty käyttöoikeussääntöjä. \"Salli\" antaa pääsyn oletuksena. \"Estä\" estää pääsyn, ellei sitä ole erikseen sallittu.",
     "cascadeDelete": "Poista sääntö myös alikansioista",
-    "cascadeDeleteDescription": "Kun poistat käyttöoikeussäännön, poista se myös kaikista alikansioista. Näin voit poistaa käyttäjän tai ryhmän säännöt koko kansiopuusta."
+    "cascadeDeleteDescription": "Kun poistat käyttöoikeussäännön, poista se myös kaikista alikansioista. Näin voit poistaa käyttäjän tai ryhmän säännöt koko kansiopuusta.",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "Lähetykset ja lataukset",

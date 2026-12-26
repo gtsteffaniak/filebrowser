@@ -887,7 +887,9 @@
     "defaultBehavior": "Standardåtgärd{suffix}",
     "defaultBehaviorDescription": "Standardåtgärden gäller när en sökväg saknar särskilda åtkomstregler. Med ”Tillåt” får användarna åtkomst som standard. Med ”Neka” måste en regel uttryckligen tillåta åtkomst.",
     "cascadeDelete": "Ta bort även i undermappar",
-    "cascadeDeleteDescription": "När du tar bort en åtkomstregel tas den även bort från alla undermappar. På så sätt kan du ta bort regeln för en användare eller grupp i hela mappträdet."
+    "cascadeDeleteDescription": "När du tar bort en åtkomstregel tas den även bort från alla undermappar. På så sätt kan du ta bort regeln för en användare eller grupp i hela mappträdet.",
+    "managedByConfig": "Managed by config.yaml",
+    "managedReadOnly": "This access rule is managed by config.yaml (groupFolders). Edit the configuration and restart to change it."
   },
   "fileLoading": {
     "title": "Uppladdningar och nedladdningar",

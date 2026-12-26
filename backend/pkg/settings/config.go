@@ -506,6 +506,12 @@ func setupSources(generate bool) {
 			if source.Config.DefaultUserScope == "" {
 				source.Config.DefaultUserScope = "/"
 			}
+			if source.Config.GroupFolders.DirMode == "" {
+				source.Config.GroupFolders.DirMode = "0755"
+			}
+			if source.Config.GroupFolders.Dynamic.PathTemplate == "" {
+				source.Config.GroupFolders.Dynamic.PathTemplate = "/{group}"
+			}
 			Config.Server.SourceMap[source.Path] = source
 			Config.Server.NameToSource[source.Name] = source
 		}
@@ -866,9 +872,12 @@ func ValidateConfig(config Settings) error {
 		return fmt.Errorf("could not register file_permission validator: %v", err)
 	}
 
-	err = validate.Struct(Config)
+	err = validate.Struct(config)
 	if err != nil {
 		return fmt.Errorf("could not validate config: %v", err)
+	}
+	if err := validateGroupFolders(config); err != nil {
+		return err
 	}
 	return nil
 }

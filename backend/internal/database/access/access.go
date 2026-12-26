@@ -38,11 +38,22 @@ type RuleSet struct {
 	Groups StringSet
 }
 
+const (
+	// RuleOriginConfig marks allow rules declared in config.yaml groupFolders.mappings.
+	RuleOriginConfig = "config"
+	// RuleOriginDynamic marks allow rules created from OIDC claims on login.
+	RuleOriginDynamic = "dynamic"
+)
+
 // AccessRule defines allow/deny lists for a path.
 type AccessRule struct {
 	DenyAll bool `json:"denyAll,omitempty"`
 	Deny    RuleSet
 	Allow   RuleSet
+	// ManagedGroups maps a group name to its management origin ("config" or
+	// "dynamic"). Managed entries are reconciled from configuration and are
+	// read-only in the admin API.
+	ManagedGroups map[string]string `json:"managedGroups,omitempty"`
 }
 
 type FrontendRuleSet struct {
@@ -54,8 +65,16 @@ type FrontendAccessRule struct {
 	DenyAll           bool            `json:"denyAll,omitempty"`
 	Deny              FrontendRuleSet `json:"deny"`
 	Allow             FrontendRuleSet `json:"allow"`
+	ManagedGroups     []string        `json:"managedGroups,omitempty"`
 	SourceDenyDefault bool            `json:"sourceDenyDefault"`
 	PathExists        bool            `json:"pathExists"`
+}
+
+func frontendManagedGroups(rule *AccessRule) []string {
+	if rule == nil || len(rule.ManagedGroups) == 0 {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(rule.ManagedGroups))
 }
 
 // GroupMap maps group names to a set of usernames.
@@ -217,7 +236,8 @@ func accessRuleHasPayload(rule *AccessRule) bool {
 	}
 	return rule.DenyAll ||
 		len(rule.Allow.Users) > 0 || len(rule.Allow.Groups) > 0 ||
-		len(rule.Deny.Users) > 0 || len(rule.Deny.Groups) > 0
+		len(rule.Deny.Users) > 0 || len(rule.Deny.Groups) > 0 ||
+		len(rule.ManagedGroups) > 0
 }
 
 // persistRuleSQLNL upserts or deletes one access_rules row to match in-memory state.
@@ -308,11 +328,15 @@ func (s *Storage) getOrCreateRuleNL(sourcePath string, indexPath utils.IndexPath
 	rule, ok := s.AllRules[sourcePath][normalizedPath]
 	if !ok {
 		rule = &AccessRule{
-			Deny:  RuleSet{Users: make(StringSet), Groups: make(StringSet)},
-			Allow: RuleSet{Users: make(StringSet), Groups: make(StringSet)},
+			Deny:          RuleSet{Users: make(StringSet), Groups: make(StringSet)},
+			Allow:         RuleSet{Users: make(StringSet), Groups: make(StringSet)},
+			ManagedGroups: make(map[string]string),
 		}
 		s.AllRules[sourcePath][normalizedPath] = rule
 	} else {
+		if rule.ManagedGroups == nil {
+			rule.ManagedGroups = make(map[string]string)
+		}
 		if rule.Deny.Users == nil {
 			rule.Deny.Users = make(StringSet)
 		}
@@ -393,6 +417,189 @@ func (s *Storage) AllowGroup(sourcePath string, indexPath utils.IndexPath, group
 	s.clearAllCaches()
 	s.persistRuleSQLNL(sourcePath, s.ruleKeyForNL(sourcePath, indexPath))
 	return nil
+}
+
+// ManagedGroupRule describes a single desired managed allow-group entry.
+type ManagedGroupRule struct {
+	IndexPath utils.IndexPath
+	Group     string
+}
+
+func validManagedOrigin(origin string) bool {
+	return origin == RuleOriginConfig || origin == RuleOriginDynamic
+}
+
+// EnsureManagedAllowGroup idempotently grants group access to indexPath and
+// records the entry as managed by origin. It never fails when the manual rule
+// already exists; config-managed entries take precedence over dynamic ones.
+func (s *Storage) EnsureManagedAllowGroup(sourcePath string, indexPath utils.IndexPath, group, origin string) (bool, error) {
+	if !validManagedOrigin(origin) {
+		return false, fmt.Errorf("invalid managed rule origin %q", origin)
+	}
+	s.mux.Lock()
+	defer s.mux.Unlock()
+	if err := s.ensureGroupExistsNL(group); err != nil {
+		return false, err
+	}
+	normalizedPath := s.ruleKeyForNL(sourcePath, indexPath)
+	rule := s.getOrCreateRuleNL(sourcePath, indexPath)
+	changed := false
+	if _, ok := rule.Allow.Groups[group]; !ok {
+		rule.Allow.Groups[group] = struct{}{}
+		changed = true
+	}
+	currentOrigin, managed := rule.ManagedGroups[group]
+	switch {
+	case !managed:
+		rule.ManagedGroups[group] = origin
+		changed = true
+	case origin == RuleOriginConfig && currentOrigin != RuleOriginConfig:
+		rule.ManagedGroups[group] = RuleOriginConfig
+		changed = true
+	case origin == RuleOriginDynamic && currentOrigin != RuleOriginDynamic:
+		// Keep the config origin; dynamic provisioning must not downgrade it.
+	}
+	if !changed {
+		return false, nil
+	}
+	s.clearAllCaches()
+	if err := s.persistRuleSQLErrorNL(sourcePath, normalizedPath); err != nil {
+		return true, err
+	}
+	return true, nil
+}
+
+// ReconcileManagedOrigin applies the desired managed allow-group mappings for a
+// source and origin. Entries managed by origin that are no longer desired are
+// removed while manual rules and entries owned by other origins are preserved.
+func (s *Storage) ReconcileManagedOrigin(sourcePath, origin string, desired []ManagedGroupRule) (added, removed int, err error) {
+	if !validManagedOrigin(origin) {
+		return 0, 0, fmt.Errorf("invalid managed rule origin %q", origin)
+	}
+	s.mux.Lock()
+	defer s.mux.Unlock()
+
+	desiredMap := make(map[string]map[string]struct{})
+	for _, entry := range desired {
+		if err := s.ensureGroupExistsNL(entry.Group); err != nil {
+			return added, removed, err
+		}
+		key := s.ruleKeyForNL(sourcePath, entry.IndexPath)
+		if desiredMap[key] == nil {
+			desiredMap[key] = make(map[string]struct{})
+		}
+		desiredMap[key][entry.Group] = struct{}{}
+	}
+
+	touched := make(map[string]struct{})
+	for key, groups := range desiredMap {
+		rule := s.getOrCreateRuleNL(sourcePath, utils.IndexPathFromNormalized(key, true))
+		for group := range groups {
+			changed := false
+			if _, ok := rule.Allow.Groups[group]; !ok {
+				rule.Allow.Groups[group] = struct{}{}
+				added++
+				changed = true
+			}
+			currentOrigin, managed := rule.ManagedGroups[group]
+			if !managed || (origin == RuleOriginConfig && currentOrigin != RuleOriginConfig) {
+				rule.ManagedGroups[group] = origin
+				changed = true
+			}
+			if changed {
+				touched[key] = struct{}{}
+			}
+		}
+	}
+
+	if rulesBySource, ok := s.AllRules[sourcePath]; ok {
+		for key, rule := range rulesBySource {
+			if rule == nil {
+				continue
+			}
+			for group, managedOrigin := range rule.ManagedGroups {
+				if managedOrigin != origin {
+					continue
+				}
+				if _, keep := desiredMap[key][group]; keep {
+					continue
+				}
+				delete(rule.ManagedGroups, group)
+				delete(rule.Allow.Groups, group)
+				removed++
+				touched[key] = struct{}{}
+			}
+		}
+	}
+	if len(touched) == 0 {
+		return added, removed, nil
+	}
+	s.clearAllCaches()
+	var firstErr error
+	for key := range touched {
+		rule := s.AllRules[sourcePath][key]
+		if !accessRuleHasPayload(rule) {
+			if rule != nil {
+				s.deleteStoredRuleNL(sourcePath, key)
+			}
+			continue
+		}
+		if persistErr := s.persistRuleSQLErrorNL(sourcePath, key); persistErr != nil && firstErr == nil {
+			firstErr = persistErr
+		}
+	}
+	return added, removed, firstErr
+}
+
+// PathHasManagedRules reports whether the rule at indexPath contains any
+// config- or dynamically-managed allow groups.
+func (s *Storage) PathHasManagedRules(sourcePath string, indexPath utils.IndexPath) bool {
+	s.mux.RLock()
+	defer s.mux.RUnlock()
+	rulesBySource, ok := s.AllRules[sourcePath]
+	if !ok {
+		return false
+	}
+	rule, ok := rulesBySource[s.ruleKeyForNL(sourcePath, indexPath)]
+	return ok && rule != nil && len(rule.ManagedGroups) > 0
+}
+
+// SubtreeHasManagedRules reports whether indexPath or any descendant rule
+// contains managed allow groups.
+func (s *Storage) SubtreeHasManagedRules(sourcePath string, indexPath utils.IndexPath) bool {
+	s.mux.RLock()
+	defer s.mux.RUnlock()
+	rulesBySource, ok := s.AllRules[sourcePath]
+	if !ok {
+		return false
+	}
+	prefix := s.ruleKeyForNL(sourcePath, indexPath)
+	for rulePath, rule := range rulesBySource {
+		if rule == nil || len(rule.ManagedGroups) == 0 {
+			continue
+		}
+		if rulePath == prefix || strings.HasPrefix(rulePath, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// GroupHasManagedRules reports whether any rule references group as a managed entry.
+func (s *Storage) GroupHasManagedRules(group string) bool {
+	s.mux.RLock()
+	defer s.mux.RUnlock()
+	for _, rulesBySource := range s.AllRules {
+		for _, rule := range rulesBySource {
+			if rule == nil {
+				continue
+			}
+			if _, ok := rule.ManagedGroups[group]; ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // DenyAll sets a rule to deny all access for a given source and index path.
@@ -567,6 +774,7 @@ func (s *Storage) GetFrontendRules(sourcePath string, indexPath utils.IndexPath)
 	}
 	// Convert AccessRule to FrontendAccessRule
 	frontendRules.DenyAll = rule.DenyAll
+	frontendRules.ManagedGroups = frontendManagedGroups(rule)
 	frontendRules.Deny.Users = utils.NonNilSlice(slices.Collect(maps.Keys(rule.Deny.Users)))
 	frontendRules.Deny.Groups = utils.NonNilSlice(slices.Collect(maps.Keys(rule.Deny.Groups)))
 	frontendRules.Allow.Users = utils.NonNilSlice(slices.Collect(maps.Keys(rule.Allow.Users)))
@@ -613,6 +821,7 @@ func (s *Storage) GetAllRules(sourcePath string) (map[string]FrontendAccessRule,
 		// Convert AccessRule to FrontendAccessRule
 		frontendRules[frontendPath] = FrontendAccessRule{
 			DenyAll:           rule.DenyAll,
+			ManagedGroups:     frontendManagedGroups(rule),
 			SourceDenyDefault: sourceDenyDefault,
 			PathExists:        pathExists,
 			Deny: FrontendRuleSet{
@@ -1250,10 +1459,15 @@ func cloneAccessRule(rule *AccessRule) *AccessRule {
 	if rule == nil {
 		return nil
 	}
+	managed := make(map[string]string, len(rule.ManagedGroups))
+	for group, origin := range rule.ManagedGroups {
+		managed[group] = origin
+	}
 	return &AccessRule{
-		DenyAll: rule.DenyAll,
-		Deny:    RuleSet{Users: cloneStringSet(rule.Deny.Users), Groups: cloneStringSet(rule.Deny.Groups)},
-		Allow:   RuleSet{Users: cloneStringSet(rule.Allow.Users), Groups: cloneStringSet(rule.Allow.Groups)},
+		DenyAll:       rule.DenyAll,
+		Deny:          RuleSet{Users: cloneStringSet(rule.Deny.Users), Groups: cloneStringSet(rule.Deny.Groups)},
+		Allow:         RuleSet{Users: cloneStringSet(rule.Allow.Users), Groups: cloneStringSet(rule.Allow.Groups)},
+		ManagedGroups: managed,
 	}
 }
 
@@ -1287,6 +1501,7 @@ func (s *Storage) GetRulesForUser(sourcePath, username string) map[string]Fronte
 		if userHasRule {
 			userRules[indexPath] = FrontendAccessRule{
 				DenyAll:           rule.DenyAll,
+				ManagedGroups:     frontendManagedGroups(rule),
 				SourceDenyDefault: sourceDenyDefault,
 				Deny: FrontendRuleSet{
 					Users:  utils.NonNilSlice(slices.Collect(maps.Keys(rule.Deny.Users))),
@@ -1332,6 +1547,7 @@ func (s *Storage) GetRulesForGroup(sourcePath, groupname string) map[string]Fron
 		if groupHasRule {
 			groupRules[indexPath] = FrontendAccessRule{
 				DenyAll:           rule.DenyAll,
+				ManagedGroups:     frontendManagedGroups(rule),
 				SourceDenyDefault: sourceDenyDefault,
 				Deny: FrontendRuleSet{
 					Users:  utils.NonNilSlice(slices.Collect(maps.Keys(rule.Deny.Users))),
@@ -1377,6 +1593,7 @@ func (s *Storage) GetAllRulesByUsers(sourcePath string) map[string]map[string]Fr
 
 		frontendRule := FrontendAccessRule{
 			DenyAll:           rule.DenyAll,
+			ManagedGroups:     frontendManagedGroups(rule),
 			SourceDenyDefault: sourceDenyDefault,
 			Deny: FrontendRuleSet{
 				Users:  utils.NonNilSlice(slices.Collect(maps.Keys(rule.Deny.Users))),
@@ -1433,6 +1650,7 @@ func (s *Storage) GetAllRulesByGroups(sourcePath string) map[string]map[string]F
 
 		frontendRule := FrontendAccessRule{
 			DenyAll:           rule.DenyAll,
+			ManagedGroups:     frontendManagedGroups(rule),
 			SourceDenyDefault: sourceDenyDefault,
 			Deny: FrontendRuleSet{
 				Users:  utils.NonNilSlice(slices.Collect(maps.Keys(rule.Deny.Users))),
