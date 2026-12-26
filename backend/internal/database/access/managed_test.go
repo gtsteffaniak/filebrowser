@@ -240,7 +240,7 @@ func TestManagedGroupRulesEmptyRuleDeletionPersisted(t *testing.T) {
 
 func TestDeleteGroupRejectsManagedGroup(t *testing.T) {
 	setupTestSources()
-	s, _, _ := createTestStorageWithSQL(t)
+	s, _, sqlStore := createTestStorageWithSQL(t)
 	if err := s.SetGroupMembers("org-managed", []string{"alice"}); err != nil {
 		t.Fatal(err)
 	}
@@ -255,6 +255,20 @@ func TestDeleteGroupRejectsManagedGroup(t *testing.T) {
 	}
 	if _, ok := s.GetFrontendRules("mnt/storage", idxPath("/managed")); !ok {
 		t.Fatal("managed rule must remain")
+	}
+	sqlGroups, err := sqlStore.GetAllGroups()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := sqlGroups["org-managed"]; !ok {
+		t.Fatal("managed group row must remain in SQL")
+	}
+	sqlRules, err := sqlStore.GetAllAccessRules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := sqlRules["mnt/storage"]["/managed/"]; !ok {
+		t.Fatal("managed rule row must remain in SQL")
 	}
 }
 

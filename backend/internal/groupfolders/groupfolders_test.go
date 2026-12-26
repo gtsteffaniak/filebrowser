@@ -719,3 +719,90 @@ func TestReconcileStartupReportsSourceRootCleanupFailure(t *testing.T) {
 		t.Fatalf("expected cleanup failure in error, got %v", err)
 	}
 }
+
+func TestReconcileStartupDisabledConfigRemovalPersistsAcrossReload(t *testing.T) {
+	root := t.TempDir()
+	dbPath := filepath.Join(t.TempDir(), "disabled-reload.sqlite")
+	saved := settings.Config
+	t.Cleanup(func() {
+		state.Close()
+		indexing.ClearTestIndices()
+		settings.Config = saved
+	})
+	if _, err := state.Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: true,
+			DirMode:           "0770",
+			Mappings:          map[string]string{"org-config": "/Config"},
+		},
+	}
+	source := &settings.Source{Name: "Internal", Path: root, Config: cfg}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"Internal": source}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	indexing.SetTestIndex("Internal", root)
+
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatal(err)
+	}
+	if err := state.AllowGroup(root, utils.IndexPathFromNormalized("/Manual", true), "manual-group"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := state.EnsureManagedAllowGroup(root, utils.IndexPathFromNormalized("/Dynamic", true), "org-dynamic", access.RuleOriginDynamic); err != nil {
+		t.Fatal(err)
+	}
+	source.Config.GroupFolders.Enabled = false
+	source.Config.GroupFolders.Mappings = nil
+	if err := ReconcileStartup(settings.Config); err != nil {
+		t.Fatal(err)
+	}
+
+	state.Close()
+	if _, err := state.Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/Config", true)); ok {
+		t.Fatal("config-owned grant reappeared from SQL after reload")
+	}
+	if _, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/Manual", true)); !ok {
+		t.Fatal("manual grant lost across reload")
+	}
+	if _, ok := state.GetFrontendRules(root, utils.IndexPathFromNormalized("/Dynamic", true)); !ok {
+		t.Fatal("dynamic grant lost across reload")
+	}
+}
+
+func TestProvisionForLoginSkipsPersistedManualConflictWithoutDirs(t *testing.T) {
+	root := t.TempDir()
+	cfg := settings.SourceConfig{
+		DenyByDefault: true,
+		GroupFolders: settings.GroupFoldersConfig{
+			Enabled:           true,
+			CreateMissingDirs: false,
+			DirMode:           "0770",
+			Dynamic: settings.GroupFoldersDynamic{
+				Enabled:      true,
+				PathTemplate: "/{group}",
+			},
+		},
+	}
+	setupGroupFoldersTest(t, root, cfg)
+	path := utils.IndexPathFromNormalized("/shared", true)
+	if err := state.AllowGroup(root, path, "manual-group"); err != nil {
+		t.Fatal(err)
+	}
+	ProvisionForLogin(settings.Config, []string{"shared"})
+
+	if _, err := os.Stat(filepath.Join(root, "shared")); !os.IsNotExist(err) {
+		t.Fatalf("CreateMissingDirs=false must not create directory, stat err=%v", err)
+	}
+	rule, ok := state.GetFrontendRules(root, path)
+	if !ok || len(rule.Allow.Groups) != 1 || rule.Allow.Groups[0] != "manual-group" || len(rule.ManagedGroups) != 0 {
+		t.Fatalf("manual grant changed by conflicting dynamic login: %+v ok=%v", rule, ok)
+	}
+}

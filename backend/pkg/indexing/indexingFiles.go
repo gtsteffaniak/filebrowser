@@ -1064,6 +1064,7 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 	processedCount := 0
 	hasPreview := false
 	indexableHasPreview := false
+	var childPersistErr error
 
 	for _, file := range files {
 		subfileBaseName := file.Name()
@@ -1109,7 +1110,10 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 		if isDir {
 			itemInfo, size, shouldCount, procErr := idx.processDirectoryItem(file, indexPath, subdirHasPreviewMap, opts, scanner)
 			if procErr != nil {
-				return nil, nil, procErr
+				if childPersistErr == nil {
+					childPersistErr = procErr
+				}
+				continue
 			}
 			if itemInfo == nil {
 				continue
@@ -1153,6 +1157,10 @@ func (idx *Index) GetDirInfoCore(dirInfo *os.File, stat os.FileInfo, indexPath s
 	}
 
 	emptyExcluded := false
+	if childPersistErr != nil {
+		return nil, nil, childPersistErr
+	}
+
 	// Check ignoreZeroSizeFolders: works consistently regardless of size calculation mode
 	// In logical mode: folders with no files will have totalSize=0
 	// In disk usage mode: folders with no files will have totalSize>0 from 4KB minimums,

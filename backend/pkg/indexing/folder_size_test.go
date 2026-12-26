@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
@@ -216,5 +217,46 @@ func TestNonEmptyExcludedErrorsDoNotZeroFolderSize(t *testing.T) {
 	idx.RecalculateFolderSize("/missing/")
 	if size, ok := idx.GetFolderSizeForIndexPath("/missing"); !ok || size != 9 {
 		t.Fatalf("missing folder size changed to %d ok=%v, want 9", size, ok)
+	}
+}
+
+func TestRefreshDirectoryProcessesSiblingsAfterChildPersistenceError(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"a", "b", "c"} {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("12345"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idx := newFolderSizeTestIndex(t, root, settings.SourceConfig{})
+	t.Cleanup(func() { SetTestBulkInsertHook(nil) })
+	var attempted []string
+	SetTestBulkInsertHook(func(_ string, items []*iteminfo.FileInfo) error {
+		for _, item := range items {
+			switch item.Path {
+			case "/a/", "/b/", "/c/", "/":
+				attempted = append(attempted, item.Path)
+				if item.Path == "/a/" || item.Path == "/c/" {
+					return errors.New("injected child metadata failure")
+				}
+			}
+		}
+		return nil
+	})
+	err := idx.RefreshDirectory("/", true)
+	if !errors.Is(err, ErrMetadataPersist) {
+		t.Fatalf("expected ErrMetadataPersist, got %v", err)
+	}
+	if !slices.Contains(attempted, "/b/") || !slices.Contains(attempted, "/c/") {
+		t.Fatalf("siblings were not processed after child error: %v", attempted)
+	}
+	if slices.Contains(attempted, "/") {
+		t.Fatalf("parent metadata must not be written after child persistence error: %v", attempted)
+	}
+	if size, ok := idx.GetFolderSizeForIndexPath("/b"); !ok || size != 5 {
+		t.Fatalf("sibling /b size=%d ok=%v, want 5", size, ok)
 	}
 }
