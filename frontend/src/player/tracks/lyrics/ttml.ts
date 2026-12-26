@@ -38,17 +38,29 @@ function parseTime(value: string | null, timing: Timing): number | null {
   return clock === null || Number.isNaN(frames) ? null : clock + Math.round((frames * 1000) / timing.frameRate);
 }
 
+function isAlternateText(element: Element): boolean {
+  const roles = element.getAttributeNS(TTML_METADATA_NS, "role")?.split(/\s+/) ?? [];
+  return roles.some((role) => role === "x-translation" || role === "x-roman");
+}
+
+function inAlternateText(element: Element | null): boolean {
+  return !!element && (isAlternateText(element) || inAlternateText(element.parentElement));
+}
+
+// Relative if most children of any element type begin before their parent, which absolute times should not do.
 function usesRelativeTimes(doc: Document, timing: Timing): boolean {
-  let nested = 0;
-  let earlier = 0;
+  const levels = new Map<string, { nested: number; earlier: number }>();
   for (const element of doc.querySelectorAll("[begin]")) {
+    if (inAlternateText(element)) continue;
     const outer = parseTime(element.parentElement?.closest("[begin]")?.getAttribute("begin") ?? null, timing);
     const own = parseTime(element.getAttribute("begin"), timing);
     if (outer === null || own === null) continue;
-    nested++;
-    if (own < outer) earlier++;
+    const level = levels.get(element.localName) ?? { nested: 0, earlier: 0 };
+    level.nested++;
+    if (own < outer) level.earlier++;
+    levels.set(element.localName, level);
   }
-  return earlier * 2 > nested;
+  return [...levels.values()].some(({ nested, earlier }) => earlier * 2 > nested);
 }
 
 function beginOf(element: Element | null, timing: Timing): number | undefined {
@@ -73,11 +85,6 @@ function readText(line: LineContent, text: string) {
   line.text += text;
   const previous = line.words.at(-1);
   if (previous) previous.text += text;
-}
-
-function isAlternateText(element: Element): boolean {
-  const roles = element.getAttributeNS(TTML_METADATA_NS, "role")?.split(/\s+/) ?? [];
-  return roles.some((role) => role === "x-translation" || role === "x-roman");
 }
 
 function readLine(node: Node, line: LineContent, timing: Timing, wordTime?: number) {
@@ -110,7 +117,7 @@ export function parseTtml(raw: string): LyricLine[] {
   timing.relative = usesRelativeTimes(doc, timing);
   const lines: LyricLine[] = [];
   for (const p of doc.getElementsByTagNameNS("*", "p")) {
-    if (isAlternateText(p)) continue;
+    if (inAlternateText(p)) continue;
     const content: LineContent = { text: "", words: [] };
     readLine(p, content, timing);
     const text = content.text.replace(/\s+/g, " ").trim();
