@@ -187,7 +187,7 @@ func normalizeGlobPattern(pattern string, exactCase bool) string {
 				}
 			}
 			if end < 0 {
-				// Unterminated class: treat the bracket as a literal character.
+				// Unterminated class: the '[' is copied unchanged and GLOB treats it as an unclosed class.
 				literal = append(literal, runes[i])
 				i++
 				continue
