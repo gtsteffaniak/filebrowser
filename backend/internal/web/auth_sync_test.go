@@ -155,6 +155,60 @@ func TestSetupJwtUser_AdminRevokedWhenGroupRemoved(t *testing.T) {
 	}
 }
 
+func TestGetOrCreateAuthenticatedUser_AdminSyncNeedsAdminGroup(t *testing.T) {
+	loginMethods := map[users.LoginMethod]func(*settings.LoginMethods) *settings.AuthCommon{
+		users.LoginMethodJwt:   func(m *settings.LoginMethods) *settings.AuthCommon { return &m.JwtAuth.AuthCommon },
+		users.LoginMethodLdap:  func(m *settings.LoginMethods) *settings.AuthCommon { return &m.LdapAuth.AuthCommon },
+		users.LoginMethodOidc:  func(m *settings.LoginMethods) *settings.AuthCommon { return &m.OidcAuth.AuthCommon },
+		users.LoginMethodProxy: func(m *settings.LoginMethods) *settings.AuthCommon { return &m.ProxyAuth.AuthCommon },
+	}
+	testCases := []struct {
+		name       string
+		adminGroup string
+		wantAdmin  bool
+	}{
+		{name: "kept without adminGroup", adminGroup: "", wantAdmin: true},
+		{name: "revoked with adminGroup", adminGroup: "admins", wantAdmin: false},
+	}
+
+	for loginMethod, commonConfig := range loginMethods {
+		for _, testCase := range testCases {
+			t.Run(string(loginMethod)+" "+testCase.name, func(t *testing.T) {
+				setupTestEnv(t)
+				previousMethods := settings.Config.Auth.Methods
+				t.Cleanup(func() { settings.Config.Auth.Methods = previousMethods })
+				config := commonConfig(&settings.Config.Auth.Methods)
+				config.AdminGroup = testCase.adminGroup
+				config.UserGroups = nil
+
+				user := users.User{
+					FrontendUser: users.FrontendUser{
+						Username:    "external-admin",
+						LoginMethod: loginMethod,
+					},
+				}
+				state.ApplyUserDefaults(&user)
+				user.Permissions.Admin = true
+				if err := state.CreateUser(&user, ""); err != nil {
+					t.Fatalf("CreateUser: %v", err)
+				}
+
+				if _, err := getOrCreateAuthenticatedUser("external-admin", loginMethod, false, []string{"staff"}, true); err != nil {
+					t.Fatalf("getOrCreateAuthenticatedUser: %v", err)
+				}
+
+				stored, err := state.GetUserByUsername("external-admin")
+				if err != nil {
+					t.Fatalf("GetUserByUsername: %v", err)
+				}
+				if stored.Permissions.Admin != testCase.wantAdmin {
+					t.Fatalf("admin = %v, want %v", stored.Permissions.Admin, testCase.wantAdmin)
+				}
+			})
+		}
+	}
+}
+
 func httptestNewRequest(t *testing.T) *http.Request {
 	t.Helper()
 	req, err := http.NewRequest(http.MethodGet, "/", http.NoBody)
