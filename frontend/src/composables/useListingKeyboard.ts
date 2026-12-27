@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, type Ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, type Ref } from "vue";
 import downloadFiles from "@/utils/download.js";
 import { resourcesApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
@@ -66,13 +66,20 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
     });
   }
 
-  // select the first item if nothing is selected
-  function selectFirstItem() {
+  function selectItem(index: number | undefined) {
     mutations.resetSelected();
-    const first = options.items()[0];
-    if (first) {
-      mutations.addSelected(first.index);
-    }
+    if (index === undefined) return;
+    mutations.addSelected(index);
+
+    const virtual = options.virtual?.isActive();
+    if (virtual) options.virtual?.scrollToIndex(index, { behavior: "smooth", block: "nearest" });
+    // A virtual row may only be mounted after scrolling to its index.
+    void nextTick().then(() => {
+      const row = options.container.value?.querySelector<HTMLElement>(`.listing-item[data-index="${index}"]`);
+      if (!row) return;
+      if (!isEditableTarget(document.activeElement)) row.focus({ preventScroll: true });
+      row.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    });
   }
 
   // find the closest item in the given direction (up or down) from the current one
@@ -113,20 +120,18 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
     const all = options.items();
     const selectedIndex = state.selected.length > 0 ? state.selected[0] : null;
     if (selectedIndex === null) {
-      selectFirstItem();
+      selectItem(all[0]?.index);
       return false;
     }
     const currentItemIndex = all.findIndex((item) => item.index === selectedIndex);
     if (currentItemIndex === -1) {
-      selectFirstItem();
+      selectItem(all[0]?.index);
       return false;
     }
     const nextItemIndex = currentItemIndex + step;
     const targetItem = all.at(nextItemIndex);
     if (nextItemIndex >= 0 && targetItem) {
-      mutations.resetSelected();
-      mutations.addSelected(targetItem.index);
-      scrollSelectedIntoView(targetItem.index);
+      selectItem(targetItem.index);
       return true;
     }
     return false;
@@ -138,7 +143,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
     const selectedIndex = state.selected.length > 0 ? state.selected[0] : null;
 
     if (selectedIndex === null) {
-      selectFirstItem();
+      selectItem(options.items()[0]?.index);
       return;
     }
 
@@ -159,11 +164,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
     // Not every item is rendered with virtual scrolling, so the grid maths decide where we go
     if (options.virtual?.isActive()) {
       const target = options.virtual.moveVertical(selectedIndex as number, arrowKey === "ArrowUp" ? -1 : 1);
-      if (target !== null) {
-        mutations.resetSelected();
-        mutations.addSelected(target);
-        scrollSelectedIntoView(target);
-      }
+      if (target !== null) selectItem(target);
       return;
     }
 
@@ -184,31 +185,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
     }
 
     const itemIndex = Number.parseInt((nextItem as HTMLElement | null)?.dataset.index as string, 10);
-    if (!Number.isNaN(itemIndex)) {
-      mutations.resetSelected();
-      mutations.addSelected(itemIndex);
-      scrollSelectedIntoView(itemIndex);
-    }
-  }
-
-  // `index` is the item that just got selected
-  function scrollSelectedIntoView(index?: number) {
-    setTimeout(() => {
-      if (index !== undefined && options.virtual?.isActive()) {
-        options.virtual.scrollToIndex(index, { behavior: "smooth", block: "nearest" });
-        return;
-      }
-      const element = document.querySelector(
-        '.listing-item[aria-selected="true"]'
-      );
-      if (element) {
-        element.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-          inline: "nearest",
-        });
-      }
-    }, 50);
+    if (!Number.isNaN(itemIndex)) selectItem(itemIndex);
   }
 
   function keyEvent(event: KeyboardEvent) {
@@ -290,7 +267,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
 
       case "Alt+ArrowDown":
       case "Enter": {
-        if (options.ignoreEditableTargets && isOtherControl(event.target)) break;
+        if ((key === "Enter" || options.ignoreEditableTargets) && isOtherControl(event.target)) break;
         event.preventDefault();
         if (state.selected.length === 1) {
           const selected = getters.getFirstSelected();
@@ -338,9 +315,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
 
     const target = matches.at(nextPos);
     if (!target) return;
-    mutations.resetSelected();
-    mutations.addSelected(target.index);
-    scrollSelectedIntoView(target.index);
+    selectItem(target.index);
   }
 
   onMounted(() => {
