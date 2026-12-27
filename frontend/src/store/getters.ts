@@ -48,13 +48,56 @@ const previewPermsComputed = computed<Readonly<PreviewPerms>>(() => {
   };
 });
 
+export function normalizePreferencePath(path: string): string {
+  if (!path || path === "/") {
+    return path;
+  }
+  return path.replace(/\/+$/, "") || "/";
+}
+
+const DEFAULT_SORTING = Object.freeze({
+  by: "name",
+  asc: true,
+});
+
+function resolveSorting(preference: DisplayPreference | null) {
+  const sorting = preference?.sorting ?? DEFAULT_SORTING;
+
+  if (
+    (sorting.by === "kind" && !state.user?.showTypeColumn) ||
+    (sorting.by === "created" && !state.user?.showCreationDateColumn)
+  ) {
+    return { by: "name", asc: sorting.asc };
+  }
+
+  return sorting;
+}
+
 export const getters = {
   displayPreferenceFor: (source: string, path: string): DisplayPreference | null => {
     const sourceKey = getters.isShare() ? getters.currentHash() : source;
     if (!sourceKey || !path) {
       return null;
     }
-    return (getNestedProperty(state.displayPreferences, sourceKey, path) as DisplayPreference) || null;
+    const normalized = normalizePreferencePath(path);
+    const read = (key: string) =>
+      getNestedProperty(state.displayPreferences, sourceKey, key) as DisplayPreference | undefined;
+    const normalizedEntry = read(normalized);
+    const rawEntry = normalized !== path ? read(path) : undefined;
+    const trailingSlashPath = `${normalized}/`;
+    const legacyEntry =
+      normalized !== "/" && path !== trailingSlashPath ? read(trailingSlashPath) : undefined;
+    if (!normalizedEntry && !rawEntry && !legacyEntry) {
+      return null;
+    }
+    // Older builds saved under the raw route path, so a trailing-slash key can
+    // hold fields missing from the normalized entry. Merge both, with the
+    // normalized (and exact requested) entry taking precedence.
+    return {
+      ...(legacyEntry ?? {}),
+      ...(rawEntry ?? {}),
+      ...(normalizedEntry ?? {}),
+    };
   },
   eventThemeAvailable: () => {
     if (getters.isShare() || !globalVars.eventBasedThemes) {
@@ -119,10 +162,10 @@ export const getters = {
     if (getters.isShare()) {
       source = getters.currentHash();
     }
-    let path = state.route.path ?? "";
+    let path = normalizePreferencePath(state.route.path ?? "");
 
-    if (state.req.type && state.req.type !== "directory") {
-      path = path.slice(0, path.lastIndexOf("/") + 1) || "/";
+    if (state.req?.type && state.req.type !== "directory") {
+      path = normalizePreferencePath(path.slice(0, path.lastIndexOf("/") + 1) || "/");
     }
 
     return getters.displayPreferenceFor(source, path);
@@ -159,14 +202,10 @@ export const getters = {
     // Priority 3: Use user's default viewMode
     return state.user?.viewMode || "normal";
   },
-  sorting: () => {
-    const sorting = getters.displayPreference()?.sorting || state.user?.sorting || { by: "name", asc: true };
-    if ((sorting.by === "kind" && !state.user?.showTypeColumn) ||
-        (sorting.by === "created" && !state.user?.showCreationDateColumn)) {
-      return { by: "name", asc: sorting.asc };
-    }
-    return sorting;
-  },
+  sortingFor: (source: string, path: string) =>
+    resolveSorting(getters.displayPreferenceFor(source, path)),
+  sorting: () =>
+    resolveSorting(getters.displayPreference()),
   /** Sort used by nextPrevious and quick jump */
   navigationSorting: () => {
     const searchSorting = getters.searchNavigationItems(state.req) ? state.searchResults?.sorting : undefined;
@@ -624,10 +663,6 @@ export const getters = {
       id: 0,
       username: "anonymous",
       locale: detectLocale(),
-      sorting: {
-        by: "name",
-        asc: true
-      },
       viewMode: "normal",
       singleClick: globalVars.singleClick === true,
       quickDownload: false,
