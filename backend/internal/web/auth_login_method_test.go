@@ -127,6 +127,9 @@ func TestGetOrCreateAuthenticatedUserLDAPMismatchDoesNotChangeAdmin(t *testing.T
 
 func TestGetOrCreateAuthenticatedUserMatchingMethodSyncsAdmin(t *testing.T) {
 	setupTestEnv(t)
+	previousMethods := settings.Config.Auth.Methods
+	t.Cleanup(func() { settings.Config.Auth.Methods = previousMethods })
+	settings.Config.Auth.Methods.OidcAuth.AdminGroup = "admins"
 
 	t.Run("oidc grants admin when groups present", func(t *testing.T) {
 		oidcUser := &users.User{

@@ -126,8 +126,8 @@ func getOrCreateAuthenticatedUser(username string, loginMethod users.LoginMethod
 		logger.Debugf("login rejected: user %q attempted %s login but account loginMethod is %q", username, loginMethod, userValue.LoginMethod)
 		return nil, errors.ErrWrongLoginMethod
 	}
-	// Sync admin from current group membership when the auth source sent groups.
-	if groupsPresent {
+	// Without an adminGroup the auth source says nothing about admin, so the stored permission stays.
+	if groupsPresent && authConfigFor(loginMethod).AdminGroup != "" {
 		if userValue.Permissions.Admin != isAdmin {
 			userValue.Permissions.Admin = isAdmin
 			err = state.UpdateUser(&userValue, "", "permissions")
@@ -151,21 +151,28 @@ func isAdminFromGroups(adminGroup string, groups []string) bool {
 	return adminGroup != "" && slices.Contains(groups, adminGroup)
 }
 
+// authConfigFor returns the shared settings of an external login method, or empty settings for any other method.
+func authConfigFor(loginMethod users.LoginMethod) settings.AuthCommon {
+	methods := settings.Config.Auth.Methods
+	switch loginMethod {
+	case users.LoginMethodJwt:
+		return methods.JwtAuth.AuthCommon
+	case users.LoginMethodLdap:
+		return methods.LdapAuth.AuthCommon
+	case users.LoginMethodOidc:
+		return methods.OidcAuth.AuthCommon
+	case users.LoginMethodProxy:
+		return methods.ProxyAuth.AuthCommon
+	default:
+		return settings.AuthCommon{}
+	}
+}
+
 // ensureUserInAllowedGroups rejects login when userGroups is configured and none
 // of the IdP groups are allowed. Must run before auto-create so denied users
 // leave no account behind.
 func ensureUserInAllowedGroups(loginMethod users.LoginMethod, groups []string) error {
-	allowedGroups := []string{}
-	switch loginMethod {
-	case users.LoginMethodJwt:
-		allowedGroups = settings.Config.Auth.Methods.JwtAuth.UserGroups
-	case users.LoginMethodLdap:
-		allowedGroups = settings.Config.Auth.Methods.LdapAuth.UserGroups
-	case users.LoginMethodOidc:
-		allowedGroups = settings.Config.Auth.Methods.OidcAuth.UserGroups
-	case users.LoginMethodProxy:
-		allowedGroups = settings.Config.Auth.Methods.ProxyAuth.UserGroups
-	}
+	allowedGroups := authConfigFor(loginMethod).UserGroups
 	if len(allowedGroups) == 0 {
 		return nil
 	}
