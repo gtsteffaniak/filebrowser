@@ -103,6 +103,15 @@ func (idx *Index) handleFile(file os.FileInfo, indexPath string, realFilePath st
 	return realSize, true // Count size for directory total.
 }
 
+// trimSourcePrefix strips the source root from a resolved host path.
+func (idx *Index) trimSourcePrefix(path string) string {
+	if idx.mock {
+		// also do windows check for testing
+		return trimWindowsSourcePrefix(idx.Path, path)
+	}
+	return strings.TrimPrefix(path, idx.Path)
+}
+
 // platform specific rules
 func (idx *Index) MakeIndexPathPlatform(path string) string {
 	if idx.mock {

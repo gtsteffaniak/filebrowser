@@ -64,6 +64,11 @@ func (idx *Index) handleFile(file os.FileInfo, fullCombined string, realFilePath
 	return size, true
 }
 
+// trimSourcePrefix strips the source root from a resolved host path.
+func (idx *Index) trimSourcePrefix(path string) string {
+	return trimWindowsSourcePrefix(idx.Path, path)
+}
+
 // input should be non-index path.
 func (idx *Index) MakeIndexPathPlatform(path string) string {
 	split := strings.Split(path, "\\")
