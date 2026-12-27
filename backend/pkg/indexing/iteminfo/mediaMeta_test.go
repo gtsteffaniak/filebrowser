@@ -1,6 +1,44 @@
 package iteminfo
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestIsDirectory(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"plain", "dir.app", "bundle.bundle"} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "file.app"), []byte("data"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		file string
+		want bool
+	}{
+		{name: "regular directory", file: "plain", want: true},
+		{name: "directory with app extension", file: "dir.app", want: true},
+		{name: "directory with bundle extension", file: "bundle.bundle", want: true},
+		{name: "file with app extension", file: "file.app", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			info, err := os.Lstat(filepath.Join(root, tt.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := IsDirectory(info); got != tt.want {
+				t.Fatalf("IsDirectory(%q) = %v, want %v", tt.file, got, tt.want)
+			}
+		})
+	}
+}
 
 func TestShouldBubbleUpToFolderPreview(t *testing.T) {
 	tests := []struct {

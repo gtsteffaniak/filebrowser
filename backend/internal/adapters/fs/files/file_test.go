@@ -196,6 +196,59 @@ func TestWriteFileRejectsExistingDirectory(t *testing.T) {
 	indexing.ClearTestIndices()
 }
 
+func TestWriteFileIntoBundleNamedDirectory(t *testing.T) {
+	cacheDir := t.TempDir()
+	originalCache := settings.Config.Server.CacheDir
+	settings.Config.Server.CacheDir = cacheDir
+	t.Cleanup(func() { settings.Config.Server.CacheDir = originalCache })
+
+	fileutils.SetFsPermissions(0o644, 0o755)
+
+	if indexing.GetIndexDB() == nil {
+		db, _, err := dbsql.NewIndexDB("test_writefile_bundle", "OFF", 1000, 32, false)
+		if err != nil {
+			t.Fatalf("Failed to create test database: %v", err)
+		}
+		indexing.SetIndexDBForTesting(db)
+	}
+
+	root := t.TempDir()
+	dirName := "dir.app"
+	if err := os.Mkdir(filepath.Join(root, dirName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	sourceName := "test_writefile_bundle"
+	indexing.Initialize(&settings.Source{
+		Name: sourceName,
+		Path: root,
+	}, false, false)
+
+	idx := indexing.GetIndex(sourceName)
+	if idx == nil {
+		t.Fatal("Failed to get test index")
+	}
+	stopPoll := startScannerStatusPoll(t, idx, 1)
+	defer stopPoll()
+	waitForScannerReady(t, idx)
+
+	indexPath := "/" + dirName + "/txt.txt"
+	if err := WriteFile(sourceName, "", indexPath, strings.NewReader("file content")); err != nil {
+		t.Fatalf("WriteFile into directory named %s: %v", dirName, err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, dirName, "txt.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "file content" {
+		t.Fatalf("unexpected file content: %q", string(data))
+	}
+
+	indexing.StopAllScanners()
+	time.Sleep(50 * time.Millisecond)
+	indexing.ClearTestIndices()
+}
+
 func TestSortItems(t *testing.T) {
 	tests := []struct {
 		name     string

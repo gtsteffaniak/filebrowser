@@ -70,26 +70,6 @@ var ResizableImageTypes = map[string]bool{
 	".other": false,
 }
 
-// Known bundle-style extensions that are technically directories but treated as files
-var BundleExtensions = map[string]bool{
-	".app":       true, // macOS application bundle
-	".bundle":    true, // macOS plugin bundle
-	".framework": true, // macOS framework
-	".plugin":    true, // macOS plugin
-	".kext":      true, // macOS kernel extension
-	".pkg":       true, // macOS installer package
-	".mpkg":      true, // macOS multi-package
-	".apk":       true, // Android package
-	".aab":       true, // Android App Bundle
-	".appx":      true, // Windows application package
-	".msix":      true, // Windows modern app package
-	".deb":       true, // Debian package
-	".snap":      true, // Snap package
-	".flatpak":   true, // Flatpak application
-	".dmg":       true, // macOS disk image
-	".iso":       true, // ISO disk image
-}
-
 // Document file extensions
 var documentTypes = map[string]bool{
 	// Common Document Formats
@@ -476,12 +456,6 @@ func (i *ItemInfo) DetectType(realPath string, saveContent bool) {
 	if i.Type == "" || i.Type == "application/octet-stream" {
 		i.Type = "blob"
 	}
-}
-
-// hasBundleExtension checks if a file has a known bundle-style extension.
-func hasBundleExtension(name string) bool {
-	ext := strings.ToLower(filepath.Ext(name))
-	return BundleExtensions[ext]
 }
 
 func HasDocConvertableExtension(name, mimetype string) bool {
