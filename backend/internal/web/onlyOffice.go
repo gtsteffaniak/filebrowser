@@ -167,8 +167,9 @@ func onlyofficeClientConfigGetHandler(w http.ResponseWriter, r *http.Request, d 
 	providedPath = cleanPath
 
 	themeMode := "light"
-	if d.User.DarkMode == users.DarkModeDark ||
-		(d.User.DarkMode == users.DarkModeAuto && settings.DefaultDarkMode()) {
+	darkMode := d.User.DarkMode.Or(settings.DefaultDarkModePreference())
+	if darkMode == users.DarkModeDark ||
+		(darkMode == users.DarkModeAuto && settings.DefaultDarkMode()) {
 		themeMode = "dark"
 	}
 	var sourceInfo *settings.Source

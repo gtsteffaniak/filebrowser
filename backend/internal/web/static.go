@@ -12,7 +12,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/icons"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/version"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
@@ -134,6 +136,19 @@ func userThemeCSS(name string) string {
 		return ""
 	}
 	return theme.CssRaw
+}
+
+// anonymousProfile returns the user defaults for visitors without an account. Anyone can
+// read the page, so it has only the settings users may change themselves, and not the
+// hidden extensions or template names an administrator set up for them.
+func anonymousProfile() users.NonAdminEditable {
+	var u users.User
+	state.PrefillUserProfileDefaults(&u)
+	u.HideFileExt = ""
+	u.NewFileTemplate = nil
+	// A share counts every chunk as a download, so chunks would use up its download limit.
+	u.FileLoading.DownloadChunkSize = 0
+	return u.NonAdminEditable
 }
 
 func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestContext, file, contentType string) (int, error) {
@@ -298,7 +313,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"searchResultsLimit":     settings.Config.Server.SearchResultsLimit,
 		"disableExternal":        settings.Config.Frontend.DisableDefaultLinks,
 		"darkMode":               settings.DefaultDarkModePreference(),
-		"singleClick":            settings.Config.UserDefaults.Listing.SingleClick,
+		"anonymousProfile":       anonymousProfile(),
 		"lightBackground":        settings.Config.Frontend.Styling.LightBackground,
 		"darkBackground":         settings.Config.Frontend.Styling.DarkBackground,
 		"baseURL":                settings.Config.Http.BaseURL,

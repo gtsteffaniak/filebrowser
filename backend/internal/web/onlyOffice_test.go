@@ -84,14 +84,17 @@ func TestOnlyOfficeClientConfigAllowedWhenShareEnablesOnlyOffice(t *testing.T) {
 
 	origOnlyOffice := settings.Config.Integrations.OnlyOffice
 	origSourceMap := settings.Config.Server.SourceMap
+	origDarkMode := settings.Config.UserDefaults.UI.DarkMode
 	t.Cleanup(func() {
 		settings.Config.Integrations.OnlyOffice = origOnlyOffice
 		settings.Config.Server.SourceMap = origSourceMap
+		settings.Config.UserDefaults.UI.DarkMode = origDarkMode
 	})
 	settings.Config.Integrations.OnlyOffice.Url = "http://onlyoffice.example"
 	settings.Config.Server.SourceMap = map[string]*settings.Source{
 		"/srv": {Path: "/srv", Name: "srv"},
 	}
+	settings.Config.UserDefaults.UI.DarkMode = users.DarkModeDark
 
 	const realPath = "/srv/docs/doc.docx"
 	utils.OnlyOfficeCache.Set(realPath, "doc-key")
@@ -118,6 +121,10 @@ func TestOnlyOfficeClientConfigAllowedWhenShareEnablesOnlyOffice(t *testing.T) {
 	status, err := onlyofficeClientConfigGetHandler(rec, req, d)
 	if err != nil || status != http.StatusOK {
 		t.Fatalf("status = %d, want %d (err: %v)", status, http.StatusOK, err)
+	}
+	// The user has no theme, like a visitor, so the editor takes the default one.
+	if !strings.Contains(rec.Body.String(), `"uiTheme":"dark"`) {
+		t.Fatalf("editor does not use the default dark theme: %s", rec.Body.String())
 	}
 }
 
