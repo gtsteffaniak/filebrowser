@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. For commit guidelines, please refer to [Standard Version](https://github.com/conventional-changelog/standard-version).
 
+## v2.3.0
+
+ **New Features**:
+ - Group-managed source access: file grants live in Settings → Access (group bindings), not per-user source checkboxes. `View` is renamed to `Read`. Administrators need a bound group for files. Binding root is always `/`; hide subtrees with path rules (visibility only). YAML `defaultEnabled` and `defaultPermissions` do not grant sources. `createUserDir` and `defaultUserScope` are back on Access: they only narrow browse to a per-user folder under a bound source. OIDC/LDAP/JWT/proxy membership for used groups follows the groups claim (omitted claim = empty); FileBrowser still creates those group rows locally. MOVE/rename requires Modify and Delete at the origin, Create at a new destination, and Modify to replace.
+ - Signed-in users with no assigned sources still reach profile/settings and see a welcome prompt asking an administrator to add them to a group. Admins instead get a setup prompt and can bind groups from Settings → Access even when they cannot browse files.
+
+ **Notes**:
+ - **Migration:** backup SQLite before upgrade. On first v2.3 start, existing effective rights are imported automatically into generated local groups (`View=true` → membership + Read; other flags only where they were already effective). `defaultEnabled` no longer grants future users. Ambiguous hold cases (`View=false` with other bits, unknown sources) lose that source and are logged. After start, review Settings → Access → Sources and assign people via groups. New sources start unassigned. User JSON `BackendScopes` are frozen for rollback and are not used for authorization. `schema_version` stays 6.
+ - **Rollback:** stop v2.3 and start the previous v2.2.x binary on the **same** database and config (no schema downgrade, no SQL). v2.2 uses frozen pre-upgrade user scopes; extra `access_*` tables are ignored; Access edits made in v2.3 are not replayed.
+ - Breaking API: `viewToken` and `GET|POST /resources/view*` are removed in favor of `readToken` and `/resources/read` (in progress). MOVE/rename requires Create/Modify/Delete at the relevant paths.
+
 ## v2.2.2
 
  **Security**:

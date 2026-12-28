@@ -260,8 +260,6 @@ export interface SourceFilePermissionsEnforcement {
 export interface SourceSettings {
   defaultPermissions: SourceFilePermissions;
   enforcedPermissions: SourceFilePermissionsEnforcement;
-  lockedFromConfigPaths?: string[];
-  lockMessage?: string;
 }
 
 // --- global config (GET /api/settings) ---

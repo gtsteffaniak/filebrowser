@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -11,19 +12,19 @@ import (
 )
 
 // AccessPermitted reports whether username may access indexPath on sourcePath.
-// When accessDb is not initialized, access is allowed.
+// When accessDb is not initialized, access is denied.
 func AccessPermitted(sourcePath string, indexPath utils.IndexPath, username string) bool {
 	if accessDb == nil {
-		return true
+		return false
 	}
 	return accessDb.Permitted(sourcePath, indexPath, username)
 }
 
 // AccessPermittedAtRealPath reports whether username may access realPath after symlink
-// resolution on the given index. When accessDb is not initialized, access is allowed.
+// resolution on the given index. When accessDb is not initialized, access is denied.
 func AccessPermittedAtRealPath(idx *indexing.Index, username, realPath string, isDir bool) bool {
 	if accessDb == nil {
-		return true
+		return false
 	}
 	return accessDb.PermittedAtRealPath(idx, username, realPath, isDir)
 }
@@ -93,31 +94,84 @@ func RemoveDenyAll(sourcePath string, indexPath utils.IndexPath) (bool, error) {
 }
 
 func GetUserGroups(username string) []string {
-	return accessDb.GetUserGroups(username)
+	var names []string
+	if accessDb != nil {
+		names = append(names, accessDb.GetUserGroups(username)...)
+	}
+	names = mergePolicyGroupNames(names, policyGroupNamesForUsername(username))
+	return names
 }
 
 func GetAllGroups() []string {
+	if accessDb == nil {
+		return nil
+	}
 	return accessDb.GetAllGroups()
 }
 
 func AddUserToGroup(group, username string) error {
-	return accessDb.AddUserToGroup(group, username)
+	if err := accessDb.AddUserToGroup(group, username); err != nil {
+		return err
+	}
+	return addPolicyMemberByUsername(group, username)
 }
 
 func RemoveUserFromGroup(group, username string) error {
-	return accessDb.RemoveUserFromGroup(group, username)
+	if err := accessDb.RemoveUserFromGroup(group, username); err != nil {
+		return err
+	}
+	return removePolicyMemberByUsername(group, username)
 }
 
 func SyncUserGroups(username string, newGroups []string) error {
-	return accessDb.SyncUserGroups(username, newGroups)
+	if accessDb == nil {
+		return nil
+	}
+	if err := accessDb.SyncUserGroups(username, newGroups); err != nil {
+		return err
+	}
+	return nil
+}
+
+// SyncUsedPathACLGroups adds/removes the user only on groups FileBrowser uses
+// for this provider. Other local groups are left unchanged.
+func SyncUsedPathACLGroups(username, origin string, want []string) error {
+	if accessDb == nil {
+		return nil
+	}
+	wantSet := make(map[string]struct{}, len(want))
+	for _, n := range want {
+		wantSet[strings.ToLower(strings.TrimSpace(n))] = struct{}{}
+	}
+	for lower, name := range usedProviderGroupNames(origin) {
+		if _, ok := wantSet[lower]; ok {
+			if err := accessDb.AddUserToGroup(name, username); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := accessDb.RemoveUserFromGroup(name, username); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // GroupExists reports whether a group name is already registered.
 func GroupExists(groupname string) bool {
-	if accessDb == nil {
+	if accessDb != nil && slices.Contains(accessDb.GetAllGroups(), groupname) {
+		return true
+	}
+	p := CurrentAccessPolicy()
+	if p == nil {
 		return false
 	}
-	return slices.Contains(accessDb.GetAllGroups(), groupname)
+	for _, g := range p.Groups {
+		if !g.Inactive && g.Name == groupname {
+			return true
+		}
+	}
+	return false
 }
 
 // RemoveUserFromAllGroups removes a username from every group's member list.
@@ -230,6 +284,10 @@ func RevokeApiToken(token string) error {
 // CheckChildItemAccess filters directory listings using in-memory access rules.
 func CheckChildItemAccess(response *iteminfo.FileInfo, idx *indexing.Index, username string) error {
 	if accessDb == nil {
+		if response != nil {
+			response.Folders = nil
+			response.Files = nil
+		}
 		return nil
 	}
 	return accessDb.CheckChildItemAccess(response, idx, username)
@@ -250,10 +308,16 @@ func GetGroupMembers() map[string][]string {
 
 // SetGroupMembers creates the group if needed and replaces its member list.
 func SetGroupMembers(group string, usernames []string) error {
-	return accessDb.SetGroupMembers(group, usernames)
+	if err := accessDb.SetGroupMembers(group, usernames); err != nil {
+		return err
+	}
+	return replaceLocalPolicyMembers(group, usernames)
 }
 
 // DeleteGroup removes a group and every access rule entry that references it.
 func DeleteGroup(group string) error {
+	if err := deletePolicyGroupByName(group); err != nil {
+		return err
+	}
 	return accessDb.DeleteGroup(group)
 }

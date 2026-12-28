@@ -203,7 +203,7 @@ func TestGetOrCreateAuthenticatedUserLDAPUserGroupsCNMatch(t *testing.T) {
 	setupTestEnv(t)
 
 	orig := settings.Config.Auth.Methods.LdapAuth.UserGroups
-	settings.Config.Auth.Methods.LdapAuth.UserGroups = []string{"employees"}
+	settings.Config.Auth.Methods.LdapAuth.UserGroups = []string{"cn=Employees,ou=groups,dc=example,dc=com"}
 	t.Cleanup(func() {
 		settings.Config.Auth.Methods.LdapAuth.UserGroups = orig
 	})
@@ -229,7 +229,7 @@ func TestGetOrCreateAuthenticatedUserLDAPUserGroupsDenied(t *testing.T) {
 	setupTestEnv(t)
 
 	orig := settings.Config.Auth.Methods.LdapAuth.UserGroups
-	settings.Config.Auth.Methods.LdapAuth.UserGroups = []string{"employees"}
+	settings.Config.Auth.Methods.LdapAuth.UserGroups = []string{"cn=Employees,ou=groups,dc=example,dc=com"}
 	t.Cleanup(func() {
 		settings.Config.Auth.Methods.LdapAuth.UserGroups = orig
 	})
@@ -255,7 +255,7 @@ func TestGetOrCreateAuthenticatedUserLDAPDeniedFirstLoginCreatesNoAccount(t *tes
 	setupTestEnv(t)
 
 	orig := settings.Config.Auth.Methods.LdapAuth.UserGroups
-	settings.Config.Auth.Methods.LdapAuth.UserGroups = []string{"employees"}
+	settings.Config.Auth.Methods.LdapAuth.UserGroups = []string{"cn=Employees,ou=groups,dc=example,dc=com"}
 	t.Cleanup(func() {
 		settings.Config.Auth.Methods.LdapAuth.UserGroups = orig
 	})

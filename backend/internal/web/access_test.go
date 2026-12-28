@@ -39,6 +39,9 @@ func setupAccessHTTPTest(t *testing.T) {
 			Name: "Downloads",
 		},
 	}
+	settings.Config.Server.Sources = []*settings.Source{
+		settings.Config.Server.SourceMap["/downloads"],
+	}
 	settings.Config.Server.NameToSource = map[string]*settings.Source{
 		"Downloads": settings.Config.Server.SourceMap["/downloads"],
 	}
@@ -538,5 +541,97 @@ func TestUserGroupsPutHandler(t *testing.T) {
 	}
 	if status := do(`{"groups":["editors"]}`); status != http.StatusBadRequest {
 		t.Fatalf("expected 400 for missing user, got %d", status)
+	}
+}
+
+func TestAccessSourcesGetHandler_ListsUnboundConfiguredSources(t *testing.T) {
+	setupAccessHTTPTest(t)
+	status, rec, err := doGroupRequest(t, accessSourcesGetHandler, http.MethodGet, "/api/access/sources", "", groupCtx(t, "admin", true))
+	if status != http.StatusOK || err != nil {
+		t.Fatalf("expected 200, got %d (err=%v)", status, err)
+	}
+	var resp accessSourcesResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Sources) != 1 || resp.Sources[0].Name != "Downloads" {
+		t.Fatalf("expected Downloads catalog, got %#v", resp.Sources)
+	}
+	if resp.Sources[0].BindingCount != 0 || resp.Sources[0].CanBrowse {
+		t.Fatalf("unbound source should not be browsable: %#v", resp.Sources[0])
+	}
+	if resp.UnboundSourceCount != 1 {
+		t.Fatalf("unboundSourceCount=%d", resp.UnboundSourceCount)
+	}
+
+	status, _, _ = doGroupRequest(t, accessSourcesGetHandler, http.MethodGet, "/api/access/sources", "", groupCtx(t, "bob", false))
+	if status != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-admin, got %d", status)
+	}
+}
+
+func TestAccessBindingsCRUD(t *testing.T) {
+	setupAccessHTTPTest(t)
+	ctx := groupCtx(t, "admin", true)
+
+	body := `{"group":"Administrators","root":"/secret","actions":{"read":true,"download":true}}`
+	status, rec, err := doGroupRequest(t, accessBindingsPutHandler, http.MethodPut, "/api/access/sources/Downloads/bindings?source=Downloads", body, ctx)
+	if status != http.StatusOK || err != nil {
+		t.Fatalf("put: expected 200, got %d (err=%v body=%s)", status, err, rec.Body.String())
+	}
+
+	status, rec, err = doGroupRequest(t, accessBindingsGetHandler, http.MethodGet, "/api/access/sources/Downloads/bindings?source=Downloads", "", ctx)
+	if status != http.StatusOK || err != nil {
+		t.Fatalf("get: expected 200, got %d (err=%v)", status, err)
+	}
+	var list accessBindingsResponse
+	if err = json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Bindings) != 1 || list.Bindings[0].Group != "Administrators" || list.Bindings[0].Root != "/" {
+		t.Fatalf("expected Administrators binding at /, got %#v", list.Bindings)
+	}
+	if !list.Bindings[0].Actions.Read || !list.Bindings[0].Actions.Download {
+		t.Fatalf("expected read+download, got %#v", list.Bindings[0].Actions)
+	}
+
+	status, rec, err = doGroupRequest(t, accessSourcesGetHandler, http.MethodGet, "/api/access/sources", "", ctx)
+	if status != http.StatusOK || err != nil {
+		t.Fatal(err)
+	}
+	var catalog accessSourcesResponse
+	if err = json.Unmarshal(rec.Body.Bytes(), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	if catalog.Sources[0].BindingCount != 1 || !catalog.Sources[0].CanBrowse {
+		t.Fatalf("admin should browse after Administrators binding: %#v", catalog.Sources[0])
+	}
+
+	createAccessTestUser(t, "alice")
+	body = `{"group":"staff","root":"/","actions":{"read":true},"members":["alice"]}`
+	status, rec, err = doGroupRequest(t, accessBindingsPutHandler, http.MethodPut, "/api/access/sources/Downloads/bindings?source=Downloads", body, ctx)
+	if status != http.StatusOK || err != nil {
+		t.Fatalf("create staff: expected 200, got %d (err=%v body=%s)", status, err, rec.Body.String())
+	}
+
+	status, rec, err = doGroupRequest(t, accessBindingsDeleteHandler, http.MethodDelete, "/api/access/sources/Downloads/bindings?source=Downloads&group=Administrators&root=%2F", "", ctx)
+	if status != http.StatusOK || err != nil {
+		t.Fatalf("delete: expected 200, got %d (err=%v body=%s)", status, err, rec.Body.String())
+	}
+
+	status, rec, err = doGroupRequest(t, accessSourcesGetHandler, http.MethodGet, "/api/access/sources", "", ctx)
+	if status != http.StatusOK || err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(rec.Body.Bytes(), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	if catalog.Sources[0].CanBrowse {
+		t.Fatalf("admin should not browse after Administrators unbind: %#v", catalog.Sources[0])
+	}
+
+	status, _, _ = doGroupRequest(t, accessBindingsPutHandler, http.MethodPut, "/api/access/sources/Downloads/bindings?source=Downloads", body, groupCtx(t, "bob", false))
+	if status != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-admin put, got %d", status)
 	}
 }

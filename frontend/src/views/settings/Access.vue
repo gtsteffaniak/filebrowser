@@ -1,54 +1,101 @@
 <template>
-  <FloatingActionButton
-    icon="add"
-    variant="primary"
-    position="bottom-right"
-    :edge-offset="{ bottom: '1rem', right: '1rem' }"
-    :auto-hide="false"
-    :label="$t('general.new')"
-    @press="addAccess"
-  />
   <errors v-if="error" :errorCode="error.status" />
   <div class="card-title">
     <h2>{{ $t("general.access") }}</h2>
-    <div v-if="sourceOptions.length > 1" class="form-flex-group">
+    <div v-if="sourceOptions.length" class="form-flex-group">
       <ExpandDropdown
         input-id="source-select"
         v-model="selectedSource"
         :options="sourceOptions"
         :aria-label="$t('general.source')"
-        @update:model-value="fetchRules"
+        @update:model-value="onSourceChanged"
       />
     </div>
   </div>
-  <div class="card-content full has-fab-bottom-right">
+  <div class="card-content full">
     <div class="settings-items">
       <ActivityViewerButton class="item" :href="activityViewerHref" />
+      <ToggleSwitch
+        class="item"
+        :name="$t('access.createUserDir')"
+        :description="$t('access.createUserDirHelp')"
+        :model-value="createUserDir"
+        :disabled="!selectedSource || homeSaving || !homeLoaded"
+        @update:model-value="onCreateUserDirChange"
+      />
+      <div class="settings-number-input item">
+        <div class="no-padding">
+          <label for="default-user-scope">{{ $t("access.userFoldersLocation") }}</label>
+          <HelpTooltipIcon :text="$t('access.defaultUserScopeHelp', { example: homeExample })" />
+        </div>
+        <div class="no-padding">
+          <input
+            id="default-user-scope"
+            class="input"
+            type="text"
+            v-model="defaultUserScope"
+            :disabled="!selectedSource || homeSaving || !homeLoaded"
+            @change="saveHomeSettings"
+          />
+        </div>
+      </div>
     </div>
+    <p v-if="!catalogSources.length && !loading" class="note">{{ $t("access.noBindingsHelp") }}</p>
+    <settings-table
+      :columns="bindingTableColumns"
+      :items="bindingTableRows"
+      item-key="id"
+      default-sort-key="group"
+      :aria-label="$t('access.sourceAccess')"
+      :loading="loading"
+      :add-aria-label="$t('access.addGroupToSource')"
+      @add="addBinding"
+    >
+      <template #empty>
+        <div class="empty-bindings">
+          <p>{{ $t("access.noBindings") }}</p>
+          <p class="small">{{ $t("access.noBindingsHelp") }}</p>
+        </div>
+      </template>
+      <template #cell-actionsSummary="{ value }">{{ value }}</template>
+      <template #cell-edit="{ row }">
+        <button
+          type="button"
+          class="action"
+          @click="editBinding(row)"
+          :aria-label="$t('general.edit')"
+          :title="$t('general.edit')"
+        >
+          <i class="material-symbols">edit</i>
+        </button>
+      </template>
+      <template #cell-delete="{ row }">
+        <button
+          type="button"
+          class="action"
+          @click="removeBinding(row)"
+          :aria-label="$t('general.delete')"
+          :title="$t('general.delete')"
+        >
+          <i class="material-symbols">delete</i>
+        </button>
+      </template>
+    </settings-table>
     <SettingsItem
-      :title="$t('general.permissions')"
+      :title="$t('access.pathRules')"
+      :description="$t('access.pathRulesHelp')"
       :collapsable="true"
       :start-collapsed="true"
     >
-      <p class="small">{{ $t('settings.sourceAccessDefaultsHelp') }}</p>
-      <div v-if="defaultsLoading" class="loading-hint">{{ $t('general.loading') }}</div>
-      <SourceFilePermissions
-        v-else
-        enforceable
-        :permissions="sourceAccessDefaults"
-        :enforced-permissions="sourceAccessEnforced"
-        :config-locked-paths="lockedFromConfigPaths"
-        @changed="({ key, value }) => onSourceAccessDefaultsChange(key, value)"
-        @enforced-change="({ field, value }) => onSourceAccessEnforcedChange(field, value)"
-      />
-    </SettingsItem>
     <settings-table
       :columns="accessTableColumns"
       :items="accessTableRows"
       item-key="path"
       default-sort-key="path"
-      :aria-label="$t('general.access')"
-      :loading="loading"
+      :aria-label="$t('access.pathRules')"
+      :loading="rulesLoading"
+      :add-aria-label="$t('access.rules')"
+      @add="addAccess"
     >
       <template #cell-denyTotal="{ value }">{{ value || "-" }}</template>
       <template #cell-allowTotal="{ value }">{{ value || "-" }}</template>
@@ -71,20 +118,20 @@
         </button>
       </template>
     </settings-table>
+    </SettingsItem>
   </div>
 </template>
 
 <script>
 import { accessApi } from "@/api/index.js";
-import { getSourceSettings, patchSourceSettings } from "@/api/settings.ts";
+import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import { state, mutations } from "@/store/index.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
-import SourceFilePermissions from "@/components/settings/SourceFilePermissions.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { notify } from "@/notify/index.ts";
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";
@@ -94,57 +141,57 @@ export default {
     Errors,
     SettingsTable,
     SettingsItem,
-    SourceFilePermissions,
     ExpandDropdown,
     ActivityViewerButton,
-    FloatingActionButton,
+    ToggleSwitch,
+    HelpTooltipIcon,
   },
   data: () => ({
     rules: {},
     accessPath: "",
     error: null,
     selectedSource: "",
-    /** True until first `fetchRules` completes so the table does not flash the empty state. */
+    catalogSources: [],
+    bindings: [],
+    /** True until first catalog/bindings load completes. */
     loading: true,
-    defaultsLoading: true,
-    savingDefaults: false,
-    hydratingDefaults: false,
-    sourceAccessDefaults: {
-      view: true,
-      download: true,
-      modify: false,
-      create: false,
-      delete: false,
-    },
-    sourceAccessEnforced: {
-      view: false,
-      download: false,
-      modify: false,
-      create: false,
-      delete: false,
-    },
-    /** @type {string[]} */
-    lockedFromConfigPaths: [],
+    rulesLoading: true,
+    createUserDir: false,
+    defaultUserScope: "/",
+    homeSaving: false,
+    homeLoaded: false,
   }),
   async mounted() {
-    this.selectedSource = state.sources.current;
-    await Promise.all([this.fetchRules(), this.loadSourceAccessDefaults()]);
-    // Listen for access rule changes
+    await this.fetchCatalog();
+    await Promise.all([this.fetchBindings(), this.fetchRules()]);
     eventBus.on('accessRulesChanged', this.fetchRules);
+    eventBus.on('accessBindingsChanged', this.onBindingsChanged);
   },
   beforeUnmount() {
-    // Clean up event listener
     eventBus.off('accessRulesChanged', this.fetchRules);
+    eventBus.off('accessBindingsChanged', this.onBindingsChanged);
   },
   computed: {
-    availableSources() {
-      return Object.keys(state.sources.info);
-    },
     sourceOptions() {
-      return this.availableSources.map((source) => ({
-        value: source,
-        label: source,
+      return this.catalogSources.map((source) => ({
+        value: source.name,
+        label: source.name,
       }));
+    },
+    bindingTableRows() {
+      return this.bindings.map((binding) => ({
+        ...binding,
+        id: binding.id || `${binding.group}:${binding.root}`,
+        actionsSummary: this.formatActions(binding.actions),
+      }));
+    },
+    bindingTableColumns() {
+      return [
+        { key: "group", label: this.$t("general.group"), sortable: true },
+        { key: "actionsSummary", label: this.$t("general.permissions"), sortable: true },
+        { key: "edit", label: this.$t("general.edit"), narrow: true, align: "right" },
+        { key: "delete", label: this.$t("general.delete"), narrow: true, align: "right" },
+      ];
     },
     accessTableRows() {
       return Object.entries(this.rules).map(([path, rule]) => ({
@@ -182,131 +229,168 @@ export default {
     activityViewerHref() {
       return activityViewerPresets.access(this.selectedSource, "/");
     },
+    homeExample() {
+      const base = (this.defaultUserScope || "/").replace(/\/$/, "");
+      return `${base}/username`;
+    },
   },
   methods: {
-    async loadSourceAccessDefaults() {
-      this.defaultsLoading = true;
-      this.hydratingDefaults = true;
+    async fetchCatalog() {
+      this.loading = true;
       try {
-        const settings = await getSourceSettings();
-        this.applySourceSettingsResponse(settings);
-      } catch (e) {
-        console.error(e);
-        if (e?.message) {
-          notify.showError(e.message);
+        const catalog = await accessApi.getSources();
+        this.catalogSources = catalog.sources || [];
+        const names = this.catalogSources.map((s) => s.name);
+        if (!names.includes(this.selectedSource)) {
+          this.selectedSource = names.includes(state.sources.current)
+            ? state.sources.current
+            : names[0] || "";
         }
+        void this.fetchHomeSettings();
+      } catch (e) {
+        this.error = e;
       } finally {
-        this.defaultsLoading = false;
-        await this.$nextTick();
-        this.hydratingDefaults = false;
+        this.loading = false;
       }
     },
-    canSaveSourceDefaults() {
-      return (
-        !this.defaultsLoading &&
-        !this.savingDefaults &&
-        !this.hydratingDefaults
-      );
-    },
-    /** @param {import("@/types/settings.ts").SourceSettings} settings */
-    applySourceSettingsResponse(settings) {
-      const perms = settings?.defaultPermissions ?? {};
-      const enforced = settings?.enforcedPermissions ?? {};
-      this.lockedFromConfigPaths = Array.isArray(settings?.lockedFromConfigPaths)
-        ? settings.lockedFromConfigPaths
-        : [];
-      this.sourceAccessDefaults = {
-        view: perms.view !== false,
-        download: perms.download !== false,
-        modify: !!perms.modify,
-        create: !!perms.create,
-        delete: !!perms.delete,
-      };
-      this.sourceAccessEnforced = {
-        view: !!enforced.view,
-        download: !!enforced.download,
-        modify: !!enforced.modify,
-        create: !!enforced.create,
-        delete: !!enforced.delete,
-      };
-    },
-    async onSourceAccessEnforcedChange(flag, value) {
-      if (!this.canSaveSourceDefaults()) {
+    async fetchBindings() {
+      const source = this.selectedSource;
+      if (!source) {
+        this.bindings = [];
         return;
       }
-      this.savingDefaults = true;
+      this.loading = true;
       try {
-        const settings = await patchSourceSettings({
-          enforcedPermissions: { [flag]: value },
+        const resp = await accessApi.getSourceBindings(source);
+        if (source !== this.selectedSource) {
+          return;
+        }
+        this.bindings = resp.bindings || [];
+      } catch (e) {
+        if (source !== this.selectedSource) {
+          return;
+        }
+        this.error = e;
+      } finally {
+        if (source === this.selectedSource) {
+          this.loading = false;
+        }
+      }
+    },
+    async onBindingsChanged() {
+      await this.fetchCatalog();
+      await this.fetchBindings();
+    },
+    onSourceChanged() {
+      void this.fetchHomeSettings();
+      void this.fetchBindings();
+      void this.fetchRules();
+    },
+    async fetchHomeSettings() {
+      const source = this.selectedSource;
+      this.homeLoaded = false;
+      if (!source) {
+        this.createUserDir = false;
+        this.defaultUserScope = "/";
+        return;
+      }
+      try {
+        const home = await accessApi.getSourceHome(source);
+        if (source !== this.selectedSource) {
+          return;
+        }
+        this.createUserDir = !!home.createUserDir;
+        this.defaultUserScope = home.defaultUserScope || "/";
+        this.homeLoaded = true;
+      } catch (e) {
+        if (source !== this.selectedSource) {
+          return;
+        }
+        notify.showError(e);
+      }
+    },
+    async onCreateUserDirChange(value) {
+      this.createUserDir = !!value;
+      await this.saveHomeSettings();
+    },
+    async saveHomeSettings() {
+      const source = this.selectedSource;
+      if (!source || this.homeSaving) {
+        return;
+      }
+      this.homeSaving = true;
+      try {
+        const saved = await accessApi.patchSourceHome(source, {
+          createUserDir: this.createUserDir,
+          defaultUserScope: this.defaultUserScope || "/",
         });
-        this.hydratingDefaults = true;
-        this.applySourceSettingsResponse(settings);
-        notify.showSuccessToast(this.$t("settings.settingsUpdated"));
-      } catch (e) {
-        console.error(e);
-        if (e?.message) {
-          notify.showError(e.message);
+        if (source !== this.selectedSource) {
+          return;
         }
-        await this.loadSourceAccessDefaults();
+        this.createUserDir = !!saved.createUserDir;
+        this.defaultUserScope = saved.defaultUserScope || "/";
+        const entry = this.catalogSources.find((s) => s.name === source);
+        if (entry) {
+          entry.createUserDir = this.createUserDir;
+          entry.defaultUserScope = this.defaultUserScope;
+        }
+      } catch (e) {
+        notify.showError(e);
+        await this.fetchHomeSettings();
       } finally {
-        this.savingDefaults = false;
-        await this.$nextTick();
-        this.hydratingDefaults = false;
+        this.homeSaving = false;
       }
     },
-    isConfigLockedPermission(flag) {
-      return this.lockedFromConfigPaths.includes(`defaultPermissions.${flag}`);
+    formatActions(actions) {
+      if (!actions) {
+        return this.$t("access.browseOnly");
+      }
+      const labels = [];
+      if (actions.read) labels.push(this.$t("general.readFiles"));
+      if (actions.download) labels.push(this.$t("general.downloadFiles"));
+      if (actions.create) labels.push(this.$t("general.createFiles"));
+      if (actions.modify) labels.push(this.$t("general.editFiles"));
+      if (actions.delete) labels.push(this.$t("general.deleteFiles"));
+      return labels.length ? labels.join(", ") : this.$t("access.browseOnly");
     },
-    sourceDefaultPermissionsPatch(flag) {
-      const perms = this.sourceAccessDefaults;
-      switch (flag) {
-        case "view":
-          return { defaultPermissions: { view: perms.view } };
-        case "download":
-          return { defaultPermissions: { download: perms.download } };
-        case "modify":
-          return { defaultPermissions: { modify: perms.modify } };
-        case "create":
-          return { defaultPermissions: { create: perms.create } };
-        case "delete":
-          return { defaultPermissions: { delete: perms.delete } };
-        default:
-          return null;
-      }
+    addBinding() {
+      mutations.showPrompt({
+        name: "source-binding",
+        props: {
+          initialSource: this.selectedSource,
+          suggestedGroup: this.selectedSource,
+        },
+      });
     },
-    async onSourceAccessDefaultsChange(flag, value) {
-      if (!this.canSaveSourceDefaults() || !flag) {
+    editBinding(row) {
+      mutations.showPrompt({
+        name: "source-binding",
+        props: {
+          initialSource: this.selectedSource,
+          group: row.group,
+          actions: row.actions,
+        },
+      });
+    },
+    async removeBinding(row) {
+      if (!window.confirm(this.$t("access.deleteBindingConfirm", { group: row.group }))) {
         return;
       }
-      if (this.isConfigLockedPermission(flag)) {
-        return;
-      }
-      this.sourceAccessDefaults = { ...this.sourceAccessDefaults, [flag]: value };
-      const patch = this.sourceDefaultPermissionsPatch(flag);
-      if (!patch) {
-        return;
-      }
-      this.savingDefaults = true;
       try {
-        const settings = await patchSourceSettings(patch);
-        this.hydratingDefaults = true;
-        this.applySourceSettingsResponse(settings);
-        notify.showSuccessToast(this.$t("settings.settingsUpdated"));
+        await accessApi.deleteSourceBinding(this.selectedSource, row.group);
+        eventBus.emit("accessBindingsChanged");
       } catch (e) {
-        console.error(e);
-        if (e?.message) {
-          notify.showError(e.message);
-        }
-        await this.loadSourceAccessDefaults();
-      } finally {
-        this.savingDefaults = false;
-        await this.$nextTick();
-        this.hydratingDefaults = false;
+        notify.showError(e);
       }
     },
     async fetchRules() {
       const source = this.selectedSource;
-      this.loading = true;
+      if (!source) {
+        this.rules = {};
+        this.rulesLoading = false;
+        return;
+      }
+      this.rulesLoading = true;
       this.error = null;
       this.accessPath = state.req.path || '/';
       try {
@@ -322,7 +406,7 @@ export default {
         this.error = e;
       } finally {
         if (source === this.selectedSource) {
-          this.loading = false;
+          this.rulesLoading = false;
         }
       }
     },
@@ -375,7 +459,38 @@ export default {
   align-self: stretch;
 }
 
-.loading-hint {
-  opacity: 0.7;
+.settings-items {
+  width: 100%;
+}
+
+.settings-number-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 1em;
+  gap: 1em;
+}
+
+.settings-number-input div {
+  display: flex;
+  align-items: center;
+}
+
+.settings-number-input .input {
+  min-width: 12em;
+}
+
+.empty-bindings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5em;
+  padding: 1em;
+}
+
+.note,
+.small {
+  opacity: 0.8;
 }
 </style>

@@ -64,6 +64,10 @@ func initialize(dbPath string) (bool, error) {
 		return existingDb, fmt.Errorf("failed to initialize source access defaults: %w", err)
 	}
 
+	if err = InitSourceHomeSettings(); err != nil {
+		return existingDb, fmt.Errorf("failed to initialize source home settings: %w", err)
+	}
+
 	if err = InitSidebarLinkDefaults(); err != nil {
 		return existingDb, fmt.Errorf("failed to initialize sidebar link defaults: %w", err)
 	}
@@ -207,6 +211,10 @@ func initialize(dbPath string) (bool, error) {
 	sharesMux.Unlock()
 	indexMux.Unlock()
 
+	if err = InitAccessPolicy(); err != nil {
+		return existingDb, fmt.Errorf("failed to initialize access policy: %w", err)
+	}
+
 	if err = BackfillHashedTokensFromUserRecords(); err != nil {
 		return existingDb, fmt.Errorf("failed to backfill hashed tokens: %w", err)
 	}
@@ -254,6 +262,8 @@ func Close() error {
 		sqlDb = nil
 	}
 	defaultStore = nil
+	users.SetPolicyAccess(nil)
+	setAccessPolicy(nil)
 	return err
 }
 

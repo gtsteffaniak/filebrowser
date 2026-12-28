@@ -843,6 +843,9 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 	}
 	itemsOwner := owner
 	itemsOwner.BackendScopes = []users.BackendScope{{Path: srvRoot, Scope: "/"}}
+	if err := state.EnsurePolicyFromUserScopes(&itemsOwner); err != nil {
+		t.Fatal(err)
+	}
 	indexing.SetTestIndex("srv", srvRoot)
 	t.Cleanup(indexing.ClearTestIndices)
 	idx := indexing.GetIndex("srv")

@@ -205,10 +205,19 @@ func ClearCache() {
 	rulesCache = cache.NewCache[map[string]FrontendAccessRule](1 * time.Minute)
 }
 
-// clearAllCaches clears ALL caches. This should be called whenever rules are created, updated, or deleted.
+// clearAllCaches invalidates permission and rule caches. Version keys are
+// incremented (not dropped) so in-flight lookups cannot reuse a stale hit.
+// Caller typically holds s.mux.
 func (s *Storage) clearAllCaches() {
+	for src := range s.AllRules {
+		versionKey := "version:" + src
+		next := 1
+		if v, ok := versionCache.Get(versionKey); ok {
+			next = v + 1
+		}
+		versionCache.Set(versionKey, next)
+	}
 	accessCache.ClearAll()
-	versionCache.ClearAll()
 	permissionCache.ClearAll()
 	rulesCache.ClearAll()
 }

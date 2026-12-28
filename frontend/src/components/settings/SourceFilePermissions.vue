@@ -84,6 +84,10 @@ export default {
       type: Array,
       default: () => [],
     },
+    readOnly: {
+      type: Boolean,
+      default: false,
+    },
   },
   components: {
     ToggleSwitch,
@@ -118,7 +122,7 @@ export default {
       }
     },
     isValueDisabled(flag) {
-      return this.isEnforced(flag) || this.isConfigLocked(flag);
+      return this.readOnly || this.isEnforced(flag) || this.isConfigLocked(flag);
     },
     configLockTooltip(flag) {
       if (this.isConfigLocked(flag)) {
@@ -154,7 +158,7 @@ export default {
   },
   computed: {
     viewPermissionName() {
-      return this.$t("general.viewFiles");
+      return this.$t("general.readFiles");
     },
     downloadPermissionName() {
       return this.$t("general.downloadFiles");

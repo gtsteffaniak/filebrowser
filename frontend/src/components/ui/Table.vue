@@ -82,6 +82,19 @@
               </slot>
             </td>
           </tr>
+          <tr v-if="addAriaLabel" class="settings-table__add-row">
+            <td :colspan="emptyColumnSpan" class="settings-table__add-cell">
+              <button
+                type="button"
+                class="settings-table__add"
+                :aria-label="addAriaLabel"
+                :title="addAriaLabel"
+                @click="$emit('add')"
+              >
+                <i class="material-symbols" aria-hidden="true">add</i>
+              </button>
+            </td>
+          </tr>
         </template>
       </tbody>
     </table>
@@ -180,10 +193,16 @@ export default {
       type: Boolean,
       default: false,
     },
+    /** When set, a + row is rendered at the bottom of the table. */
+    addAriaLabel: {
+      type: String,
+      default: "",
+    },
   },
 
   emits: {
     "row-click": (item) => typeof item === "object",
+    add: () => true,
   },
 
   data() {
@@ -476,6 +495,32 @@ body.rtl .settings-table thead th.settings-table__th--unified {
 
 .settings-table tbody tr:hover td {
   background-color: var(--hoverOverlay);
+}
+
+.settings-table__add-cell {
+  padding: 0 !important;
+  text-align: center;
+}
+
+.settings-table__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.45em 1em;
+  border: 0;
+  background: transparent;
+  color: var(--textPrimary);
+  cursor: pointer;
+}
+
+.settings-table__add:hover,
+.settings-table__add:focus-visible {
+  color: var(--primaryColor);
+}
+
+.settings-table__add i {
+  font-size: 1.35em;
 }
 
 .settings-table__row--clickable {

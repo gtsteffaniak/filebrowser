@@ -508,7 +508,7 @@ test.describe("Migration fixture verification", () => {
                 await expect(scopePathButton(modal, sourceName)).toHaveText(scopePath);
 
                 await expectCheckboxState(
-                    sourcePermissionCheckbox(modal, sourceName, "View and list files"),
+                    sourcePermissionCheckbox(modal, sourceName, "Read file contents"),
                     sourcePerms.view,
                 );
                 await expectCheckboxState(

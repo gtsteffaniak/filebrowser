@@ -61,18 +61,28 @@ func resourcePostPermCheck(exists bool, override bool, perms users.SourceFilePer
 }
 
 // resourcePatchPermCheck validates move/copy/rename permissions. Returns a failure message when denied.
-func resourcePatchPermCheck(action, fromSource, toSource string, fromPerms, toPerms users.SourceFilePermissions) string {
+func resourcePatchPermCheck(action string, fromPerms, toPerms users.SourceFilePermissions, destExists bool) string {
 	switch action {
 	case "copy":
 		if !fromPerms.Download || !toPerms.Create {
 			return "user is not allowed to copy"
 		}
+		if destExists && !toPerms.Modify {
+			return "user is not allowed to replace destination"
+		}
 	case "move", "rename":
 		if !fromPerms.Modify {
 			return "user is not allowed to modify"
 		}
-		if toSource != fromSource && !toPerms.Modify {
-			return "user is not allowed to modify destination source"
+		if !fromPerms.Delete {
+			return "user is not allowed to delete"
+		}
+		if destExists {
+			if !toPerms.Modify {
+				return "user is not allowed to replace destination"
+			}
+		} else if !toPerms.Create {
+			return "user is not allowed to create at destination"
 		}
 	}
 	return ""
@@ -158,10 +168,10 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	if err != nil {
 		return http.StatusForbidden, err
 	}
-	if !filePerms.View {
-		return http.StatusForbidden, fmt.Errorf("user is not allowed to view files in this source")
-	}
 	getContent := r.URL.Query().Get("content") == "true"
+	if getContent && !filePerms.View {
+		return http.StatusForbidden, fmt.Errorf("user is not allowed to read file contents in this source")
+	}
 	getMetadata := r.URL.Query().Get("metadata") == "true"
 	skipExtendedAttrs := r.URL.Query().Get("skipExtendedAttrs") == "true"
 	fileInfo, err := files.FileInfoFaster(utils.FileOptions{
@@ -180,8 +190,8 @@ func resourceGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int
 	if err != nil {
 		return ErrToStatus(err), err
 	}
-	if !filePerms.Download && fileInfo.Content != "" {
-		return http.StatusForbidden, fmt.Errorf("user is not allowed to get content, requires download permission")
+	if !filePerms.View && fileInfo.Content != "" {
+		return http.StatusForbidden, fmt.Errorf("user is not allowed to get content, requires read permission")
 	}
 	if fileInfo.Type == "directory" {
 		AttachViewTokensForDirectory(d, source, fileInfo)
@@ -1449,6 +1459,8 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		// For shares, paths are already absolute, so use empty scope
 		userscopeSrc := ""
 		userscopeDst := ""
+		var fromPerms, toPerms users.SourceFilePermissions
+		checkFilePerms := false
 		if d.Share.Hash == "" {
 			userscopeSrc, err = d.User.GetScopeForSourceName(item.FromSource)
 			if err != nil {
@@ -1462,27 +1474,22 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 				response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
 				continue
 			}
-			fromPerms, permErr := effectiveFilePerms(d, item.FromSource)
-			if permErr != nil {
+			fromPerms, err = effectiveFilePerms(d, item.FromSource)
+			if err != nil {
 				item.Message = "permission denied"
 				response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
 				continue
 			}
-			toPerms := fromPerms
+			toPerms = fromPerms
 			if item.ToSource != item.FromSource {
-				var toErr error
-				toPerms, toErr = effectiveFilePerms(d, item.ToSource)
-				if toErr != nil {
+				toPerms, err = effectiveFilePerms(d, item.ToSource)
+				if err != nil {
 					item.Message = "permission denied"
 					response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
 					continue
 				}
 			}
-			if msg := resourcePatchPermCheck(req.Action, item.FromSource, item.ToSource, fromPerms, toPerms); msg != "" {
-				item.Message = msg
-				response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
-				continue
-			}
+			checkFilePerms = true
 		}
 
 		// Get source index
@@ -1645,6 +1652,20 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 					response.Failed = append(response.Failed, MoveCopyItem{Message: item.Message})
 					continue
 				}
+				response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
+				continue
+			}
+		}
+
+		if checkFilePerms {
+			destExists := false
+			if !req.Rename {
+				if st, statErr := os.Stat(realDest); statErr == nil && st != nil {
+					destExists = true
+				}
+			}
+			if msg := resourcePatchPermCheck(req.Action, fromPerms, toPerms, destExists); msg != "" {
+				item.Message = msg
 				response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
 				continue
 			}
@@ -1991,12 +2012,8 @@ func mockData(w http.ResponseWriter, r *http.Request) {
 // @Router /api/resources/items [get]
 func itemsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	source := r.URL.Query().Get("source")
-	filePerms, err := effectiveFilePerms(d, source)
-	if err != nil {
+	if _, err := effectiveFilePerms(d, source); err != nil {
 		return http.StatusForbidden, err
-	}
-	if !filePerms.View {
-		return http.StatusForbidden, fmt.Errorf("user is not allowed to view files in this source")
 	}
 	items, err := files.GetDirItems(utils.FileOptions{
 		FollowSymlinks: true,

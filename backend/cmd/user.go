@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"reflect"
 	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
@@ -67,9 +66,6 @@ func validateUserInfo(newDB bool) {
 		}
 		if state.ApplyEnforcedSyncToUser(user) {
 			changedFields = append(changedFields, settings.UserJSONFieldsForEnforcedSync()...)
-		}
-		if state.ApplyEnforcedSourcePermissionsSyncToUser(user) {
-			changedFields = append(changedFields, "backendScopes", "backendSourcePermissions")
 		}
 		if bumpToNewestVersion(user, tokenBackfillFailed) {
 			changedFields = append(changedFields, "version")
@@ -135,9 +131,19 @@ func dedupeFields(fields []string) []string {
 }
 
 func updateUserScopes(user *users.User) bool {
-	newScopes := settings.MergeDefaultEnabledBackendScopes(user.BackendScopes, user.DeclinedDefaultSources)
-	changed := !reflect.DeepEqual(user.BackendScopes, newScopes)
-	user.BackendScopes = newScopes
+	// v2.3: never add defaultEnabled sources. Only fill an empty Scope from config.
+	changed := false
+	for i, s := range user.BackendScopes {
+		if s.Scope != "" {
+			continue
+		}
+		src := settings.Config.Server.SourceMap[s.Path]
+		if src == nil || src.Config.DefaultUserScope == "" {
+			continue
+		}
+		user.BackendScopes[i].Scope = src.Config.DefaultUserScope
+		changed = true
+	}
 	return changed
 }
 

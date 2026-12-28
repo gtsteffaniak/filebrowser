@@ -43,8 +43,9 @@ import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
 import NextPrevious from "@/components/files/preview/nextPrevious.vue";
 import PopupPreview from "@/components/files/preview/PopupPreview.vue";
 import Shelf from "@/components/layout/Shelf.vue";
-import { settingsApi } from "@/api/index.js";
+import { accessApi, settingsApi } from "@/api/index.js";
 import { state, getters, mutations } from "@/store/index.ts";
+import { router } from "@/router/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { events, notify } from "@/notify/index.ts";
 import { generateRandomCode } from "@/utils/users/auth.js";
@@ -199,6 +200,96 @@ export default {
     },
   },
   methods: {
+    async showZeroSourceWelcome() {
+      if (!state.user?.permissions?.admin) {
+        mutations.showPrompt({
+          name: "generic",
+          pinned: true,
+          props: {
+            title: this.$t("prompts.firstLoadTitle"),
+            body: this.$t("prompts.noSourcesBody"),
+            buttons: [
+              {
+                label: this.$t("general.acknowledge"),
+                action: () => {
+                  mutations.closeTopPrompt();
+                },
+              },
+            ],
+          },
+        });
+        return;
+      }
+      let sources = [];
+      try {
+        const catalog = await accessApi.getSources();
+        sources = catalog.sources || [];
+      } catch (e) {
+        console.error(e);
+      }
+      const totalBindings = sources.reduce((n, s) => n + (s.bindingCount || 0), 0);
+      const firstSource = sources.find((s) => s.bindingCount === 0)?.name || sources[0]?.name || "";
+      if (totalBindings === 0) {
+        mutations.showPrompt({
+          name: "generic",
+          pinned: true,
+          props: {
+            title: this.$t("prompts.adminNoAccessTitle"),
+            body: this.$t("prompts.adminNoAccessBody"),
+            buttons: [
+              {
+                label: this.$t("general.cancel"),
+                className: "button--grey",
+                action: () => {
+                  mutations.closeTopPrompt();
+                },
+              },
+              {
+                label: this.$t("access.setUpAccess"),
+                action: () => {
+                  mutations.closeTopPrompt();
+                  this.openSourceBinding(firstSource);
+                },
+              },
+            ],
+          },
+        });
+        return;
+      }
+      mutations.showPrompt({
+        name: "generic",
+        pinned: true,
+        props: {
+          title: this.$t("prompts.adminNoBrowseTitle"),
+          body: this.$t("prompts.adminNoBrowseBody"),
+          buttons: [
+            {
+              label: this.$t("general.cancel"),
+              className: "button--grey",
+              action: () => {
+                mutations.closeTopPrompt();
+              },
+            },
+            {
+              label: this.$t("access.manageAccess"),
+              action: () => {
+                mutations.closeTopPrompt();
+                void router.push({ path: "/settings", hash: "#users-access" }, () => {});
+              },
+            },
+          ],
+        },
+      });
+    },
+    openSourceBinding(sourceName) {
+      mutations.showPrompt({
+        name: "source-binding",
+        props: {
+          initialSource: sourceName,
+          suggestedGroup: sourceName,
+        },
+      });
+    },
     reEval() {
       mutations.setPreviewSource("");
       if (!getters.isLoggedIn()) {
@@ -233,6 +324,10 @@ export default {
       syncEventTheme(getters.eventTheme() === "halloween");
       if (state.user.permissions.realtime) {
         events.startSSE();
+      }
+      const sourceCount = Object.keys(state.sources?.info || {}).length;
+      if (sourceCount === 0 && getters.isLoggedIn() && !getters.isShare() && !globalVars.noAuth) {
+        await this.showZeroSourceWelcome();
       }
       if (state.user.showFirstLogin && !globalVars.noAuth) {
           mutations.showPrompt({

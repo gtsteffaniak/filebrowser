@@ -594,7 +594,18 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 
 	// Proceed to log the user in with the OIDC data
 	// userdata struct now contains info from either verified ID token or UserInfo endpoint
-	return loginWithOidcUser(w, r, loginUsername, userdata.Groups, postLoginRedirect)
+	return loginWithOidcUser(w, r, loginUsername, userdata.Groups, oidcGroupsClaimPresent(userdata.Claims, oidcCfg.GroupsClaim), postLoginRedirect)
+}
+
+func oidcGroupsClaimPresent(claims map[string]interface{}, groupsClaimField string) bool {
+	if groupsClaimField == "" || claims == nil {
+		return false
+	}
+	if v := resolveOIDCNestedClaim(claims, groupsClaimField); v != nil {
+		return true
+	}
+	_, ok := claims[groupsClaimField]
+	return ok
 }
 
 // mergeMissingOidcClaims copies claims from from into userdata when absent after UserInfo fallback.
@@ -612,7 +623,7 @@ func mergeMissingOidcClaims(userdata *userInfo, from map[string]any) {
 // loginWithOidcUser extracts the username from the user claims (userInfo)
 // based on the configured UserIdentifier and logs the user into the application.
 // It creates a new user if one doesn't exist.
-func loginWithOidcUser(w http.ResponseWriter, r *http.Request, username string, groups []string, postLoginRedirect string) (int, error) {
+func loginWithOidcUser(w http.ResponseWriter, r *http.Request, username string, groups []string, groupsPresent bool, postLoginRedirect string) (int, error) {
 	oidcCfg := settings.Config.Auth.Methods.OidcAuth
 
 	// Check if user is in required groups (if userGroups is configured)
@@ -638,7 +649,10 @@ func loginWithOidcUser(w http.ResponseWriter, r *http.Request, username string, 
 
 	logger.Debugf("Successfully authenticated OIDC username: %s isAdmin: %v", username, isAdmin)
 
-	user, err := getOrCreateAuthenticatedUser(username, users.LoginMethodOidc, isAdmin, groups, true)
+	if !groupsPresent {
+		isAdmin = false
+	}
+	user, err := getOrCreateAuthenticatedUser(username, users.LoginMethodOidc, isAdmin, groups, groupsPresent)
 	if err != nil {
 		if status, mapped := loginMethodHTTPStatus(err); status != 0 {
 			return status, mapped

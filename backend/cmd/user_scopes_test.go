@@ -6,7 +6,6 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/sqldb"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
-	"github.com/gtsteffaniak/filebrowser/backend/internal/usersidebar"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -22,21 +21,16 @@ func TestUpdateUserScopes_mergesMissingDefaultEnabled(t *testing.T) {
 		},
 	}
 
-	if !updateUserScopes(user) {
-		t.Fatal("expected missing defaultEnabled access source to be merged")
+	if updateUserScopes(user) {
+		t.Fatal("defaultEnabled must not merge sources")
 	}
-	if len(user.BackendScopes) != 3 {
-		t.Fatalf("scopes=%#v want 3 including access", user.BackendScopes)
+	if len(user.BackendScopes) != 2 {
+		t.Fatalf("scopes=%#v want frozen existing scopes only", user.BackendScopes)
 	}
-	found := false
 	for _, scope := range user.BackendScopes {
 		if scope.Path == fixtureAccessSource {
-			found = true
-			break
+			t.Fatalf("access source must not be auto-added: %#v", user.BackendScopes)
 		}
-	}
-	if !found {
-		t.Fatalf("access source should be added for defaultEnabled: %#v", user.BackendScopes)
 	}
 	// Preserve existing scope paths
 	for _, scope := range user.BackendScopes {
@@ -88,22 +82,8 @@ func TestMigrationGraham_gainsAccessAfterScopeMerge(t *testing.T) {
 			break
 		}
 	}
-	if !foundScope {
-		t.Fatalf("graham should gain access scope after merge: %#v", graham.BackendScopes)
-	}
-	if _, ok := graham.BackendSourcePermissions[fixtureAccessSource]; !ok {
-		t.Fatalf("graham should have access source permissions after merge: %#v", graham.BackendSourcePermissions)
-	}
-
-	foundLink := false
-	for _, link := range usersidebar.FrontendLinks(graham.SidebarLinks, true) {
-		if link.Name == "access" || link.SourceName == fixtureAccessSource {
-			foundLink = true
-			break
-		}
-	}
-	if !foundLink {
-		t.Fatalf("graham should have access sidebar link after merge: %#v", graham.SidebarLinks)
+	if foundScope {
+		t.Fatalf("graham must not gain access scope from defaultEnabled: %#v", graham.BackendScopes)
 	}
 }
 
@@ -115,10 +95,10 @@ func TestUpdateUserScopes_seedsDefaultEnabledWhenEmpty(t *testing.T) {
 		FrontendUser: users.FrontendUser{Username: "newuser"},
 	}
 
-	if !updateUserScopes(user) {
-		t.Fatal("expected default-enabled scopes to be seeded")
+	if updateUserScopes(user) {
+		t.Fatal("defaultEnabled must not seed scopes")
 	}
-	if len(user.BackendScopes) != 3 {
-		t.Fatalf("scopes=%#v want all default-enabled sources", user.BackendScopes)
+	if len(user.BackendScopes) != 0 {
+		t.Fatalf("scopes=%#v want empty", user.BackendScopes)
 	}
 }

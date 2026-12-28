@@ -24,6 +24,7 @@ func initAliasShareOwnerResolver(t *testing.T) {
 		settings.Config.Server.SourceMap = oldMap
 		settings.Config.Server.NameToSource = oldName
 	})
+	users.SetPolicyAccess(nil)
 	users.SetSourceNameResolver(func(name string) (string, error) {
 		if name == "src" {
 			return "/src", nil

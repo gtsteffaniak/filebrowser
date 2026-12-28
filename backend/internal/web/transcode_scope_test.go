@@ -162,6 +162,7 @@ func TestResolveTranscodeFileRequiresScope(t *testing.T) {
 	setupTestEnv(t)
 	_, _, sourceName, user := scopedTranscodeFixture(t, "/Test")
 	user.BackendScopes = nil
+	user.ID = 0
 
 	_, _, status, err := resolveTranscodeFile(&Context{User: user}, sourceName, "/movie.mp4")
 	if err == nil {

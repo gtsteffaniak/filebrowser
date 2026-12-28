@@ -504,6 +504,9 @@ func userGroupsPutHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 	if err := state.SyncUserGroups(user, groups); err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to update user groups: %w", err)
 	}
+	if err := state.SyncEditablePolicyMemberships(user, groups); err != nil {
+		return http.StatusInternalServerError, fmt.Errorf("failed to update source-access groups: %w", err)
+	}
 	return RenderJSON(w, r, map[string]string{"message": "user groups updated"})
 }
 

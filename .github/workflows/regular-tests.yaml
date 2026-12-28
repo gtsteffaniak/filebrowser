@@ -17,7 +17,7 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - working-directory: backend
-        run: go test -race ./... -timeout 45s
+        run: go test -race ./... -timeout 3m
   lint-backend:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5

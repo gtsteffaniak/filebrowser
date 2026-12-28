@@ -37,17 +37,9 @@ server:
             ignoreHidden: false           # Excludes only hidden files and folders
             ignoreZeroSizeFolders: false  # Excludes only folders with 0 size
             ignoreSymlinks: false         # Excludes symbolic links
-        defaultUserScope: "/"             # defaults to root of index "/" should match folders under path
-        defaultEnabled: true              # should be added as a default source for new users?
-        createUserDir: false              # create a user directory for each user under defaultUserScope + username
+        defaultUserScope: "/"             # parent path for createUserDir homes; also YAML default browse prefix when homes are off and no frozen scope.
+        createUserDir: false              # when true, non-admin browse scope is defaultUserScope + username (must stay under a group binding).
         useLogicalSize: false             # calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
-        defaultPermissions:               # DefaultPermissions is the template for new user scopes on this source (also synced globally via Access settings).
-          view: false
-          download: false
-          modify: false
-          delete: false
-          create: false
-          configured: false               # true when explicitly set (allows intentional deny-all)
   cacheDir: "tmp"                         # path to the cache directory, used for thumbnails and other cached files
   cacheDirCleanup: false                  # whether to automatically cleanup the cache directory. Note: docker must also mount a persistent volume to persist the cache (default: false)
   cacheDirMaxSizeMB: 0                    # maximum size in MB of the preview cache (cacheDir/diskcache). Past it, the least recently used files are deleted. 0 means no limit (default: 0)

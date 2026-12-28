@@ -57,12 +57,16 @@
         tabindex="0"
         class="entity-picker-row border-radius"
         :aria-selected="isPicked(name)"
-        :class="{ 'entity-picker-row--picked': isPicked(name) }"
+        :class="{
+          'entity-picker-row--picked': isPicked(name),
+          'entity-picker-row--locked': isLocked(name),
+        }"
         @click="toggle(name)"
         @keydown.enter.prevent="toggle(name)"
         @keydown.space.prevent="toggle(name)"
       >
-        <i v-if="isPicked(name)" class="material-symbols entity-picker-check">check_box</i>
+        <i v-if="isLocked(name)" class="material-symbols entity-picker-check">lock</i>
+        <i v-else-if="isPicked(name)" class="material-symbols entity-picker-check">check_box</i>
         <i v-else class="material-symbols entity-picker-check">check_box_outline_blank</i>
         <span class="entity-picker-name">{{ name }}</span>
         <span v-if="metaCount(name) !== null" class="entity-picker-meta">
@@ -119,6 +123,11 @@ export default {
     },
     /** Show the inline new-group row for kind="group". */
     allowCreate: {
+      type: Boolean,
+      default: true,
+    },
+    /** When false, Administrators can be selected (source bindings). */
+    lockProtectedGroups: {
       type: Boolean,
       default: true,
     },
@@ -222,6 +231,9 @@ export default {
     isPicked(name) {
       return this.modelValue.includes(name);
     },
+    isLocked(name) {
+      return this.lockProtectedGroups && this.kind === "group" && name === "Administrators";
+    },
     metaCount(name) {
       if (this.kind === "group") {
         return (this.members.get(name) || []).length;
@@ -233,6 +245,9 @@ export default {
       return this.userGroupCounts.get(name) || 0;
     },
     toggle(name) {
+      if (this.isLocked(name)) {
+        return;
+      }
       if (this.multiple) {
         this.$emit(
           "update:modelValue",
@@ -359,6 +374,11 @@ export default {
 
 .entity-picker-row--picked {
   background: color-mix(in srgb, var(--primaryColor) 15%, var(--surfacePrimary));
+}
+
+.entity-picker-row--locked {
+  cursor: default;
+  opacity: 0.85;
 }
 
 .entity-picker-check {

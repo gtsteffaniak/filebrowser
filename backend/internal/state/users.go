@@ -297,12 +297,8 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 	defaults := EffectiveUserDefaults()
 	enforced := EffectiveEnforced()
 	settings.ApplyEnforcedDefaultsFrom(user, defaults, enforced)
-	settings.ApplyEnforcedSourcePermissionsFrom(user, GetSourceAccessDefaults(), GetEnforcedSourcePermissions())
 
 	users.SyncBackendSourcePermissionsMap(user)
-	if !user.Permissions.Admin {
-		settings.ExpandBackendScopesForCreateUserDir(user)
-	}
 
 	applySidebarLinkDefaults(user)
 
@@ -328,6 +324,13 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 	}
 
 	putUserInCache(user)
+
+	if err := ensureUserPolicyFromScopes(user); err != nil {
+		return err
+	}
+	if err := SyncAdministratorsMembership(user.ID, user.Permissions.Admin); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -365,9 +368,6 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 	if err := validatePatchFieldList(fields...); err != nil {
 		return err
 	}
-
-	sourceDefaults := GetSourceAccessDefaults()
-	sourceEnforced := GetEnforcedSourcePermissions()
 
 	usersMux.Lock()
 	defer usersMux.Unlock()
@@ -445,7 +445,7 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 	}
 
 	revokeApiTokens := FieldListIncludes(fields, "permissions") && !existingUser.Permissions.Api
-	return commitUserUpdate(existingUser, storedSnapshot, sourceDefaults, sourceEnforced, revokeApiTokens)
+	return commitUserUpdate(existingUser, storedSnapshot, revokeApiTokens)
 }
 
 type ErrUserAPIKeyRevocation struct {
@@ -460,7 +460,7 @@ func (e ErrUserAPIKeyRevocation) Unwrap() error {
 	return e.Err
 }
 
-func commitUserUpdate(existingUser, storedSnapshot *users.User, sourceDefaults users.SourceFilePermissions, sourceEnforced settings.SourceFilePermissionsEnforcement, revokeApiTokens bool) error {
+func commitUserUpdate(existingUser, storedSnapshot *users.User, revokeApiTokens bool) error {
 	oldUsername := storedSnapshot.Username
 	oldUserID := storedSnapshot.ID
 
@@ -471,9 +471,6 @@ func commitUserUpdate(existingUser, storedSnapshot *users.User, sourceDefaults u
 	defaults := EffectiveUserDefaults()
 	enforced := EffectiveEnforced()
 	if err := settings.ValidateUserAgainstEnforcedDefaults(existingUser, defaults, enforced); err != nil {
-		return err
-	}
-	if err := settings.ValidateUserScopePermissionsAgainstEnforced(existingUser, sourceDefaults, sourceEnforced); err != nil {
 		return err
 	}
 	if err := usersidebar.ValidateEnforcedSidebarLinks(existingUser.SidebarLinks, existingUser.BackendScopes, EffectiveSidebarLinkDefaults(), existingUser.Permissions.Admin); err != nil {
@@ -548,6 +545,9 @@ func commitUserUpdate(existingUser, storedSnapshot *users.User, sourceDefaults u
 	}
 
 	putUserInCache(existingUser)
+	if err := SyncAdministratorsMembership(existingUser.ID, existingUser.Permissions.Admin); err != nil {
+		return err
+	}
 	return nil
 }
 

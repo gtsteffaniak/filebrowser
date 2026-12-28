@@ -55,56 +55,63 @@ func TestResourcePatchPermCheck(t *testing.T) {
 	tests := []struct {
 		name       string
 		action     string
-		fromSource string
-		toSource   string
 		fromPerms  users.SourceFilePermissions
 		toPerms    users.SourceFilePermissions
+		destExists bool
 		wantMsg    string
 	}{
 		{
 			name: "copy requires download and create",
-			action: "copy", fromSource: "a", toSource: "b",
-			fromPerms: full, toPerms: full,
+			action: "copy", fromPerms: full, toPerms: full,
 		},
 		{
 			name: "copy denied without source download",
-			action: "copy", fromSource: "a", toSource: "b",
-			fromPerms: createOnly, toPerms: full,
+			action: "copy", fromPerms: createOnly, toPerms: full,
 			wantMsg: "user is not allowed to copy",
 		},
 		{
 			name: "copy denied without destination create",
-			action: "copy", fromSource: "a", toSource: "b",
-			fromPerms: downloadOnly, toPerms: modifyOnly,
+			action: "copy", fromPerms: downloadOnly, toPerms: modifyOnly,
 			wantMsg: "user is not allowed to copy",
 		},
 		{
-			name: "same-source move requires modify",
-			action: "move", fromSource: "a", toSource: "a",
-			fromPerms: modifyOnly, toPerms: modifyOnly,
+			name: "same-source move to new path requires modify delete create",
+			action: "move", fromPerms: full, toPerms: full,
 		},
 		{
-			name: "same-source rename requires modify",
-			action: "rename", fromSource: "a", toSource: "a",
-			fromPerms: modifyOnly, toPerms: modifyOnly,
+			name: "same-source rename to new path requires modify delete create",
+			action: "rename", fromPerms: full, toPerms: full,
 		},
 		{
 			name: "move denied without source modify",
-			action: "move", fromSource: "a", toSource: "a",
-			fromPerms: downloadOnly, toPerms: downloadOnly,
+			action: "move", fromPerms: downloadOnly, toPerms: downloadOnly,
 			wantMsg: "user is not allowed to modify",
 		},
 		{
-			name: "cross-source move requires destination modify",
-			action: "move", fromSource: "a", toSource: "b",
-			fromPerms: full, toPerms: downloadOnly,
-			wantMsg: "user is not allowed to modify destination source",
+			name: "move denied without source delete",
+			action: "move", fromPerms: modifyOnly, toPerms: full,
+			wantMsg: "user is not allowed to delete",
+		},
+		{
+			name: "new destination requires create",
+			action: "move", fromPerms: full, toPerms: modifyOnly,
+			wantMsg: "user is not allowed to create at destination",
+		},
+		{
+			name: "existing destination requires modify",
+			action: "move", fromPerms: full, toPerms: createOnly, destExists: true,
+			wantMsg: "user is not allowed to replace destination",
+		},
+		{
+			name: "copy replace requires modify",
+			action: "copy", fromPerms: full, toPerms: createOnly, destExists: true,
+			wantMsg: "user is not allowed to replace destination",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := resourcePatchPermCheck(tt.action, tt.fromSource, tt.toSource, tt.fromPerms, tt.toPerms)
+			got := resourcePatchPermCheck(tt.action, tt.fromPerms, tt.toPerms, tt.destExists)
 			if got != tt.wantMsg {
 				t.Fatalf("resourcePatchPermCheck() = %q, want %q", got, tt.wantMsg)
 			}
@@ -122,11 +129,12 @@ func TestWebDAVMethodPermissionMatrix(t *testing.T) {
 	}
 
 	tests := []check{
+		{method: "PROPFIND", perms: users.SourceFilePermissions{}, allow: true},
 		{method: "PROPFIND", perms: users.SourceFilePermissions{View: true}, allow: true},
-		{method: http.MethodOptions, perms: users.SourceFilePermissions{View: true}, allow: true},
+		{method: http.MethodOptions, perms: users.SourceFilePermissions{}, allow: true},
 		{method: http.MethodGet, perms: users.SourceFilePermissions{View: true}, allow: false},
 		{method: http.MethodHead, perms: users.SourceFilePermissions{Download: true}, allow: true},
-		{method: "PROPFIND", perms: users.SourceFilePermissions{Download: true}, allow: false},
+		{method: "PROPFIND", perms: users.SourceFilePermissions{Download: true}, allow: true},
 		{method: "MKCOL", perms: users.SourceFilePermissions{Create: true}, allow: true},
 		{method: "MKCOL", perms: users.SourceFilePermissions{Modify: true}, allow: false},
 		{method: http.MethodPut, perms: users.SourceFilePermissions{Modify: true}, allow: true},
@@ -136,7 +144,8 @@ func TestWebDAVMethodPermissionMatrix(t *testing.T) {
 		{method: "COPY", perms: users.SourceFilePermissions{Download: true, Create: true}, allow: true},
 		{method: "COPY", perms: users.SourceFilePermissions{Download: true, Modify: true}, allow: false},
 		{method: "COPY", perms: users.SourceFilePermissions{Create: true, Modify: true}, allow: false},
-		{method: "MOVE", perms: users.SourceFilePermissions{Modify: true}, allow: true},
+		{method: "MOVE", perms: users.SourceFilePermissions{Modify: true, Delete: true, Create: true}, allow: true},
+		{method: "MOVE", perms: users.SourceFilePermissions{Modify: true}, allow: false},
 		{method: "MOVE", perms: users.SourceFilePermissions{Create: true, Download: true}, allow: false},
 		{method: "PROPPATCH", perms: users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true, Delete: true}, allow: false},
 		{method: "LOCK", perms: users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true, Delete: true}, allow: false},

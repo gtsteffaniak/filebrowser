@@ -7198,15 +7198,15 @@
             "type": "object",
             "properties": {
                 "createUserDir": {
-                    "description": "create a user directory for each user under defaultUserScope + username",
+                    "description": "when true, non-admin browse scope is defaultUserScope + username (must stay under a group binding).",
                     "type": "boolean"
                 },
                 "defaultEnabled": {
-                    "description": "should be added as a default source for new users?",
+                    "description": "deprecated: ignored at runtime; source grants are group bindings in Access.",
                     "type": "boolean"
                 },
                 "defaultPermissions": {
-                    "description": "DefaultPermissions is the template for new user scopes on this source (also synced globally via Access settings).",
+                    "description": "deprecated: DefaultPermissions is ignored at runtime; file actions come from group bindings.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/users.SourceFilePermissions"
@@ -7214,7 +7214,7 @@
                     ]
                 },
                 "defaultUserScope": {
-                    "description": "defaults to root of index \"/\" should match folders under path",
+                    "description": "parent path for createUserDir homes; also YAML default browse prefix when homes are off and no frozen scope.",
                     "type": "string"
                 },
                 "denyByDefault": {

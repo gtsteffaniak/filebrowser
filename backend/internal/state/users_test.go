@@ -86,7 +86,7 @@ func TestCreateUserCreateUserDirRespectsFinalAdminPermission(t *testing.T) {
 		wantDir   bool
 	}{
 		{name: "admin keeps source root", admin: true, username: "new-admin", wantScope: "/", wantDir: false},
-		{name: "non-admin gets personal directory", admin: false, username: "new-user", wantScope: "/new-user", wantDir: true},
+		{name: "non-admin stays at source root", admin: false, username: "new-user", wantScope: "/", wantDir: false},
 	}
 
 	for _, tc := range tests {
@@ -510,18 +510,8 @@ func TestCreateUserNonAdminDoesNotKeepAdminScopePermissions(t *testing.T) {
 	if !loaded.Permissions.Share {
 		t.Fatal("expected requested share permission to be kept")
 	}
-	if len(loaded.BackendScopes) == 0 {
-		t.Fatal("expected default-enabled source scope")
-	}
-	got := loaded.BackendScopes[0].Permissions
-	adminPerms := settings.AdminSourceFilePermissions()
-	if got.Delete == adminPerms.Delete && got.Modify == adminPerms.Modify && got.Create == adminPerms.Create {
-		t.Fatalf("non-admin kept admin scope permissions: %+v", got)
-	}
-	want := settings.DefaultSourceFilePermissions()
-	if got.View != want.View || got.Download != want.Download || got.Modify != want.Modify ||
-		got.Create != want.Create || got.Delete != want.Delete {
-		t.Fatalf("scope permissions = %+v, want non-admin defaults %+v", got, want)
+	if len(loaded.BackendScopes) != 0 {
+		t.Fatalf("defaultEnabled must not persist scopes: %+v", loaded.BackendScopes)
 	}
 }
 

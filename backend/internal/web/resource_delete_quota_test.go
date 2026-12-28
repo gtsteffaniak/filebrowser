@@ -103,6 +103,9 @@ func TestResourceDeleteNestedQuota(t *testing.T) {
 				t.Fatal(err)
 			}
 			user.BackendScopes[0].Scope = scope
+			if err = state.EnsurePolicyFromUserScopes(&user); err != nil {
+				t.Fatal(err)
+			}
 			nested, sibling := seedNestedQuotaFixture(t, sourcePath, scope, &user)
 			req := httptest.NewRequest(http.MethodDelete, "/api/resources?source=Downloads&path=/public", nil)
 			status, err := resourceDeleteHandler(httptest.NewRecorder(), req, &requestContext{User: &user})
@@ -136,6 +139,9 @@ func TestResourceBulkDeleteNestedQuota(t *testing.T) {
 				t.Fatal(err)
 			}
 			user.BackendScopes[0].Scope = scope
+			if err = state.EnsurePolicyFromUserScopes(&user); err != nil {
+				t.Fatal(err)
+			}
 			nested, sibling := seedNestedQuotaFixture(t, sourcePath, scope, &user)
 			body, err := json.Marshal([]BulkDeleteItem{{Source: "Downloads", Path: "/public"}})
 			if err != nil {

@@ -45,15 +45,8 @@ func TestMigrateUsersFlow_appliesConfigDefaultsAndSourcePermissions(t *testing.T
 	if user.Permissions.Modify || user.Permissions.Download {
 		t.Fatalf("legacy global file ops should be cleared: %+v", user.Permissions)
 	}
-	if len(user.BackendScopes) == 0 {
-		t.Fatal("ApplyUserDefaults should assign default-enabled sources")
-	}
-	perms := user.BackendScopes[0].Permissions
-	if !perms.View || !perms.Modify || !perms.Create || !perms.Download {
-		t.Fatalf("scope permissions after migration: %+v", perms)
-	}
-	if user.BackendScopes[0].Scope != "/legacy-bolt-user" {
-		t.Fatalf("scope after applying migration defaults=%q", user.BackendScopes[0].Scope)
+	if len(user.BackendScopes) != 0 {
+		t.Fatalf("ApplyUserDefaults must not assign default-enabled sources: %+v", user.BackendScopes)
 	}
 }
 

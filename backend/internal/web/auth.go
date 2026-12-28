@@ -20,6 +20,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/auth"
 	activitydb "github.com/gtsteffaniak/filebrowser/backend/internal/database/activity"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/errors"
@@ -81,20 +82,23 @@ func ExtractToken(r *http.Request) (string, error) {
 
 // getOrCreateAuthenticatedUser is a common helper for retrieving or auto-creating users
 // across different authentication methods (proxy, JWT, LDAP, OIDC).
-// When groupsPresent is false the groups claim was omitted and existing memberships are left unchanged.
-// When groupsPresent is true, groups (including empty) are synced into access-control GroupMap.
+// An omitted groups claim is treated as an empty list for used provider groups
+// (adminGroup, userGroups, and groups bound to sources). Local-only groups are unchanged.
 func getOrCreateAuthenticatedUser(username string, loginMethod users.LoginMethod, isAdmin bool, groups []string, groupsPresent bool) (*users.User, error) {
-	if err := ensureUserInAllowedGroups(loginMethod, groups); err != nil {
+	userValue, err := state.GetUserByUsername(username)
+	existing := err == nil
+	if err != nil && !libError.Is(err, errors.ErrNotExist) {
+		return nil, err
+	}
+	if !groupsPresent {
+		groups = nil
+		isAdmin = false
+	}
+	if err = ensureUserInAllowedGroups(loginMethod, groups); err != nil {
 		return nil, err
 	}
 
-	// Try to get existing user
-	userValue, err := state.GetUserByUsername(username)
-	if err != nil {
-		if !libError.Is(err, errors.ErrNotExist) {
-			return nil, err
-		}
-		// Auto-create user on first authentication
+	if !existing {
 		user := users.User{
 			FrontendUser: users.FrontendUser{
 				LoginMethod: loginMethod,
@@ -111,40 +115,57 @@ func getOrCreateAuthenticatedUser(username string, loginMethod users.LoginMethod
 		if err != nil {
 			return nil, err
 		}
-		if dirErr := files.MakeUserDirs(&user, true); dirErr != nil {
-			logger.Error(dirErr.Error())
-		}
 
-		// Fetch the created user
 		userValue, err = state.GetUserByUsername(username)
 		if err != nil {
 			return nil, err
 		}
 	}
-	// Verify login method matches before syncing permissions from the auth source.
 	if userValue.LoginMethod != loginMethod {
 		logger.Debugf("login rejected: user %q attempted %s login but account loginMethod is %q", username, loginMethod, userValue.LoginMethod)
 		return nil, errors.ErrWrongLoginMethod
 	}
-	// Sync admin from current group membership when the auth source sent groups.
-	if groupsPresent {
-		if userValue.Permissions.Admin != isAdmin {
-			userValue.Permissions.Admin = isAdmin
-			err = state.UpdateUser(&userValue, "", "permissions")
-			if err != nil {
-				return nil, err
-			}
+	origin := originForLoginMethod(loginMethod)
+	if userValue.Permissions.Admin != isAdmin {
+		userValue.Permissions.Admin = isAdmin
+		err = state.UpdateUser(&userValue, "", "permissions")
+		if err != nil {
+			return nil, err
 		}
 	}
-	// Sync IdP groups into access-control GroupMap (write-through). Skip when the
-	// token/response omitted groups so a missing claim cannot wipe memberships.
-	if groupsPresent {
-		if err := state.SyncUserGroups(username, groups); err != nil {
-			return nil, fmt.Errorf("failed to sync user %s groups: %w", username, err)
+	usedGroups := state.FilterUsedProviderGroups(origin, groups)
+	if err = state.SyncUsedPathACLGroups(username, origin, usedGroups); err != nil {
+		return nil, fmt.Errorf("failed to sync user %s groups: %w", username, err)
+	}
+	if err = state.SyncProviderMemberships(userValue.ID, origin, "", usedGroups, true); err != nil {
+		return nil, fmt.Errorf("failed to sync user %s policy memberships: %w", username, err)
+	}
+	if err = state.SyncAdministratorsMembership(userValue.ID, userValue.Permissions.Admin); err != nil {
+		return nil, err
+	}
+
+	if state.UserHasBoundSources(userValue.ID) {
+		if dirErr := files.MakeUserDirs(&userValue, true); dirErr != nil {
+			logger.Error(dirErr.Error())
 		}
 	}
 
 	return &userValue, nil
+}
+
+func originForLoginMethod(loginMethod users.LoginMethod) string {
+	switch loginMethod {
+	case users.LoginMethodOidc:
+		return access.OriginOIDC
+	case users.LoginMethodLdap:
+		return access.OriginLDAP
+	case users.LoginMethodJwt:
+		return access.OriginJWT
+	case users.LoginMethodProxy:
+		return access.OriginProxy
+	default:
+		return access.OriginLocal
+	}
 }
 
 func isAdminFromGroups(adminGroup string, groups []string) bool {

@@ -425,9 +425,23 @@ func SourceConfigLoaded() bool {
 	return sourceConfig != nil
 }
 
+// jsonScopeForSourcePath is the frozen user JSON (or source default) path used
+// only to tighten a group binding, never to grant a source.
+func (u *User) jsonScopeForSourcePath(sourcePath string) string {
+	for _, scope := range u.BackendScopes {
+		if scope.Path == sourcePath && strings.TrimSpace(scope.Scope) != "" {
+			return scope.Scope
+		}
+	}
+	return ""
+}
+
 // GetScopeForSourcePath returns the scope for a given source path (backend-style)
 // This method works with backend-style scopes where Name is the source path
 func (u *User) GetScopeForSourcePath(sourcePath string) (string, error) {
+	if u.usesPolicyAccess() {
+		return policyAccess.EffectiveScope(u.ID, u.Username, sourcePath, u.jsonScopeForSourcePath(sourcePath))
+	}
 	for _, scope := range u.BackendScopes {
 		if scope.Path == sourcePath {
 			return scope.Scope, nil
@@ -453,6 +467,9 @@ func (u *User) GetScopeForSourceName(sourceName string) (string, error) {
 
 // HasSourceByPath checks if the user has access to a given source path
 func (u *User) HasSourceByPath(sourcePath string) bool {
+	if u.usesPolicyAccess() {
+		return policyAccess.HasSourcePath(u.ID, u.Username, sourcePath)
+	}
 	for _, scope := range u.BackendScopes {
 		if scope.Path == sourcePath {
 			return true
@@ -463,6 +480,9 @@ func (u *User) HasSourceByPath(sourcePath string) bool {
 
 // GetSourcePaths returns all source paths the user has access to
 func (u *User) GetSourcePaths() []string {
+	if u.usesPolicyAccess() {
+		return policyAccess.SourcePaths(u.ID, u.Username)
+	}
 	paths := make([]string, 0, len(u.BackendScopes))
 	for _, scope := range u.BackendScopes {
 		paths = append(paths, scope.Path)

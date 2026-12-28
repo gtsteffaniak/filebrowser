@@ -33,19 +33,8 @@ func QuickSetup() error {
 	user.LoginMethod = users.LoginMethodPassword
 
 	user.BackendScopes = []users.BackendScope{}
-	for _, val := range settings.Config.Server.Sources {
-		user.BackendScopes = append(user.BackendScopes, users.BackendScope{
-			Path:  val.Path,
-			Scope: "/",
-		})
-	}
-
 	user.LockPassword = false
 	user.Permissions = settings.AdminPerms()
-	adminPerms := settings.AdminSourceFilePermissions()
-	for i := range user.BackendScopes {
-		user.BackendScopes[i].Permissions = adminPerms
-	}
 	users.SyncBackendSourcePermissionsMap(user)
 	user.Version = users.CurrentUserMigrationVersion
 	user.ShowFirstLogin = settings.Env.IsFirstLoad && user.Permissions.Admin

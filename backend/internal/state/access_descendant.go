@@ -9,7 +9,7 @@ import (
 // strictly under indexPath on sourcePath.
 func DescendantDenied(sourcePath string, indexPath utils.IndexPath, username string) bool {
 	if accessDb == nil {
-		return false
+		return true
 	}
 	for _, ruleKey := range accessDb.GetDescendantRules(sourcePath, indexPath) {
 		child := utils.IndexPathFromNormalized(ruleKey, true)

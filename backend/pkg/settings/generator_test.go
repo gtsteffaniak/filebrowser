@@ -510,8 +510,8 @@ func TestGenerateConfigYaml_defaultPermissionsDocumentsView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "defaultPermissions:") || !strings.Contains(out, "view:") {
-		t.Fatalf("expected defaultPermissions to include view, got excerpt around block")
+	if strings.Contains(out, "defaultPermissions:") {
+		t.Fatal("deprecated defaultPermissions must be omitted from generated YAML")
 	}
 }
 
