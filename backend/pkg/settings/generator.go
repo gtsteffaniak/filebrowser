@@ -900,8 +900,7 @@ func buildNodeWithDefaults(v reflect.Value, comm CommentsMap, defaults reflect.V
 
 	case reflect.Map:
 		if v.Len() == 0 {
-			// Return an empty string node for empty maps, which renders as a blank value.
-			return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: ""}, nil
+			return &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}, nil
 		}
 		mapNode := &yaml.Node{Kind: yaml.MappingNode}
 

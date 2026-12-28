@@ -49,6 +49,12 @@ func InitAccessPolicy() error {
 	if err = ensureConfiguredSources(snap); err != nil {
 		return err
 	}
+	if err = applyConfigGroupAccess(); err != nil {
+		return fmt.Errorf("apply config groupAccess: %w", err)
+	}
+	if live := CurrentAccessPolicy(); live != nil {
+		snap = live
+	}
 	setAccessPolicy(snap)
 	if !testing.Testing() {
 		users.SetPolicyAccess(policyAccessImpl{})

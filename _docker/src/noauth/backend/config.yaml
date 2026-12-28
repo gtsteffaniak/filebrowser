@@ -15,6 +15,13 @@ server:
           download: true
           modify: true
           create: true
+        groupAccess: &playwright-group-access
+          Administrators:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
         rules:
           - folderPath: "excluded"
           - folderPath: "excludedButVisible"
@@ -26,6 +33,7 @@ server:
       config:
         defaultEnabled: true
         useLogicalSize: true
+        groupAccess: *playwright-group-access
         rules:
           - includeRootItem: "myfolder"
           - includeRootItem: "subfolderExclusions"

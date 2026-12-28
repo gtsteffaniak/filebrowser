@@ -16,6 +16,13 @@ server:
           download: true
           modify: true
           create: true
+        groupAccess:
+          playwright:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
 
 frontend:
   name: "Graham's Filebrowser"
@@ -34,6 +41,7 @@ auth:
       enabled: true
       header: "X-Username"
       createUser: true
+      groupsClaim: "X-Groups"
       logoutRedirectUrl: "https://localhost/api/auth/logout2"
 
 userDefaults:

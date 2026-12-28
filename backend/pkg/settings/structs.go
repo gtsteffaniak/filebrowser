@@ -345,8 +345,21 @@ type SourceConfig struct {
 	UseLogicalSize   bool              `json:"useLogicalSize"`          // calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
 	// deprecated: DefaultPermissions is ignored at runtime; file actions come from group bindings.
 	DefaultPermissions users.SourceFilePermissions `json:"defaultPermissions,omitempty" yaml:"defaultPermissions,omitempty"`
+	// GroupAccess upserts source bindings for named groups on startup. Membership is
+	// not set here (IdP claims, Access UI, or `set group` / `set binding -m`).
+	GroupAccess map[string]GroupAccessActions `json:"groupAccess,omitempty" yaml:"groupAccess,omitempty"`
 	// hidden but used internally - optimized map lookups for conditional rules
 	ResolvedRules ResolvedRulesConfig `json:"-"`
+}
+
+// GroupAccessActions are file actions for a config.yaml groupAccess map value.
+// Browse (listing) follows the binding itself; omitted flags stay false.
+type GroupAccessActions struct {
+	Read     bool `json:"read" yaml:"read"`
+	Download bool `json:"download" yaml:"download"`
+	Create   bool `json:"create" yaml:"create"`
+	Modify   bool `json:"modify" yaml:"modify"`
+	Delete   bool `json:"delete" yaml:"delete"`
 }
 
 type ConditionalRule struct {

@@ -67,6 +67,10 @@ func TestYAMLConfig_jwt_organizedUserDefaults(t *testing.T) {
 	if !got.Modify || !got.Create || !got.Download {
 		t.Fatalf("source defaultPermissions from jwt yaml: %+v", got)
 	}
+	ga := Config.Server.Sources[0].Config.GroupAccess
+	if len(ga) != 2 || !ga["Administrators"].Read || !ga["mygroup"].Download {
+		t.Fatalf("groupAccess map: %#v", ga)
+	}
 }
 
 func TestYAMLConfig_validConfig_organizedPermissions(t *testing.T) {

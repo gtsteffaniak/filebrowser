@@ -14,6 +14,19 @@ server:
           download: true
           modify: true
           create: true
+        groupAccess:
+          Administrators:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
+          mygroup:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
 
 frontend:
   name: "Graham's Filebrowser"
@@ -34,7 +47,7 @@ auth:
       algorithm: "HS256"
       header: "X-JWT-Assertion"
       userIdentifier: "sub"
-      groupsClaim: "mygroup"
+      groupsClaim: "groups"
       adminGroup: "admin"
 userDefaults:
   ui:

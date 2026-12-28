@@ -15,10 +15,24 @@ server-main: &server-main
           download: true
           modify: true
           create: true
+        groupAccess: &playwright-group-access
+          Administrators:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
+          playwright:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
     - path: "."
       name: "docker"
       config:
         defaultEnabled: true
+        groupAccess: *playwright-group-access
         rules:
           - folderPath: "/"
             viewable: true

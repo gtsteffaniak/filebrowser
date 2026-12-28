@@ -233,6 +233,34 @@ func policySourceByPath(p *access.PolicySnapshot, path string) (access.AccessSou
 	return access.AccessSource{}, false
 }
 
+func applyConfigGroupAccess() error {
+	for _, src := range settings.Config.Server.Sources {
+		if src == nil || len(src.Config.GroupAccess) == 0 {
+			continue
+		}
+		name := src.Name
+		if name == "" {
+			name = src.Path
+		}
+		for group, acts := range src.Config.GroupAccess {
+			group = strings.TrimSpace(group)
+			if group == "" {
+				return fmt.Errorf("groupAccess on source %q: empty group name", name)
+			}
+			if err := UpsertSourceBinding(name, group, access.FileActions{
+				Read:     acts.Read,
+				Download: acts.Download,
+				Create:   acts.Create,
+				Modify:   acts.Modify,
+				Delete:   acts.Delete,
+			}, nil, false); err != nil {
+				return fmt.Errorf("source %q group %q: %w", name, group, err)
+			}
+		}
+	}
+	return nil
+}
+
 func configuredSource(name string) (*settings.Source, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {

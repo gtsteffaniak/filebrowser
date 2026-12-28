@@ -28,9 +28,11 @@ type setupCmd struct{}
 type initCmd struct{}
 
 type SetCmd struct {
-	User  string     `short:"u" help:"Deprecated: comma-separated username,password. Use 'user set' instead."`
-	Admin bool       `short:"a" help:"Create user as admin (used with -u)"`
-	Rule  SetRuleCmd `cmd:"" name:"rule" help:"Add or update an access rule"`
+	User    string        `short:"u" help:"Deprecated: comma-separated username,password. Use 'user set' instead."`
+	Admin   bool          `short:"a" help:"Create user as admin (used with -u)"`
+	Rule    SetRuleCmd    `cmd:"" name:"rule" help:"Add or update a path visibility rule"`
+	Binding SetBindingCmd `cmd:"" name:"binding" help:"Bind a group to a source (creates the group if needed)"`
+	Group   SetGroupCmd   `cmd:"" name:"group" help:"Create a group and set its members"`
 }
 
 type SetRuleCmd struct {
@@ -39,6 +41,24 @@ type SetRuleCmd struct {
 	Role   string `short:"r" name:"role" enum:"user,group,all" required:"" help:"Rule target type"`
 	Value  string `short:"v" name:"value" help:"Username or group name (required for user/group)"`
 	Allow  bool   `name:"allow" help:"Allow access (default: deny)"`
+}
+
+type SetBindingCmd struct {
+	Source     string `short:"s" name:"source" xor:"src" help:"Source name from config"`
+	AllSources bool   `name:"all-sources" xor:"src" help:"Bind the group to every configured source"`
+	Group      string `short:"g" name:"group" required:"" help:"Group name (created if missing)"`
+	Members    string `short:"m" name:"members" help:"Comma-separated usernames to set as group members"`
+	Read       bool   `name:"read" help:"Grant read"`
+	Download   bool   `name:"download" help:"Grant download"`
+	Create     bool   `name:"create" help:"Grant create"`
+	Modify     bool   `name:"modify" help:"Grant modify"`
+	Delete     bool   `name:"delete" help:"Grant delete"`
+	Full       bool   `name:"full" help:"Grant all file actions (default when no action flags are set)"`
+}
+
+type SetGroupCmd struct {
+	Name    string `short:"n" name:"name" required:"" help:"Group name"`
+	Members string `short:"m" name:"members" help:"Comma-separated usernames"`
 }
 
 type UserCmd struct {
@@ -141,11 +161,13 @@ func (initCmd) Run() error {
 }
 
 func (s *SetCmd) Run(ctx *kong.Context) error {
-	if strings.HasPrefix(ctx.Command(), "set rule") {
+	if strings.HasPrefix(ctx.Command(), "set rule") ||
+		strings.HasPrefix(ctx.Command(), "set binding") ||
+		strings.HasPrefix(ctx.Command(), "set group") {
 		return nil
 	}
 	if s.User == "" {
-		return fmt.Errorf("missing subcommand for 'set'. Use 'set rule' or 'user set'")
+		return fmt.Errorf("missing subcommand for 'set'. Use 'set rule', 'set binding', 'set group', or 'user set'")
 	}
 	fmt.Fprintln(os.Stderr, "warning: 'set -u' is deprecated; use 'user set' instead")
 	userInfo := strings.SplitN(s.User, ",", 2)
@@ -161,6 +183,17 @@ func (r *SetRuleCmd) Run() error {
 		return fmt.Errorf("invalid source name: %s", r.Source)
 	}
 	return setRule(sourceInfo.Path, r.Path, r.Role, r.Value, r.Allow)
+}
+
+func (b *SetBindingCmd) Run() error {
+	if !b.AllSources && strings.TrimSpace(b.Source) == "" {
+		return fmt.Errorf("source is required: use --source / -s or --all-sources")
+	}
+	return setBinding(b.Source, b.AllSources, b.Group, b.Members, b.Members != "", bindingActions(b))
+}
+
+func (g *SetGroupCmd) Run() error {
+	return setGroupMembers(g.Name, g.Members)
 }
 
 func (u *UserSetCmd) Run(globals *Globals) error {
@@ -222,7 +255,7 @@ func runCLI() (keepGoing bool, dbExists bool) {
 	case cmd == "version" || cmd == "setup":
 		parser.FatalIfErrorf(ctx.Run(&rootCLI))
 		return false, false
-	case cmd == "init" || cmd == "set rule" || cmd == "set" || strings.HasPrefix(cmd, "user set") || strings.HasPrefix(cmd, "user promote"):
+	case cmd == "init" || cmd == "set rule" || cmd == "set binding" || cmd == "set group" || cmd == "set" || strings.HasPrefix(cmd, "user set") || strings.HasPrefix(cmd, "user promote"):
 		requireExistingConfig(configPath)
 		dbExists = initializeDatabase(configPath, true)
 		parser.FatalIfErrorf(ctx.Run(&rootCLI))

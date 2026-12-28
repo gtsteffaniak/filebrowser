@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
@@ -75,6 +76,93 @@ func setRule(backendSourcePath, indexPath, ruleCategory, value string, allow boo
 	} else {
 		fmt.Printf("successfully added %s rule for %s '%s' on index path '%s' in filesystem path '%s'\n", action, ruleCategory, value, indexPath, backendSourcePath)
 	}
+	return nil
+}
+
+func parseCSV(value string) []string {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	var out []string
+	for _, part := range strings.Split(value, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func bindingActions(b *SetBindingCmd) access.FileActions {
+	if b.Full || !(b.Read || b.Download || b.Create || b.Modify || b.Delete) {
+		return access.FileActions{
+			Read:     true,
+			Download: true,
+			Create:   true,
+			Modify:   true,
+			Delete:   true,
+		}
+	}
+	return access.FileActions{
+		Read:     b.Read,
+		Download: b.Download,
+		Create:   b.Create,
+		Modify:   b.Modify,
+		Delete:   b.Delete,
+	}
+}
+
+func configuredSourceNames() []string {
+	var names []string
+	for _, src := range settings.Config.Server.Sources {
+		if src == nil || src.Path == "" {
+			continue
+		}
+		name := src.Name
+		if name == "" {
+			name = src.Path
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
+func setBinding(sourceName string, allSources bool, group, membersCSV string, membersSet bool, actions access.FileActions) error {
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return fmt.Errorf("group is required: use --group / -g")
+	}
+	var names []string
+	if allSources {
+		names = configuredSourceNames()
+		if len(names) == 0 {
+			return fmt.Errorf("no sources configured")
+		}
+	} else {
+		names = []string{strings.TrimSpace(sourceName)}
+	}
+	members := parseCSV(membersCSV)
+	for _, name := range names {
+		if err := state.UpsertSourceBinding(name, group, actions, members, membersSet); err != nil {
+			return fmt.Errorf("failed to bind group %q to source %q: %w", group, name, err)
+		}
+		fmt.Printf("successfully bound group %q to source %q\n", group, name)
+	}
+	return nil
+}
+
+func setGroupMembers(group, membersCSV string) error {
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return fmt.Errorf("group name is required: use --name / -n")
+	}
+	if group == access.AdministratorsGroup {
+		return fmt.Errorf("cannot set members on the system %s group", access.AdministratorsGroup)
+	}
+	if err := state.SetGroupMembers(group, parseCSV(membersCSV)); err != nil {
+		return fmt.Errorf("failed to set members for group %q: %w", group, err)
+	}
+	fmt.Printf("successfully set members for group %q\n", group)
 	return nil
 }
 

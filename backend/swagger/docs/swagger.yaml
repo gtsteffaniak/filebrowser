@@ -520,6 +520,19 @@ definitions:
           or <1 clamps to >=1 (default: 2)'
         type: number
     type: object
+  settings.GroupAccessActions:
+    properties:
+      create:
+        type: boolean
+      delete:
+        type: boolean
+      download:
+        type: boolean
+      modify:
+        type: boolean
+      read:
+        type: boolean
+    type: object
   settings.Http:
     properties:
       baseURL:
@@ -1179,8 +1192,8 @@ definitions:
   settings.SourceConfig:
     properties:
       createUserDir:
-        description: when true, non-admin browse scope is defaultUserScope + username
-          (must stay under a group binding).
+        description: 'deprecated: when true, non-admin browse scope is defaultUserScope
+          + username (must stay under a group binding).'
         type: boolean
       defaultEnabled:
         description: 'deprecated: ignored at runtime; source grants are group bindings
@@ -1202,6 +1215,13 @@ definitions:
         description: disable the source, this is useful so you don't need to remove
           it from the config file
         type: boolean
+      groupAccess:
+        additionalProperties:
+          $ref: '#/definitions/settings.GroupAccessActions'
+        description: |-
+          GroupAccess upserts source bindings for named groups on startup. Membership is
+          not set here (IdP claims, Access UI, or `set group` / `set binding -m`).
+        type: object
       private:
         description: designate as source as private -- currently just means no sharing
           permitted.

@@ -6366,6 +6366,26 @@ const docTemplate = `{
                 }
             }
         },
+        "settings.GroupAccessActions": {
+            "type": "object",
+            "properties": {
+                "create": {
+                    "type": "boolean"
+                },
+                "delete": {
+                    "type": "boolean"
+                },
+                "download": {
+                    "type": "boolean"
+                },
+                "modify": {
+                    "type": "boolean"
+                },
+                "read": {
+                    "type": "boolean"
+                }
+            }
+        },
         "settings.Http": {
             "type": "object",
             "properties": {
@@ -7209,7 +7229,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "createUserDir": {
-                    "description": "when true, non-admin browse scope is defaultUserScope + username (must stay under a group binding).",
+                    "description": "deprecated: when true, non-admin browse scope is defaultUserScope + username (must stay under a group binding).",
                     "type": "boolean"
                 },
                 "defaultEnabled": {
@@ -7235,6 +7255,13 @@ const docTemplate = `{
                 "disabled": {
                     "description": "disable the source, this is useful so you don't need to remove it from the config file",
                     "type": "boolean"
+                },
+                "groupAccess": {
+                    "description": "GroupAccess upserts source bindings for named groups on startup. Membership is\nnot set here (IdP claims, Access UI, or ` + "`" + `set group` + "`" + ` / ` + "`" + `set binding -m` + "`" + `).",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/settings.GroupAccessActions"
+                    }
                 },
                 "private": {
                     "description": "designate as source as private -- currently just means no sharing permitted.",
