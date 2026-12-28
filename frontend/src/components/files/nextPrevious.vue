@@ -99,6 +99,7 @@
 import { state, getters, mutations } from "@/store/index.ts";
 import throttle from "@/utils/throttle.js";
 import { previewViews } from "@/utils/constants.ts";
+import { isEmbeddedEditorView } from "@/utils/fileNavigation.ts";
 import { url } from "@/utils/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { navigatePlaybackQueue } from "@/utils/playbackQueue.js";
@@ -365,7 +366,8 @@ export default {
   },
   methods: {
     updateNavigationEnabled() {
-      const shouldEnable = previewViews.includes(this.currentView);
+      // Not over embedded office editors (see fileNavigation.ts)
+      const shouldEnable = previewViews.includes(this.currentView) && !isEmbeddedEditorView(this.currentView);
       mutations.setNavigationEnabled(shouldEnable);
     },
     async checkForUnsavedChanges() {
