@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { state, mutations, resourcesApi } = vi.hoisted(() => {
+const { state, route, mutations, resourcesApi } = vi.hoisted(() => {
   const mockState = {};
   return {
     state: mockState,
+    route: { hash: "" },
     mutations: {
       setShareInfo: vi.fn((info) => {
         mockState.shareInfo = { ...mockState.shareInfo, ...info };
@@ -21,7 +22,7 @@ const { state, mutations, resourcesApi } = vi.hoisted(() => {
 vi.mock("@/store/index.ts", () => ({
   state,
   mutations,
-  getters: { shareHash: () => "abc123", routePath: () => "/abc123" },
+  getters: { shareHash: () => route.hash, routePath: () => `/${route.hash}` },
 }));
 vi.mock("@/api/index.js", () => ({
   resourcesApi,
@@ -57,6 +58,8 @@ describe("Files on a password-protected upload share", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    route.hash = "abc123";
     Object.assign(state, {
       shareInfo: { hash: "", passwordValid: false },
       user: { sorting: {} },
@@ -100,5 +103,30 @@ describe("Files on a password-protected upload share", () => {
     await fetchData.call(page);
     expect(state.shareInfo.passwordValid).toBe(false);
     expect(page.showPasswordPrompt).toHaveBeenCalled();
+  });
+
+  it("doesn't pass its unlocked state to another share opened during a reload", async () => {
+    answerPasswordCheck(404);
+    await fetchData.call(page);
+    state.reload = true;
+    const reload = fetchData.call(page);
+    route.hash = "def456";
+    localStorage.setItem("sharepass:def456", "other");
+    const passwordValidMeanwhile = answerPasswordCheck(404);
+    await Promise.all([reload, fetchData.call(page)]);
+    expect(resourcesApi.fetchFilesPublic).toHaveBeenLastCalledWith(
+      "/", "def456", "other", false, false, false, expect.anything(),
+    );
+    expect(passwordValidMeanwhile()).toBe(false);
+    expect(state.shareInfo.passwordValid).toBe(true);
+  });
+
+  it("doesn't pass its unlocked state to another share that asks for its password", async () => {
+    answerPasswordCheck(404);
+    await fetchData.call(page);
+    route.hash = "def456";
+    await fetchData.call(page);
+    expect(page.showPasswordPrompt).toHaveBeenCalled();
+    expect(state.shareInfo.passwordValid).toBe(false);
   });
 });

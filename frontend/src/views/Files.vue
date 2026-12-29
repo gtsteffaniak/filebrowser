@@ -380,6 +380,10 @@ export default {
         // Decode each part since URL paths are encoded
         const decodedParts = parts.slice(2).map(part => decodeURIComponent(part));
         shareInfo.subPath = `/${decodedParts.join("/")}`;
+        // setShareInfo keeps the current passwordValid, which belongs to the previous share after a share change
+        if (state.shareInfo.hash !== hash) {
+          shareInfo.passwordValid = false;
+        }
         // Set shareInfo in state
         mutations.setShareInfo(shareInfo);
 
