@@ -2,33 +2,24 @@
   <router-view></router-view>
 </template>
 
-<script>
+<script setup lang="ts">
 import { onMounted } from "vue";
-import { mutations } from "@/store/index.ts"; // Import your store's mutations
+import { mutations } from "@/store/index.ts";
 import { scheduleFullIcons } from "@/utils/ui/loadFullIcons.js";
 
 mutations.setLoading("main-app", true);
-export default {
-  name: "app",
-  computed: {},
-  setup() {
-    onMounted(async () => {
-      if (document.fonts?.load) {
-        try {
-          await document.fonts.load("24px 'Material Symbols Core'");
-        } catch {
-          // Core icons still render once the preloaded font finishes loading.
-        }
-      }
 
-      mutations.setLoading("main-app", false);
-      const loadingLoader = document.querySelector("body > .loader");
-      if (loadingLoader) {
-        loadingLoader.remove();
-      }
+onMounted(async () => {
+  if (document.fonts?.load) {
+    try {
+      await document.fonts.load("24px 'Material Symbols Core'");
+    } catch {
+      // Core icons still render once the preloaded font finishes loading.
+    }
+  }
 
-      scheduleFullIcons();
-    });
-  },
-};
+  mutations.setLoading("main-app", false);
+  document.querySelector("body > .loader")?.remove();
+  scheduleFullIcons();
+});
 </script>
