@@ -415,3 +415,50 @@ func membershipProvenance(t *testing.T, userID uint64, groupName, origin string)
 	}
 	return ""
 }
+
+func TestGrantedSourcePaths_FollowsConfigSourceOrder(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+	InstallProductionPolicyAccessForTest(t)
+
+	firstRoot := t.TempDir()
+	secondRoot := t.TempDir()
+	first := &settings.Source{Path: firstRoot, Name: "playwright-files"}
+	second := &settings.Source{Path: secondRoot, Name: "docker"}
+	settings.Config.Server.Sources = []*settings.Source{first, second}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{
+		firstRoot:  first,
+		secondRoot: second,
+	}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{
+		"playwright-files": first,
+		"docker":           second,
+	}
+	if err := InitAccessPolicy(); err != nil {
+		t.Fatal(err)
+	}
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	full := access.FileActions{Read: true, Download: true, Create: true, Modify: true, Delete: true}
+	if err := UpsertSourceBinding("docker", "staff", full, []string{"alice"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpsertSourceBinding("playwright-files", "staff", full, []string{"alice"}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	got := grantedSourcePaths(alice.ID, alice.Username)
+	if len(got) != 2 || got[0] != firstRoot || got[1] != secondRoot {
+		t.Fatalf("source order want [%s %s], got %v", firstRoot, secondRoot, got)
+	}
+}

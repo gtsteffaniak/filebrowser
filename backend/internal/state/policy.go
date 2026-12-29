@@ -244,7 +244,41 @@ func DecideFileAccess(userID uint64, username, sourcePath, indexPath string) acc
 }
 
 func grantedSourcePaths(userID uint64, username string) []string {
-	return CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID))
+	return orderSourcePathsByConfig(CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID)))
+}
+
+// orderSourcePathsByConfig puts granted sources in server.sources YAML order so
+// scopes[0] (landing/current source) is the first configured source the user can enter.
+func orderSourcePathsByConfig(bound []string) []string {
+	if len(bound) <= 1 {
+		return bound
+	}
+	inBound := make(map[string]struct{}, len(bound))
+	for _, p := range bound {
+		inBound[p] = struct{}{}
+	}
+	out := make([]string, 0, len(bound))
+	seen := make(map[string]struct{}, len(bound))
+	for _, src := range settings.Config.Server.Sources {
+		if src == nil || src.Path == "" || src.Config.Disabled {
+			continue
+		}
+		if _, ok := inBound[src.Path]; !ok {
+			continue
+		}
+		if _, dup := seen[src.Path]; dup {
+			continue
+		}
+		out = append(out, src.Path)
+		seen[src.Path] = struct{}{}
+	}
+	for _, p := range bound {
+		if _, ok := seen[p]; ok {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 func ensureConfiguredSources(snap *access.PolicySnapshot) error {
