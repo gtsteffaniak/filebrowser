@@ -1,6 +1,6 @@
 import i18n from "@/i18n/index.ts";
 import type { GlobalVars } from "@/types/globalVars.ts";
-import { getIconClass } from "../ui/material-symbols.js";
+import { getIconClass } from "../ui/material-symbols.ts";
 
 declare global {
   interface Window {

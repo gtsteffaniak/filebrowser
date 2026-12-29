@@ -1221,7 +1221,6 @@
       "tableView": "Таблица",
       "exportCsv": "Експортиране на CSV",
       "webSession": "Уеб сесия",
-      "actorToken": "Актьорски токен",
       "affectedToken": "Засегнат токен",
       "activityOverTime": "Активност във времето",
       "activityOverTimeBy": "Активност във времето по {subject}",

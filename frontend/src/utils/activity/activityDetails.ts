@@ -1,5 +1,5 @@
 import type { LocationQueryValue } from "vue-router";
-import i18n, { type PlainMessageKey } from "@/i18n/index.ts";
+import i18n from "@/i18n/index.ts";
 import type {
   ActivityEntry,
   ActivityEventType,
@@ -23,42 +23,42 @@ export interface ActivityDetailBadge {
   text: string;
 }
 
-const EVENT_LABEL_KEYS: Record<ActivityEventType, PlainMessageKey> = {
-  download: "general.download",
-  move: "general.move",
-  copy: "general.copy",
-  rename: "general.rename",
-  upload: "general.upload",
-  fileModify: "tools.activityViewer.eventFileModify",
-  delete: "general.delete",
-  login: "general.login",
-  logout: "general.logout",
-  signup: "general.signup",
-  archive: "prompts.archive",
-  unarchive: "prompts.unarchive",
-  duplicateFinder: "tools.duplicateFinder.name",
-  bulkDelete: "tools.activityViewer.eventBulkDelete",
-  shareCreate: "tools.activityViewer.eventShareCreate",
-  shareUpdate: "tools.activityViewer.eventShareUpdate",
-  shareDelete: "tools.activityViewer.eventShareDelete",
-  userCreate: "tools.activityViewer.eventUserCreate",
-  userUpdate: "tools.activityViewer.eventUserUpdate",
-  userDelete: "tools.activityViewer.eventUserDelete",
-  accessCreate: "tools.activityViewer.eventAccessCreate",
-  accessUpdate: "tools.activityViewer.eventAccessUpdate",
-  accessDelete: "tools.activityViewer.eventAccessDelete",
-  quotaCreate: "general.create",
-  quotaUpdate: "general.update",
-  quotaDelete: "general.delete",
-  tokenCreate: "tools.activityViewer.eventTokenCreate",
-  tokenDelete: "tools.activityViewer.eventTokenDelete",
-  passkeyRegister: "tools.activityViewer.passkeyRegister",
-  passkeyDelete: "tools.activityViewer.passkeyDelete",
+const EVENT_LABELS: Record<ActivityEventType, () => string> = {
+  download: () => t("general.download"),
+  move: () => t("general.move"),
+  copy: () => t("general.copy"),
+  rename: () => t("general.rename"),
+  upload: () => t("general.upload"),
+  fileModify: () => t("tools.activityViewer.eventFileModify"),
+  delete: () => t("general.delete"),
+  login: () => t("general.login"),
+  logout: () => t("general.logout"),
+  signup: () => t("general.signup"),
+  archive: () => t("prompts.archive"),
+  unarchive: () => t("prompts.unarchive"),
+  duplicateFinder: () => t("tools.duplicateFinder.name"),
+  bulkDelete: () => t("tools.activityViewer.eventBulkDelete"),
+  shareCreate: () => t("tools.activityViewer.eventShareCreate"),
+  shareUpdate: () => t("tools.activityViewer.eventShareUpdate"),
+  shareDelete: () => t("tools.activityViewer.eventShareDelete"),
+  userCreate: () => t("tools.activityViewer.eventUserCreate"),
+  userUpdate: () => t("tools.activityViewer.eventUserUpdate"),
+  userDelete: () => t("tools.activityViewer.eventUserDelete"),
+  accessCreate: () => t("tools.activityViewer.eventAccessCreate"),
+  accessUpdate: () => t("tools.activityViewer.eventAccessUpdate"),
+  accessDelete: () => t("tools.activityViewer.eventAccessDelete"),
+  quotaCreate: () => t("general.create"),
+  quotaUpdate: () => t("general.update"),
+  quotaDelete: () => t("general.delete"),
+  tokenCreate: () => t("tools.activityViewer.eventTokenCreate"),
+  tokenDelete: () => t("tools.activityViewer.eventTokenDelete"),
+  passkeyRegister: () => t("tools.activityViewer.passkeyRegister"),
+  passkeyDelete: () => t("tools.activityViewer.passkeyDelete"),
 };
 
 /** Label for an activity event type. Unknown types from a newer backend are shown as is */
 export function activityEventLabel(eventType: ActivityEventType): string {
-  return Object.hasOwn(EVENT_LABEL_KEYS, eventType) ? t(EVENT_LABEL_KEYS[eventType]) : eventType;
+  return Object.hasOwn(EVENT_LABELS, eventType) ? EVENT_LABELS[eventType]() : eventType;
 }
 
 const DELETE_EVENT_TYPES = new Set<ActivityEventType>([

@@ -1221,7 +1221,6 @@
       "tableView": "Tableau",
       "exportCsv": "Exporter au format CSV",
       "webSession": "Session en ligne",
-      "actorToken": "Jeton d'acteur",
       "affectedToken": "Jeton concerné",
       "activityOverTime": "Évolution de l'activité au fil du temps",
       "activityOverTimeBy": "Évolution de l'activité au fil du temps par {subject}",

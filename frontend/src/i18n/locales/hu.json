@@ -1221,7 +1221,6 @@
       "tableView": "Táblázat",
       "exportCsv": "CSV-export",
       "webSession": "Webes ülés",
-      "actorToken": "Színész-token",
       "affectedToken": "Érintett token",
       "activityOverTime": "A tevékenység időbeli alakulása",
       "activityOverTimeBy": "Az idő függvényében mért aktivitás {subject}",

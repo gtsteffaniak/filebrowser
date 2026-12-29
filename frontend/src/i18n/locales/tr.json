@@ -1221,7 +1221,6 @@
       "tableView": "Tablo",
       "exportCsv": "CSV'yi Dışa Aktar",
       "webSession": "Web oturumu",
-      "actorToken": "Aktör belirteci",
       "affectedToken": "Etkilenen belirteç",
       "activityOverTime": "Zaman içindeki etkinlik",
       "activityOverTimeBy": "{subject} bazında zaman içindeki etkinlik",

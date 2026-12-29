@@ -1221,7 +1221,6 @@
       "tableView": "Taula",
       "exportCsv": "Esportatu CSV",
       "webSession": "Web saioa",
-      "actorToken": "Egilearen tokena",
       "affectedToken": "Eragindako tokena",
       "activityOverTime": "Jarduera denboran zehar",
       "activityOverTimeBy": "Jarduera denboran zehar, honen arabera: {subject}",
