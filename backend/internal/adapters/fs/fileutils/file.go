@@ -76,7 +76,7 @@ func removeDestinationSymlinkIfPresent(dest string) error {
 // CopyFile is used as a fallback and the source is removed synchronously on success.
 func MoveFile(src, dst string) error {
 	if err := os.Rename(src, dst); err != nil {
-		if !isCrossDeviceRenameError(err) {
+		if !IsCrossDeviceRenameError(err) {
 			return err
 		}
 		if err := CopyFile(src, dst); err != nil {

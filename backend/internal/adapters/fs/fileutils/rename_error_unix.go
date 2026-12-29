@@ -8,7 +8,8 @@ import (
 	"syscall"
 )
 
-func isCrossDeviceRenameError(err error) bool {
+// IsCrossDeviceRenameError reports whether err is a cross-device rename error (EXDEV).
+func IsCrossDeviceRenameError(err error) bool {
 	if errors.Is(err, syscall.EXDEV) {
 		return true
 	}

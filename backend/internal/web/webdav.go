@@ -843,7 +843,11 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 	}
 
 	ffs.destMutated = true
-	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
+	err := ffs.fs.Rename(ctx, oldPath, newPath)
+	if err != nil && fileutils.IsCrossDeviceRenameError(err) {
+		err = ffs.crossDeviceMove(oldPath, newPath)
+	}
+	if err != nil {
 		// The library deleted any overwritten destination before this
 		// rename ran, and this function's deferred slot-clear makes the
 		// handler's release a no-op — so this branch owns the settle.
@@ -883,6 +887,86 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 			TargetPath: newPath,
 		},
 	})
+	return nil
+}
+
+func (ffs *filteredFileSystem) crossDeviceMove(oldPath, newPath string) error {
+	idx := indexing.GetIndex(ffs.source)
+	if idx == nil {
+		return fmt.Errorf("source not found")
+	}
+	userScope, err := ffs.user.GetScopeForSourceName(ffs.source)
+	if err != nil {
+		return err
+	}
+	fromLexical := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+	toLexical := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+
+	realSrc, err := idx.GetRealPathForRemoval(userScope, fromLexical)
+	if err != nil {
+		if errors.Is(err, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return err
+	}
+	realDst, err := idx.GetRealPathForRemoval(userScope, toLexical)
+	if err != nil {
+		if errors.Is(err, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return err
+	}
+	srcInfo, statErr := os.Lstat(realSrc)
+	if statErr != nil {
+		return statErr
+	}
+	isSrcDir := srcInfo.IsDir()
+	if isSrcDir {
+		rel, relErr := filepath.Rel(filepath.Clean(realSrc), filepath.Clean(realDst))
+		if relErr == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
+			return fmt.Errorf("cannot move directory into itself")
+		}
+	}
+	stageDir, err := os.MkdirTemp(filepath.Dir(realDst), ".fb-webdav-move-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(stageDir) }()
+
+	stagePath := filepath.Join(stageDir, filepath.Base(realDst))
+	if err := fileutils.CopyFile(realSrc, stagePath); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(realDst); err == nil {
+		return os.ErrExist
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if !isSrcDir && srcInfo.Mode()&os.ModeSymlink == 0 {
+		if err := os.Link(stagePath, realDst); err != nil {
+			if os.IsExist(err) {
+				return os.ErrExist
+			}
+			// Fallback for filesystems that do not support hard links (e.g. FAT/exFAT).
+			if renameErr := os.Rename(stagePath, realDst); renameErr != nil {
+				return renameErr
+			}
+		}
+	} else {
+		if err := os.Rename(stagePath, realDst); err != nil {
+			return err
+		}
+	}
+	if err := os.RemoveAll(realSrc); err != nil {
+		// For a single file or symlink, RemoveAll is atomic so realSrc is still
+		// intact and removing the destination we just published avoids leaving a
+		// duplicate behind. For a directory, RemoveAll may have partially deleted
+		// entries, so keep realDst to avoid data loss.
+		if !isSrcDir {
+			_ = os.RemoveAll(realDst)
+		}
+		return err
+	}
 	return nil
 }
 
