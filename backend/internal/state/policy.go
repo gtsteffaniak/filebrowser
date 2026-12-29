@@ -47,6 +47,7 @@ func InitAccessPolicy() error {
 	if err != nil {
 		return fmt.Errorf("reload access policy: %w", err)
 	}
+	settings.RefreshSourcePathOrder()
 	if err = ensureConfiguredSources(snap); err != nil {
 		return err
 	}
@@ -244,13 +245,13 @@ func DecideFileAccess(userID uint64, username, sourcePath, indexPath string) acc
 }
 
 func grantedSourcePaths(userID uint64, username string) []string {
-	return orderSourcePathsByConfig(CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID)))
+	return applyCachedSourcePathOrder(CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID)))
 }
 
-// orderSourcePathsByConfig puts granted sources in server.sources YAML order so
-// scopes[0] (landing/current source) is the first configured source the user can enter.
-func orderSourcePathsByConfig(bound []string) []string {
-	if len(bound) <= 1 {
+// applyCachedSourcePathOrder filters BoundSources to YAML order captured at startup.
+func applyCachedSourcePathOrder(bound []string) []string {
+	order := settings.SourcePathOrder()
+	if len(bound) <= 1 || len(order) == 0 {
 		return bound
 	}
 	inBound := make(map[string]struct{}, len(bound))
@@ -259,18 +260,12 @@ func orderSourcePathsByConfig(bound []string) []string {
 	}
 	out := make([]string, 0, len(bound))
 	seen := make(map[string]struct{}, len(bound))
-	for _, src := range settings.Config.Server.Sources {
-		if src == nil || src.Path == "" || src.Config.Disabled {
+	for _, path := range order {
+		if _, ok := inBound[path]; !ok {
 			continue
 		}
-		if _, ok := inBound[src.Path]; !ok {
-			continue
-		}
-		if _, dup := seen[src.Path]; dup {
-			continue
-		}
-		out = append(out, src.Path)
-		seen[src.Path] = struct{}{}
+		out = append(out, path)
+		seen[path] = struct{}{}
 	}
 	for _, p := range bound {
 		if _, ok := seen[p]; ok {

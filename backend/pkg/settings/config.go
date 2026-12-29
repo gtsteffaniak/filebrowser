@@ -539,6 +539,30 @@ func setupSources(generate bool) {
 	}
 	Config.UserDefaults.DefaultScopes = defaultScopes
 	Config.Server.Sources = sourceList
+	RefreshSourcePathOrder()
+}
+
+// RefreshSourcePathOrder snapshots server.sources order for landing/scope lists.
+// Call at config load and if tests replace Sources; request paths use SourcePathOrder.
+func RefreshSourcePathOrder() {
+	paths := make([]string, 0, len(Config.Server.Sources))
+	seen := make(map[string]struct{}, len(Config.Server.Sources))
+	for _, src := range Config.Server.Sources {
+		if src == nil || src.Path == "" || src.Config.Disabled {
+			continue
+		}
+		if _, dup := seen[src.Path]; dup {
+			continue
+		}
+		seen[src.Path] = struct{}{}
+		paths = append(paths, src.Path)
+	}
+	Config.Server.sourcePathOrder = paths
+}
+
+// SourcePathOrder is YAML source path order from the last RefreshSourcePathOrder.
+func SourcePathOrder() []string {
+	return Config.Server.sourcePathOrder
 }
 
 func setupUrls() {
