@@ -8,7 +8,8 @@ import (
 	"syscall"
 )
 
-func isCrossDeviceRenameError(err error) bool {
+// IsCrossDeviceRenameError reports whether err is a cross-device rename error (ERROR_NOT_SAME_DEVICE).
+func IsCrossDeviceRenameError(err error) bool {
 	const errNotSameDevice = syscall.Errno(17)
 	if errors.Is(err, errNotSameDevice) {
 		return true

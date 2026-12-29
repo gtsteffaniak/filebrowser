@@ -843,7 +843,11 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 	}
 
 	ffs.destMutated = true
-	if err := ffs.fs.Rename(ctx, oldPath, newPath); err != nil {
+	err := ffs.fs.Rename(ctx, oldPath, newPath)
+	if err != nil && fileutils.IsCrossDeviceRenameError(err) {
+		err = ffs.crossDeviceMove(oldPath, newPath)
+	}
+	if err != nil {
 		// The library deleted any overwritten destination before this
 		// rename ran, and this function's deferred slot-clear makes the
 		// handler's release a no-op — so this branch owns the settle.
@@ -884,6 +888,38 @@ func (ffs *filteredFileSystem) Rename(ctx context.Context, oldPath, newPath stri
 		},
 	})
 	return nil
+}
+
+func (ffs *filteredFileSystem) crossDeviceMove(oldPath, newPath string) error {
+	idx := indexing.GetIndex(ffs.source)
+	if idx == nil {
+		return fmt.Errorf("source not found")
+	}
+	userScope, err := ffs.user.GetScopeForSourceName(ffs.source)
+	if err != nil {
+		return err
+	}
+	fromLexical := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(oldPath, "/"))
+	toLexical := utils.JoinScopedIndexPath(userScope, strings.TrimPrefix(newPath, "/"))
+
+	realSrc, err := idx.GetRealPathForRemoval(userScope, fromLexical)
+	if err != nil {
+		if errors.Is(err, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return err
+	}
+	realDst, err := idx.GetRealPathForRemoval(userScope, toLexical)
+	if err != nil {
+		if errors.Is(err, commonerrors.ErrPathEscapesScope) {
+			return os.ErrPermission
+		}
+		return err
+	}
+	if err := fileutils.CopyFile(realSrc, realDst); err != nil {
+		return err
+	}
+	return os.RemoveAll(realSrc)
 }
 
 func (ffs *filteredFileSystem) Stat(ctx context.Context, requestPath string) (os.FileInfo, error) {
