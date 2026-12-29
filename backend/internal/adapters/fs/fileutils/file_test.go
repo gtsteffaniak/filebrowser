@@ -1473,3 +1473,181 @@ func TestCopyFile_DirectoryReplacesChildFileSymlinksWithoutFollowingTarget(t *te
 		}
 	}
 }
+
+func TestOpenRealDirRoot_Validation(t *testing.T) {
+	t.Run("accepts real directory and trailing separator", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "real-dir")
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		for _, candidate := range []string{dir, dir + string(os.PathSeparator)} {
+			root, err := openRealDirRoot(candidate)
+			if err != nil {
+				t.Fatalf("openRealDirRoot(%q): %v", candidate, err)
+			}
+			if _, err := root.Stat("."); err != nil {
+				_ = root.Close()
+				t.Fatalf("root.Stat(.): %v", err)
+			}
+			if err := root.Close(); err != nil {
+				t.Fatalf("root.Close(): %v", err)
+			}
+		}
+	})
+
+	t.Run("rejects symlink to directory", func(t *testing.T) {
+		work := t.TempDir()
+		target := filepath.Join(work, "target")
+		if err := os.Mkdir(target, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(work, "link")
+		if err := os.Symlink(target, link); err != nil {
+			if runtime.GOOS == "windows" {
+				t.Skipf("symlink creation requires privileges on Windows: %v", err)
+			}
+			t.Fatal(err)
+		}
+
+		for _, candidate := range []string{link, link + string(os.PathSeparator)} {
+			root, err := openRealDirRoot(candidate)
+			if err == nil {
+				_ = root.Close()
+				t.Fatalf("openRealDirRoot(%q) succeeded, want error", candidate)
+			}
+			if !errors.Is(err, syscall.ELOOP) {
+				t.Fatalf("openRealDirRoot(%q) error = %v, want ELOOP", candidate, err)
+			}
+		}
+	})
+
+	t.Run("rejects regular file", func(t *testing.T) {
+		filePath := filepath.Join(t.TempDir(), "regular.txt")
+		if err := os.WriteFile(filePath, []byte("hello"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		root, err := openRealDirRoot(filePath)
+		if err == nil {
+			_ = root.Close()
+			t.Fatalf("openRealDirRoot(%q) succeeded for regular file", filePath)
+		}
+	})
+
+	t.Run("rejects SameFile mismatch simulating concurrent swap", func(t *testing.T) {
+		work := t.TempDir()
+		dirA := filepath.Join(work, "dirA")
+		dirB := filepath.Join(work, "dirB")
+		if err := os.Mkdir(dirA, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(dirB, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		// Simulate: OpenRoot followed a symlink to dirB, then dest was swapped back to dirA.
+		rootB, err := os.OpenRoot(dirB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rootB.Close()
+
+		err = verifyOpenedDirRoot(dirA, rootB)
+		if !errors.Is(err, syscall.ELOOP) {
+			t.Fatalf("verifyOpenedDirRoot(dirA, rootB) = %v, want ELOOP", err)
+		}
+
+		// Also verify symlink at dest is rejected even when openedRoot points to its target.
+		link := filepath.Join(work, "swap-link")
+		if err := os.Symlink(dirB, link); err != nil {
+			if runtime.GOOS == "windows" {
+				t.Skipf("symlink creation requires privileges on Windows: %v", err)
+			}
+			t.Fatal(err)
+		}
+		err = verifyOpenedDirRoot(link, rootB)
+		if !errors.Is(err, syscall.ELOOP) {
+			t.Fatalf("verifyOpenedDirRoot(link, rootB) = %v, want ELOOP", err)
+		}
+	})
+}
+
+func TestCopyFile_NestedReadOnly0555SubdirectoriesPreserveMetadata(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix 0555 directory permissions are not enforced on Windows")
+	}
+
+	work := t.TempDir()
+	src := filepath.Join(work, "src")
+	srcL1 := filepath.Join(src, "level1")
+	srcL2 := filepath.Join(srcL1, "level2")
+	dst := filepath.Join(work, "dst")
+	dstL1 := filepath.Join(dst, "level1")
+	dstL2 := filepath.Join(dstL1, "level2")
+
+	t.Cleanup(func() {
+		for _, p := range []string{src, srcL1, srcL2, dst, dstL1, dstL2} {
+			_ = os.Chmod(p, 0o755)
+		}
+	})
+
+	if err := os.MkdirAll(srcL2, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcL2, "leaf.txt"), []byte("deep-ro"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	tRoot := time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
+	tL1 := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	tL2 := time.Date(2026, 4, 5, 6, 7, 8, 0, time.UTC)
+
+	if err := os.Chtimes(srcL2, tL2, tL2); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(srcL1, tL1, tL1); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(src, tRoot, tRoot); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(srcL2, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(srcL1, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(src, 0o555); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dst); err != nil {
+		t.Fatalf("CopyFile(nested 0555 dirs): %v", err)
+	}
+
+	if got, err := os.ReadFile(filepath.Join(dstL2, "leaf.txt")); err != nil || string(got) != "deep-ro" {
+		t.Fatalf("leaf.txt = %q, err=%v", got, err)
+	}
+
+	for _, tc := range []struct {
+		path      string
+		wantPerm  os.FileMode
+		wantMtime time.Time
+	}{
+		{dst, 0o555, tRoot},
+		{dstL1, 0o555, tL1},
+		{dstL2, 0o555, tL2},
+	} {
+		info, err := os.Lstat(tc.path)
+		if err != nil {
+			t.Fatalf("Lstat(%q): %v", tc.path, err)
+		}
+		if info.Mode().Perm() != tc.wantPerm {
+			t.Fatalf("%q perm = %#o, want %#o", tc.path, info.Mode().Perm(), tc.wantPerm)
+		}
+		if !info.ModTime().Equal(tc.wantMtime) {
+			t.Fatalf("%q mtime = %v, want %v", tc.path, info.ModTime(), tc.wantMtime)
+		}
+	}
+}

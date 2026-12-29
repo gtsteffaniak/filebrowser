@@ -290,9 +290,48 @@ func ensureRootDir(parent *os.Root, name string, tempMode os.FileMode) (existed 
 	return true, existingPerm, nil
 }
 
+// openRealDirRoot opens dest as an *os.Root and verifies that dest is a real
+// (non-symlink) directory referring to the same underlying directory as the
+// opened root handle.
+func openRealDirRoot(dest string) (*os.Root, error) {
+	dest = filepath.Clean(dest)
+	openedRoot, err := os.OpenRoot(dest)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyOpenedDirRoot(dest, openedRoot); err != nil {
+		_ = openedRoot.Close()
+		return nil, err
+	}
+	return openedRoot, nil
+}
+
+func verifyOpenedDirRoot(dest string, openedRoot *os.Root) error {
+	dest = filepath.Clean(dest)
+	lstatInfo, err := os.Lstat(dest)
+	if err != nil {
+		return err
+	}
+	if lstatInfo.Mode()&os.ModeSymlink != 0 {
+		return &os.PathError{Op: "open", Path: dest, Err: syscall.ELOOP}
+	}
+	if !lstatInfo.IsDir() {
+		return &os.PathError{Op: "open", Path: dest, Err: syscall.ENOTDIR}
+	}
+	rootInfo, err := openedRoot.Stat(".")
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(rootInfo, lstatInfo) {
+		return &os.PathError{Op: "open", Path: dest, Err: syscall.ELOOP}
+	}
+	return nil
+}
+
 // copyDirectory handles copying directories recursively without following
 // symlinks at the destination root or any nested destination subdirectory.
 func copyDirectory(source, dest string) (err error) {
+	dest = filepath.Clean(dest)
 	srcInfo, err := os.Lstat(source)
 	if err != nil {
 		return err
@@ -303,29 +342,22 @@ func copyDirectory(source, dest string) (err error) {
 		return err
 	}
 
-	var destRoot *os.Root
-	defer func() {
-		targetPerm := finalDirPerm(srcPerm, existed, origPerm, err)
-		if destRoot != nil {
-			if chmodErr := destRoot.Chmod(".", targetPerm); chmodErr != nil {
-				logger.Debugf("Could not set directory permissions for %s: %v", dest, chmodErr)
-			}
-			if closeErr := destRoot.Close(); err == nil && closeErr != nil {
-				err = closeErr
-			}
-			return
-		}
-		if info, lstatErr := os.Lstat(dest); lstatErr == nil && info.Mode()&os.ModeSymlink == 0 && info.IsDir() {
-			if chmodErr := preserveFileMode(dest, targetPerm); chmodErr != nil {
-				logger.Debugf("Could not set directory permissions for %s: %v", dest, chmodErr)
-			}
-		}
-	}()
-
-	destRoot, err = os.OpenRoot(dest)
+	destRoot, err := openRealDirRoot(dest)
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if closeErr := destRoot.Close(); err == nil && closeErr != nil {
+			err = closeErr
+		}
+	}()
+	defer func() {
+		targetPerm := finalDirPerm(srcPerm, existed, origPerm, err)
+		if chmodErr := destRoot.Chmod(".", targetPerm); chmodErr != nil {
+			logger.Debugf("Could not set directory permissions for %s: %v", dest, chmodErr)
+		}
+	}()
+
 	if err = copyDirectoryEntries(source, destRoot); err != nil {
 		return err
 	}
@@ -381,27 +413,27 @@ func copySubdirectoryInRoot(source string, parentRoot *os.Root, name string) (er
 	if err != nil {
 		return err
 	}
-	defer func() {
-		targetPerm := finalDirPerm(srcPerm, existed, origPerm, err)
-		if chmodErr := parentRoot.Chmod(name, targetPerm); chmodErr != nil {
-			logger.Debugf("Could not set directory permissions for %s: %v", filepath.Join(parentRoot.Name(), name), chmodErr)
-		}
-	}()
 
 	childRoot, err := parentRoot.OpenRoot(name)
 	if err != nil {
 		return err
 	}
-	copyErr := copyDirectoryEntries(source, childRoot)
-	closeErr := childRoot.Close()
-	if copyErr != nil {
-		return copyErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
+	defer func() {
+		if closeErr := childRoot.Close(); err == nil && closeErr != nil {
+			err = closeErr
+		}
+	}()
+	defer func() {
+		targetPerm := finalDirPerm(srcPerm, existed, origPerm, err)
+		if chmodErr := childRoot.Chmod(".", targetPerm); chmodErr != nil {
+			logger.Debugf("Could not set directory permissions for %s: %v", filepath.Join(parentRoot.Name(), name), chmodErr)
+		}
+	}()
 
-	if err = parentRoot.Chtimes(name, srcInfo.ModTime(), srcInfo.ModTime()); err != nil {
+	if err = copyDirectoryEntries(source, childRoot); err != nil {
+		return err
+	}
+	if err = childRoot.Chtimes(".", srcInfo.ModTime(), srcInfo.ModTime()); err != nil {
 		return err
 	}
 	return nil

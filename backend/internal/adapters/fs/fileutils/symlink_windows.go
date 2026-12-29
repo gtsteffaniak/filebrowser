@@ -6,34 +6,39 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
+	"runtime"
 	"syscall"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-const (
-	symbolicLinkFlagAllowUnprivilegedCreate uint32 = 0x2
-	volumeNameDOS                           uint32 = 0x0
-)
-
-// createSymlinkInRoot creates a symlink entry named name inside destRoot.
-// On Windows, (*os.Root).Symlink creates a file symlink whenever linkTarget cannot
-// be resolved to an existing directory inside destRoot (such as absolute targets,
-// relative targets outside destRoot, or in-root directories not yet copied).
-// When the source entry is a directory symlink (or resolves to a directory),
-// resolve destRoot's open handle to its canonical final path and invoke
-// CreateSymbolicLinkW with SYMBOLIC_LINK_FLAG_DIRECTORY so directory-link type
-// is preserved without following destination path symlinks.
+// createSymlinkInRoot creates a symlink entry named name directly relative to
+// destRoot's open directory handle using NT native handle-relative APIs
+// (NtCreateFile + FSCTL_SET_REPARSE_POINT). This avoids path re-resolution
+// through potentially replaceable parent directories and preserves Windows
+// directory vs. file symlink type even when linkTarget points outside destRoot
+// or to a directory that does not exist yet.
 func createSymlinkInRoot(destRoot *os.Root, name, linkTarget, srcEntryPath string) error {
-	if !isWindowsDirSymlink(srcEntryPath) {
-		return destRoot.Symlink(linkTarget, name)
-	}
 	if linkTarget == "" {
 		return &os.LinkError{Op: "symlink", Old: linkTarget, New: name, Err: syscall.EINVAL}
 	}
-	if !filepath.IsLocal(name) || name == "." || strings.ContainsAny(name, `/\:`) {
+	if err := validateWindowsSymlinkName(name); err != nil || !filepath.IsLocal(name) {
 		return &os.PathError{Op: "symlink", Path: name, Err: os.ErrInvalid}
+	}
+
+	target := filepath.FromSlash(linkTarget)
+	// Match CreateSymbolicLinkW and (*os.Root).Symlink: convert volume-relative
+	// targets (such as C:foo) into absolute paths.
+	if filepath.VolumeName(target) != "" && !filepath.IsAbs(target) {
+		if full, err := syscall.FullPath(target); err == nil {
+			target = full
+		}
+	}
+
+	reparseBuf, err := buildWindowsSymlinkReparseBuffer(target)
+	if err != nil {
+		return &os.LinkError{Op: "symlink", Old: linkTarget, New: name, Err: err}
 	}
 
 	dirFile, err := destRoot.Open(".")
@@ -42,35 +47,144 @@ func createSymlinkInRoot(destRoot *os.Root, name, linkTarget, srcEntryPath strin
 	}
 	defer dirFile.Close()
 
-	finalDir, err := finalPathByHandle(windows.Handle(dirFile.Fd()))
+	isDir := isWindowsDirSymlink(srcEntryPath)
+	err = withWindowsPrivilege("SeCreateSymbolicLinkPrivilege", func() error {
+		return createSymlinkAtHandle(windows.Handle(dirFile.Fd()), name, reparseBuf, isDir)
+	})
+	runtime.KeepAlive(dirFile)
+	if err != nil {
+		return &os.LinkError{Op: "symlink", Old: linkTarget, New: name, Err: err}
+	}
+	return nil
+}
+
+func createSymlinkAtHandle(dirHandle windows.Handle, name string, reparseBuf []byte, isDir bool) error {
+	objectName, err := windows.NewNTUnicodeString(name)
 	if err != nil {
 		return err
 	}
 
-	linkPath := strings.TrimSuffix(finalDir, `\`) + `\` + name
-	linkPtr, err := syscall.UTF16PtrFromString(linkPath)
-	if err != nil {
-		return &os.LinkError{Op: "symlink", Old: linkTarget, New: name, Err: err}
+	objAttrs := &windows.OBJECT_ATTRIBUTES{
+		Length:        uint32(unsafe.Sizeof(windows.OBJECT_ATTRIBUTES{})),
+		RootDirectory: dirHandle,
+		ObjectName:    objectName,
+		Attributes:    windows.OBJ_CASE_INSENSITIVE,
 	}
 
-	target := filepath.FromSlash(linkTarget)
-	targetPtr, err := syscall.UTF16PtrFromString(target)
-	if err != nil {
-		return &os.LinkError{Op: "symlink", Old: linkTarget, New: name, Err: err}
+	options := uint32(
+		windows.FILE_OPEN_REPARSE_POINT |
+			windows.FILE_OPEN_FOR_BACKUP_INTENT |
+			windows.FILE_SYNCHRONOUS_IO_NONALERT,
+	)
+	if isDir {
+		options |= windows.FILE_DIRECTORY_FILE
+	} else {
+		options |= windows.FILE_NON_DIRECTORY_FILE
 	}
 
-	flags := uint32(windows.SYMBOLIC_LINK_FLAG_DIRECTORY | symbolicLinkFlagAllowUnprivilegedCreate)
-	if err = windows.CreateSymbolicLink(linkPtr, targetPtr, flags); err != nil {
-		if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
-			// Retry without the unprivileged create flag on Windows versions prior to 10 (1703).
-			flags &^= symbolicLinkFlagAllowUnprivilegedCreate
-			err = windows.CreateSymbolicLink(linkPtr, targetPtr, flags)
-		}
-		if err != nil {
-			return &os.LinkError{Op: "symlink", Old: linkTarget, New: name, Err: err}
-		}
+	var h windows.Handle
+	var iosb windows.IO_STATUS_BLOCK
+	err = windows.NtCreateFile(
+		&h,
+		windows.SYNCHRONIZE|windows.FILE_WRITE_ATTRIBUTES|windows.DELETE,
+		objAttrs,
+		&iosb,
+		nil,
+		windows.FILE_ATTRIBUTE_NORMAL,
+		0,
+		windows.FILE_CREATE,
+		options,
+		0,
+		0,
+	)
+	runtime.KeepAlive(objectName)
+	if err != nil {
+		return ntStatusToErrno(err)
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+
+	var bytesReturned uint32
+	err = windows.DeviceIoControl(
+		h,
+		windows.FSCTL_SET_REPARSE_POINT,
+		&reparseBuf[0],
+		uint32(len(reparseBuf)),
+		nil,
+		0,
+		&bytesReturned,
+		nil,
+	)
+	if err != nil {
+		// Remove the newly created placeholder file/directory on failure.
+		deleteFile := byte(1)
+		_ = windows.SetFileInformationByHandle(
+			h,
+			windows.FileDispositionInfo,
+			&deleteFile,
+			1,
+		)
+		return err
 	}
 	return nil
+}
+
+func ntStatusToErrno(err error) error {
+	var st windows.NTStatus
+	if !errors.As(err, &st) {
+		return err
+	}
+	switch st {
+	case windows.STATUS_OBJECT_NAME_COLLISION:
+		return syscall.EEXIST
+	case windows.STATUS_FILE_IS_A_DIRECTORY:
+		return syscall.EISDIR
+	case windows.STATUS_NOT_A_DIRECTORY:
+		return syscall.ENOTDIR
+	case windows.STATUS_REPARSE_POINT_ENCOUNTERED:
+		return syscall.ELOOP
+	default:
+		return st.Errno()
+	}
+}
+
+// withWindowsPrivilege temporarily enables privilege on the current OS thread
+// (matching CreateSymbolicLinkW / Go's internal/syscall/windows.Symlinkat).
+// If acquiring or enabling the privilege fails (for example under unprivileged
+// Developer Mode), fn is still invoked so the OS enforces policy directly.
+func withWindowsPrivilege(privilege string, fn func() error) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	if err := windows.ImpersonateSelf(windows.SecurityImpersonation); err != nil {
+		return fn()
+	}
+	defer func() { _ = windows.RevertToSelf() }()
+
+	var token windows.Token
+	if err := windows.OpenThreadToken(
+		windows.CurrentThread(),
+		windows.TOKEN_QUERY|windows.TOKEN_ADJUST_PRIVILEGES,
+		false,
+		&token,
+	); err != nil {
+		return fn()
+	}
+	defer func() { _ = windows.CloseHandle(windows.Handle(token)) }()
+
+	privStr, err := windows.UTF16PtrFromString(privilege)
+	if err != nil {
+		return fn()
+	}
+	var tokenPriv windows.Tokenprivileges
+	if err := windows.LookupPrivilegeValue(nil, privStr, &tokenPriv.Privileges[0].Luid); err != nil {
+		return fn()
+	}
+
+	tokenPriv.PrivilegeCount = 1
+	tokenPriv.Privileges[0].Attributes = windows.SE_PRIVILEGE_ENABLED
+	_ = windows.AdjustTokenPrivileges(token, false, &tokenPriv, 0, nil, nil)
+
+	return fn()
 }
 
 func isWindowsDirSymlink(srcEntryPath string) bool {
@@ -85,21 +199,4 @@ func isWindowsDirSymlink(srcEntryPath string) bool {
 		return true
 	}
 	return false
-}
-
-func finalPathByHandle(h windows.Handle) (string, error) {
-	buf := make([]uint16, 128)
-	for {
-		n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), volumeNameDOS)
-		if err != nil {
-			return "", err
-		}
-		if n == 0 {
-			return "", os.ErrInvalid
-		}
-		if n < uint32(len(buf)) {
-			return syscall.UTF16ToString(buf[:n]), nil
-		}
-		buf = make([]uint16, n)
-	}
 }
