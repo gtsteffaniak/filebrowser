@@ -917,22 +917,51 @@ func (ffs *filteredFileSystem) crossDeviceMove(oldPath, newPath string) error {
 		return err
 	}
 	srcInfo, statErr := os.Lstat(realSrc)
-	isSrcDir := statErr == nil && srcInfo.IsDir()
+	if statErr != nil {
+		return statErr
+	}
+	isSrcDir := srcInfo.IsDir()
 	if isSrcDir {
 		rel, relErr := filepath.Rel(filepath.Clean(realSrc), filepath.Clean(realDst))
 		if relErr == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
 			return fmt.Errorf("cannot move directory into itself")
 		}
 	}
-	if err := fileutils.CopyFile(realSrc, realDst); err != nil {
-		_ = os.RemoveAll(realDst)
+	stageDir, err := os.MkdirTemp(filepath.Dir(realDst), ".fb-webdav-move-*")
+	if err != nil {
 		return err
+	}
+	defer func() { _ = os.RemoveAll(stageDir) }()
+
+	stagePath := filepath.Join(stageDir, filepath.Base(realDst))
+	if err := fileutils.CopyFile(realSrc, stagePath); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(realDst); err == nil {
+		return os.ErrExist
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if !isSrcDir {
+		if err := os.Link(stagePath, realDst); err != nil {
+			if os.IsExist(err) {
+				return os.ErrExist
+			}
+			// Fallback for filesystems that do not support hard links (e.g. FAT/exFAT).
+			if renameErr := os.Rename(stagePath, realDst); renameErr != nil {
+				return renameErr
+			}
+		}
+	} else {
+		if err := os.Rename(stagePath, realDst); err != nil {
+			return err
+		}
 	}
 	if err := os.RemoveAll(realSrc); err != nil {
 		// For a single file or symlink, RemoveAll is atomic so realSrc is still
-		// intact and removing realDst avoids leaving a duplicate behind. For a
-		// directory, RemoveAll may have partially deleted entries, so keep realDst
-		// to avoid data loss.
+		// intact and removing the destination we just published avoids leaving a
+		// duplicate behind. For a directory, RemoveAll may have partially deleted
+		// entries, so keep realDst to avoid data loss.
 		if !isSrcDir {
 			_ = os.RemoveAll(realDst)
 		}

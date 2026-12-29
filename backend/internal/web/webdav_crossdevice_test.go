@@ -213,10 +213,46 @@ func TestWebDAV_CrossDeviceMoveRejectsDescendantDestination(t *testing.T) {
 		user:      &user,
 		filePerms: perms,
 	}
-	if err := ffs.crossDeviceMove("/dir", "/dir/sub/copy"); err == nil {
+	err = ffs.crossDeviceMove("/dir", "/dir/sub/copy")
+	if err == nil {
 		t.Fatal("expected error when moving directory into its own descendant, got nil")
 	}
-	if _, err := os.Stat(filepath.Join(sourcePath, "dir", "sub", "copy")); !os.IsNotExist(err) {
-		t.Fatalf("descendant destination should not have been created: %v", err)
+	if !strings.Contains(err.Error(), "cannot move directory into itself") {
+		t.Fatalf("expected descendant validation error before copying, got: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(sourcePath, "dir", "sub", "copy")); !os.IsNotExist(statErr) {
+		t.Fatalf("descendant destination should not have been created: %v", statErr)
+	}
+}
+
+func TestWebDAV_CrossDeviceMoveDoesNotDeletePreexistingDestinationOnError(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dstFile := filepath.Join(sourcePath, "existing.txt")
+	if writeErr := os.WriteFile(dstFile, []byte("keep-me"), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	perms, err := effectiveFilePerms(&requestContext{User: &user}, "Downloads")
+	if err != nil {
+		t.Fatalf("effectiveFilePerms: %v", err)
+	}
+	ffs := &filteredFileSystem{
+		fs:        &exdevRenameFS{FileSystem: webdav.Dir(sourcePath)},
+		source:    "Downloads",
+		user:      &user,
+		filePerms: perms,
+	}
+	if err := ffs.crossDeviceMove("/missing.txt", "/existing.txt"); err == nil {
+		t.Fatal("expected error when moving missing source, got nil")
+	}
+	got, readErr := os.ReadFile(dstFile)
+	if readErr != nil || string(got) != "keep-me" {
+		t.Fatalf("preexisting destination was altered: content=%q err=%v", string(got), readErr)
 	}
 }
