@@ -2,6 +2,7 @@ package access
 
 import (
 	"os"
+    "filepath"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
