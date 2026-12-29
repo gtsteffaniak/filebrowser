@@ -2,7 +2,8 @@ package access
 
 import (
 	"os"
-    "filepath"
+	"path/filepath"
+	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -14,10 +15,10 @@ func (s *Storage) PermittedAtRealPath(index *indexing.Index, username, realPath 
 	if s == nil || index == nil || username == "" || realPath == "" {
 		return false
 	}
-  lexical, ok := index.LexicalPath(realPath)
-  if !ok {
-    return false
-  }
+	lexical, ok := index.LexicalPath(realPath)
+	if !ok {
+		return false
+	}
 	indexPath := index.MakeIndexPath(lexical, isDir).String()
 	return s.Permitted(index.Path, utils.IndexPathFromNormalized(indexPath, true), username)
 }
