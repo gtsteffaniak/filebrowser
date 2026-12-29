@@ -984,9 +984,11 @@ func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	if r.Method == "COPY" || r.Method == "MOVE" {
 		destExists := false
 		if destRealPath, ok := resolveDestination(r, prefix, scopePath); ok {
-			if st, statErr := os.Stat(destRealPath); statErr == nil && st != nil {
-				destExists = true
+			exists, statErr := destEntryExists(destRealPath)
+			if statErr != nil {
+				return http.StatusInternalServerError, statErr
 			}
+			destExists = exists
 		}
 		if status, destErr := webDAVCopyMoveDestPermission(r.Method, filePerms, destExists); destErr != nil {
 			return status, destErr
@@ -1155,7 +1157,7 @@ func webDAVMethodPermission(method string, perms users.SourceFilePermissions) (i
 			return http.StatusForbidden, fmt.Errorf("copy permission required")
 		}
 	case "MOVE":
-		if !perms.Modify || !perms.Delete || !perms.Create {
+		if !perms.Modify || !perms.Delete {
 			return http.StatusForbidden, fmt.Errorf("move permission required")
 		}
 	default:
@@ -1164,15 +1166,34 @@ func webDAVMethodPermission(method string, perms users.SourceFilePermissions) (i
 	return 0, nil
 }
 
+func destEntryExists(path string) (bool, error) {
+	_, err := os.Lstat(path)
+	if err == nil {
+		return true, nil
+	}
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return false, err
+}
+
 func webDAVCopyMoveDestPermission(method string, perms users.SourceFilePermissions, destExists bool) (int, error) {
 	switch method {
 	case "COPY":
-		if destExists && !perms.Modify {
-			return http.StatusForbidden, fmt.Errorf("modify permission required to replace destination")
+		if destExists {
+			if !perms.Create || !perms.Modify {
+				return http.StatusForbidden, fmt.Errorf("create and modify permission required to replace destination")
+			}
+		} else if !perms.Create {
+			return http.StatusForbidden, fmt.Errorf("create permission required")
 		}
 	case "MOVE":
-		if destExists && !perms.Modify {
-			return http.StatusForbidden, fmt.Errorf("modify permission required to replace destination")
+		if destExists {
+			if !perms.Modify {
+				return http.StatusForbidden, fmt.Errorf("modify permission required to replace destination")
+			}
+		} else if !perms.Create {
+			return http.StatusForbidden, fmt.Errorf("create permission required")
 		}
 	}
 	return 0, nil

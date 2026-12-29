@@ -28,6 +28,9 @@
         :text="$t('access.administratorsMembersNote')"
       />
     </span>
+    <p v-if="showMembers && membersLoadFailed" class="note">
+      <button type="button" class="button button--flat" @click="reloadMembers">{{ $t("general.retry") }}</button>
+    </p>
     <EntityPickerList
       v-if="showMembers"
       kind="user"
@@ -63,8 +66,8 @@
 </template>
 
 <script>
-import { accessApi, settingsApi } from "@/api/index.js";
-import { mutations } from "@/store/index.ts";
+import { accessApi, settingsApi, usersApi } from "@/api/index.js";
+import { mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import EntityPickerList from "./EntityPickerList.vue";
@@ -80,6 +83,10 @@ export default {
     initialSource: { type: String, default: "" },
     suggestedGroup: { type: String, default: "" },
     group: { type: String, default: "" },
+    groupId: { type: String, default: "" },
+    bindingId: { type: String, default: "" },
+    origin: { type: String, default: "" },
+    root: { type: String, default: "/" },
     actions: { type: Object, default: null },
     members: { type: Array, default: () => [] },
   },
@@ -98,11 +105,12 @@ export default {
       catalogSources: [],
       saving: false,
       membersLoading: false,
+      membersLoadFailed: false,
     };
   },
   computed: {
     isEdit() {
-      return !!this.group;
+      return !!this.group || !!this.bindingId;
     },
     sourceOptions() {
       return this.catalogSources.map((source) => ({
@@ -130,35 +138,20 @@ export default {
       return `${this.$t("access.groupMembers")} (${this.selectedMembers.length})`;
     },
     canSave() {
-      return !!this.sourceName && !!this.selectedGroup && !this.saving && !this.membersLoading;
+      if (!this.sourceName || !this.selectedGroup || this.saving || this.membersLoading) {
+        return false;
+      }
+      if (this.showMembers && this.membersLoadFailed) {
+        return false;
+      }
+      return true;
     },
   },
   watch: {
     selectedGroup: {
       immediate: true,
-      async handler(name) {
-        if (!name || name === "Administrators" || this.isEdit) {
-          this.membersLoading = false;
-          return;
-        }
-        const requested = name;
-        this.membersLoading = true;
-        try {
-          const data = await accessApi.getGroupsWithMembers();
-          if (this.selectedGroup !== requested) {
-            return;
-          }
-          const list = data?.members?.[name];
-          this.selectedMembers = Array.isArray(list) ? [...list] : [];
-        } catch {
-          if (this.selectedGroup !== requested) {
-            return;
-          }
-        } finally {
-          if (this.selectedGroup === requested) {
-            this.membersLoading = false;
-          }
-        }
+      handler(name) {
+        void this.loadMembers(name);
       },
     },
   },
@@ -180,6 +173,37 @@ export default {
     onPermissionChanged({ key, value }) {
       this.permissions = { ...this.permissions, [key]: value };
     },
+    reloadMembers() {
+      void this.loadMembers(this.selectedGroup);
+    },
+    async loadMembers(name) {
+      if (!name || name === "Administrators" || this.isEdit) {
+        this.membersLoading = false;
+        this.membersLoadFailed = false;
+        return;
+      }
+      const requested = name;
+      this.membersLoading = true;
+      this.membersLoadFailed = false;
+      try {
+        const data = await accessApi.getGroupsWithMembers();
+        if (this.selectedGroup !== requested) {
+          return;
+        }
+        const list = data?.members?.[name];
+        this.selectedMembers = Array.isArray(list) ? [...list] : [];
+      } catch {
+        if (this.selectedGroup !== requested) {
+          return;
+        }
+        this.membersLoadFailed = true;
+        this.selectedMembers = [];
+      } finally {
+        if (this.selectedGroup === requested) {
+          this.membersLoading = false;
+        }
+      }
+    },
     async submit() {
       if (!this.canSave || this.saving) {
         return;
@@ -188,7 +212,7 @@ export default {
       try {
         const body = {
           group: this.selectedGroup,
-          root: "/",
+          root: this.root || "/",
           actions: {
             read: !!this.permissions.view,
             download: !!this.permissions.download,
@@ -197,6 +221,12 @@ export default {
             delete: !!this.permissions.delete,
           },
         };
+        if (this.bindingId) {
+          body.id = this.bindingId;
+        }
+        if (this.groupId) {
+          body.groupId = this.groupId;
+        }
         if (this.showMembers && !this.isEdit) {
           body.members = this.selectedMembers;
         }
@@ -208,6 +238,15 @@ export default {
           mutations.updateSourceInfo(sourceinfo);
         } catch {
           // Browse catalog may still be empty if this admin is not in the bound group.
+        }
+        try {
+          const current = state.user?.username;
+          if (current) {
+            const fresh = await usersApi.get(current);
+            await mutations.setCurrentUser(fresh);
+          }
+        } catch {
+          // Current user refresh is best-effort after the first binding.
         }
         mutations.closeTopPrompt(this.promptId ?? undefined);
       } catch (e) {

@@ -631,6 +631,9 @@ func sidebarFieldsPatched(fields []string) bool {
 // applyScopesFromAPI converts API scopes (with nested permissions) into BackendScopes.
 // Legacy sourcePermissions map is merged into scopes when permissions are omitted per scope.
 func applyScopesFromAPI(user *users.User) error {
+	if users.PolicyAccessInstalled() {
+		return mergeQuotaFromFrontendScopes(user)
+	}
 	if len(user.SourcePermissions) > 0 && len(user.FrontendScopes) > 0 {
 		byName := make(map[string]users.SourceFilePermissions, len(user.SourcePermissions))
 		for name, perms := range user.SourcePermissions {
@@ -677,6 +680,52 @@ func applyScopesFromAPI(user *users.User) error {
 	}
 	user.FrontendScopes = nil
 	user.SourcePermissions = nil
+	return nil
+}
+
+// mergeQuotaFromFrontendScopes updates quota metadata only. Frozen paths and
+// permissions are kept. Group-only users get a deny-all quota row so rollback
+// does not invent a grant.
+func mergeQuotaFromFrontendScopes(user *users.User) error {
+	incoming := user.FrontendScopes
+	user.FrontendScopes = nil
+	user.SourcePermissions = nil
+	quotaByPath := map[string]*users.ScopeQuota{}
+	removal := map[string]struct{}{}
+	for _, scope := range incoming {
+		source, ok := users.ResolveSourceKey(scope.Name)
+		if !ok {
+			continue
+		}
+		if scope.Quota == nil || scope.Quota.LimitBytes <= 0 {
+			removal[source.Path] = struct{}{}
+			continue
+		}
+		q := *scope.Quota
+		quotaByPath[source.Path] = &q
+	}
+	seen := map[string]bool{}
+	for i, bs := range user.BackendScopes {
+		seen[bs.Path] = true
+		if _, drop := removal[bs.Path]; drop {
+			user.BackendScopes[i].Quota = nil
+			continue
+		}
+		if q, ok := quotaByPath[bs.Path]; ok {
+			user.BackendScopes[i].Quota = q
+		}
+	}
+	for path, q := range quotaByPath {
+		if seen[path] {
+			continue
+		}
+		user.BackendScopes = append(user.BackendScopes, users.BackendScope{
+			Path:        path,
+			Scope:       "/",
+			Permissions: users.DenyAllSourceFilePermissions(),
+			Quota:       q,
+		})
+	}
 	return nil
 }
 

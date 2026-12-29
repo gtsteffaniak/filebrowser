@@ -24,6 +24,8 @@ type AccessSourceCatalogEntry struct {
 type AccessBindingView struct {
 	ID      string             `json:"id"`
 	Group   string             `json:"group"`
+	GroupID string             `json:"groupId"`
+	Origin  string             `json:"origin"`
 	Root    string             `json:"root"`
 	Actions access.FileActions `json:"actions"`
 }
@@ -96,6 +98,8 @@ func ListSourceBindings(sourceName string) ([]AccessBindingView, error) {
 		out = append(out, AccessBindingView{
 			ID:      b.ID,
 			Group:   g.Name,
+			GroupID: g.ID,
+			Origin:  g.Origin,
 			Root:    root,
 			Actions: b.Actions,
 		})
@@ -167,6 +171,23 @@ func UpsertSourceBinding(sourceName, groupName string, actions access.FileAction
 	return reloadAccessPolicy()
 }
 
+// UpsertSourceBindingByGroupID binds an existing group id to a source.
+func UpsertSourceBindingByGroupID(sourceName, groupID string, actions access.FileActions, members []string, membersSet bool) error {
+	if sqlDb == nil {
+		return fmt.Errorf("database not initialized")
+	}
+	groupID = strings.TrimSpace(groupID)
+	if groupID == "" {
+		return fmt.Errorf("groupId is required")
+	}
+	p := CurrentAccessPolicy()
+	g, ok := p.GroupByID(groupID)
+	if !ok || g.Inactive {
+		return fmt.Errorf("group not found: %s", groupID)
+	}
+	return UpsertSourceBinding(sourceName, g.Name, actions, members, membersSet)
+}
+
 func existingBindingRoots(p *access.PolicySnapshot, sourceID, groupID string) []string {
 	if p == nil {
 		return nil
@@ -211,8 +232,11 @@ func DeleteSourceBinding(sourceName, groupName string) error {
 	if !ok {
 		return fmt.Errorf("source not found: %s", sourceName)
 	}
-	gid, ok := policyGroupIDByName(p, groupName)
-	if !ok {
+	gid, err := policyGroupIDByName(p, groupName)
+	if err != nil {
+		return err
+	}
+	if gid == "" {
 		return fmt.Errorf("group not found: %s", groupName)
 	}
 	if err := sqlDb.DeleteAccessBindings(pol.ID, gid); err != nil {
@@ -279,7 +303,11 @@ func configuredSource(name string) (*settings.Source, error) {
 
 func ensureNamedPolicyGroup(name string) (string, error) {
 	p := CurrentAccessPolicy()
-	if id, ok := policyGroupIDByName(p, name); ok {
+	id, err := policyGroupIDByName(p, name)
+	if err != nil {
+		return "", err
+	}
+	if id != "" {
 		return id, nil
 	}
 	origin := access.OriginLocal
@@ -293,24 +321,101 @@ func ensureNamedPolicyGroup(name string) (string, error) {
 	})
 }
 
-func policyGroupIDByName(p *access.PolicySnapshot, name string) (string, bool) {
+func policyGroupIDByName(p *access.PolicySnapshot, name string) (string, error) {
 	if p == nil {
-		return "", false
+		return "", nil
 	}
-	fallback := ""
+	var matches []access.AccessGroup
 	for _, g := range p.Groups {
-		if g.Inactive || g.Name != name {
+		if g.Inactive || !strings.EqualFold(g.Name, name) {
 			continue
 		}
 		if g.Origin == access.OriginSystem {
-			return g.ID, true
+			return g.ID, nil
 		}
-		fallback = g.ID
+		matches = append(matches, g)
 	}
-	if fallback != "" {
-		return fallback, true
+	if len(matches) == 0 {
+		return "", nil
 	}
-	return "", false
+	if len(matches) > 1 {
+		return "", fmt.Errorf("ambiguous group name %q: specify groupId", name)
+	}
+	return matches[0].ID, nil
+}
+
+// UpdateSourceBindingByID updates actions on one binding without changing group or root.
+func UpdateSourceBindingByID(sourceName, bindingID string, actions access.FileActions) error {
+	if sqlDb == nil {
+		return fmt.Errorf("database not initialized")
+	}
+	src, err := configuredSource(sourceName)
+	if err != nil {
+		return err
+	}
+	p := CurrentAccessPolicy()
+	if p == nil {
+		return fmt.Errorf("source not found: %s", sourceName)
+	}
+	pol, ok := policySourceByPath(p, src.Path)
+	if !ok {
+		return fmt.Errorf("source not found: %s", sourceName)
+	}
+	bindingID = strings.TrimSpace(bindingID)
+	for _, b := range p.Bindings {
+		if b.ID != bindingID {
+			continue
+		}
+		if b.SourceID != pol.ID {
+			return fmt.Errorf("binding %s does not belong to source %s", bindingID, sourceName)
+		}
+		root := b.RootTemplate
+		if root == "" {
+			root = "/"
+		}
+		if err := sqlDb.EnsureAccessBinding(b.SourceID, b.GroupID, root, actions); err != nil {
+			return err
+		}
+		return reloadAccessPolicy()
+	}
+	return fmt.Errorf("binding not found: %s", bindingID)
+}
+
+// DeleteSourceBindingByID removes one binding row.
+func DeleteSourceBindingByID(sourceName, bindingID string) error {
+	if sqlDb == nil {
+		return fmt.Errorf("database not initialized")
+	}
+	src, err := configuredSource(sourceName)
+	if err != nil {
+		return err
+	}
+	p := CurrentAccessPolicy()
+	if p == nil {
+		return fmt.Errorf("source not found: %s", sourceName)
+	}
+	pol, ok := policySourceByPath(p, src.Path)
+	if !ok {
+		return fmt.Errorf("source not found: %s", sourceName)
+	}
+	bindingID = strings.TrimSpace(bindingID)
+	for _, b := range p.Bindings {
+		if b.ID != bindingID {
+			continue
+		}
+		if b.SourceID != pol.ID {
+			return fmt.Errorf("binding %s does not belong to source %s", bindingID, sourceName)
+		}
+		root := b.RootTemplate
+		if root == "" {
+			root = "/"
+		}
+		if err := sqlDb.DeleteAccessBinding(b.SourceID, b.GroupID, root); err != nil {
+			return err
+		}
+		return reloadAccessPolicy()
+	}
+	return fmt.Errorf("binding not found: %s", bindingID)
 }
 
 func replaceLocalPolicyMembers(groupName string, usernames []string) error {
@@ -393,8 +498,11 @@ func removePolicyMemberByUsername(groupName, username string) error {
 		return err
 	}
 	p := CurrentAccessPolicy()
-	gid, ok := policyGroupIDByName(p, groupName)
-	if !ok {
+	gid, err := policyGroupIDByName(p, groupName)
+	if err != nil {
+		return err
+	}
+	if gid == "" {
 		return reloadAccessPolicy()
 	}
 	if err := sqlDb.DeleteAccessMembership(access.PolicyUserID(u.ID), gid); err != nil {
@@ -407,9 +515,15 @@ func deletePolicyGroupByName(groupName string) error {
 	if sqlDb == nil {
 		return nil
 	}
+	if groupName == access.AdministratorsGroup {
+		return fmt.Errorf("cannot delete the system %s group", access.AdministratorsGroup)
+	}
 	p := CurrentAccessPolicy()
-	gid, ok := policyGroupIDByName(p, groupName)
-	if !ok {
+	gid, err := policyGroupIDByName(p, groupName)
+	if err != nil {
+		return err
+	}
+	if gid == "" {
 		return reloadAccessPolicy()
 	}
 	if err := sqlDb.DeleteAccessGroup(gid); err != nil {

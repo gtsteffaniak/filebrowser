@@ -8,7 +8,8 @@ import (
 )
 
 // deprecated: ExpandBackendScopesForCreateUserDir only mutates frozen user JSON.
-// v2.3 policy bindings are always "/" and this is not called on create/login.
+// v2.3 source grants are group bindings; path access rules hide/show (including subtrees).
+// This only mutates frozen user JSON and is not called on create/login.
 func ExpandBackendScopesForCreateUserDir(u *users.User) {
 	if u == nil || u.Username == "" || u.Username == users.AnonymousUserName {
 		return

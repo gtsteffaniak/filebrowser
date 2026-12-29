@@ -23,7 +23,7 @@
         :disabled="!selectedSource || homeSaving || !homeLoaded"
         @update:model-value="onCreateUserDirChange"
       />
-      <div class="settings-number-input item">
+      <div v-if="showLegacyScope" class="settings-number-input item">
         <div class="no-padding">
           <label for="default-user-scope">{{ $t("access.userFoldersLocation") }}</label>
           <HelpTooltipIcon :text="$t('access.defaultUserScopeHelp', { example: homeExample })" />
@@ -34,18 +34,22 @@
             class="input"
             type="text"
             v-model="defaultUserScope"
-            :disabled="!selectedSource || homeSaving || !homeLoaded"
-            @change="saveHomeSettings"
+            :disabled="true"
+            :aria-disabled="true"
           />
         </div>
       </div>
     </div>
-    <p v-if="!catalogSources.length && !loading" class="note">{{ $t("access.noBindingsHelp") }}</p>
+    <p v-if="catalogError" class="note">
+      {{ catalogError }}
+      <button type="button" class="button button--flat" @click="retryCatalog">{{ $t("general.retry") }}</button>
+    </p>
+    <p v-else-if="!catalogSources.length && !loading" class="note">{{ $t("access.noBindingsHelp") }}</p>
     <settings-table
       :columns="bindingTableColumns"
       :items="bindingTableRows"
       item-key="id"
-      default-sort-key="group"
+      default-sort-key="groupLabel"
       :aria-label="$t('access.sourceAccess')"
       :loading="loading"
       :add-aria-label="$t('access.addGroupToSource')"
@@ -62,6 +66,7 @@
         <button
           type="button"
           class="action"
+          :disabled="!bindingsLoaded"
           @click="editBinding(row)"
           :aria-label="$t('general.edit')"
           :title="$t('general.edit')"
@@ -73,6 +78,7 @@
         <button
           type="button"
           class="action"
+          :disabled="!bindingsLoaded"
           @click="removeBinding(row)"
           :aria-label="$t('general.delete')"
           :title="$t('general.delete')"
@@ -152,7 +158,10 @@ export default {
     error: null,
     selectedSource: "",
     catalogSources: [],
+    catalogError: "",
     bindings: [],
+    bindingsLoaded: false,
+    loadGen: 0,
     /** True until first catalog/bindings load completes. */
     loading: true,
     rulesLoading: true,
@@ -182,12 +191,20 @@ export default {
       return this.bindings.map((binding) => ({
         ...binding,
         id: binding.id || `${binding.group}:${binding.root}`,
+        groupLabel: binding.origin && binding.origin !== "local"
+          ? `${binding.group} (${binding.origin})`
+          : binding.group,
         actionsSummary: this.formatActions(binding.actions),
       }));
     },
+    showLegacyScope() {
+      const value = (this.defaultUserScope || "/").replace(/\/+$/, "") || "/";
+      return value !== "/";
+    },
     bindingTableColumns() {
       return [
-        { key: "group", label: this.$t("general.group"), sortable: true },
+        { key: "groupLabel", label: this.$t("general.group"), sortable: true },
+        { key: "root", label: this.$t("general.path"), sortable: true },
         { key: "actionsSummary", label: this.$t("general.permissions"), sortable: true },
         { key: "edit", label: this.$t("general.edit"), narrow: true, align: "right" },
         { key: "delete", label: this.$t("general.delete"), narrow: true, align: "right" },
@@ -230,15 +247,24 @@ export default {
       return activityViewerPresets.access(this.selectedSource, "/");
     },
     homeExample() {
-      const base = (this.defaultUserScope || "/").replace(/\/$/, "");
-      return `${base}/username`;
+      return "/username";
     },
   },
   methods: {
+    retryCatalog() {
+      this.catalogError = "";
+      this.error = null;
+      void this.fetchCatalog();
+    },
     async fetchCatalog() {
+      const gen = ++this.loadGen;
       this.loading = true;
+      this.catalogError = "";
       try {
         const catalog = await accessApi.getSources();
+        if (gen !== this.loadGen) {
+          return;
+        }
         this.catalogSources = catalog.sources || [];
         const names = this.catalogSources.map((s) => s.name);
         if (!names.includes(this.selectedSource)) {
@@ -248,13 +274,22 @@ export default {
         }
         void this.fetchHomeSettings();
       } catch (e) {
-        this.error = e;
+        if (gen !== this.loadGen) {
+          return;
+        }
+        this.catalogSources = [];
+        this.catalogError = e?.message || String(e);
+        notify.showError(e);
       } finally {
-        this.loading = false;
+        if (gen === this.loadGen) {
+          this.loading = false;
+        }
       }
     },
     async fetchBindings() {
       const source = this.selectedSource;
+      const gen = this.loadGen;
+      this.bindingsLoaded = false;
       if (!source) {
         this.bindings = [];
         return;
@@ -262,17 +297,20 @@ export default {
       this.loading = true;
       try {
         const resp = await accessApi.getSourceBindings(source);
-        if (source !== this.selectedSource) {
+        if (source !== this.selectedSource || gen !== this.loadGen) {
           return;
         }
         this.bindings = resp.bindings || [];
+        this.bindingsLoaded = true;
       } catch (e) {
-        if (source !== this.selectedSource) {
+        if (source !== this.selectedSource || gen !== this.loadGen) {
           return;
         }
+        this.bindings = [];
         this.error = e;
+        notify.showError(e);
       } finally {
-        if (source === this.selectedSource) {
+        if (source === this.selectedSource && gen === this.loadGen) {
           this.loading = false;
         }
       }
@@ -282,6 +320,11 @@ export default {
       await this.fetchBindings();
     },
     onSourceChanged() {
+      this.loadGen += 1;
+      this.bindings = [];
+      this.rules = {};
+      this.bindingsLoaded = false;
+      this.homeLoaded = false;
       void this.fetchHomeSettings();
       void this.fetchBindings();
       void this.fetchRules();
@@ -368,6 +411,10 @@ export default {
         props: {
           initialSource: this.selectedSource,
           group: row.group,
+          groupId: row.groupId,
+          bindingId: row.id,
+          origin: row.origin,
+          root: row.root,
           actions: row.actions,
         },
       });
@@ -377,7 +424,7 @@ export default {
         return;
       }
       try {
-        await accessApi.deleteSourceBinding(this.selectedSource, row.group);
+        await accessApi.deleteSourceBinding(this.selectedSource, row.group, row.id);
         eventBus.emit("accessBindingsChanged");
       } catch (e) {
         notify.showError(e);

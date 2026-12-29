@@ -339,9 +339,9 @@ type SourceConfig struct {
 	ReadOnly         bool              `json:"readOnly,omitempty"`      // read-only source, changes from the UI, webdav, and API will be disabled.
 	Disabled         bool              `json:"disabled,omitempty"`      // disable the source, this is useful so you don't need to remove it from the config file
 	Rules            []ConditionalRule `json:"rules"`                   // list of item rules to apply to specific paths
-	DefaultUserScope string            `json:"defaultUserScope"`        // parent path for createUserDir homes; also YAML default browse prefix when homes are off and no frozen scope.
+	DefaultUserScope string            `json:"defaultUserScope"`        // deprecated: ignored at runtime; createUserDir homes are /{username}.
 	DefaultEnabled   bool              `json:"defaultEnabled"`          // deprecated: ignored at runtime; source grants are group bindings in Access.
-	CreateUserDir    bool              `json:"createUserDir"`           // deprecated: when true, non-admin browse scope is defaultUserScope + username (must stay under a group binding).
+	CreateUserDir    bool              `json:"createUserDir"`           // when true, non-admin browse scope is /{username} under a group binding.
 	UseLogicalSize   bool              `json:"useLogicalSize"`          // calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
 	// deprecated: DefaultPermissions is ignored at runtime; file actions come from group bindings.
 	DefaultPermissions users.SourceFilePermissions `json:"defaultPermissions,omitempty" yaml:"defaultPermissions,omitempty"`

@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -145,6 +147,7 @@ func TestWebDAVMethodPermissionMatrix(t *testing.T) {
 		{method: "COPY", perms: users.SourceFilePermissions{Download: true, Modify: true}, allow: false},
 		{method: "COPY", perms: users.SourceFilePermissions{Create: true, Modify: true}, allow: false},
 		{method: "MOVE", perms: users.SourceFilePermissions{Modify: true, Delete: true, Create: true}, allow: true},
+		{method: "MOVE", perms: users.SourceFilePermissions{Modify: true, Delete: true}, allow: true},
 		{method: "MOVE", perms: users.SourceFilePermissions{Modify: true}, allow: false},
 		{method: "MOVE", perms: users.SourceFilePermissions{Create: true, Download: true}, allow: false},
 		{method: "PROPPATCH", perms: users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true, Delete: true}, allow: false},
@@ -168,5 +171,42 @@ func TestWebDAVMethodPermissionMatrix(t *testing.T) {
 				t.Fatalf("status=%d err=%v, want forbidden", status, err)
 			}
 		})
+	}
+}
+
+func TestDestEntryExists_LstatDanglingSymlink(t *testing.T) {
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing")
+	link := filepath.Join(dir, "dangling")
+	if err := os.Symlink(missing, link); err != nil {
+		t.Fatal(err)
+	}
+	exists, err := destEntryExists(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !exists {
+		t.Fatal("dangling symlink is an existing destination")
+	}
+	exists, err = destEntryExists(missing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists {
+		t.Fatal("missing path must not exist")
+	}
+}
+
+func TestWebDAVCopyMoveDestPermission_MoveMatrix(t *testing.T) {
+	createOnly := users.SourceFilePermissions{Create: true}
+	modifyDelete := users.SourceFilePermissions{Modify: true, Delete: true}
+	if status, err := webDAVCopyMoveDestPermission("MOVE", createOnly, true); err == nil || status != http.StatusForbidden {
+		t.Fatalf("create-only must not replace dest: %d %v", status, err)
+	}
+	if status, err := webDAVCopyMoveDestPermission("MOVE", modifyDelete, false); err == nil || status != http.StatusForbidden {
+		t.Fatalf("modify+delete must not create dest: %d %v", status, err)
+	}
+	if status, err := webDAVCopyMoveDestPermission("MOVE", modifyDelete, true); err != nil || status != 0 {
+		t.Fatalf("modify+delete may replace dest: %d %v", status, err)
 	}
 }

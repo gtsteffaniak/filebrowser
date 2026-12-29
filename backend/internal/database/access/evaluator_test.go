@@ -184,10 +184,14 @@ func TestPathUnderRoot(t *testing.T) {
 	root := utils.IndexPathFromNormalized("/classes/alice", true)
 	child := utils.IndexPathFromNormalized("/classes/alice/hw", false)
 	sib := utils.IndexPathFromNormalized("/classes/alice2", true)
-	if !pathUnderRoot(child, root) {
+	if !utils.PathUnderRoot(child, root) {
 		t.Fatal("child should be under root")
 	}
-	if pathUnderRoot(sib, root) {
+	if utils.PathUnderRoot(sib, root) {
 		t.Fatal("alice2 must not match alice prefix")
+	}
+	mixed := utils.IndexPathFromNormalized("/Classes/ALICE/hw", false)
+	if !utils.PathUnderRoot(mixed, root) {
+		t.Fatal("logical matching is case-insensitive")
 	}
 }

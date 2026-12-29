@@ -22,7 +22,9 @@ type accessBindingsResponse struct {
 }
 
 type accessBindingPutBody struct {
+	ID      string             `json:"id"`
 	Group   string             `json:"group"`
+	GroupID string             `json:"groupId"`
 	Root    string             `json:"root"`
 	Actions access.FileActions `json:"actions"`
 	Members *[]string          `json:"members"`
@@ -32,9 +34,9 @@ func accessSourceName(r *http.Request) string {
 	name := r.PathValue("name")
 	if name == "" {
 		name = r.URL.Query().Get("source")
-	}
-	if decoded, err := url.PathUnescape(name); err == nil {
-		name = decoded
+		if decoded, err := url.QueryUnescape(name); err == nil {
+			name = decoded
+		}
 	}
 	return strings.TrimSpace(name)
 }
@@ -84,7 +86,17 @@ func accessBindingsPutHandler(w http.ResponseWriter, r *http.Request, d *Context
 	if membersSet {
 		members = *body.Members
 	}
-	if err := state.UpsertSourceBinding(name, body.Group, body.Actions, members, membersSet); err != nil {
+	var err error
+	if strings.TrimSpace(body.ID) != "" {
+		err = state.UpdateSourceBindingByID(name, body.ID, body.Actions)
+	} else {
+		if strings.TrimSpace(body.GroupID) != "" {
+			err = state.UpsertSourceBindingByGroupID(name, body.GroupID, body.Actions, members, membersSet)
+		} else {
+			err = state.UpsertSourceBinding(name, body.Group, body.Actions, members, membersSet)
+		}
+	}
+	if err != nil {
 		msg := err.Error()
 		if strings.Contains(msg, "not found") || strings.Contains(msg, "required") || strings.Contains(msg, "invalid") || strings.Contains(msg, "must") {
 			return http.StatusBadRequest, err
@@ -103,8 +115,15 @@ func accessBindingsDeleteHandler(w http.ResponseWriter, r *http.Request, d *Cont
 		return http.StatusForbidden, nil
 	}
 	name := accessSourceName(r)
+	bindingID := strings.TrimSpace(r.URL.Query().Get("id"))
 	group := strings.TrimSpace(r.URL.Query().Get("group"))
-	if err := state.DeleteSourceBinding(name, group); err != nil {
+	var err error
+	if bindingID != "" {
+		err = state.DeleteSourceBindingByID(name, bindingID)
+	} else {
+		err = state.DeleteSourceBinding(name, group)
+	}
+	if err != nil {
 		msg := err.Error()
 		if strings.Contains(msg, "not found") || strings.Contains(msg, "required") || strings.Contains(msg, "invalid") {
 			return http.StatusBadRequest, err

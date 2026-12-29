@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/alecthomas/kong"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -93,8 +94,11 @@ func parseCSV(value string) []string {
 	return out
 }
 
-func bindingActions(b *SetBindingCmd) access.FileActions {
-	if b.Full || !(b.Read || b.Download || b.Create || b.Modify || b.Delete) {
+func bindingActions(b *SetBindingCmd, ctx *kong.Context) access.FileActions {
+	anyAction := kongFlagSet(ctx, "read") || kongFlagSet(ctx, "download") ||
+		kongFlagSet(ctx, "create") || kongFlagSet(ctx, "modify") || kongFlagSet(ctx, "delete")
+	fullSet := kongFlagSet(ctx, "full")
+	if b.Full {
 		return access.FileActions{
 			Read:     true,
 			Download: true,
@@ -103,12 +107,21 @@ func bindingActions(b *SetBindingCmd) access.FileActions {
 			Delete:   true,
 		}
 	}
+	if anyAction || fullSet {
+		return access.FileActions{
+			Read:     b.Read,
+			Download: b.Download,
+			Create:   b.Create,
+			Modify:   b.Modify,
+			Delete:   b.Delete,
+		}
+	}
 	return access.FileActions{
-		Read:     b.Read,
-		Download: b.Download,
-		Create:   b.Create,
-		Modify:   b.Modify,
-		Delete:   b.Delete,
+		Read:     true,
+		Download: true,
+		Create:   true,
+		Modify:   true,
+		Delete:   true,
 	}
 }
 

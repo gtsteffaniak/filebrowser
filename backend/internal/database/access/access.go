@@ -665,6 +665,41 @@ func (s *Storage) AddUserToGroup(group, username string) error {
 	return nil
 }
 
+// PathACLGroupNames returns group names referenced by allow or deny path rules.
+func (s *Storage) PathACLGroupNames() []string {
+	s.mux.RLock()
+	defer s.mux.RUnlock()
+	seen := map[string]struct{}{}
+	var out []string
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		k := strings.ToLower(name)
+		if _, ok := seen[k]; ok {
+			return
+		}
+		seen[k] = struct{}{}
+		out = append(out, name)
+	}
+	for _, rules := range s.AllRules {
+		for _, rule := range rules {
+			if rule == nil {
+				continue
+			}
+			for g := range rule.Allow.Groups {
+				add(g)
+			}
+			for g := range rule.Deny.Groups {
+				add(g)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // GetAllGroups returns all group names.
 func (s *Storage) GetAllGroups() []string {
 	s.mux.RLock()

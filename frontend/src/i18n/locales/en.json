@@ -904,11 +904,11 @@
     "deleteBindingConfirm": "Remove group \"{group}\" from this source?",
     "administratorsMembersNote": "Administrators membership follows the admin permission and is not edited here.",
     "createUserDir": "Create a folder for each user",
-    "createUserDirHelp": "Non-admin of a group with this source will browse this parent folder plus their username. Administrators stay at this source root. Turning it off lets those members browse the whole granted source.",
-    "userFoldersLocation": "Parent folder and scope for users",
+    "createUserDirHelp": "Non-admin members browse /username on this source. Administrators stay at the source root. Turning it off lets those members browse the whole granted source.",
+    "userFoldersLocation": "Parent folder and scope for users (deprecated)",
     "browseOnly": "Browse only",
-    "defaultUserScopeHelp": "User folders are created under this path. {example}",
-    "pathRulesHelp": "Hide files and folders on this source. Path rules do not grant source access."
+    "defaultUserScopeHelp": "Deprecated and unused. User folders are always /username when create-user-folders is on. Stored value is kept for config compatibility. {example}",
+    "pathRulesHelp": "Hide or show folders on this source, including restricting members to a subtree. Path rules do not grant source access."
   },
   "fileLoading": {
     "title": "Uploads & Downloads",

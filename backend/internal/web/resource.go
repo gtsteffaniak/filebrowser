@@ -1660,9 +1660,13 @@ func ResourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (i
 		if checkFilePerms {
 			destExists := false
 			if !req.Rename {
-				if st, statErr := os.Stat(realDest); statErr == nil && st != nil {
-					destExists = true
+				exists, statErr := destEntryExists(realDest)
+				if statErr != nil {
+					item.Message = "could not inspect destination"
+					response.Failed = append(response.Failed, moveCopyWithClientPaths(item, clientFromPath, clientToPath))
+					continue
 				}
+				destExists = exists
 			}
 			if msg := resourcePatchPermCheck(req.Action, fromPerms, toPerms, destExists); msg != "" {
 				item.Message = msg

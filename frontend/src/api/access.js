@@ -175,8 +175,9 @@ export async function putSourceBinding(source, body) {
  * @param {string} [root]
  * @returns {Promise<any>}
  */
-export async function deleteSourceBinding(source, group) {
-  return fetchJSON(getApiPath(`access/sources/${encodeURIComponent(source)}/bindings`, { group }), {
+export async function deleteSourceBinding(source, group, id) {
+  const query = id ? { id } : { group };
+  return fetchJSON(getApiPath(`access/sources/${encodeURIComponent(source)}/bindings`, query), {
     method: 'DELETE',
   });
 }

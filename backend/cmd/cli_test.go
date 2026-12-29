@@ -107,7 +107,7 @@ func TestParseSetBindingSourceAndMembers(t *testing.T) {
 	assert.True(t, cli.Set.Binding.Read)
 	assert.True(t, cli.Set.Binding.Download)
 	assert.False(t, cli.Set.Binding.Create)
-	actions := bindingActions(&cli.Set.Binding)
+	actions := bindingActions(&cli.Set.Binding, ctx)
 	assert.True(t, actions.Read)
 	assert.True(t, actions.Download)
 	assert.False(t, actions.Create)
@@ -116,12 +116,68 @@ func TestParseSetBindingSourceAndMembers(t *testing.T) {
 }
 
 func TestBindingActionsDefaultFull(t *testing.T) {
-	actions := bindingActions(&SetBindingCmd{Group: "staff"})
+	actions := bindingActions(&SetBindingCmd{Group: "staff"}, nil)
 	assert.True(t, actions.Read)
 	assert.True(t, actions.Download)
 	assert.True(t, actions.Create)
 	assert.True(t, actions.Modify)
 	assert.True(t, actions.Delete)
+}
+
+func TestParseSetBindingExplicitFalseActions(t *testing.T) {
+	cli := freshCLI()
+	parser := newCLIParser(t, &cli)
+	ctx, err := parser.Parse([]string{
+		"set", "binding", "-s", "files", "-g", "staff", "--read=false",
+	})
+	require.NoError(t, err)
+	actions := bindingActions(&cli.Set.Binding, ctx)
+	assert.False(t, actions.Read)
+	assert.False(t, actions.Download)
+	assert.False(t, actions.Create)
+	assert.False(t, actions.Modify)
+	assert.False(t, actions.Delete)
+
+	cli = freshCLI()
+	parser = newCLIParser(t, &cli)
+	ctx, err = parser.Parse([]string{
+		"set", "binding", "-s", "files", "-g", "staff",
+		"--read=false", "--download=false", "--create=false", "--modify=false", "--delete=false",
+	})
+	require.NoError(t, err)
+	actions = bindingActions(&cli.Set.Binding, ctx)
+	assert.False(t, actions.Read)
+	assert.False(t, actions.Download)
+	assert.False(t, actions.Create)
+	assert.False(t, actions.Modify)
+	assert.False(t, actions.Delete)
+}
+
+func TestParseSetBindingFullFalse(t *testing.T) {
+	cli := freshCLI()
+	parser := newCLIParser(t, &cli)
+	ctx, err := parser.Parse([]string{
+		"set", "binding", "-s", "files", "-g", "staff", "--full=false",
+	})
+	require.NoError(t, err)
+	actions := bindingActions(&cli.Set.Binding, ctx)
+	assert.False(t, actions.Read)
+	assert.False(t, actions.Download)
+}
+
+func TestParseSetBindingMembersPresence(t *testing.T) {
+	cli := freshCLI()
+	parser := newCLIParser(t, &cli)
+	ctx, err := parser.Parse([]string{"set", "binding", "-s", "files", "-g", "staff", "--read"})
+	require.NoError(t, err)
+	assert.False(t, kongFlagSet(ctx, "members"))
+
+	cli = freshCLI()
+	parser = newCLIParser(t, &cli)
+	ctx, err = parser.Parse([]string{"set", "binding", "-s", "files", "-g", "staff", "--members="})
+	require.NoError(t, err)
+	assert.True(t, kongFlagSet(ctx, "members"))
+	assert.Equal(t, "", cli.Set.Binding.Members)
 }
 
 func TestParseSetGroupFlags(t *testing.T) {

@@ -226,6 +226,24 @@ export default {
         sources = catalog.sources || [];
       } catch (e) {
         console.error(e);
+        mutations.showPrompt({
+          name: "generic",
+          pinned: true,
+          props: {
+            title: this.$t("prompts.adminNoAccessTitle"),
+            body: String(e?.message || e),
+            buttons: [
+              {
+                label: this.$t("general.retry"),
+                action: () => {
+                  mutations.closeTopPrompt();
+                  void this.showZeroSourceWelcome();
+                },
+              },
+            ],
+          },
+        });
+        return;
       }
       const totalBindings = sources.reduce((n, s) => n + (s.bindingCount || 0), 0);
       const firstSource = sources.find((s) => s.bindingCount === 0)?.name || sources[0]?.name || "";

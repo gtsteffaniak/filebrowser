@@ -263,7 +263,10 @@ export default {
       // Enter picks the first match when nothing is selected yet, then
       // bubbles up so a wrapping prompt can confirm.
       if (this.modelValue.length === 0 && this.filtered.length > 0) {
-        this.$emit("update:modelValue", [this.filtered[0]]);
+        const first = this.filtered[0];
+        if (!this.isLocked(first)) {
+          this.$emit("update:modelValue", [first]);
+        }
       }
       this.$emit("enter");
     },

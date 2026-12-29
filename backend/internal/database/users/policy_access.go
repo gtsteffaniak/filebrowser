@@ -21,3 +21,8 @@ func SetPolicyAccess(p PolicyAccess) {
 func (u *User) usesPolicyAccess() bool {
 	return u != nil && policyAccess != nil
 }
+
+// PolicyAccessInstalled reports whether group-managed source access is in use.
+func PolicyAccessInstalled() bool {
+	return policyAccess != nil
+}

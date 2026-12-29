@@ -45,7 +45,7 @@ func (p *PolicySnapshot) Decide(userID, username, sourcePath string, indexPath u
 	var matches []scored
 	for _, b := range p.BindingsForUserSource(userID, src.ID) {
 		root := utils.IndexPathFromNormalized(b.RootTemplate, true)
-		if !pathUnderRoot(indexPath, root) {
+		if !utils.PathUnderRoot(indexPath, root) {
 			continue
 		}
 		matches = append(matches, scored{b: b, depth: len(root.Parts), root: root})
@@ -74,10 +74,9 @@ func (p *PolicySnapshot) Decide(userID, username, sourcePath string, indexPath u
 	}
 
 	actions := baseline
-	pathKey := strings.ToLower(indexPath.AsDirectory().RuleKey())
 	current := indexPath.AsDirectory()
 	for {
-		key := strings.ToLower(current.RuleKey())
+		key := current.PolicyKey()
 		userAllow, userDeny, userHit := p.overrideAt(src.ID, key, PrincipalUser, userID)
 		groupAllow, groupDeny, groupHit := p.overrideAtGroups(src.ID, key, inGroup)
 		if userHit || groupHit {
@@ -91,7 +90,7 @@ func (p *PolicySnapshot) Decide(userID, username, sourcePath string, indexPath u
 			actions = merged.apply(actions)
 			break
 		}
-		if current.IsRoot() || !pathUnderRoot(current, chosenRoot) {
+		if current.IsRoot() || !utils.PathUnderRoot(current, chosenRoot) {
 			break
 		}
 		parent := current.Parent()
@@ -99,7 +98,6 @@ func (p *PolicySnapshot) Decide(userID, username, sourcePath string, indexPath u
 			break
 		}
 		current = parent
-		_ = pathKey
 	}
 
 	return Decision{
@@ -187,17 +185,6 @@ func mergeChoice(userAllow, userDeny, groupAllow, groupDeny string) string {
 	return ChoiceInherit
 }
 
-func pathUnderRoot(p, root utils.IndexPath) bool {
-	if len(p.Parts) < len(root.Parts) {
-		return false
-	}
-	for i, part := range root.Parts {
-		if !strings.EqualFold(p.Parts[i], part) {
-			return false
-		}
-	}
-	return true
-}
 
 // RestrictScope returns the path prefix used as the user's source scope.
 // Group bindings grant the source; jsonScope (frozen home/path) may only
@@ -244,7 +231,7 @@ func ResolveEffectiveScope(roots []string, frozen, home string, applyHome bool) 
 	rp := utils.IndexPathFromNormalized(restriction, true)
 	for _, r := range roots {
 		root := utils.IndexPathFromNormalized(r, true)
-		if pathUnderRoot(rp, root) {
+		if utils.PathUnderRoot(rp, root) {
 			return restriction
 		}
 	}
@@ -254,10 +241,10 @@ func ResolveEffectiveScope(roots []string, frozen, home string, applyHome bool) 
 func narrowerScope(a, b string) (string, bool) {
 	pa := utils.IndexPathFromNormalized(a, true)
 	pb := utils.IndexPathFromNormalized(b, true)
-	if pathUnderRoot(pa, pb) {
+	if utils.PathUnderRoot(pa, pb) {
 		return a, true
 	}
-	if pathUnderRoot(pb, pa) {
+	if utils.PathUnderRoot(pb, pa) {
 		return b, true
 	}
 	return "", false

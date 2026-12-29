@@ -100,7 +100,8 @@ func SourceCreateUserDir(src *settings.Source) bool {
 	return src.Config.CreateUserDir
 }
 
-// SourceDefaultUserScope is YAML defaultUserScope with an optional SQLite overlay.
+// SourceDefaultUserScope returns the stored YAML/overlay value for API display.
+// It is deprecated and is not used for browse scope or home folders.
 func SourceDefaultUserScope(src *settings.Source) string {
 	if src == nil {
 		return "/"
@@ -165,7 +166,7 @@ func GetSourceHomeSettings(sourceName string) (SourceHomeSettings, error) {
 		CreateUserDir:    create,
 	}
 	if create {
-		out.ExampleHome = settings.JoinUnixScopePath(base, "username")
+		out.ExampleHome = "/username"
 	}
 	return out, nil
 }

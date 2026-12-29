@@ -67,13 +67,21 @@ func (s *SQLStore) EnsureAccessGroup(g access.AccessGroup) (string, error) {
 		inactive = 1
 	}
 	_, err = s.db.Exec(
-		`INSERT INTO access_groups (id, name, origin, provider_id, external_key, inactive) VALUES (?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO access_groups (id, name, origin, provider_id, external_key, inactive) VALUES (?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(origin, provider_id, external_key) DO NOTHING`,
 		g.ID, g.Name, g.Origin, g.ProviderID, g.ExternalKey, inactive,
 	)
 	if err != nil {
 		return "", fmt.Errorf("insert access_groups: %w", err)
 	}
-	return g.ID, nil
+	err = s.db.QueryRow(
+		`SELECT id FROM access_groups WHERE origin = ? AND provider_id = ? AND external_key = ?`,
+		g.Origin, g.ProviderID, g.ExternalKey,
+	).Scan(&id)
+	if err != nil {
+		return "", fmt.Errorf("load access_groups: %w", err)
+	}
+	return id, nil
 }
 
 func (s *SQLStore) UpsertAccessMembership(userID, groupID, provenance string) error {
@@ -101,14 +109,27 @@ func (s *SQLStore) DeleteAccessBindingsForGroup(groupID string) error {
 }
 
 func (s *SQLStore) DeleteAccessGroup(groupID string) error {
-	if err := s.DeleteAccessMembershipsForGroup(groupID); err != nil {
+	tx, err := s.db.Begin()
+	if err != nil {
 		return err
 	}
-	if err := s.DeleteAccessBindingsForGroup(groupID); err != nil {
+	defer func() { _ = tx.Rollback() }()
+	if _, err = tx.Exec(`DELETE FROM access_memberships WHERE group_id = ?`, groupID); err != nil {
 		return err
 	}
-	_, err := s.db.Exec(`DELETE FROM access_groups WHERE id = ?`, groupID)
-	return err
+	if _, err = tx.Exec(`DELETE FROM access_bindings WHERE group_id = ?`, groupID); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(
+		`DELETE FROM access_overrides WHERE principal_kind = ? AND principal_id = ?`,
+		access.PrincipalGroup, groupID,
+	); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM access_groups WHERE id = ?`, groupID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *SQLStore) DeleteAccessBindings(sourceID, groupID string) error {

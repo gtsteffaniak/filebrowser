@@ -14,8 +14,9 @@ import (
 )
 
 var (
-	accessPolicyMu sync.RWMutex
-	accessPolicy   *access.PolicySnapshot
+	accessPolicyMu       sync.RWMutex
+	accessPolicyReloadMu sync.Mutex
+	accessPolicy         *access.PolicySnapshot
 )
 
 type policyAccessImpl struct{}
@@ -49,15 +50,22 @@ func InitAccessPolicy() error {
 	if err = ensureConfiguredSources(snap); err != nil {
 		return err
 	}
-	if err = applyConfigGroupAccess(); err != nil {
-		return fmt.Errorf("apply config groupAccess: %w", err)
-	}
 	if live := CurrentAccessPolicy(); live != nil {
 		snap = live
 	}
 	setAccessPolicy(snap)
+	if err = applyConfigGroupAccess(); err != nil {
+		return fmt.Errorf("apply config groupAccess: %w", err)
+	}
+	if err = reloadAccessPolicy(); err != nil {
+		return err
+	}
 	if !testing.Testing() {
 		users.SetPolicyAccess(policyAccessImpl{})
+	}
+	snap = CurrentAccessPolicy()
+	if snap == nil {
+		return fmt.Errorf("access policy not published")
 	}
 	logger.Infof("access policy revision %d initialized=%v sources=%d groups=%d bindings=%d",
 		snap.Meta.Revision, snap.Meta.Initialized, len(snap.Sources), len(snap.Groups), len(snap.Bindings))
@@ -73,7 +81,13 @@ func InstallProductionPolicyAccessForTest(t testing.TB) {
 }
 
 func setAccessPolicy(snap *access.PolicySnapshot) {
-	if snap != nil {
+	accessPolicyReloadMu.Lock()
+	defer accessPolicyReloadMu.Unlock()
+	publishAccessPolicy(snap)
+}
+
+func publishAccessPolicy(snap *access.PolicySnapshot) {
+	if snap != nil && snap.NeedsIndex() {
 		snap.Index()
 	}
 	accessPolicyMu.Lock()
@@ -85,11 +99,13 @@ func reloadAccessPolicy() error {
 	if sqlDb == nil {
 		return fmt.Errorf("sqlDb not initialized")
 	}
+	accessPolicyReloadMu.Lock()
+	defer accessPolicyReloadMu.Unlock()
 	snap, err := sqlDb.LoadAccessPolicy()
 	if err != nil {
 		return err
 	}
-	setAccessPolicy(snap)
+	publishAccessPolicy(snap)
 	return nil
 }
 
@@ -158,7 +174,9 @@ func resolveSourceAccess(userID uint64, username, sourcePath, jsonScope string) 
 		return "", access.Decision{Reason: "scope conflict"}, fmt.Errorf("scope not found for source %v", sourcePath)
 	}
 	ip := utils.IndexPathFromNormalized(scope, true)
-	d := p.Decide(uid, username, sourcePath, ip, AccessPermitted)
+	// Path visibility is enforced on listing and item requests. Binding
+	// membership must still expose the source when denyByDefault hides `/`.
+	d := p.Decide(uid, username, sourcePath, ip, nil)
 	return scope, d, nil
 }
 
@@ -187,8 +205,8 @@ func createUserDirHome(username, sourcePath string) string {
 	if cleaned == "" || cleaned == "-" || cleaned == "." {
 		return ""
 	}
-	base := SourceDefaultUserScope(src)
-	return settings.JoinUnixScopePath(base, cleaned)
+	// defaultUserScope is deprecated and ignored; homes are always /{username}.
+	return "/" + cleaned
 }
 
 // DecideFileAccess evaluates group bindings, visibility, and action overrides.
@@ -251,7 +269,8 @@ func newPolicyID(prefix string) (string, error) {
 }
 
 // FilterUsedProviderGroups keeps claim names that FileBrowser actually uses:
-// adminGroup, login userGroups, provider-origin groups, and bound source groups.
+// adminGroup, login userGroups, provider-origin groups, bound source groups,
+// and path-ACL group names.
 func FilterUsedProviderGroups(origin string, claim []string) []string {
 	used := usedProviderGroupNames(origin)
 	if len(used) == 0 {
@@ -264,10 +283,10 @@ func FilterUsedProviderGroups(origin string, claim []string) []string {
 		if !access.IsUsableSyncedGroupName(key) {
 			continue
 		}
-		if _, ok := used[strings.ToLower(key)]; !ok {
+		lk := strings.ToLower(key)
+		if _, ok := used[lk]; !ok {
 			continue
 		}
-		lk := strings.ToLower(key)
 		if _, dup := seen[lk]; dup {
 			continue
 		}
@@ -275,6 +294,12 @@ func FilterUsedProviderGroups(origin string, claim []string) []string {
 		out = append(out, key)
 	}
 	return out
+}
+
+// ProviderNeedsGroups reports whether login, admin, source grants, or path ACLs
+// consult groups for this origin.
+func ProviderNeedsGroups(origin string) bool {
+	return len(usedProviderGroupNames(origin)) > 0
 }
 
 func usedProviderGroupNames(origin string) map[string]string {
@@ -312,70 +337,38 @@ func usedProviderGroupNames(origin string) map[string]string {
 		}
 	}
 	p := CurrentAccessPolicy()
-	if p == nil {
-		return used
-	}
-	bound := map[string]struct{}{}
-	for _, b := range p.Bindings {
-		bound[b.GroupID] = struct{}{}
-	}
-	for _, g := range p.Groups {
-		if g.Inactive || g.Origin == access.OriginSystem {
-			continue
+	if p != nil {
+		bound := map[string]struct{}{}
+		for _, b := range p.Bindings {
+			bound[b.GroupID] = struct{}{}
 		}
-		if g.Origin == origin {
-			add(g.Name)
-			add(g.ExternalKey)
+		for _, g := range p.Groups {
+			if g.Inactive || g.Origin == access.OriginSystem {
+				continue
+			}
+			if g.Origin == origin {
+				add(g.Name)
+				add(g.ExternalKey)
+			}
+			if _, ok := bound[g.ID]; ok {
+				add(g.Name)
+				add(g.ExternalKey)
+			}
 		}
-		if _, ok := bound[g.ID]; ok {
-			add(g.Name)
-			add(g.ExternalKey)
+	}
+	if accessDb != nil {
+		for _, name := range accessDb.PathACLGroupNames() {
+			add(name)
 		}
 	}
 	return used
 }
 
 func providerRevokeNames(origin string) map[string]struct{} {
-	names := map[string]struct{}{}
-	add := func(name string) {
-		name = strings.TrimSpace(name)
-		if name == "" {
-			return
-		}
-		names[strings.ToLower(name)] = struct{}{}
-	}
-	switch origin {
-	case access.OriginOIDC:
-		add(settings.Config.Auth.Methods.OidcAuth.AdminGroup)
-		for _, g := range settings.Config.Auth.Methods.OidcAuth.UserGroups {
-			add(g)
-		}
-	case access.OriginLDAP:
-		add(settings.Config.Auth.Methods.LdapAuth.AdminGroup)
-		for _, g := range settings.Config.Auth.Methods.LdapAuth.UserGroups {
-			add(g)
-		}
-	case access.OriginJWT:
-		add(settings.Config.Auth.Methods.JwtAuth.AdminGroup)
-		for _, g := range settings.Config.Auth.Methods.JwtAuth.UserGroups {
-			add(g)
-		}
-	case access.OriginProxy:
-		add(settings.Config.Auth.Methods.ProxyAuth.AdminGroup)
-		for _, g := range settings.Config.Auth.Methods.ProxyAuth.UserGroups {
-			add(g)
-		}
-	}
-	p := CurrentAccessPolicy()
-	if p == nil {
-		return names
-	}
-	for _, g := range p.Groups {
-		if g.Inactive || g.Origin != origin {
-			continue
-		}
-		add(g.Name)
-		add(g.ExternalKey)
+	used := usedProviderGroupNames(origin)
+	names := make(map[string]struct{}, len(used))
+	for k := range used {
+		names[k] = struct{}{}
 	}
 	return names
 }
@@ -417,12 +410,20 @@ func SyncProviderMemberships(userID uint64, origin, providerID string, groupKeys
 		if err := sqlDb.UpsertAccessMembership(uid, gid, origin); err != nil {
 			return err
 		}
+		mapped := 0
 		for _, g := range p.Groups {
 			if g.Inactive || g.Origin == access.OriginSystem {
 				continue
 			}
 			if !groupNameMatches(g, key) {
 				continue
+			}
+			if g.Origin != origin && g.Origin != access.OriginLocal && g.Origin != access.OriginMigration {
+				continue
+			}
+			mapped++
+			if mapped > 1 && g.Origin != origin {
+				return fmt.Errorf("ambiguous group name %q", key)
 			}
 			want[g.ID] = struct{}{}
 			if err := sqlDb.UpsertAccessMembership(uid, g.ID, origin); err != nil {

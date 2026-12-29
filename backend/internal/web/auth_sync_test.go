@@ -88,8 +88,8 @@ func TestSetupJwtUser_EmptyGroupsClaimClearsMembership(t *testing.T) {
 		t.Fatal("empty groups claim with userGroups configured must deny login")
 	}
 	groups := state.GetUserGroups("jwt-user")
-	if len(groups) != 1 || groups[0] != "developers" {
-		t.Fatalf("denied login must not rewrite unused membership: %#v", groups)
+	if len(groups) != 0 {
+		t.Fatalf("empty claim must revoke used login groups even when login is denied, got %#v", groups)
 	}
 }
 

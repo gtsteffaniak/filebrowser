@@ -185,11 +185,23 @@ func (r *SetRuleCmd) Run() error {
 	return setRule(sourceInfo.Path, r.Path, r.Role, r.Value, r.Allow)
 }
 
-func (b *SetBindingCmd) Run() error {
+func (b *SetBindingCmd) Run(ctx *kong.Context) error {
 	if !b.AllSources && strings.TrimSpace(b.Source) == "" {
 		return fmt.Errorf("source is required: use --source / -s or --all-sources")
 	}
-	return setBinding(b.Source, b.AllSources, b.Group, b.Members, b.Members != "", bindingActions(b))
+	return setBinding(b.Source, b.AllSources, b.Group, b.Members, kongFlagSet(ctx, "members"), bindingActions(b, ctx))
+}
+
+func kongFlagSet(ctx *kong.Context, name string) bool {
+	if ctx == nil {
+		return false
+	}
+	for _, f := range ctx.Flags() {
+		if f.Name == name {
+			return f.Set
+		}
+	}
+	return false
 }
 
 func (g *SetGroupCmd) Run() error {

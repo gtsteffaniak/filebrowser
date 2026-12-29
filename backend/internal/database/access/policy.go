@@ -155,6 +155,11 @@ type PolicySnapshot struct {
 	overridesByKey        map[string][]AccessOverride
 }
 
+// NeedsIndex reports whether Index() has not been compiled on this snapshot.
+func (p *PolicySnapshot) NeedsIndex() bool {
+	return p == nil || p.sourcesByID == nil
+}
+
 func (p *PolicySnapshot) Index() {
 	p.sourcesByID = make(map[string]AccessSource, len(p.Sources))
 	p.sourcesByPath = make(map[string]AccessSource, len(p.Sources))

@@ -94,6 +94,16 @@ func getOrCreateAuthenticatedUser(username string, loginMethod users.LoginMethod
 		groups = nil
 		isAdmin = false
 	}
+	origin := originForLoginMethod(loginMethod)
+	usedGroups := state.FilterUsedProviderGroups(origin, groups)
+	if existing {
+		if err = state.SyncUsedPathACLGroups(username, origin, usedGroups); err != nil {
+			return nil, fmt.Errorf("failed to sync user %s groups: %w", username, err)
+		}
+		if err = state.SyncProviderMemberships(userValue.ID, origin, "", usedGroups, true); err != nil {
+			return nil, fmt.Errorf("failed to sync user %s policy memberships: %w", username, err)
+		}
+	}
 	if err = ensureUserInAllowedGroups(loginMethod, groups); err != nil {
 		return nil, err
 	}
@@ -125,7 +135,6 @@ func getOrCreateAuthenticatedUser(username string, loginMethod users.LoginMethod
 		logger.Debugf("login rejected: user %q attempted %s login but account loginMethod is %q", username, loginMethod, userValue.LoginMethod)
 		return nil, errors.ErrWrongLoginMethod
 	}
-	origin := originForLoginMethod(loginMethod)
 	if userValue.Permissions.Admin != isAdmin {
 		userValue.Permissions.Admin = isAdmin
 		err = state.UpdateUser(&userValue, "", "permissions")
@@ -133,7 +142,6 @@ func getOrCreateAuthenticatedUser(username string, loginMethod users.LoginMethod
 			return nil, err
 		}
 	}
-	usedGroups := state.FilterUsedProviderGroups(origin, groups)
 	if err = state.SyncUsedPathACLGroups(username, origin, usedGroups); err != nil {
 		return nil, fmt.Errorf("failed to sync user %s groups: %w", username, err)
 	}

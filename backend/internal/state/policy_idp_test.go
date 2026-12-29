@@ -7,6 +7,7 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -89,5 +90,42 @@ func TestSyncProviderMemberships_OmittedClaimRevokesUsedGroup(t *testing.T) {
 	}
 	if _, err = saved.GetScopeForSourcePath(root); err == nil {
 		t.Fatal("empty claim must revoke used provider group access")
+	}
+}
+
+func TestFilterUsedProviderGroups_PathACLDeny(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+	settings.Config.Auth.Methods.OidcAuth.AdminGroup = ""
+	settings.Config.Auth.Methods.OidcAuth.UserGroups = nil
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+
+	root := t.TempDir()
+	source := &settings.Source{Path: root, Name: "files"}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+
+	if err := DenyGroup(root, utils.IndexPathFromNormalized("/secret", true), "secret"); err != nil {
+		t.Fatal(err)
+	}
+	got := FilterUsedProviderGroups(access.OriginOIDC, []string{"secret", "unrelated-directory-group"})
+	hasSecret := false
+	for _, g := range got {
+		if strings.EqualFold(g, "unrelated-directory-group") {
+			t.Fatalf("unused IdP group kept: %v", got)
+		}
+		if strings.EqualFold(g, "secret") {
+			hasSecret = true
+		}
+	}
+	if !hasSecret {
+		t.Fatalf("path-rule group missing from used set: %v", got)
 	}
 }
