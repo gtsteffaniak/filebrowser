@@ -6,7 +6,7 @@ import {
   formatActivityViewerQueryString,
   encodeActivityViewerQueryValue,
   normalizeEventTypeQueryValue,
-} from "../activityViewerQuery.js";
+} from "../activityViewerQuery.ts";
 
 describe(normalizeEventTypeQueryValue, () => {
   it("parses comma-separated strings", () => {
@@ -34,7 +34,6 @@ describe(normalizeEventTypeQueryValue, () => {
     expect(normalizeEventTypeQueryValue("")).toEqual([]);
     expect(normalizeEventTypeQueryValue(null)).toEqual([]);
   });
-
 });
 
 describe(formatEventTypeQueryValue, () => {

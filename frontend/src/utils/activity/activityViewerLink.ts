@@ -1,47 +1,25 @@
-import { formatActivityViewerQueryString } from "@/utils/activity/activityViewerQuery.js";
+import type { ActivityEventType, ActivityViewerQuery } from "@/types/activity.ts";
+import { formatActivityViewerQueryString } from "@/utils/activity/activityViewerQuery.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { router } from "@/router/index.ts";
 
-/** @typedef {Record<string, string>} ActivityViewerQuery */
 
 export const ACTIVITY_VIEWER_PATH = "tools/activityViewer";
 
-/**
- * @param {ActivityViewerQuery} [params]
- * @returns {ActivityViewerQuery}
- */
-export function buildActivityViewerQuery(params = {}) {
-  /** @type {ActivityViewerQuery} */
-  const query = {};
-  if (params.scope && params.scope !== "all") {
-    query.scope = params.scope;
-  }
-  if (params.eventType) {
-    query.eventType = params.eventType;
-  }
-  if (params.source) {
-    query.source = params.source;
-  }
-  if (params.path && params.path !== "/") {
-    query.path = params.path;
-  }
-  if (params.shareHash) {
-    query.shareHash = params.shareHash;
-  }
-  if (params.username) {
-    query.username = params.username;
-  }
-  if (params.view && params.view !== "table") {
-    query.view = params.view;
-  }
-  return query;
+export function buildActivityViewerQuery(params: ActivityViewerQuery = {}): ActivityViewerQuery {
+  const { scope, eventType, source, path, shareHash, username, view } = params;
+  return {
+    ...(scope && scope !== "all" && { scope }),
+    ...(eventType && { eventType }),
+    ...(source && { source }),
+    ...(path && path !== "/" && { path }),
+    ...(shareHash && { shareHash }),
+    ...(username && { username }),
+    ...(view && view !== "table" && { view }),
+  };
 }
 
-/**
- * @param {ActivityViewerQuery} [params]
- * @returns {string}
- */
-export function activityViewerUrl(params = {}) {
+export function activityViewerUrl(params: ActivityViewerQuery = {}): string {
   const query = buildActivityViewerQuery(params);
   const base = globalVars.baseURL || "/";
   const normalizedBase = base.endsWith("/") ? base : `${base}/`;
@@ -50,11 +28,8 @@ export function activityViewerUrl(params = {}) {
   return qs ? `${path}?${qs}` : path;
 }
 
-/**
- * Navigate to the activity viewer using vue-router (SPA navigation).
- * @param {string} href Full activity viewer URL from {@link activityViewerUrl}.
- */
-export function navigateActivityViewerHref(href) {
+/** Navigate to the activity viewer using vue-router (SPA navigation). */
+export function navigateActivityViewerHref(href: string): void {
   const url = new URL(href, window.location.origin);
   let path = url.pathname;
   const base = (globalVars.baseURL || "/").replace(/\/$/, "");
@@ -70,9 +45,9 @@ export function navigateActivityViewerHref(href) {
   });
 }
 
-export const ACCESS_EVENT_TYPES = ["accessCreate", "accessUpdate", "accessDelete"];
+export const ACCESS_EVENT_TYPES: readonly ActivityEventType[] = ["accessCreate", "accessUpdate", "accessDelete"];
 
-export const QUOTA_EVENT_TYPES = ["quotaCreate", "quotaUpdate", "quotaDelete"];
+export const QUOTA_EVENT_TYPES: readonly ActivityEventType[] = ["quotaCreate", "quotaUpdate", "quotaDelete"];
 
 export const ACCESS_ACTIVITY_EVENT_TYPES = ACCESS_EVENT_TYPES.join(",");
 
@@ -80,8 +55,8 @@ export const QUOTA_ACTIVITY_EVENT_TYPES = QUOTA_EVENT_TYPES.join(",");
 
 export const activityViewerPresets = {
   shares: () => activityViewerUrl({ scope: "shares" }),
-  shareHash: (shareHash) => activityViewerUrl({ scope: "shares", shareHash }),
-  sharePath: (source, path) =>
+  shareHash: (shareHash: string) => activityViewerUrl({ scope: "shares", shareHash }),
+  sharePath: (source?: string, path?: string) =>
     activityViewerUrl({ scope: "shares", source, path }),
   users: () =>
     activityViewerUrl({
@@ -91,21 +66,21 @@ export const activityViewerPresets = {
     activityViewerUrl({
       eventType: "tokenCreate,tokenDelete",
     }),
-  access: (source, path) =>
+  access: (source?: string, path?: string) =>
     activityViewerUrl({
       scope: "access",
       eventType: ACCESS_ACTIVITY_EVENT_TYPES,
       source,
       path,
     }),
-  quotas: (source, path) =>
+  quotas: (source?: string, path?: string) =>
     activityViewerUrl({
       scope: "quotas",
       eventType: QUOTA_ACTIVITY_EVENT_TYPES,
       source,
       path,
     }),
-  files: (source, path) =>
+  files: (source?: string, path?: string) =>
     activityViewerUrl({
       scope: "files",
       source,

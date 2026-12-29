@@ -130,7 +130,7 @@ import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import EntityPickerButton from "@/components/settings/EntityPickerButton.vue";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import type { AccessRule, AccessRuleCategory } from "@/types/access.ts";
 

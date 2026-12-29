@@ -1,36 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { buildActivityDetailBadges, buildActivityDetailRows, activityEventTypeBadgeClass } from "../activityDetails.js";
+import type { ActivityDetails, ActivityEntry, ActivityEventType } from "@/types/activity.ts";
+
+import { buildActivityDetailBadges, buildActivityDetailRows, activityEventTypeBadgeClass } from "../activityDetails.ts";
+
+function makeEntry(eventType: ActivityEventType, details: ActivityDetails): ActivityEntry {
+  return { id: 1, createdAt: 0, username: "admin", eventType, details };
+}
 
 describe("access activity detail formatting", () => {
-  const createRow = {
-    eventType: "accessCreate",
-    details: {
-      changes: [
-        { field: "ruleType", to: "deny" },
-        { field: "ruleCategory", to: "user" },
-        { field: "value", to: "admin" },
-      ],
-    },
-  };
+  const createRow = makeEntry("accessCreate", {
+    changes: [
+      { field: "ruleType", to: "deny" },
+      { field: "ruleCategory", to: "user" },
+      { field: "value", to: "admin" },
+    ],
+  });
 
-  const deleteRow = {
-    eventType: "accessDelete",
-    details: {
-      changes: [
-        { field: "ruleType", to: "deny" },
-        { field: "ruleCategory", to: "user" },
-        { field: "value", to: "admin" },
-      ],
-    },
-  };
+  const deleteRow = makeEntry("accessDelete", {
+    changes: [
+      { field: "ruleType", to: "deny" },
+      { field: "ruleCategory", to: "user" },
+      { field: "value", to: "admin" },
+    ],
+  });
 
-  const updateRow = {
-    eventType: "accessUpdate",
-    details: {
-      changes: [{ field: "oldPath", from: "/a", to: "/b" }],
-    },
-  };
+  const updateRow = makeEntry("accessUpdate", {
+    changes: [{ field: "oldPath", from: "/a", to: "/b" }],
+  });
 
   it("shows create properties without from/to arrows", () => {
     const rows = buildActivityDetailRows(createRow);

@@ -334,7 +334,7 @@ import {
   rowsStateFromOptionalColumns,
   allOptionalColumnsSelected,
   formatOptionalColumnsParam,
-} from "@/utils/activity/activityDetails.js";
+} from "@/utils/activity/activityDetails.ts";
 import {
   generateActivityTimeline,
   activityBucketLookup,
@@ -342,7 +342,7 @@ import {
   chartBarLayout,
   clampActivityChartInterval,
   activityChartIntervalAllowed,
-} from "@/utils/activity/activityChartTime.js";
+} from "@/utils/activity/activityChartTime.ts";
 import { formatTimestamp } from "@/utils/listing/moment.ts";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import SharePickerButton from "@/components/tools/SharePickerButton.vue";
@@ -354,7 +354,7 @@ import {
   formatEventTypeQueryValue,
   formatActivityViewerQueryString,
   normalizeEventTypeQueryValue,
-} from "@/utils/activity/activityViewerQuery.js";
+} from "@/utils/activity/activityViewerQuery.ts";
 
 function queryValuePresent(value) {
   return value !== undefined && value !== null;

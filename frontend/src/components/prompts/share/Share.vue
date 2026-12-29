@@ -228,7 +228,7 @@ import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import ShareOptionsForm from "@/components/share/ShareOptionsForm.vue";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import FileList from "@/components/files/listing/FileList.vue";
 import { eventBus } from "@/store/eventBus.ts";
 import {

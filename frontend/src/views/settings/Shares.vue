@@ -104,7 +104,7 @@ import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import { fromNowSeconds } from "@/utils/listing/moment.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";

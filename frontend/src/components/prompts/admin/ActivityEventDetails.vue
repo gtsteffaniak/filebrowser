@@ -31,7 +31,7 @@ import {
   activityEventLabel,
   activityRowPath,
   activityRowSource,
-} from "@/utils/activity/activityDetails.js";
+} from "@/utils/activity/activityDetails.ts";
 
 export default {
   name: "ActivityEventDetails",

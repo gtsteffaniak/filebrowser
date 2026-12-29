@@ -84,7 +84,7 @@ import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import QuotaFolderBar from "@/components/prompts/files/QuotaFolderBar.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import QuotaCustomLimitInput from "@/components/settings/QuotaCustomLimitInput.vue";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import { notify } from "@/notify/index.ts";
 import { bytesFromCustomAmount, customAmountFromBytes } from "@/utils/users/quotaUnits.ts";
 import type { FileListItem } from "@/types/files.ts";

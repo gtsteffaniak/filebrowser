@@ -9,7 +9,7 @@ import {
   clampActivityChartInterval,
   activityChartIntervalAllowed,
   ACTIVITY_MAX_MINUTE_RANGE_SECS,
-} from "../activityChartTime.js";
+} from "../activityChartTime.ts";
 
 describe("activityChartTime", () => {
   it("floors timestamps to interval boundaries", () => {
@@ -80,7 +80,7 @@ describe("activityChartTime", () => {
   it("builds bucket lookup keys for timeline mapping", () => {
     const lookup = activityBucketLookup(
       [{ bucket: 3600, count: 2, seriesKey: "login" }],
-      (row) => row.seriesKey || row.eventType || "total",
+      (row) => row.seriesKey,
     );
     expect(lookup.get("3600:login")).toBe(2);
   });

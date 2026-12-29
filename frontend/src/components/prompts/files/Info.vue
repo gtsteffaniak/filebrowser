@@ -162,7 +162,7 @@ import type { InfoItem } from "@/types/files.ts";
 import type { QuotaSnapshot } from "@/types/quota.ts";
 import type { SubtitleTrack } from "@/types/media.ts";
 import { notify } from "@/notify/index.ts";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";

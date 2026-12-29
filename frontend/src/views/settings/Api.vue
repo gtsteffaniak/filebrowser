@@ -78,7 +78,7 @@ import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import { eventBus } from "@/store/eventBus.ts";
 
 export default {
