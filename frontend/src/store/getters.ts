@@ -354,6 +354,16 @@ export const getters = {
     if (globalVars.disableSidebar || getters.isInvalidShare()) {
       return false
     }
+    // A share's sidebar shows its title and details. The visitor's sticky sidebar default showed it before the
+    // share info loaded, and on a protected share before its password was accepted. Once a share's content has
+    // loaded, its folder changes reset passwordValid while checking it again, so that alone doesn't hide it
+    if (getters.isShare()) {
+      const share = state.shareInfo
+      const awaitingPassword = share?.hasPassword && !share.passwordValid && state.req?.type === undefined
+      if (share?.hash === "" || getters.currentPromptName() === "password" || awaitingPassword) {
+        return false
+      }
+    }
     const cv = getters.currentView()
     if (cv === 'onlyOfficeEditor' || cv === 'wopiEditor') {
       return false
