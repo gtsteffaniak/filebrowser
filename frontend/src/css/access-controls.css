@@ -1,0 +1,11 @@
+.form-flex-group > .expand-dropdown.form-compact.access-type {
+  flex: 0 0 8em;
+  width: 8em;
+  min-width: 8em;
+}
+
+.form-flex-group > .expand-dropdown.form-compact.access-list {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}

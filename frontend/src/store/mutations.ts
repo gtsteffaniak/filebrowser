@@ -1,6 +1,7 @@
 import { setActiveViewGrantScope } from "@/api/viewToken.js";
 import { markRaw, toRaw } from "vue";
 import { resourcesApi, usersApi } from "@/api/index.js";
+import { getCurrentTheme, listSelectableThemes } from "@/api/themes.ts";
 import {
   getEnforcedUserDefaults,
   getSharedMediaSettings,
@@ -12,7 +13,7 @@ import { detectLocale, setLocale } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import url from "@/utils/files/url.ts";
-import { normalizeDarkMode } from "@/utils/ui/theme.ts";
+import { applyUserThemeCSS, clearUserThemeCSS, normalizeDarkMode } from "@/utils/ui/theme.ts";
 import { getTypeInfo } from "@/utils/files/mimetype.ts";
 import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/browser/object.ts';
 import { sortedItems } from "@/utils/listing/sort.ts";
@@ -255,6 +256,15 @@ export const mutations = {
   },
   toggleSplitView: () => {
     mutations.setMarkdownSplitView(!state.editor.markdownSplitView);
+  },
+  setThemeStudioSplitPercent: (value: number) => {
+    const next = Math.min(80, Math.max(20, value));
+    if (next === state.themeStudioSplitPercent) return;
+    state.themeStudioSplitPercent = next;
+    sessionStorage.setItem("themeStudioSplitPercent", String(next));
+  },
+  setThemeCatalog: (catalog: StoreState["themeCatalog"]) => {
+    state.themeCatalog = catalog;
   },
   setEditorScrollRatio: (ratio: number, source: StoreState['editor']['scrollSource']) => {
     state.editor.scrollRatio = ratio;
@@ -668,6 +678,8 @@ export const mutations = {
         state.sidebarLinkDefaultsPolicy = { items: [] };
         state.shareDefaultsPolicy = { values: {}, enforced: {} };
         state.toolAccessDefaultsPolicy = { items: [] };
+        state.themeCatalog = { system: [], mine: [], quota: { limit: 0, used: 0, disabled: true, canCreate: false } };
+        clearUserThemeCSS();
         return;
       }
       if (value.username !== "anonymous") {
@@ -834,6 +846,30 @@ export const mutations = {
       };
     } catch {
       state.toolAccessDefaultsPolicy = { items: [] };
+    }
+  },
+  syncThemeCatalog: async () => {
+    if (!getters.isLoggedIn() || state.user?.username === "anonymous") {
+      state.themeCatalog = { system: [], mine: [], quota: { limit: 0, used: 0, disabled: true, canCreate: false } };
+      return;
+    }
+    try {
+      const data = await listSelectableThemes();
+      state.themeCatalog = {
+        system: data?.system || [],
+        mine: data?.mine || [],
+        quota: data?.quota || { limit: 0, used: 0, disabled: true, canCreate: false },
+      };
+    } catch {
+      // Keep last catalog; picker falls back to empty.
+    }
+  },
+  syncAppliedTheme: async () => {
+    try {
+      const payload = await getCurrentTheme();
+      applyUserThemeCSS(payload?.css || "");
+    } catch {
+      // Keep bootstrap CSS already on the page.
     }
   },
   syncShareDefaultsPolicy: async () => {

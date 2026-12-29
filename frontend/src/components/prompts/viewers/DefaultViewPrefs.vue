@@ -119,33 +119,4 @@ export default {
 };
 </script>
 
-<style scoped>
-.view-defaults {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 0 0.75em;
-}
-
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1em;
-}
-
-.setting-row .expand-dropdown {
-  max-width: 13em;
-}
-
-.label {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-}
-
-.slider-row.item {
-  padding-top: 0.75em;
-  padding-bottom: 0.75em;
-}
-</style>
+<style scoped src="@/css/default-view-prefs.css"></style>

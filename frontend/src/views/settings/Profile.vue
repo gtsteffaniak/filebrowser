@@ -146,9 +146,7 @@ export default {
         this.localuser = cloneUser(state.user);
         notify.showSuccessToast(this.$t("settings.settingsUpdated"));
         if (themeChanged) {
-          setTimeout(() => {
-            window.location.reload();
-          }, 1000);
+          await mutations.syncAppliedTheme();
         }
       } catch (e) {
         this.localuser = cloneUser(state.user);

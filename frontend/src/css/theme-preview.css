@@ -1,0 +1,153 @@
+@import url("../../public/css/variables.css");
+@import url("./styles.css");
+@import url("./breadcrumbs.css");
+@import url("./file-icons.css");
+@import url("./sidebar-panel.css");
+@import url("./sidebar-general.css");
+@import url("./progress-bar.css");
+@import url("./sidebar-links.css");
+@import url("./context-menu.css");
+@import url("./prompt-taskbar.css");
+@import url("./toggle-switch.css");
+@import url("./button-group.css");
+@import url("./group-edit.css");
+@import url("./entity-picker-list.css");
+@import url("./file-template.css");
+@import url("./settings-button.css");
+@import url("./expand-dropdown.css");
+@import url("./default-view-prefs.css");
+@import url("./search-constraints.css");
+@import url("./help-tooltip-icon.css");
+@import url("./access-controls.css");
+@import url("./entity-picker-button.css");
+
+/* The outer SplitPreview owns scrolling. Let the sample size to its contents. */
+html {
+  background: var(--background);
+}
+body {
+  padding: 0;
+  color: var(--textPrimary);
+}
+#main {
+  position: static;
+  height: auto;
+  padding: 1em;
+  gap: 1.25em;
+  padding-bottom: var(--fab-safe-inset);
+}
+.header, .card-actions, .file-actions-row, .transfer-row, .new-dir-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.preview-gallery-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  flex-shrink: 0;
+}
+.preview-gallery-size .size-label {
+  font-size: 0.85em;
+  color: var(--textSecondary);
+}
+.preview-gallery-size input[type="range"] {
+  width: 5.5em;
+}
+#breadcrumbs {
+  flex: 1;
+}
+.listing-items {
+  padding-bottom: 0.5em;
+}
+.name, .input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.item h4, .card-title h3 {
+  margin: 0 0 0.75em;
+}
+.dialog {
+  width: min(100%, 26em);
+  margin: 0 auto 1em;
+  overflow: hidden;
+  color: var(--textPrimary);
+  border-radius: var(--borderRadius);
+}
+.card-actions {
+  flex-wrap: wrap;
+  margin-top: 1em;
+  justify-content: flex-end;
+}
+[data-sample] {
+  min-width: 0;
+}
+[data-sample][hidden] {
+  display: none !important;
+}
+.card:last-child, .dialog:last-child {
+  margin-bottom: 0;
+}
+#sidebar {
+  position: static;
+  margin: auto;
+  max-width: 100%;
+  height: auto;
+  padding-bottom: 1em;
+}
+#sidebar .sidebar-links {
+  height: auto;
+}
+#sidebar .credits {
+  text-align: center;
+}
+.dialog .prompt-taskbar {
+  position: relative;
+  background: var(--panel-bg);
+  cursor: default;
+}
+.dialog .card-content {
+  padding: 1em;
+}
+.dialog .card-actions {
+  margin-top: 0;
+  padding: 0.5em;
+}
+.dialog .toggle-container {
+  margin-top: 1em;
+}
+.button-group {
+  margin: 0;
+}
+.file-actions-row, .toggle-row, .setting-row {
+  flex-wrap: wrap;
+}
+progress {
+  width: 100%;
+  accent-color: var(--primaryColor);
+}
+.transfer-row span.small { margin-left: auto; }
+@media (max-width: 26em) {
+  .header .action {
+    display: none;
+  }
+}
+@media (max-width: 20em) {
+  #breadcrumbs ul li:nth-child(2), .size {
+    display: none;
+  }
+}
+
+#context-menu:not(.centered, .overflow-menu) {
+  position: relative;
+  inset: auto;
+  translate: none;
+  transform: none;
+  width: min(100%, 16em);
+  min-width: 0;
+  max-height: none;
+  margin: auto;
+}
+#context-menu .action:hover .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}

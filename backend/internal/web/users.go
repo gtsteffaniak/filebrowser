@@ -446,6 +446,14 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		}
 	}
 
+	if state.FieldListIncludes(req.Which, "customTheme") {
+		normalized, themeErr := state.ValidateThemeSelection(&uValue, req.User.CustomTheme, false)
+		if themeErr != nil {
+			return http.StatusBadRequest, fmt.Errorf("invalid theme selection")
+		}
+		req.User.CustomTheme = normalized
+	}
+
 	if state.FieldListIncludes(req.Which, "maxConcurrentTranscodes") {
 		if ceiling := settings.TranscodeMaxConcurrentPerUser(); ceiling > 0 && req.User.MaxConcurrentTranscodes > ceiling {
 			req.User.MaxConcurrentTranscodes = ceiling

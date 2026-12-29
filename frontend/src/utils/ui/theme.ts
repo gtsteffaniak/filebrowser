@@ -86,6 +86,18 @@ export function syncDocumentTheme(dark: boolean): void {
   }
 }
 
+export function applyUserThemeCSS(css: string): void {
+  const style = document.querySelector<HTMLStyleElement>("#user-selected-theme");
+  if (!style) {
+    return;
+  }
+  style.textContent = css || "";
+}
+
+export function clearUserThemeCSS(): void {
+  applyUserThemeCSS("");
+}
+
 export function syncEventTheme(active: boolean): void {
   document.body.classList.toggle("halloween-theme", active);
   document.documentElement.classList.toggle("halloween-theme", active);

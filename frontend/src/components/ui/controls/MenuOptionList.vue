@@ -12,22 +12,26 @@
       />
     </div>
     <div class="menu-option-list-scroll" :style="scrollStyle">
-      <button
-        v-for="option in filteredOptions"
-        :key="optionKey(option.value)"
-        type="button"
-        role="option"
-        class="action menu-option"
-        :class="{
-          'menu-option--selected': isSelected(option.value),
-          'menu-option--disabled': option.disabled,
-        }"
-        :aria-selected="isSelected(option.value) ? 'true' : 'false'"
-        :disabled="option.disabled"
-        @click="$emit('option-select', option)"
-      >
-        <span>{{ option.label }}</span>
-      </button>
+      <template v-for="(option, index) in filteredOptions" :key="optionKey(option.value)">
+        <div v-if="option.group && option.group !== filteredOptions[index - 1]?.group" class="menu-group">
+          {{ option.group }}
+        </div>
+        <button
+          type="button"
+          role="option"
+          class="action menu-option"
+          :class="{
+            'menu-option--selected': isSelected(option.value),
+            'menu-option--disabled': option.disabled,
+          }"
+          :aria-selected="isSelected(option.value) ? 'true' : 'false'"
+          :aria-label="option.group ? option.group + ' · ' + option.label : undefined"
+          :disabled="option.disabled"
+          @click="$emit('option-select', option)"
+        >
+          <span>{{ option.label }}</span>
+        </button>
+      </template>
       <p v-if="filteredOptions.length === 0" class="menu-option-list-empty">
         {{ resolvedEmptyLabel }}
       </p>
@@ -85,6 +89,7 @@ export default {
       return (this.options || []).map((option) => ({
         value: option.value,
         label: option.label,
+        group: option.group,
         disabled: !!option.disabled,
       }));
     },
@@ -120,6 +125,13 @@ export default {
 </script>
 
 <style scoped>
+.menu-group {
+  padding: 0.75em 1em 0.25em;
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--textSecondary);
+}
+
 .menu-option-list {
   display: flex;
   flex-direction: column;

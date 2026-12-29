@@ -12,7 +12,8 @@ import (
 // Version 5 clears the preview and thumbnail cache once, for databases upgraded from
 // a version older than v2.2.0. Earlier versions used different cache keys.
 // Version 6 adds shares.alias, the optional owner-chosen URL identifier that resolves to shares.hash.
-const currentSchemaVersion = 6
+// Version 7 adds user-authored themes (Theme Studio) stored as compressed CSS blobs.
+const currentSchemaVersion = 7
 
 // Schema creates all tables for the SQLite database
 func createSchema(db *sql.DB) error {
@@ -208,6 +209,7 @@ func createSchema(db *sql.DB) error {
 		action TEXT NOT NULL,
 		details TEXT NOT NULL
 	);
+	` + themesSchema + `
 	`
 
 	_, err := db.Exec(schema)
@@ -290,6 +292,10 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 			}
 		case 6:
 			if err := addShareAliasColumn(db); err != nil {
+				return err
+			}
+		case 7:
+			if err := migrateV7(db); err != nil {
 				return err
 			}
 		default:

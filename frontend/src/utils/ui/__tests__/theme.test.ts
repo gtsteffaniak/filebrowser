@@ -9,7 +9,7 @@ vi.mock('@/utils/config/constants', () => ({
   globalVars: globalVarsMock,
 }));
 
-import { defaultDarkMode, normalizeDarkMode, syncDocumentTheme, systemPrefersDark } from '../theme.ts';
+import { applyUserThemeCSS, defaultDarkMode, normalizeDarkMode, syncDocumentTheme, systemPrefersDark } from '../theme.ts';
 
 describe('theme utils', () => {
   beforeEach(() => {
@@ -33,6 +33,12 @@ describe('theme utils', () => {
 
     globalVarsMock.darkMode = null;
     expect(defaultDarkMode()).toBe(false);
+  });
+
+  it('applyUserThemeCSS writes textContent instead of interpolating HTML', () => {
+    document.body.innerHTML = '<style id="user-selected-theme"></style>';
+    applyUserThemeCSS('body { color: red; } </style><script>');
+    expect(document.getElementById('user-selected-theme')?.textContent).toBe('body { color: red; } </style><script>');
   });
 
   it('syncDocumentTheme toggles html class and updates theme-color from --background', () => {

@@ -21,6 +21,7 @@ import (
 	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/preview"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/quota"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-cache/cache"
@@ -152,6 +153,18 @@ func ErrToStatus(err error) int {
 	case os.IsExist(err), errors.Is(err, os.ErrExist), err == libErrors.ErrExist:
 		return http.StatusConflict
 	case errors.Is(err, libErrors.ErrPermissionDenied):
+		return http.StatusForbidden
+	case errors.Is(err, themes.ErrNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, themes.ErrNameConflict), errors.Is(err, themes.ErrStaleRevision):
+		return http.StatusConflict
+	case errors.Is(err, themes.ErrQuota), errors.Is(err, themes.ErrBudget):
+		return http.StatusInsufficientStorage
+	case errors.Is(err, themes.ErrTooLarge):
+		return http.StatusRequestEntityTooLarge
+	case errors.Is(err, themes.ErrInvalidCSS), errors.Is(err, themes.ErrInvalidName):
+		return http.StatusBadRequest
+	case errors.Is(err, themes.ErrDisabled), errors.Is(err, themes.ErrForbidden), errors.Is(err, themes.ErrSystemInUse):
 		return http.StatusForbidden
 	case errors.Is(err, libErrors.ErrInvalidRequestParams):
 		return http.StatusBadRequest

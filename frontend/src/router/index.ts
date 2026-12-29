@@ -122,6 +122,12 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    path: "/theme-recovery",
+    name: "ThemeRecovery",
+    component: () => import("@/views/ThemeRecovery.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/403",
     name: "Forbidden",
     component: Errors,

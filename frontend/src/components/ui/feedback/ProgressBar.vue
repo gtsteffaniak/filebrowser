@@ -337,48 +337,4 @@ export default {
 };
 </script>
 
-<style>
-.vue-simple-progress {
-  margin: 0.5em;
-  background: var(--primaryColor);
-  /* Theming hooks: set on this element, an ancestor, or via :root in
-     custom CSS. Defaults live in the var() fallbacks (not on the element)
-     so inherited values win. --progress-bar-inner-radius defaults to the
-     outer radius minus --progress-border-width, keeping a bordered track
-     concentric; unbordered bars (width unset/0) get flush corners. */
-  border-radius: var(--progress-bar-radius, 8px);
-}
-
-.vue-simple-progress-bar {
-  border-radius: var(
-    --progress-bar-inner-radius,
-    calc(var(--progress-bar-radius, 8px) - var(--progress-border-width, 0px))
-  );
-}
-
-.vue-simple-progress-text {
-  color: black;
-}
-
-.tooltip-info-icon {
-  font-size: 1rem;
-  cursor: pointer;
-  vertical-align: middle;
-  opacity: 0.7;
-}
-
-.tooltip-info-icon:hover,
-.tooltip-info-icon:hover .material-symbols-outlined {
-  font-variation-settings: 'FILL' 1;
-  opacity: 1;
-}
-
-@keyframes progress-pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.6;
-  }
-}
-</style>
+<style src="@/css/progress-bar.css"></style>

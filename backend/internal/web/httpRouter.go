@@ -174,6 +174,23 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	api.HandleFunc("GET /tools/activity/export", withUser(withToolAccess(users.ToolActivityViewer)(ExportHandler)))
 
 	// ========================================
+	// Theme Studio - /api/themes/
+	// ========================================
+	api.HandleFunc("GET /themes", withUser(themesListHandler))
+	api.HandleFunc("GET /themes/current", withOrWithoutUser(themeCurrentHandler))
+	api.HandleFunc("GET /themes/preview-document", withUser(themePreviewDocumentHandler))
+	api.HandleFunc("POST /themes/validate", withUser(themeValidateHandler))
+	api.HandleFunc("POST /themes/reset", withUser(themeResetHandler))
+	api.HandleFunc("POST /themes", withUser(themeCreateHandler))
+	api.HandleFunc("GET /themes/{id}", withUser(themeGetHandler))
+	api.HandleFunc("PATCH /themes/{id}", withUser(themePatchHandler))
+	api.HandleFunc("DELETE /themes/{id}", withUser(themeDeleteHandler))
+	api.HandleFunc("POST /themes/{id}/copy", withUser(themeCopyPrivateHandler))
+	api.HandleFunc("GET /admin/themes", withAdmin(adminThemesListHandler))
+	api.HandleFunc("POST /admin/themes/{id}/copy-to-system", withAdmin(themeCopyToSystemHandler))
+	publicApi.HandleFunc("GET /themes/current", withOrWithoutUser(themeCurrentHandler))
+
+	// ========================================
 	// Media Routes - /api/media/ (with public routes)
 	// ========================================
 	api.HandleFunc("GET /media/subtitles", withTimeout(time60s, withUserHelper(subtitlesHandler)))

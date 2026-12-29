@@ -43,6 +43,13 @@ func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCr
 		return http.StatusForbidden, err
 	}
 	sharedefaults.ApplyEnforcedDefaults(editable, defaults, enforced)
+	if editable.ShareTheme != "" {
+		id, themeErr := state.ValidateThemeSelection(u, editable.ShareTheme, true)
+		if themeErr != nil {
+			return http.StatusBadRequest, fmt.Errorf("invalid share theme")
+		}
+		editable.ShareTheme = id
+	}
 	return 0, nil
 }
 

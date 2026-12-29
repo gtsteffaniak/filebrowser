@@ -16,6 +16,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/version"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -64,6 +65,14 @@ func (t *TemplateRenderer) Render(w http.ResponseWriter, name string, data inter
 		return err
 	}
 	return templates.ExecuteTemplate(w, name, data)
+}
+
+func jsonString(s string) template.JS {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return template.JS(`""`)
+	}
+	return template.JS(b)
 }
 
 func recaptchaSettings(pwd settings.PasswordAuthConfig) (enabled bool, host, key string) {
@@ -122,9 +131,8 @@ func cspOriginFromURL(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// userThemeCSS returns the CSS of the theme a user picked. New users have no
-// theme name stored, and the settings page shows that as "default", so an
-// empty name has to use the "default" theme too.
+// userThemeCSS is kept for tests that still resolve a legacy name against
+// CustomThemeOptions. Runtime bootstrap uses state.ResolvedThemeCSS instead.
 func userThemeCSS(name string) string {
 	if name == "" {
 		name = "default"
@@ -139,6 +147,7 @@ func userThemeCSS(name string) string {
 func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestContext, file, contentType string) (int, error) {
 	w.Header().Set("Content-Type", contentType)
 	userSelectedTheme := ""
+	userSelectedThemeID := ""
 	versionString := ""
 	commitSHAString := ""
 	externalLinks := settings.Config.Frontend.ExternalLinks
@@ -147,7 +156,9 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		commitSHAString = version.CommitSHA
 	}
 	if d.User != nil && d.User.Username != "anonymous" {
-		userSelectedTheme = userThemeCSS(d.User.CustomTheme)
+		id, css := state.ResolvedThemeCSS(d.User.CustomTheme, d.User, "", false)
+		userSelectedTheme = css
+		userSelectedThemeID = id
 		versionString = version.Version
 		commitSHAString = version.CommitSHA
 	} else if !settings.Env.IsPlaywright {
@@ -200,10 +211,9 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 			title = d.Share.Title
 		}
 		if d.Share.ShareTheme != "" {
-			theme, ok := settings.Config.Frontend.Styling.CustomThemeOptions[d.Share.ShareTheme]
-			if ok {
-				userSelectedTheme = theme.CssRaw
-			}
+			id, css := state.ResolvedThemeCSS("", d.User, d.Share.ShareTheme, true)
+			userSelectedTheme = css
+			userSelectedThemeID = id
 		}
 		if d.Share.DisableSidebar {
 			disableSidebar = true
@@ -266,7 +276,8 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 	data["htmlVars"] = map[string]interface{}{
 		"title":              title,
 		"customCSS":          template.CSS(settings.Config.Frontend.Styling.CustomCSSRaw),
-		"userSelectedTheme":  template.CSS(userSelectedTheme),
+		"userSelectedThemeJSON": jsonString(userSelectedTheme),
+		"userSelectedThemeID":   userSelectedThemeID,
 		"defaultDarkMode":    settings.DefaultDarkMode(),
 		"autoDarkMode":       settings.DefaultDarkModeIsAuto(),
 		"lightBackground":    settings.Config.Frontend.Styling.LightBackground,
@@ -320,7 +331,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"docPreviewExtensions":   viewerDocExtensionsFor().spa,
 		"updateAvailable":        utils.GetUpdateAvailableUrl(),
 		"disableNavButtons":      disableNavButtons,
-		"userSelectableThemes":   settings.Config.Frontend.Styling.CustomThemeOptions,
+		"userSelectableThemes":   map[string]settings.CustomTheme{},
 		"eventBasedThemes":       !settings.Config.Frontend.Styling.DisableEventBasedThemes,
 		"loginIcon":              loginIcon,
 		"disableSidebar":         disableSidebar,

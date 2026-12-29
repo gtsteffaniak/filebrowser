@@ -1,0 +1,40 @@
+.new-file-template-row,
+.new-file-template-add {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  margin-bottom: 0.5em;
+}
+
+.new-file-template-row {
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+
+.new-file-template-row.is-dragging {
+  opacity: 0.4;
+}
+
+.drag-handle {
+  cursor: grab;
+  color: var(--textSecondary);
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.file-type-icon {
+  flex-shrink: 0;
+}
+
+.new-file-template-row .material-symbols-outlined {
+  transition: color 0.15s;
+}
+
+.new-file-template-row button:hover .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1;
+}

@@ -1,0 +1,107 @@
+.prompt-close {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2em;
+  height: 2em;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #c62828;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, filter 0.15s;
+}
+
+.prompt-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.prompt-behind {
+  filter: brightness(0.85);
+  transition: filter 0.5s;
+}
+
+.prompt-taskbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: background 0.15s;
+  background: var(--surfaceSecondary);
+  height: 3em;
+  z-index: 10;
+}
+
+.prompt-taskbar:hover {
+  background: color-mix(in srgb, var(--primaryColor) 12%, var(--surfaceSecondary, #f5f5f5));
+}
+
+.prompt-taskbar.is-dragging {
+  cursor: grabbing;
+  background: color-mix(in srgb, var(--primaryColor) 18%, var(--surfaceSecondary, #f5f5f5));
+}
+
+.prompt-close-right .prompt-close {
+  order: 3;
+}
+
+.prompt-resize-corner {
+  position: relative;
+  z-index: 1;
+  cursor: ne-resize;
+  transition: opacity 0.2s ease;
+  opacity: 0.5;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.prompt-close-right .prompt-resize-corner {
+  order: -1;
+  margin-left: 0;
+  margin-right: auto;
+}
+
+.prompt-close:hover {
+  background: #b71c1c;
+  filter: brightness(1.1);
+}
+
+.prompt-close .material-symbols {
+  font-size: 1em;
+}
+
+.prompt-resize-corner-left {
+  cursor: nw-resize;
+}
+
+.prompt-resize-corner:hover {
+  opacity: 1;
+}
+
+.prompt-taskbar-drag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.prompt-title {
+  font-weight: 500;
+  font-size: 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 80%;
+  color: var(--textPrimary);
+}

@@ -182,13 +182,5 @@ export default {
   flex-wrap: wrap;
   gap: 0.25em;
 }
-
-.entity-picker-button--compact {
-  width: auto;
-  min-width: 2.2em;
-  padding: 0 0.4em;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 </style>
+<style scoped src="@/css/entity-picker-button.css"></style>

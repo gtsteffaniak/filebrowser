@@ -810,7 +810,7 @@ defineExpose({ getValue });
 }
 
 #editor-root.split-active #editor-container {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
   position: relative;
 }

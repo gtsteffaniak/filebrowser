@@ -20,6 +20,8 @@ const { store, router, notify } = vi.hoisted(() => {
         syncSidebarLinkDefaultsPolicy: vi.fn(),
         syncToolAccessDefaultsPolicy: vi.fn(),
         syncShareDefaultsPolicy: vi.fn(),
+        syncThemeCatalog: vi.fn(),
+        syncAppliedTheme: vi.fn(),
       },
     },
     router: { push: vi.fn() },

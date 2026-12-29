@@ -1,0 +1,8 @@
+.entity-picker-button--compact {
+  width: auto;
+  min-width: 2.2em;
+  padding: 0 0.4em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

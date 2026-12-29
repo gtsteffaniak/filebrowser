@@ -84,7 +84,7 @@ input.sizeInput:disabled {
 
 .sizeInput {
   text-align: center;
-  border-radius: 0.5em;
+  border-radius: var(--borderRadius);
   padding: 0.5em;
   border: var(--borderWidth) solid var(--surfaceSecondary);
   margin-right: 0.5em;

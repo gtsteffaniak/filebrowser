@@ -1,0 +1,139 @@
+import { computed, reactive, ref } from "vue";
+import { useI18n } from "@/i18n/index.ts";
+import { getters, mutations, state } from "@/store/index.ts";
+import { notify } from "@/notify/index.ts";
+import { formatHttpError } from "@/api/utils.ts";
+import { copyThemeToPrivate, copyThemeToSystem, createTheme, deleteTheme, getTheme, updateTheme } from "@/api/themes.ts";
+import type { ThemeDetail } from "@/types/themes.ts";
+
+const EXAMPLE = `:root {
+  --primaryColor: #00796b;
+  --borderRadius: 1em;
+}
+
+.dark-mode {
+  --background: #14252a;
+}
+
+.listing-item:hover {
+  background-color: #b2dfdb;
+  color: #123830;
+}
+`;
+
+export type ThemeAction = "open" | "new" | "copy" | "save" | "rename" | "publish" | "delete" | "discard";
+
+export function useThemeDraft() {
+  const { t } = useI18n();
+  const openTheme = ref<ThemeDetail>();
+  const draftSource = ref("");
+  const busy = ref(false);
+  const error = ref("");
+  const quota = computed(() => state.themeCatalog.quota);
+  const catalog = computed(() => [
+    ...state.themeCatalog.system.filter(theme => theme.id !== "thm_bundled_default"),
+    ...state.themeCatalog.mine,
+  ]);
+  const readOnly = computed(() => openTheme.value?.readOnly ?? true);
+  const dirty = computed(() => !!openTheme.value && draftSource.value !== openTheme.value.source);
+  const sourceBytes = computed(() => new TextEncoder().encode(draftSource.value).length);
+  const canCopyToSystem = computed(() => getters.isAdmin() && openTheme.value?.scope === "private");
+  const invalid = computed(() => /@import|url\s*\(|expression\s*\(|javascript:|<\/style|<script|attr\s*\(/i.test(draftSource.value));
+
+  // A reload replaces the Ace buffer, while saving preserves its undo stack.
+  const bufferVersion = ref(0);
+
+  function confirmDiscard() {
+    return !dirty.value || window.confirm(t("tools.themeStudio.discard"));
+  }
+
+  function load(theme?: ThemeDetail) {
+    openTheme.value = theme;
+    draftSource.value = theme?.source || "";
+    bufferVersion.value++;
+    error.value = "";
+  }
+
+  async function initialize() {
+    busy.value = true;
+    try {
+      await mutations.syncThemeCatalog();
+    } catch (e) {
+      notify.showError(formatHttpError(e));
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  // Toolbar saves and prompt actions share revision and dirty-buffer checks.
+  async function apply(action: ThemeAction, id: string, name: string) {
+    if (busy.value) return false;
+    const current = openTheme.value;
+    const deletingCurrent = action === "delete" && id === current?.id;
+    if ((deletingCurrent || ["open", "copy", "new"].includes(action)) && !confirmDiscard()) return false;
+    busy.value = true;
+    try {
+      switch (action) {
+        case "open":
+          load(await getTheme(id));
+          return true;
+        case "discard":
+          load(current);
+          return true;
+        case "new":
+          load(await createTheme(name, EXAMPLE));
+          break;
+        case "copy":
+          load(await copyThemeToPrivate(id, name));
+          break;
+        case "save":
+          if (!current || current.readOnly || invalid.value) return false;
+          // Preserve cursor and undo history on save.
+          openTheme.value = await updateTheme(current.id, name, draftSource.value, current.revision);
+          error.value = "";
+          break;
+        case "rename": {
+          let detail = current?.id === id ? current : await getTheme(id);
+          if (!detail || detail.readOnly || !name.trim()) return false;
+          const source = current?.id === id ? draftSource.value : detail.source;
+          const updated = await updateTheme(detail.id, name.trim(), source, detail.revision);
+          if (current?.id === id) openTheme.value = updated;
+          break;
+        }
+        case "publish":
+          if (!current || !canCopyToSystem.value || dirty.value) return false;
+          await copyThemeToSystem(current.id, name, current.revision);
+          break;
+        case "delete": {
+          const target = catalog.value.find(theme => theme.id === id);
+          if (!target || target.bundled || (target.scope === "system" && !getters.isAdmin())) return false;
+          await deleteTheme(id, deletingCurrent && current ? current.revision : target.revision);
+          if (deletingCurrent) load();
+          break;
+        }
+      }
+      await mutations.syncThemeCatalog();
+      if ((action === "save" || action === "delete") && id === state.user.customTheme) {
+        await mutations.syncAppliedTheme();
+      }
+      if (deletingCurrent) {
+        const next = catalog.value.find(theme => theme.id !== current?.id);
+        if (next) load(await getTheme(next.id));
+      }
+      notify.showSuccessToast(t("settings.settingsUpdated"));
+      return true;
+    } catch (e) {
+      notify.showError(formatHttpError(e));
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  return reactive({
+    openTheme, catalog, quota, draftSource, sourceBytes, busy, dirty, invalid, error,
+    canCopyToSystem, readOnly, bufferVersion, initialize, apply, confirmDiscard,
+  });
+}
+
+export type ThemeDraft = ReturnType<typeof useThemeDraft>;

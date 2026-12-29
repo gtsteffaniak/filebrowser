@@ -729,10 +729,11 @@ function selectResultAt(target: EventTarget | null): boolean {
 
 #results {
   animation: slide-down 0.22s cubic-bezier(0.2, 0, 0, 1) forwards;
-  border-radius: var(--borderRadius);
   border-top: none;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+  border-bottom-left-radius: var(--borderRadius);
+  border-bottom-right-radius: var(--borderRadius);
   border: var(--borderWidth) solid var(--surfaceSecondary);
   box-shadow: 0 2em 50px 10px rgb(0 0 0 / 30%);
   background-color: var(--surfacePrimary);

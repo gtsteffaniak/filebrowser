@@ -63,9 +63,30 @@ export async function fetchURL(
 
   // Session JWT renew is handled by utils/auth session keep-alive (not per-request headers).
   if (res.status < 200 || res.status > 299) {
-    throw new HttpError(await res.text(), res.status);
+    const body = await res.text();
+    throw new HttpError(formatHttpErrorBody(body), res.status);
   }
   return res;
+}
+
+/** User-facing message from an API error body or thrown value. */
+export function formatHttpError(err: unknown): string {
+  if (err instanceof HttpError) return err.message;
+  if (err instanceof Error && err.message) return formatHttpErrorBody(err.message);
+  if (typeof err === "string" && err.trim()) return err;
+  return i18n.global.t("errors.failedToConnectToServer");
+}
+
+function formatHttpErrorBody(body: string): string {
+  const trimmed = body.trim();
+  if (!trimmed.startsWith("{")) return body;
+  try {
+    const parsed = JSON.parse(trimmed) as { message?: string };
+    if (typeof parsed.message === "string" && parsed.message.trim()) return parsed.message;
+  } catch {
+    // plain text or non-JSON
+  }
+  return body;
 }
 
 export async function fetchJSON<T = unknown>(url: string, opts?: FetchOptions): Promise<T> {

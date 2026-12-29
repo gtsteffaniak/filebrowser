@@ -1,0 +1,82 @@
+package state
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/themes/bundled"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+)
+
+func openThemeTestDB(t *testing.T) {
+	t.Helper()
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+}
+
+func TestSeededBundledThemes(t *testing.T) {
+	openThemeTestDB(t)
+	for _, id := range []string{themes.BundledDefaultID, themes.BundledReduceCornersID} {
+		row, err := sqlDb.GetTheme(id)
+		if err != nil {
+			t.Fatalf("bundled %s: %v", id, err)
+		}
+		if !row.Bundled || row.Scope != themes.ScopeSystem {
+			t.Fatalf("bundled theme %s has wrong scope", id)
+		}
+	}
+	if err := InitThemes(); err != nil {
+		t.Fatal(err)
+	}
+	again, err := sqlDb.GetTheme(themes.BundledDefaultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Revision != 1 {
+		t.Fatalf("second seed should be idempotent, revision=%d", again.Revision)
+	}
+}
+
+func TestNormalizeThemeRef(t *testing.T) {
+	openThemeTestDB(t)
+	if got := NormalizeThemeRef("default"); got != themes.BundledDefaultID {
+		t.Fatalf("default -> %s", got)
+	}
+	if got := NormalizeThemeRef("alternative"); got != themes.BundledReduceCornersID {
+		t.Fatalf("alternative -> %s", got)
+	}
+	if got := NormalizeThemeRef(themes.BundledDefaultID); got != themes.BundledDefaultID {
+		t.Fatalf("id passthrough %s", got)
+	}
+}
+
+func TestCopyBundledThemesToPrivate(t *testing.T) {
+	openThemeTestDB(t)
+	owner := &users.User{FrontendUser: users.FrontendUser{Username: "theme-editor"}}
+	if err := CreateUser(owner, ""); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := GetUserByUsername(owner.Username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{themes.BundledDefaultID, themes.BundledReduceCornersID} {
+		copy, err := CopyThemeToPrivate(&actor, id, "Copy of "+id)
+		if err != nil {
+			t.Fatalf("copy %s: %v", id, err)
+		}
+		if id == themes.BundledReduceCornersID && copy.Source != bundled.ReduceCornersCompatible {
+			t.Fatal("copy lost the editable reduced corners CSS")
+		}
+		if copy.ReadOnly || copy.Bundled || copy.Scope != themes.ScopePrivate {
+			t.Fatalf("copy of %s should be editable and private", id)
+		}
+	}
+}

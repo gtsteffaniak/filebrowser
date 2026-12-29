@@ -98,6 +98,10 @@ func NewSQLStoreWithOptions(dbPath string, opts NewSQLStoreOpts) (*SQLStore, boo
 		db.Close()
 		return nil, existingDb, err
 	}
+	if err = ensureThemesSchema(db); err != nil {
+		db.Close()
+		return nil, existingDb, err
+	}
 
 	store := &SQLStore{db: db}
 

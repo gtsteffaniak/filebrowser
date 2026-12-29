@@ -1,0 +1,100 @@
+.entity-picker-filter {
+  width: 100%;
+  margin-bottom: 0.5em;
+}
+
+.entity-picker-create-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin-bottom: 0.5em;
+}
+
+.entity-picker-create-input {
+  flex: 1;
+}
+
+.entity-picker-create-confirm,
+.entity-picker-create-cancel {
+  min-width: 2.2em;
+  padding: 0 0.3em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.entity-picker-error {
+  margin: 0 0 0.5em;
+  color: var(--red);
+  font-size: 0.85em;
+}
+
+.entity-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+}
+
+.entity-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.35em 0.5em;
+  cursor: pointer;
+  user-select: none;
+}
+
+.entity-picker-row:hover,
+.entity-picker-row:focus-visible {
+  background: color-mix(in srgb, var(--primaryColor) 10%, var(--surfacePrimary));
+}
+
+.entity-picker-row--picked {
+  background: color-mix(in srgb, var(--primaryColor) 15%, var(--surfacePrimary));
+}
+
+.entity-picker-row--locked {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.entity-picker-check {
+  font-size: 1.1em;
+  color: var(--primaryColor);
+}
+
+.entity-picker-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entity-picker-meta {
+  margin-left: auto;
+  font-size: 0.85em;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.entity-picker-empty {
+  padding: 1em;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.entity-picker-hint {
+  margin: 0.4em 0 0;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.loading-spinner-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 1em;
+}

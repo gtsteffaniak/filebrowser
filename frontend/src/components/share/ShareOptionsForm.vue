@@ -653,7 +653,7 @@
 </template>
 
 <script>
-import { getters } from "@/store/index.ts";
+import { getters, mutations, state } from "@/store/index.ts";
 import { getObjectProperty } from "@/utils/browser/object.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { bytesFromCustomAmount } from "@/utils/users/quotaUnits.ts";
@@ -766,11 +766,9 @@ export default {
       ];
     },
     shareThemeOptions() {
-      return Object.entries(this.availableThemes).map(([key, theme]) => ({
-        value: key,
-        label: String(key) === "default"
-          ? this.$t("profileSettings.defaultThemeDescription")
-          : `${key} - ${theme.description}`,
+      return (state.themeCatalog.system || []).map((theme) => ({
+        value: theme.id,
+        label: theme.name,
       }));
     },
     viewModeOptions() {
@@ -787,6 +785,9 @@ export default {
         { value: "light", label: this.$t("share.light") },
       ];
     },
+  },
+  mounted() {
+    void mutations.syncThemeCatalog();
   },
   methods: {
     setField(field, value) {

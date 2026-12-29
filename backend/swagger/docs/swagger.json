@@ -7285,7 +7285,7 @@
                     "type": "string"
                 },
                 "customThemes": {
-                    "description": "A list of custom css files that each user can select to override the default styling. if \"default\" is key name then it will be the default option.",
+                    "description": "Legacy config files to import via `filebrowser themes import`. Runtime themes live in SQLite.",
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/settings.CustomTheme"

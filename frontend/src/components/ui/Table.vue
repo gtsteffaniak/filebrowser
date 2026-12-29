@@ -92,6 +92,7 @@
                 @click="$emit('add')"
               >
                 <i class="material-symbols" aria-hidden="true">add</i>
+                <slot name="add-label" />
               </button>
             </td>
           </tr>

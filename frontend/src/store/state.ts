@@ -41,6 +41,10 @@ export const state: StoreState = reactive({
   sidebarLinkDefaultsPolicy: { items: [] },
   toolAccessDefaultsPolicy: { items: [] },
   shareDefaultsPolicy: { values: {}, enforced: {} },
+  themeCatalog: { system: [], mine: [], quota: { limit: 5, used: 0, disabled: false, canCreate: true } },
+  themeStudioSplitPercent: Number(sessionStorage.getItem("themeStudioSplitPercent")) >= 20 && Number(sessionStorage.getItem("themeStudioSplitPercent")) <= 80
+    ? Number(sessionStorage.getItem("themeStudioSplitPercent"))
+    : 50,
   editor: {
     dirty: false,
     saveHandler: null,
