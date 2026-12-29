@@ -149,7 +149,7 @@
 import SettingsItem from "@/components/settings/SettingsItem.vue";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
-import { getObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty } from "@/utils/browser/object.ts";
 import { state } from "@/store/index.ts";
 
 let transcodeInputCounter = 0;

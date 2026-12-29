@@ -71,7 +71,7 @@
 </template>
 
 <script>
-import { logout } from "@/utils/users/auth.js";
+import { logout } from "@/utils/users/auth.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import {
@@ -79,7 +79,7 @@ import {
   showHoverTooltip,
 } from "@/utils/ui/tooltipHelp.ts";
 import SidebarLinks from "./Links.vue";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 

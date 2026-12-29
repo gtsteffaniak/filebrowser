@@ -26,7 +26,7 @@ https://raw.githubusercontent.com/dzwillia/vue-simple-progress/master/src/compon
 
 <script>
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
-import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 
 // We're leaving this untouched as you can read in the beginning
 const isNumber = (n) => {

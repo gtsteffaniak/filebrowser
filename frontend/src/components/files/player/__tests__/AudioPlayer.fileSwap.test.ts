@@ -33,7 +33,7 @@ vi.mock("@/store/index.ts", async () => {
   };
 });
 vi.mock("@/utils/config/constants.ts", () => ({ globalVars: { baseURL: "/", name: "FB", loginIcon: "/icon.png" } }));
-vi.mock("@/utils/files/url.js", () => ({
+vi.mock("@/utils/files/url.ts", () => ({
   buildItemUrl: (source: string, path: string) => `/files/${source}${path}`,
   removeTrailingSlash: (path: string) => path.replace(/\/$/, ""),
 }));

@@ -167,14 +167,14 @@ import {
   useTapForTooltip,
 } from "@/utils/ui/tooltipHelp.ts";
 import ProgressBar from "@/components/ui/feedback/ProgressBar.vue";
-import { goToItem } from "@/utils/files/url.js";
+import { goToItem } from "@/utils/files/url.ts";
 import { getIconClass } from "@/utils/ui/material-symbols.ts";
 import { baseSidebarCategory, isRootOnlySidebarCategory, isSourceSidebarCategory } from "@/utils/users/sidebarCategory.ts";
-import { getObjectProperty } from '@/utils/browser/object.js';
+import { getObjectProperty } from '@/utils/browser/object.ts';
 import IndexInfo from "@/components/sidebar/IndexInfo.vue";
 import { globalVars } from "@/utils/config/constants.ts";
-import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
-import { showShareDownloadPrompt } from "@/utils/transfer/download.js";
+import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.ts";
+import { showShareDownloadPrompt } from "@/utils/transfer/download.ts";
 import ShareInfoBanner from "@/components/share/ShareInfoBanner.vue";
 import FileTree from '@/components/sidebar/FileTree.vue';
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";

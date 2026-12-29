@@ -1221,7 +1221,6 @@
       "tableView": "Tabell",
       "exportCsv": "Exportera som CSV",
       "webSession": "Webbsession",
-      "actorToken": "API-nyckel som användes",
       "affectedToken": "Berörd API-nyckel",
       "activityOverTime": "Aktivitet över tid",
       "activityOverTimeBy": "Aktivitet över tid per {subject}",

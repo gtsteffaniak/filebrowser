@@ -4,7 +4,7 @@ import { router } from "@/router/index.ts";
 import { mutations, state } from "@/store/index.ts";
 import { buildPlaybackQueryPatch, playbackQueryChanged } from "@/player/playback/playbackQuery.ts";
 import { getEndOfMediaAction, navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
-import { buildItemUrl, extractSourceFromPath, removeTrailingSlash } from "@/utils/files/url.js";
+import { buildItemUrl, extractSourceFromPath, removeTrailingSlash } from "@/utils/files/url.ts";
 
 function decodePathSafely(path: string): string {
   try {

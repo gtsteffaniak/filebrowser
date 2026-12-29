@@ -9,7 +9,7 @@ interface QueuedPreview {
   url: string;
   signal: AbortSignal;
   resolve: (value: PreviewBlob) => void;
-  reject: (reason?: unknown) => void;
+  reject: (reason: Error) => void;
   onAbort: () => void;
 }
 

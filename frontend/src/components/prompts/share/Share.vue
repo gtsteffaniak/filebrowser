@@ -221,20 +221,20 @@
 import { notify } from "@/notify/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { shareApi } from "@/api/index.js";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { fromNowSeconds } from "@/utils/listing/moment.ts";
-import { buildItemUrl } from "@/utils/files/url.js";
+import { buildItemUrl } from "@/utils/files/url.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
 import ShareOptionsForm from "@/components/share/ShareOptionsForm.vue";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import FileList from "@/components/files/listing/FileList.vue";
 import { eventBus } from "@/store/eventBus.ts";
 import {
   bytesFromCustomAmount,
   customAmountFromBytes,
-} from "@/utils/users/quotaUnits.js";
+} from "@/utils/users/quotaUnits.ts";
 import { applyShareDefaultsToForm } from "@/utils/users/shareDefaultsForm.ts";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 //import ViewMode from "@/components/settings/ViewMode.vue";

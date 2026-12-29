@@ -11,7 +11,7 @@
 
 <script>
 import SettingsTable from "@/components/ui/Table.vue";
-import { buildActivityDetailRows } from "@/utils/activity/activityDetails.js";
+import { buildActivityDetailRows } from "@/utils/activity/activityDetails.ts";
 
 export default {
   name: "ActivityDetailsInfo",

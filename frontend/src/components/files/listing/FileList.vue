@@ -79,7 +79,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import type { MediaMetadata } from "@/types/media.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { resourcesApi } from "@/api/index.js";
 import ListingHeader from "@/components/files/listing/ListingHeader.vue";
 import ListingItem from "@/components/files/listing/ListingItem.vue";

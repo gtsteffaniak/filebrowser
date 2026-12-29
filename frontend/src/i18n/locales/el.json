@@ -1221,7 +1221,6 @@
       "tableView": "Πίνακας",
       "exportCsv": "Εξαγωγή CSV",
       "webSession": "Διαδικτυακή συνεδρία",
-      "actorToken": "Διακριτικό ηθοποιού",
       "affectedToken": "Το επηρεαζόμενο token",
       "activityOverTime": "Δραστηριότητα με την πάροδο του χρόνου",
       "activityOverTimeBy": "Δραστηριότητα με την πάροδο του χρόνου ανά {subject}",

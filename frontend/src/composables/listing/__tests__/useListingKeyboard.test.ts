@@ -28,12 +28,12 @@ const { state, mutations, getters, router, typeAhead } = vi.hoisted(() => ({
 }));
 vi.mock("@/store", () => ({ state, mutations, getters }));
 vi.mock("@/router", () => ({ router }));
-vi.mock("@/utils/files/url.js", () => ({
+vi.mock("@/utils/files/url.ts", () => ({
   default: { removeLastDir: () => "/a", buildItemUrl: (source: string, path: string) => `/files/${source}${path}` },
 }));
 vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
 vi.mock("@/api", () => ({ resourcesApi: { getPreviewURL: vi.fn() } }));
-vi.mock("@/utils/listing/listingTypeAhead.js", () => ({
+vi.mock("@/utils/listing/listingTypeAhead.ts", () => ({
   isTypeAheadSessionActive: () => false,
   processTypeAheadKey: () => typeAhead.process(),
   resetTypeAheadSession: vi.fn(),

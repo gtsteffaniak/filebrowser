@@ -1221,7 +1221,6 @@
       "tableView": "表格",
       "exportCsv": "匯出 CSV",
       "webSession": "網路研討會",
-      "actorToken": "演員代幣",
       "affectedToken": "受影響的代幣",
       "activityOverTime": "隨時間推移的活動狀況",
       "activityOverTimeBy": "按時間劃分的活動狀況，由{subject}",

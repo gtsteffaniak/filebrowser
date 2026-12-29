@@ -1133,7 +1133,6 @@ export interface MessageParams {
   "tools.activityViewer.tableView": never;
   "tools.activityViewer.exportCsv": never;
   "tools.activityViewer.webSession": never;
-  "tools.activityViewer.actorToken": never;
   "tools.activityViewer.affectedToken": never;
   "tools.activityViewer.activityOverTime": never;
   "tools.activityViewer.activityOverTimeBy": "subject";

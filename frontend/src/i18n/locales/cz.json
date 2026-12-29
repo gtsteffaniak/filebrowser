@@ -1221,7 +1221,6 @@
       "tableView": "Tabulka",
       "exportCsv": "Exportovat CSV",
       "webSession": "Webová relace",
-      "actorToken": "Token, který akci provedl",
       "affectedToken": "Dotčený token",
       "activityOverTime": "Vývoj aktivity v čase",
       "activityOverTimeBy": "Vývoj aktivity v čase – {subject}",

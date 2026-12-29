@@ -24,7 +24,7 @@ import { DocumentEditor } from "@onlyoffice/document-editor-vue";
 import { globalVars } from "@/utils/config/constants.ts";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import { removeLastDir } from "@/utils/files/url.js";
+import { removeLastDir } from "@/utils/files/url.ts";
 import { officeApi } from "@/api/index.js";
 import { toStandardLocale } from "@/i18n/index.ts";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";

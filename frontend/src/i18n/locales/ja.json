@@ -1221,7 +1221,6 @@
       "tableView": "表",
       "exportCsv": "CSVをエクスポート",
       "webSession": "Webセッション",
-      "actorToken": "アクター・トークン",
       "affectedToken": "影響を受けるトークン",
       "activityOverTime": "経時的な活動状況",
       "activityOverTimeBy": "期間ごとの活動状況（作成者別）{subject}",

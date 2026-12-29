@@ -1221,7 +1221,6 @@
       "tableView": "Taulukko",
       "exportCsv": "Vie CSV-tiedostona",
       "webSession": "Selainistunto",
-      "actorToken": "Toiminnossa käytetty tunniste",
       "affectedToken": "Toiminnon kohteena oleva tunniste",
       "activityOverTime": "Tapahtumat ajan kuluessa",
       "activityOverTimeBy": "Tapahtumat ajan kuluessa (ryhmittely: {subject})",

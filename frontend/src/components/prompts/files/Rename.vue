@@ -57,9 +57,9 @@ import { resourcesApi } from "@/api/index.js";
 import { mutations, state, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
-import { getFileExtension, removeLeadingDot } from '@/utils/files/files.js';
+import { getFileExtension, removeLeadingDot } from '@/utils/files/files.ts';
 import { getTypeInfo, getTypeInfoFromExt } from "@/utils/files/mimetype.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { renameInPlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 export default {

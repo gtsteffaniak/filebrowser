@@ -1,5 +1,5 @@
 import { notify } from "@/notify/index.ts";
-import { getApiPath, getPublicApiPath } from "@/utils/files/url.js";
+import { getApiPath, getPublicApiPath } from "@/utils/files/url.ts";
 import { adjustedData, fetchJSON, fetchURL } from "./utils.ts";
 
 

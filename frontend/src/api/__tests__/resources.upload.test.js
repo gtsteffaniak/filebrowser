@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { post, postPublic } from "../resources.js";
-import { renew } from "@/utils/users/auth.js";
+import { renew } from "@/utils/users/auth.ts";
 
-vi.mock("@/utils/users/auth.js", () => ({ renew: vi.fn(), VIEW_REFRESH_BEFORE_MS: 60000 }));
+vi.mock("@/utils/users/auth.ts", () => ({ renew: vi.fn(), VIEW_REFRESH_BEFORE_MS: 60000 }));
 vi.mock("@/store/index.ts", () => ({ getters: { isShare: () => false }, state: {} }));
 vi.mock("@/utils/cache/metadataCache.ts", () => ({ markDirMetadataItemChanged: vi.fn() }));
 vi.mock("@/notify/index.ts", () => ({ notify: { showError: vi.fn() } }));
-vi.mock("@/utils/files/url.js", () => ({
+vi.mock("@/utils/files/url.ts", () => ({
   getApiPath: () => "/api/resources",
   getPublicApiPath: () => "/api/public/resources",
 }));

@@ -13,7 +13,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { resourcesApi } from "@/api/index.js";
 import { ensureViewToken, refreshViewToken, requestViewIdentity } from "@/api/viewToken.js";
 import { state, mutations, getters } from "@/store/index.ts";
-import { removeLastDir } from "@/utils/files/url.js";
+import { removeLastDir } from "@/utils/files/url.ts";
 import { useI18n } from "@/i18n/index.ts";
 
 const { t } = useI18n();

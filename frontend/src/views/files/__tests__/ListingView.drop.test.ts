@@ -34,11 +34,11 @@ vi.mock("@/api", () => ({ resourcesApi: {} }));
 vi.mock("@/router", () => ({ router: {} }));
 vi.mock("@/utils/transfer/upload", () => ({ readAllDirectoryEntries: vi.fn(), checkConflict: vi.fn() }));
 vi.mock("@/utils/browser/timing.ts", () => ({ throttle: (fn: unknown) => fn }));
-vi.mock("@/utils/files/url.js", () => ({ default: {} }));
+vi.mock("@/utils/files/url.ts", () => ({ default: {} }));
 vi.mock("@/components/files/listing/ListingItem.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/prompts/files/Upload.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
-vi.mock("@/utils/listing/listingTypeAhead.js", () => ({
+vi.mock("@/utils/listing/listingTypeAhead.ts", () => ({
   isTypeAheadSessionActive: vi.fn(),
   processTypeAheadKey: vi.fn(),
   resetTypeAheadSession: vi.fn(),

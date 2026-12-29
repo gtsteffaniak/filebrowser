@@ -154,15 +154,15 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
-import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
+import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { resourcesApi, quotasApi, mediaApi } from "@/api/index.js";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { InfoItem } from "@/types/files.ts";
 import type { QuotaSnapshot } from "@/types/quota.ts";
 import type { SubtitleTrack } from "@/types/media.ts";
 import { notify } from "@/notify/index.ts";
-import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
+import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";

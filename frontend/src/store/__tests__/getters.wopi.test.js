@@ -15,12 +15,12 @@ vi.mock('@/i18n', () => ({
   default: { global: { t: (key) => key } },
   detectLocale: () => 'en',
 }));
-vi.mock('@/utils/files/url.js', () => ({
+vi.mock('@/utils/files/url.ts', () => ({
   buildItemUrl: vi.fn(),
   removeLeadingSlash: vi.fn((value) => value),
   removePrefix: vi.fn((value) => value),
 }));
-vi.mock('@/utils/files/files.js', () => ({
+vi.mock('@/utils/files/files.ts', () => ({
   getFileExtension: (name) => name.slice(name.lastIndexOf('.')),
 }));
 vi.mock('@/utils/files/mimetype', () => ({
@@ -29,7 +29,7 @@ vi.mock('@/utils/files/mimetype', () => ({
   isRichTextPreviewMimeType: vi.fn(),
 }));
 vi.mock('@/utils/listing/moment', () => ({ fromNow: vi.fn() }));
-vi.mock('@/utils/browser/object.js', () => ({
+vi.mock('@/utils/browser/object.ts', () => ({
   getNestedProperty: vi.fn(),
   getObjectProperty: vi.fn(),
 }));

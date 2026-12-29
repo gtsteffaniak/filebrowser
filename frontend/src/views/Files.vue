@@ -13,15 +13,15 @@
 </template>
 
 <script>
-import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
 import { resourcesApi, shareApi, mediaApi } from "@/api/index.js";
 import Errors from "@/views/Errors.vue";
 import Preview from "@/views/files/Preview.vue";
 import ListingView from "@/views/files/ListingView.vue";
 import { state, mutations, getters } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
-import { handleUnauthorizedError } from "@/utils/users/auth.js";
-import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/files/url.js";
+import { handleUnauthorizedError } from "@/utils/users/auth.ts";
+import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/files/url.ts";
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { globalVars } from "@/utils/config/constants.ts";
@@ -32,7 +32,7 @@ import { clearImageCache } from "@/utils/cache/imageCache.ts";
 import { markRaw, toRaw } from "vue";
 import { isPlaybackOnlyRouteChange } from "@/player/playback/playbackQuery.ts";
 import { listingCacheKey, getCachedListing, cacheListing, deleteCachedListing, clearListingCache } from "@/utils/cache/listingCache.ts";
-import { showShareDownloadPrompt as openShareDownloadPrompt } from "@/utils/transfer/download.js";
+import { showShareDownloadPrompt as openShareDownloadPrompt } from "@/utils/transfer/download.ts";
 
 function directoryListingHasMediaChildren(req) {
   return (

@@ -95,16 +95,16 @@
 <script>
 import { computed, provide, shallowRef } from "vue";
 import { globalVars } from "@/utils/config/constants.ts";
-import downloadFiles from "@/utils/transfer/download.js";
+import downloadFiles from "@/utils/transfer/download.ts";
 import { getKindKey } from "@/utils/files/mimetype.ts";
 import { isTextPreviewableType } from "@/utils/preview/textPreview.ts";
 import { hasCachedThumbnailBlob } from "@/utils/cache/imageCache.ts";
-import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.js";
-import { getObjectProperty } from '@/utils/browser/object.js';
+import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.ts";
+import { getObjectProperty } from '@/utils/browser/object.ts';
 import { resourcesApi } from "@/api/index.js";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, getters, mutations } from "@/store/index.ts"; // Import your custom store
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
 import { goToItemNotificationButton } from "@/notify/notificationActions.js";

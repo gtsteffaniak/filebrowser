@@ -1,15 +1,15 @@
 import { onBeforeUnmount, onMounted, type Ref } from "vue";
-import downloadFiles from "@/utils/transfer/download.js";
+import downloadFiles from "@/utils/transfer/download.ts";
 import { resourcesApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import {
   isTypeAheadSessionActive,
   processTypeAheadKey,
   resetTypeAheadSession,
-} from "@/utils/listing/listingTypeAhead.js";
+} from "@/utils/listing/listingTypeAhead.ts";
 import { useListingClipboard } from "@/composables/listing/useListingClipboard.ts";
 import type { VirtualListingHandle } from "@/utils/listing/virtualListingRegistry.ts";
 

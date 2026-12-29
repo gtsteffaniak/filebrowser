@@ -1,4 +1,4 @@
-import { toStandardLocale } from "../../i18n/index.ts";
+import { toStandardLocale } from "@/i18n/index.ts";
 
 type DateInput = string | number | Date;
 type TimestampUnit = "milliseconds" | "seconds";
@@ -21,23 +21,23 @@ function cachedFormatter<T, O extends object>(
   return formatter;
 }
 
-export function fromNow(date: DateInput, locale: string = 'en-us', { unit }: { unit?: TimestampUnit } = {}): string {
+export function fromNow(date: DateInput, locale: string = "en-us", { unit }: { unit?: TimestampUnit } = {}): string {
   const normalized = normalizeDate(date, unit);
   if (Number.isNaN(normalized.getTime())) {
-    return 'Invalid Date';
+    return "Invalid Date";
   }
   const now = new Date();
   const diffInSeconds = Math.floor((now.getTime() - normalized.getTime()) / 1000);
   const intervals: { label: Intl.RelativeTimeFormatUnit; seconds: number }[] = [
-    { label: 'year', seconds: 60 * 60 * 24 * 365 },
-    { label: 'month', seconds: 2592000 },
-    { label: 'week', seconds: 604800 },
-    { label: 'day', seconds: 86400 },
-    { label: 'hour', seconds: 3600 },
-    { label: 'minute', seconds: 60 },
-    { label: 'second', seconds: 1 },
+    { label: "year", seconds: 60 * 60 * 24 * 365 },
+    { label: "month", seconds: 2592000 },
+    { label: "week", seconds: 604800 },
+    { label: "day", seconds: 86400 },
+    { label: "hour", seconds: 3600 },
+    { label: "minute", seconds: 60 },
+    { label: "second", seconds: 1 },
   ];
-  const formatter = cachedFormatter(relativeFormatters, Intl.RelativeTimeFormat, toStandardLocale(locale), { numeric: 'auto' });
+  const formatter = cachedFormatter(relativeFormatters, Intl.RelativeTimeFormat, toStandardLocale(locale), { numeric: "auto" });
   // Use absolute value for calculations
   const absDiffInSeconds = Math.abs(diffInSeconds);
   for (const interval of intervals) {
@@ -49,51 +49,51 @@ export function fromNow(date: DateInput, locale: string = 'en-us', { unit }: { u
       return formatter.format(formattedCount, interval.label);
     }
   }
-  return 'just now';
+  return "just now";
 }
 
 /** Format Unix timestamps in seconds, such as share expiration values. */
-export function fromNowSeconds(timestamp: number, locale: string = 'en-us'): string {
+export function fromNowSeconds(timestamp: number, locale: string = "en-us"): string {
   return fromNow(timestamp, locale, { unit: "seconds" });
 }
 
 export function formatTimestamp(
   date: DateInput,
-  locale: string = 'en-us',
+  locale: string = "en-us",
   { seconds = true, unit }: { seconds?: boolean; unit?: TimestampUnit } = {},
 ): string {
   const normalized = normalizeDate(date, unit);
 
   if (Number.isNaN(normalized.getTime())) {
-    console.error('Invalid date object:', normalized);
-    return 'Invalid Date';
+    console.error("Invalid date object:", normalized);
+    return "Invalid Date";
   }
 
   const options: Intl.DateTimeFormatOptions = {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   };
   if (seconds) {
-    options.second = '2-digit';
+    options.second = "2-digit";
   }
 
   try {
     return cachedFormatter(dateTimeFormatters, Intl.DateTimeFormat, toStandardLocale(locale), options).format(normalized);
   } catch (error) {
-    console.error('Error formatting date:', error);
-    return 'Invalid Date';
+    console.error("Error formatting date:", error);
+    return "Invalid Date";
   }
 }
 
 // Always returns a date and if it's invalid, show Invalid Date instead of throwing
 function normalizeDate(date: DateInput, unit: TimestampUnit = "milliseconds"): Date {
-  if (typeof date === 'string') {
+  if (typeof date === "string") {
     return new Date(date);
   }
-  if (typeof date === 'number') {
+  if (typeof date === "number") {
     return new Date(unit === "seconds" ? date * 1000 : date);
   }
   if (date instanceof Date) {
@@ -105,10 +105,7 @@ function normalizeDate(date: DateInput, unit: TimestampUnit = "milliseconds"): D
 /**
  * YYYY-MM-DD from `<input type="date">` → Unix seconds at 00:00:00 UTC (search date filters).
  */
-export function utcStartOfDaySecondsFromDateInput(isoDate: unknown): number | null {
-  if (isoDate === "" || typeof isoDate !== "string") {
-    return null;
-  }
+export function utcStartOfDaySecondsFromDateInput(isoDate: string): number | null {
   const parts = isoDate.split("-");
   if (parts.length !== 3) {
     return null;
@@ -124,9 +121,3 @@ export function utcStartOfDaySecondsFromDateInput(isoDate: unknown): number | nu
   const time = utc.getTime();
   return Number.isNaN(time) ? null : Math.floor(time / 1000);
 }
-
-export default {
-  formatTimestamp,
-  fromNow,
-  utcStartOfDaySecondsFromDateInput,
-};

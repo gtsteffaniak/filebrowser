@@ -26,7 +26,7 @@
 </template>
 
 <script>
-import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
 import { config } from "@/api/settings.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 

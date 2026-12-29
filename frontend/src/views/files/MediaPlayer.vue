@@ -47,9 +47,9 @@ import PreviewShell from "@/components/files/preview/PreviewShell.vue";
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { ReqObject } from "@/types/files.ts";
-import { createAsyncComponent } from "@/utils/browser/asyncComponent.js";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
 import { type LyricLines, parseLyrics } from "@/player/tracks/lyrics.ts";
-import { removeLastDir } from "@/utils/files/url.js";
+import { removeLastDir } from "@/utils/files/url.ts";
 
 interface CommittedSource {
   key: string;

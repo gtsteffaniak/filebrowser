@@ -31,7 +31,7 @@
 
 <script>
 import { state, getters } from "@/store/index.ts";
-import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { getTypeInfo } from "@/utils/files/mimetype.ts";
 
 export default {

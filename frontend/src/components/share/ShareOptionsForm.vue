@@ -654,9 +654,9 @@
 
 <script>
 import { getters } from "@/store/index.ts";
-import { getObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty } from "@/utils/browser/object.ts";
 import { globalVars } from "@/utils/config/constants.ts";
-import { bytesFromCustomAmount } from "@/utils/users/quotaUnits.js";
+import { bytesFromCustomAmount } from "@/utils/users/quotaUnits.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";

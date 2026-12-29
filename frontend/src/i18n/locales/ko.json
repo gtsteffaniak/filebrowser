@@ -1221,7 +1221,6 @@
       "tableView": "표",
       "exportCsv": "CSV로 내보내기",
       "webSession": "웹 세션",
-      "actorToken": "작업에 사용한 토큰",
       "affectedToken": "작업 대상 토큰",
       "activityOverTime": "시간대별 활동 추이",
       "activityOverTimeBy": "{subject}별 활동 추이",

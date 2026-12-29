@@ -1,10 +1,10 @@
 import { getters, state } from "@/store/index.ts";
-import { getApiPath, getPublicApiPath } from "@/utils/files/url.js";
+import { getApiPath, getPublicApiPath } from "@/utils/files/url.ts";
 import {
   VIEW_REFRESH_BEFORE_MS,
   msUntilRefresh,
   shouldRefreshBeforeExpiry,
-} from "@/utils/users/auth.js";
+} from "@/utils/users/auth.ts";
 
 /** @deprecated use VIEW_REFRESH_BEFORE_MS — kept as alias for clarity in this module */
 const REFRESH_BEFORE_MS = VIEW_REFRESH_BEFORE_MS;

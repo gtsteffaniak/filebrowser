@@ -1,5 +1,5 @@
 import { state } from "@/store/index.ts";
-import { removeTrailingSlash } from "@/utils/files/url.js";
+import { removeTrailingSlash } from "@/utils/files/url.ts";
 
 /**
  * Two small caches that work together:

@@ -1221,7 +1221,6 @@
       "tableView": "Tabella",
       "exportCsv": "Esporta CSV",
       "webSession": "Sessione web",
-      "actorToken": "Token attore",
       "affectedToken": "Token interessato",
       "activityOverTime": "Andamento nel tempo",
       "activityOverTimeBy": "Andamento nel tempo per {subject}",

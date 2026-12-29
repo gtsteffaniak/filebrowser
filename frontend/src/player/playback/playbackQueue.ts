@@ -3,7 +3,7 @@ import i18n from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import type { PlaybackLoop, PlaybackMode } from "@/types/media.ts";
-import url, { removeTrailingSlash } from "@/utils/files/url.js";
+import url, { removeTrailingSlash } from "@/utils/files/url.ts";
 import { sortedItems } from "@/utils/listing/sort.ts";
 
 const t = i18n.global.t.bind(i18n.global);

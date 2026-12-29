@@ -48,7 +48,7 @@ import { state, getters, mutations } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { events, notify } from "@/notify/index.ts";
-import { generateRandomCode } from "@/utils/users/auth.js";
+import { generateRandomCode } from "@/utils/users/auth.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { syncDocumentTheme, syncEventTheme } from "@/utils/ui/theme.ts";
 import Search from "@/components/layout/Search.vue";

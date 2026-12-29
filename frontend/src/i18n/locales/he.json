@@ -1221,7 +1221,6 @@
       "tableView": "טבלה",
       "exportCsv": "ייצא קובץ CSV",
       "webSession": "מפגש מקוון",
-      "actorToken": "אסימון שחקן",
       "affectedToken": "אסימון מושפע",
       "activityOverTime": "פעילות לאורך זמן",
       "activityOverTimeBy": "פעילות לאורך זמן לפי {subject}",

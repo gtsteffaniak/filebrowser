@@ -1,4 +1,4 @@
-// Pure maths for the listing grid without DOM, so it works for items that are not rendered..
+// Pure maths for the listing grid without DOM, so it works for items that are not rendered
 
 export interface GridGroupInput {
   key: string;
@@ -125,7 +125,7 @@ export function windowCovers(current: RowWindow, needed: RowWindow, rows: number
   return topOk && bottomOk;
 }
 
-export function clampWindow(window: RowWindow, rows: number): RowWindow {
+function clampWindow(window: RowWindow, rows: number): RowWindow {
   const firstRow = Math.max(0, Math.min(window.firstRow, rows));
   const endRow = Math.max(firstRow, Math.min(window.endRow, rows));
   return { firstRow, endRow };
@@ -196,7 +196,7 @@ export function hitTest(groups: GridGroup[], hitGroups: HitGroup[], metrics: Hit
       if (!(top < rect.bottom && top + metrics.itemHeight > rect.top)) continue;
       const rowItems = Math.min(cols, group.count - row * cols);
       for (let col = 0; col < rowItems; col++) {
-      const local = row * cols + col;
+        const local = row * cols + col;
         const left = baseLeft + col * metrics.colPitch;
         if (left < rect.right && left + metrics.itemWidth > rect.left) {
           hits.push(group.start + local);

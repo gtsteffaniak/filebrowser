@@ -1,4 +1,4 @@
-import { bytesFromCustomAmount, customAmountFromBytes } from "@/utils/users/quotaUnits.js";
+import { bytesFromCustomAmount, customAmountFromBytes } from "@/utils/users/quotaUnits.ts";
 import type { ShareDefaults, ShareDefaultsEnforcement, SidebarLink } from "@/types/settings.ts";
 import type { ShareDefaultsForm, ShareFormTarget } from "@/types/shares.ts";
 

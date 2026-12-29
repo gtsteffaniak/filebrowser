@@ -23,7 +23,7 @@ vi.mock("@/store/index.ts", () => ({
   },
   mutations,
 }));
-vi.mock("@/utils/files/url.js", () => ({
+vi.mock("@/utils/files/url.ts", () => ({
   default: {
     joinPath: (parent, name) => (parent.endsWith("/") ? `${parent}${name}` : `${parent}/${name}`),
   },

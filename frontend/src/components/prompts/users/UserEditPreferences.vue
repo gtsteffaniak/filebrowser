@@ -45,11 +45,11 @@ import {
   subscribeUserEditSession,
   updateUserEditSession,
   cloneUserEditSessionValue,
-} from "@/utils/users/userEditSession.js";
+} from "@/utils/users/userEditSession.ts";
 import {
   sectionsFromFlatUser,
   applySectionsToFlatUser,
-} from "@/utils/users/userProfileSections.js";
+} from "@/utils/users/userProfileSections.ts";
 
 export default {
   name: "user-edit-preferences",

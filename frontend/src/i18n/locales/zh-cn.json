@@ -1221,7 +1221,6 @@
       "tableView": "表格",
       "exportCsv": "导出 CSV",
       "webSession": "网页会话",
-      "actorToken": "操作者令牌",
       "affectedToken": "受影响令牌",
       "activityOverTime": "随时间变化的活动情况",
       "activityOverTimeBy": "按{subject}统计的活动趋势",

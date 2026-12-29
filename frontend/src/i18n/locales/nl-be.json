@@ -1221,7 +1221,6 @@
       "tableView": "Tabel",
       "exportCsv": "CSV exporteren",
       "webSession": "Websessie",
-      "actorToken": "Acteur-token",
       "affectedToken": "Betrokken token",
       "activityOverTime": "Activiteit in de loop van de tijd",
       "activityOverTimeBy": "Activiteit in de loop van de tijd per {subject}",

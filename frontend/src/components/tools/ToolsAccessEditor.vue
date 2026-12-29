@@ -42,7 +42,7 @@
 <script>
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import { tools } from "@/utils/config/constants.ts";
-import { normalizeUserToolAccess } from "@/utils/users/toolAccess.js";
+import { normalizeUserToolAccess } from "@/utils/users/toolAccess.ts";
 
 export default {
   name: "ToolsAccessEditor",

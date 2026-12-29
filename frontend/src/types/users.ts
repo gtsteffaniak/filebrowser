@@ -53,6 +53,13 @@ export interface UserObject {
   viewMode: string;
   showHidden: boolean;
   disableSearchOptions?: boolean;
+  disableQuickToggles?: boolean;
+  hideSidebarFileActions?: boolean;
+  showToolsInSidebar?: boolean | null;
+  quickDownload?: boolean;
+  promptRightCloseButton?: boolean;
+  customTheme?: string;
+  loginMethod?: string;
   scopes: UserScope[];
   permissions: Permissions;
   /** Theme preference: "auto" (follow system), "dark", "light" */

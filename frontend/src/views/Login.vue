@@ -222,10 +222,10 @@
 import { mutations, state, getters } from "@/store/index.ts";
 import Prompts from "@/components/prompts/Prompts.vue";
 import { authApi } from "@/api/index.js";
-import { initAuth } from "@/utils/users/auth.js";
-import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
+import { initAuth } from "@/utils/users/auth.ts";
+import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
 import { globalVars } from "@/utils/config/constants.ts";
-import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
+import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.ts";
 import { defaultDarkMode, syncDocumentTheme } from "@/utils/ui/theme.ts";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";

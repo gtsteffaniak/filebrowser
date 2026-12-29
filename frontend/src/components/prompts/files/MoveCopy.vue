@@ -84,7 +84,7 @@ import FileList from "@/components/files/listing/FileList.vue";
 import { resourcesApi } from "@/api/index.js";
 import buttons from "@/utils/ui/buttons.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";
 import {
   notifyMoveCopyComplete,

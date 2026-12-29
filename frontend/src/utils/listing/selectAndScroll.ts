@@ -1,5 +1,5 @@
 import { mutations, state } from "@/store/index.ts";
-import { base64Encode } from "@/utils/files/url.js";
+import { base64Encode } from "@/utils/files/url.ts";
 import { getVirtualListing } from "@/utils/listing/virtualListingRegistry.ts";
 
 /** Selects the item at `index` in the current listing and scrolls it into view. False when its element isn't rendered yet. */

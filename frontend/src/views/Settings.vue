@@ -35,7 +35,7 @@ import SystemAdmin from "@/views/settings/SystemAdmin.vue";
 import MediaSettings from "@/views/settings/Media.vue";
 import NotificationsSettings from "@/views/settings/Notifications.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
-import { getObjectProperty } from '@/utils/browser/object.js';
+import { getObjectProperty } from '@/utils/browser/object.ts';
 import { router } from "@/router/index.ts";
 
 export default {

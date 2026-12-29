@@ -4,8 +4,8 @@ import { createRouter, createWebHistory } from "vue-router";
 
 import i18n from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { validateLogin } from "@/utils/users/auth.js";
-import { sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
+import { validateLogin } from "@/utils/users/auth.ts";
+import { sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import {
   evaluateUploadNavigationGuard,
