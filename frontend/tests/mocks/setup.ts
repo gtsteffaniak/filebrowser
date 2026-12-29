@@ -101,7 +101,10 @@ vi.mock('@/notify', () => ({
 }));
 
 if (typeof window !== "undefined") {
-  window.matchMedia = vi.fn(() => ({
-    matches: false,
-  }));
+  window.matchMedia = vi.fn(
+    () =>
+      ({
+        matches: false,
+      }) as MediaQueryList,
+  );
 }

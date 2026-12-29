@@ -22,8 +22,8 @@
     "i18n:sync": "node scripts/i18n/index.ts sync",
     "i18n:cleanup": "node scripts/i18n/index.ts sync --cleanup",
     "i18n:reorder": "node scripts/i18n/index.ts sync --reorder",
-    "icons:sync": "node ./scripts/build-icon-subset.js",
-    "icons:check": "node ./scripts/build-icon-subset.js --check",
+    "icons:sync": "node ./scripts/build-icon-subset.ts",
+    "icons:check": "node ./scripts/build-icon-subset.ts --check",
     "test": "vitest run "
   },
   "dependencies": {
@@ -58,7 +58,6 @@
     "@vitejs/plugin-vue": "^6.1.2",
     "deepl-node": "^2.2.0",
     "esbuild": "^0.28.2",
-    "fs-extra": "^11.4.1",
     "jsdom": "^31.3.0",
     "postcss": "^8.5.35",
     "typescript": "^6.0.3",

@@ -2,6 +2,7 @@
   "extends": "./tsconfig.app.json",
   "include": [
     "src/**/*.test.ts",
+    "tests/mocks/**/*.ts",
     "tests/playwright/**/*.ts",
     "playwright.config.ts",
     "playwright.performance.config.ts"

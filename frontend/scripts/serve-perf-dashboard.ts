@@ -9,7 +9,7 @@ const perfRoot = path.join(frontendDir, "tests/playwright/performance");
 const port = Number(process.env.PERF_DASHBOARD_PORT ?? "9323");
 const host = process.env.PERF_DASHBOARD_HOST ?? "127.0.0.1";
 
-const mimeTypes = {
+const mimeTypes: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -21,8 +21,8 @@ const chartBundle = path.join(
   "node_modules/chart.js/dist/chart.umd.min.js",
 );
 
-async function resolveFile(urlPath) {
-  let rel = decodeURIComponent(urlPath.split("?")[0]);
+async function resolveFile(urlPath: string): Promise<string | null> {
+  let rel = decodeURIComponent(urlPath.split("?")[0] ?? "");
   if (rel === "/" || rel === "") {
     rel = "/dashboard/report.html";
   }
@@ -72,7 +72,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-function printUrls(base) {
+function printUrls(base: string): void {
   console.log("");
   console.log("Listing performance dashboard");
   console.log(`  ${base}/dashboard/report.html`);
@@ -80,7 +80,7 @@ function printUrls(base) {
   console.log("");
 }
 
-server.on("error", (err) => {
+server.on("error", (err: NodeJS.ErrnoException) => {
   const base = `http://${host}:${port}`;
   if (err.code === "EADDRINUSE") {
     printUrls(base);

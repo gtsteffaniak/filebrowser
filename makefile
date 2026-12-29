@@ -222,7 +222,7 @@ perf-baseline:
 	@echo "Baseline written to frontend/tests/playwright/performance/perf-baseline.json"
 
 perf-dashboard:
-	cd frontend && node ./scripts/serve-perf-dashboard.mjs
+	cd frontend && node ./scripts/serve-perf-dashboard.ts
 
 # get version from environment variable, for example
 # cd frontend && npm i @playwright/test && npx playwright install --with-deps chromium
