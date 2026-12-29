@@ -25,7 +25,7 @@ import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch }
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { globalVars } from "@/utils/config/constants.ts";
-import { syncEventTheme } from "@/utils/ui/theme.js";
+import { syncEventTheme } from "@/utils/ui/theme.ts";
 import { isRichTextPreviewMimeType } from "@/utils/files/mimetype.ts";
 import { invalidateDirMetadataCache } from "@/utils/cache/metadataCache.ts";
 import { clearImageCache } from "@/utils/cache/imageCache.ts";

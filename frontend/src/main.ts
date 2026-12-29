@@ -6,7 +6,7 @@ import i18n from "@/i18n/index.ts";
 import { getters, state } from "@/store/index.ts";
 import { initPwaInstall } from "@/utils/browser/pwaInstall.js";
 import { initViewportLayoutListener } from "@/utils/browser/viewport.js";
-import { defaultDarkMode, syncDocumentTheme, watchSystemTheme } from "@/utils/ui/theme.js";
+import { defaultDarkMode, syncDocumentTheme, watchSystemTheme } from "@/utils/ui/theme.ts";
 
 import "./css/styles.css";
 

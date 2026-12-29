@@ -3,8 +3,43 @@ import { getObjectProperty } from "@/utils/browser/object.js";
 const AUTO_SCROLL_EDGE = 50;
 const AUTO_SCROLL_MAX_SPEED = 16;
 
-function getScrollParent(node) {
-  let el = node?.parentElement;
+export interface DragReorderHooks<T> {
+  /** Returns a copy of the current order. */
+  getOrder: () => T[];
+  /** Applies a reordered array back to state. */
+  setOrder: (snapshot: T[]) => void;
+}
+
+export interface DragReorder<T> {
+  draggingIndex: number | null;
+  itemRefs: Record<number, HTMLElement | null>;
+  originalSnapshot: T[] | null;
+  pointerId: number | null;
+  dragClone: HTMLElement | null;
+  dragOffsetY: number;
+  dragCorrectionX: number;
+  dragCorrectionY: number;
+  scrollParent: Element | null;
+  autoScrollRAF: number | null;
+  autoScrollDelta: number;
+  lastClientY: number;
+  onPointerDown(index: number, event: PointerEvent): void;
+  onPointerMove(event: PointerEvent): void;
+  onPointerUp(event: PointerEvent): void;
+  onPointerCancel(event: PointerEvent): void;
+  cancel(): void;
+  finishDrag(commit: boolean): void;
+  updateHoveredIndex(clientY: number): void;
+  updateAutoScroll(clientY: number): void;
+  autoScroll(): void;
+}
+
+function isPageScroller(el: Element): boolean {
+  return el === document.scrollingElement || el === document.documentElement;
+}
+
+function getScrollParent(node: HTMLElement): Element {
+  let el = node.parentElement;
   while (el) {
     const style = getComputedStyle(el);
     const scrollable =
@@ -16,12 +51,7 @@ function getScrollParent(node) {
   return document.scrollingElement || document.documentElement;
 }
 
-/**
- * @param {Object} hooks
- * @param {() => any[]} hooks.getOrder - returns copy of the current order
- * @param {(snapshot: any[]) => void} hooks.setOrder - applies a reordered array back to state
- */
-export function createDragReorder({ getOrder, setOrder }) {
+export function createDragReorder<T>({ getOrder, setOrder }: DragReorderHooks<T>): DragReorder<T> {
   return {
     draggingIndex: null,
     itemRefs: {},
@@ -44,13 +74,13 @@ export function createDragReorder({ getOrder, setOrder }) {
       this.pointerId = event.pointerId;
       this.lastClientY = event.clientY;
       // make all pointermove/up events for this pointer go to this element
-      event.currentTarget.setPointerCapture(event.pointerId);
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 
-      const row = getObjectProperty(this.itemRefs, index);
+      const row = getObjectProperty<HTMLElement | null>(this.itemRefs, index);
       if (row) {
         const rect = row.getBoundingClientRect();
         this.dragOffsetY = event.clientY - rect.top;
-        const clone = row.cloneNode(true);
+        const clone = row.cloneNode(true) as HTMLElement;
         clone.style.position = "fixed";
         clone.style.left = `${rect.left}px`;
         clone.style.top = `${rect.top}px`;
@@ -59,7 +89,7 @@ export function createDragReorder({ getOrder, setOrder }) {
         clone.style.pointerEvents = "none";
         clone.style.zIndex = "9999";
         clone.style.boxShadow = "0 4px 12px rgba(0, 0, 0, 0.25)";
-        row.parentNode.insertBefore(clone, row.nextSibling);
+        row.after(clone);
         const actualRect = clone.getBoundingClientRect();
         this.dragCorrectionX = rect.left - actualRect.left;
         this.dragCorrectionY = rect.top - actualRect.top;
@@ -77,7 +107,7 @@ export function createDragReorder({ getOrder, setOrder }) {
       event.preventDefault();
       this.lastClientY = event.clientY;
       if (this.dragClone) {
-        const top = event.clientY - this.dragOffsetY + (this.dragCorrectionY || 0);
+        const top = event.clientY - this.dragOffsetY + this.dragCorrectionY;
         this.dragClone.style.top = `${top}px`;
       }
       this.updateHoveredIndex(event.clientY);
@@ -114,7 +144,7 @@ export function createDragReorder({ getOrder, setOrder }) {
         this.dragClone.remove();
         this.dragClone = null;
       }
-      if (this.autoScrollRAF) {
+      if (this.autoScrollRAF !== null) {
         cancelAnimationFrame(this.autoScrollRAF);
         this.autoScrollRAF = null;
       }
@@ -125,8 +155,7 @@ export function createDragReorder({ getOrder, setOrder }) {
     updateHoveredIndex(clientY) {
       if (this.draggingIndex === null) return;
       const entries = Object.entries(this.itemRefs)
-        .map(([i, el]) => [Number(i), el])
-        .filter(([, el]) => !!el)
+        .flatMap(([i, el]): [number, HTMLElement][] => (el ? [[Number(i), el]] : []))
         .sort((a, b) => a[0] - b[0]);
 
       let targetIndex = entries.length;
@@ -140,9 +169,9 @@ export function createDragReorder({ getOrder, setOrder }) {
       }
       if (targetIndex !== this.draggingIndex) {
         const snapshot = [...getOrder()];
-        const [moved] = snapshot.splice(this.draggingIndex, 1);
+        const moved = snapshot.splice(this.draggingIndex, 1);
         if (targetIndex > this.draggingIndex) targetIndex -= 1;
-        snapshot.splice(targetIndex, 0, moved);
+        snapshot.splice(targetIndex, 0, ...moved);
         setOrder(snapshot);
         this.draggingIndex = targetIndex;
       }
@@ -151,10 +180,9 @@ export function createDragReorder({ getOrder, setOrder }) {
     updateAutoScroll(clientY) {
       const parent = this.scrollParent;
       if (!parent) return;
-      const isWindowScroll = parent === document.scrollingElement || parent === document.documentElement;
-      const rect = isWindowScroll ? null : parent.getBoundingClientRect();
-      const top = isWindowScroll ? 0 : rect.top;
-      const bottom = isWindowScroll ? window.innerHeight : rect.bottom;
+      const { top, bottom } = isPageScroller(parent)
+        ? { top: 0, bottom: window.innerHeight }
+        : parent.getBoundingClientRect();
 
       let delta = 0;
       if (clientY < top + AUTO_SCROLL_EDGE) {
@@ -169,11 +197,9 @@ export function createDragReorder({ getOrder, setOrder }) {
     },
 
     autoScroll() {
-      const isWindowScroll =
-        this.scrollParent === document.scrollingElement || this.scrollParent === document.documentElement;
       const step = () => {
         if (this.autoScrollDelta !== 0 && this.scrollParent) {
-          if (isWindowScroll) {
+          if (isPageScroller(this.scrollParent)) {
             window.scrollBy(0, this.autoScrollDelta);
           } else {
             this.scrollParent.scrollTop += this.autoScrollDelta;

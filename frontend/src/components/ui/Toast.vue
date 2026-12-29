@@ -12,7 +12,7 @@
 </template>
 
 <script>
-import { getIconClass } from "@/utils/ui/material-symbols.js";
+import { getIconClass } from "@/utils/ui/material-symbols.ts";
 
 export default {
   name: "Toast",

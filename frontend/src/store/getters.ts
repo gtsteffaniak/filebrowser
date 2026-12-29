@@ -10,7 +10,7 @@ import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { getNestedProperty } from '@/utils/browser/object.js';
 import { buildItemUrl, removeLeadingSlash, removePrefix } from '@/utils/files/url.js';
-import { defaultDarkMode, normalizeDarkMode, resolveDarkMode } from "@/utils/ui/theme.js";
+import { defaultDarkMode, normalizeDarkMode, resolveDarkMode } from "@/utils/ui/theme.ts";
 import { isMobileLayout } from '@/utils/browser/viewport.js';
 import type { DisplayPreference } from "@/types/users.ts";
 import type { FileListItem, FileListItemIndex } from "@/types/files.ts";

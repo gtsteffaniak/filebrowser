@@ -116,7 +116,7 @@ import {
   isInLeftNavTapZone,
   isInRightNavHoverZone,
   isInRightNavTapZone,
-} from "@/utils/ui/navigationEdgeZones.js";
+} from "@/utils/ui/navigationEdgeZones.ts";
 
 export default {
   name: "NextPrevious",

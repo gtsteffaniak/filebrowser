@@ -168,7 +168,7 @@ import {
 } from "@/utils/ui/tooltipHelp.ts";
 import ProgressBar from "@/components/ui/feedback/ProgressBar.vue";
 import { goToItem } from "@/utils/files/url.js";
-import { getIconClass } from "@/utils/ui/material-symbols.js";
+import { getIconClass } from "@/utils/ui/material-symbols.ts";
 import { baseSidebarCategory, isRootOnlySidebarCategory, isSourceSidebarCategory } from "@/utils/users/sidebarCategory.ts";
 import { getObjectProperty } from '@/utils/browser/object.js';
 import IndexInfo from "@/components/sidebar/IndexInfo.vue";

@@ -3,7 +3,7 @@
  */
 
 import { getNestedProperty, getObjectProperty } from "@/utils/browser/object.js";
-import { normalizeDarkMode } from "@/utils/ui/theme.js";
+import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 
 function boolPtr(val, defaultValue = true) {
   if (val === undefined || val === null) {

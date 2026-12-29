@@ -1,6 +1,6 @@
 import { getters, mutations, state } from "@/store/index.ts";
 import { zoneFromClientX } from "@/player/playback/gestureZones.ts";
-import { isInLeftNavTapZone, isInRightNavTapZone } from "@/utils/ui/navigationEdgeZones.js";
+import { isInLeftNavTapZone, isInRightNavTapZone } from "@/utils/ui/navigationEdgeZones.ts";
 
 interface NavChromePeekOptions {
   /** The skin `<media-container>` */

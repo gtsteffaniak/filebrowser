@@ -91,7 +91,7 @@
 <script>
 import { getters, mutations } from "@/store/index.ts";
 import { getTypeInfoFromExt } from "@/utils/files/mimetype.ts";
-import { createDragReorder } from "@/utils/ui/dragAndDropReorder.js";
+import { createDragReorder } from "@/utils/ui/dragAndDropReorder.ts";
 
 export default {
   name: "new-file-template",

@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import {
   isInLeftNavTapZone,
   isInRightNavTapZone,
-} from '@/utils/ui/navigationEdgeZones.js';
+} from '@/utils/ui/navigationEdgeZones.ts';
 
 describe('navigationEdgeZones', () => {
   beforeEach(() => {

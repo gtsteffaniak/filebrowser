@@ -97,7 +97,7 @@
 import {
   materialSymbols,
   getIconClass,
-} from "@/utils/ui/material-symbols.js";
+} from "@/utils/ui/material-symbols.ts";
 import { mutations } from "@/store/index.ts";
 
 export default {
