@@ -3,54 +3,50 @@ import { KIND_ORDER, getKindKey } from "@/utils/files/mimetype.ts";
 import type { FileListItem } from "@/types/files.ts";
 
 type SortableItem = Partial<FileListItem>;
+
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
+function compareNames(a: SortableItem, b: SortableItem): number {
+  return collator.compare(a.name ?? "", b.name ?? "");
+}
+
+function sortValue(item: SortableItem, sortby: string): string | number {
+  // duration is stored in metadata
+  if (sortby === "duration") {
+    return item.metadata?.duration ?? 0;
+  }
+  return getObjectProperty(item, sortby) as string | number;
+}
+
+/** Sorts in place, pinned items always go first */
 export function sortedItems<T extends SortableItem>(items: T[] = [], sortby = "name", asc = true): T[] {
+  const direction = asc ? 1 : -1;
+
   return items.sort((a, b) => {
     const aPinned = !!a.pinned;
-    const bPinned = !!b.pinned;
-
-    if (aPinned !== bPinned) {
+    if (aPinned !== !!b.pinned) {
       return aPinned ? -1 : 1;
     }
 
-    let valueA = getObjectProperty(a, sortby) as string | number;
-    let valueB = getObjectProperty(b, sortby) as string | number;
-
-    // Special handling for duration which is stored in metadata
-    if (sortby === "duration") {
-      valueA = (a.metadata as { duration?: number } | undefined)?.duration ?? 0;
-      valueB = (b.metadata as { duration?: number } | undefined)?.duration ?? 0;
-    } else if (sortby === "created") {
-      const timeA = Date.parse(a.created ?? "") || 0;
-      const timeB = Date.parse(b.created ?? "") || 0;
-      if (timeA === timeB) {
-        return 0;
-      }
-      return asc ? timeA - timeB : timeB - timeA;
+    if (sortby === "name") {
+      return direction * compareNames(a, b);
     }
 
     if (sortby === "kind") {
       const rankDiff = KIND_ORDER.indexOf(getKindKey(a.type)) - KIND_ORDER.indexOf(getKindKey(b.type));
-      if (rankDiff !== 0) {
-        return asc ? rankDiff : -rankDiff;
-      }
-      return collator.compare(String(a.name ?? ""), String(b.name ?? ""));
+      // names stay ascending inside the same kind
+      return rankDiff !== 0 ? direction * rankDiff : compareNames(a, b);
     }
 
-    if (sortby === "name") {
-      // Use localeCompare with numeric option for natural sorting
-      const left = String(valueA ?? "");
-      const right = String(valueB ?? "");
-      const comparison = collator.compare(left, right);
-      return asc ? comparison : -comparison;
+    if (sortby === "created") {
+      return direction * ((Date.parse(a.created ?? "") || 0) - (Date.parse(b.created ?? "") || 0));
     }
 
+    const valueA = sortValue(a, sortby);
+    const valueB = sortValue(b, sortby);
     if (valueA === valueB) {
       return 0;
     }
-
-    // Default sorting for other fields
     if (asc) {
       return valueA > valueB ? 1 : -1;
     }

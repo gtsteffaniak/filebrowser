@@ -5,7 +5,7 @@ import {
   normalizeTypeAheadName,
   processTypeAheadKey,
   resetTypeAheadSession,
-} from '../listingTypeAhead.js';
+} from '../listingTypeAhead.ts';
 
 const items = [
   { name: 'kitchen.txt', index: 0 },
@@ -56,7 +56,7 @@ describe('listingTypeAhead', () => {
     expect(first.matches.map((m) => m.name)).toEqual(['WORK.doc', 'wombat']);
     expect(first.nextPos).toBe(0);
 
-    const second = processTypeAheadKey('w', items, items[2].index);
+    const second = processTypeAheadKey('w', items, 2);
     expect(second.prefix).toBe('w');
     expect(second.nextPos).toBe(1);
   });

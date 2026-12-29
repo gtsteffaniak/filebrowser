@@ -33,7 +33,7 @@ vi.mock("@/utils/files/url.ts", () => ({
 }));
 vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
 vi.mock("@/api", () => ({ resourcesApi: { getPreviewURL: vi.fn() } }));
-vi.mock("@/utils/listing/listingTypeAhead.js", () => ({
+vi.mock("@/utils/listing/listingTypeAhead.ts", () => ({
   isTypeAheadSessionActive: () => false,
   processTypeAheadKey: () => typeAhead.process(),
   resetTypeAheadSession: vi.fn(),

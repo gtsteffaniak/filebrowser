@@ -55,14 +55,14 @@ describe('testSort', () => {
 
   it('sort items by size correctly', () => {
     const input = [
-      { size: "10" },
-      { size: "0" },
-      { size: "5000" },
+      { size: 10 },
+      { size: 0 },
+      { size: 5000 },
     ]
     const expected = [
-      { size: "0" },
-      { size: "10" },
-      { size: "5000" }
+      { size: 0 },
+      { size: 10 },
+      { size: 5000 }
     ]
     expect(sortedItems(input, "size")).toEqual(expected);
   });
@@ -73,16 +73,16 @@ describe('testSort', () => {
     const tenMinutesFromNow = new Date(now.getTime() + 10 * 60 * 1000);
 
     const input = [
-      { date: now },
-      { date: tenMinutesAgo },
-      { date: tenMinutesFromNow },
+      { modified: now.toISOString() },
+      { modified: tenMinutesAgo.toISOString() },
+      { modified: tenMinutesFromNow.toISOString() },
     ]
     const expected = [
-      { date: tenMinutesAgo },
-      { date: now },
-      { date: tenMinutesFromNow }
+      { modified: tenMinutesAgo.toISOString() },
+      { modified: now.toISOString() },
+      { modified: tenMinutesFromNow.toISOString() }
     ]
-    expect(sortedItems(input, "date")).toEqual(expected);
+    expect(sortedItems(input, "modified")).toEqual(expected);
   });
 
   it('sort items by duration correctly (ascending)', () => {
@@ -131,8 +131,8 @@ describe('testSort', () => {
     const result = sortedItems(input, "duration", true);
 
     // Items with no duration (treated as 0) should come first
-    expect(result[0].metadata?.duration ?? 0).toBe(0);
-    expect(result[1].metadata?.duration ?? 0).toBe(0);
+    expect(result[0]?.metadata?.duration ?? 0).toBe(0);
+    expect(result[1]?.metadata?.duration ?? 0).toBe(0);
     // Then items with actual duration values in ascending order
     expect(result[2]).toEqual({ name: "video1.mp4", metadata: { duration: 120.0 } });
     expect(result[3]).toEqual({ name: "video2.mp4", metadata: { duration: 240.75 } });

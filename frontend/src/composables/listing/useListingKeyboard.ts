@@ -9,7 +9,7 @@ import {
   isTypeAheadSessionActive,
   processTypeAheadKey,
   resetTypeAheadSession,
-} from "@/utils/listing/listingTypeAhead.js";
+} from "@/utils/listing/listingTypeAhead.ts";
 import { useListingClipboard } from "@/composables/listing/useListingClipboard.ts";
 import type { VirtualListingHandle } from "@/utils/listing/virtualListingRegistry.ts";
 

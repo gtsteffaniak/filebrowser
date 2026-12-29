@@ -132,7 +132,7 @@ import { globalVars } from "@/utils/config/constants.ts";
 import { debounce } from "@/utils/browser/timing.ts";
 import { sortedItems } from "@/utils/listing/sort.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.ts";
-import { isTypeAheadSessionActive } from "@/utils/listing/listingTypeAhead.js";
+import { isTypeAheadSessionActive } from "@/utils/listing/listingTypeAhead.ts";
 import { shouldIgnoreOutsideTap } from "@/utils/ui/tooltipHelp.ts";
 
 defineOptions({ name: "search" });
