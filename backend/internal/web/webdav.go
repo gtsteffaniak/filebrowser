@@ -942,7 +942,7 @@ func (ffs *filteredFileSystem) crossDeviceMove(oldPath, newPath string) error {
 	} else if !os.IsNotExist(err) {
 		return err
 	}
-	if !isSrcDir {
+	if !isSrcDir && srcInfo.Mode()&os.ModeSymlink == 0 {
 		if err := os.Link(stagePath, realDst); err != nil {
 			if os.IsExist(err) {
 				return os.ErrExist
