@@ -9,7 +9,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
-func TestApplyConfigGroupAccess_UpsertsBindingsWithoutMembers(t *testing.T) {
+func TestApplyConfigAccessGroups_UpsertsBindingsWithoutMembers(t *testing.T) {
 	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
 	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
 	settings.Env.IsPlaywright = true
@@ -26,7 +26,7 @@ func TestApplyConfigGroupAccess_UpsertsBindingsWithoutMembers(t *testing.T) {
 		Path: root,
 		Name: "files",
 		Config: settings.SourceConfig{
-			GroupAccess: map[string]settings.GroupAccessActions{
+			AccessGroups: map[string]settings.AccessGroupActions{
 				"staff": {Read: true, Download: true},
 			},
 		},
@@ -39,7 +39,7 @@ func TestApplyConfigGroupAccess_UpsertsBindingsWithoutMembers(t *testing.T) {
 	if err := CreateUser(alice, "password"); err != nil {
 		t.Fatal(err)
 	}
-	if err := applyConfigGroupAccess(); err != nil {
+	if err := applyConfigAccessGroups(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -54,7 +54,7 @@ func TestApplyConfigGroupAccess_UpsertsBindingsWithoutMembers(t *testing.T) {
 		t.Fatalf("actions=%#v", bindings[0].Actions)
 	}
 	if UserHasBoundSources(alice.ID) {
-		t.Fatal("yaml groupAccess must not add members")
+		t.Fatal("yaml accessGroups must not add members")
 	}
 	if err := SetGroupMembers("staff", []string{"alice"}); err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestApplyConfigGroupAccess_UpsertsBindingsWithoutMembers(t *testing.T) {
 	}
 }
 
-func TestApplyConfigGroupAccess_EmptySkipped(t *testing.T) {
+func TestApplyConfigAccessGroups_EmptySkipped(t *testing.T) {
 	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
 	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
 	settings.Env.IsPlaywright = true
@@ -81,7 +81,7 @@ func TestApplyConfigGroupAccess_EmptySkipped(t *testing.T) {
 	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
 	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
 
-	if err := applyConfigGroupAccess(); err != nil {
+	if err := applyConfigAccessGroups(); err != nil {
 		t.Fatal(err)
 	}
 	bindings, err := ListSourceBindings("files")
@@ -93,7 +93,7 @@ func TestApplyConfigGroupAccess_EmptySkipped(t *testing.T) {
 	}
 }
 
-func TestApplyConfigGroupAccess_UpdatesProviderGroupOnRestart(t *testing.T) {
+func TestApplyConfigAccessGroups_UpdatesProviderGroupOnRestart(t *testing.T) {
 	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
 	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
 	settings.Env.IsPlaywright = true
@@ -108,7 +108,7 @@ func TestApplyConfigGroupAccess_UpdatesProviderGroupOnRestart(t *testing.T) {
 		Path: root,
 		Name: "files",
 		Config: settings.SourceConfig{
-			GroupAccess: map[string]settings.GroupAccessActions{
+			AccessGroups: map[string]settings.AccessGroupActions{
 				"staff": {Read: true, Download: true, Create: true, Modify: true, Delete: true},
 			},
 		},
@@ -142,7 +142,7 @@ func TestApplyConfigGroupAccess_UpdatesProviderGroupOnRestart(t *testing.T) {
 	}
 	_ = Close()
 
-	source.Config.GroupAccess = map[string]settings.GroupAccessActions{
+	source.Config.AccessGroups = map[string]settings.AccessGroupActions{
 		"staff": {Read: true},
 	}
 	if _, err = Initialize(dbPath); err != nil {
@@ -170,5 +170,59 @@ func TestApplyConfigGroupAccess_UpdatesProviderGroupOnRestart(t *testing.T) {
 	}
 	if !after[0].Actions.Read || after[0].Actions.Create || after[0].Actions.Delete {
 		t.Fatalf("reduced actions=%#v", after[0].Actions)
+	}
+}
+
+func TestYamlDefaultEnabled_GrantsWithoutBinding(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+	InstallProductionPolicyAccessForTest(t)
+
+	root := t.TempDir()
+	source := &settings.Source{
+		Path: root,
+		Name: "files",
+		Config: settings.SourceConfig{
+			DefaultEnabled: true,
+			DefaultPermissions: users.SourceFilePermissions{
+				View:     true,
+				Download: true,
+				Modify:   false,
+				Create:   false,
+				Delete:   false,
+			},
+		},
+	}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	if len(alice.BackendScopes) != 0 {
+		t.Fatalf("defaultEnabled must not persist BackendScopes: %+v", alice.BackendScopes)
+	}
+	if !UserHasBoundSources(alice.ID) {
+		t.Fatal("YAML defaultEnabled must grant the source")
+	}
+	scope, perms, ok := (policyAccessImpl{}).ResolveSource(alice.ID, alice.Username, root, "")
+	if !ok || scope != "/" {
+		t.Fatalf("resolve: ok=%v scope=%q", ok, scope)
+	}
+	if !perms.View || !perms.Download || perms.Modify || perms.Create || perms.Delete {
+		t.Fatalf("defaultPermissions: %+v", perms)
+	}
+	d := DecideFileAccess(alice.ID, alice.Username, root, "/")
+	if !d.OK || !d.Actions.Read || d.Actions.Modify {
+		t.Fatalf("decide: %+v", d)
 	}
 }

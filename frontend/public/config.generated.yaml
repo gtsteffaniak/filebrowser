@@ -37,9 +37,9 @@ server:
             ignoreHidden: false           # Excludes only hidden files and folders
             ignoreZeroSizeFolders: false  # Excludes only folders with 0 size
             ignoreSymlinks: false         # Excludes symbolic links
-        defaultUserScope: "/"             # deprecated: ignored at runtime; createUserDir homes are /{username}.
+        createUserDir: false              # when true, non-admin browse scope is /{username} under a group binding.
         useLogicalSize: false             # calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
-        groupAccess: {}
+        accessGroups: {}
   cacheDir: "tmp"                         # path to the cache directory, used for thumbnails and other cached files
   cacheDirCleanup: false                  # whether to automatically cleanup the cache directory. Note: docker must also mount a persistent volume to persist the cache (default: false)
   cacheDirMaxSizeMB: 0                    # maximum size in MB of the preview cache (cacheDir/diskcache). Past it, the least recently used files are deleted. 0 means no limit (default: 0)

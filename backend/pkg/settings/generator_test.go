@@ -465,7 +465,7 @@ func TestGenerateConfigYaml_EdgeCases(t *testing.T) {
 				UserDefaults: UserDefaults{
 					UI: UserDefaultsUI{
 						DarkMode: users.DarkModeDark, // default value
-						Locale:   "en",          // default value
+						Locale:   "en",               // default value
 					},
 				},
 			},
@@ -510,8 +510,8 @@ func TestGenerateConfigYaml_defaultPermissionsDocumentsView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(out, "defaultPermissions:") {
-		t.Fatal("deprecated defaultPermissions must be omitted from generated YAML")
+	if !strings.Contains(out, "defaultPermissions:") {
+		t.Fatal("YAML-only defaultPermissions must appear in generated YAML")
 	}
 }
 

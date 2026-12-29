@@ -280,6 +280,19 @@ definitions:
         description: Truncated is true when the file is larger than the returned content.
         type: boolean
     type: object
+  settings.AccessGroupActions:
+    properties:
+      create:
+        type: boolean
+      delete:
+        type: boolean
+      download:
+        type: boolean
+      modify:
+        type: boolean
+      read:
+        type: boolean
+    type: object
   settings.ActivityConfig:
     properties:
       disabled:
@@ -519,19 +532,6 @@ definitions:
         description: 'VOD producer input pacing in Nx realtime (-readrate); unset
           or <1 clamps to >=1 (default: 2)'
         type: number
-    type: object
-  settings.GroupAccessActions:
-    properties:
-      create:
-        type: boolean
-      delete:
-        type: boolean
-      download:
-        type: boolean
-      modify:
-        type: boolean
-      read:
-        type: boolean
     type: object
   settings.Http:
     properties:
@@ -1191,22 +1191,28 @@ definitions:
     type: object
   settings.SourceConfig:
     properties:
+      accessGroups:
+        additionalProperties:
+          $ref: '#/definitions/settings.AccessGroupActions'
+        description: |-
+          AccessGroups upserts source bindings for named groups on startup. Membership is
+          not set here (IdP claims, Access UI, or `set group` / `set binding -m`).
+        type: object
       createUserDir:
-        description: 'deprecated: when true, non-admin browse scope is defaultUserScope
-          + username (must stay under a group binding).'
+        description: when true, non-admin browse scope is /{username} under a group
+          binding.
         type: boolean
       defaultEnabled:
-        description: 'deprecated: ignored at runtime; source grants are group bindings
-          in Access.'
+        description: 'YAML-only: grant this source to every user. Not set in Access
+          or User Edit.'
         type: boolean
       defaultPermissions:
         allOf:
         - $ref: '#/definitions/users.SourceFilePermissions'
-        description: 'deprecated: DefaultPermissions is ignored at runtime; file actions
-          come from group bindings.'
+        description: YAML-only file actions when defaultEnabled grants a source and
+          the user has no matching group binding.
       defaultUserScope:
-        description: parent path for createUserDir homes; also YAML default browse
-          prefix when homes are off and no frozen scope.
+        description: 'deprecated: ignored at runtime; createUserDir homes are /{username}.'
         type: string
       denyByDefault:
         description: deny access unless an "allow" access rule was specifically created.
@@ -1215,13 +1221,6 @@ definitions:
         description: disable the source, this is useful so you don't need to remove
           it from the config file
         type: boolean
-      groupAccess:
-        additionalProperties:
-          $ref: '#/definitions/settings.GroupAccessActions'
-        description: |-
-          GroupAccess upserts source bindings for named groups on startup. Membership is
-          not set here (IdP claims, Access UI, or `set group` / `set binding -m`).
-        type: object
       private:
         description: designate as source as private -- currently just means no sharing
           permitted.

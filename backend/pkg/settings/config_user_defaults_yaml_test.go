@@ -67,9 +67,9 @@ func TestYAMLConfig_jwt_organizedUserDefaults(t *testing.T) {
 	if !got.Modify || !got.Create || !got.Download {
 		t.Fatalf("source defaultPermissions from jwt yaml: %+v", got)
 	}
-	ga := Config.Server.Sources[0].Config.GroupAccess
+	ga := Config.Server.Sources[0].Config.AccessGroups
 	if len(ga) != 2 || !ga["Administrators"].Read || !ga["mygroup"].Download {
-		t.Fatalf("groupAccess map: %#v", ga)
+		t.Fatalf("accessGroups map: %#v", ga)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestYAMLConfig_applyUserDefaultsFrom_proxyAndJwt(t *testing.T) {
 			t.Fatal("Share=false after ApplyUserDefaultsFrom")
 		}
 		if len(u.BackendScopes) != 0 {
-			t.Fatalf("defaultEnabled must not grant scopes at runtime: %+v", u.BackendScopes)
+			t.Fatalf("defaultEnabled must not persist BackendScopes: %+v", u.BackendScopes)
 		}
 	})
 
@@ -116,7 +116,7 @@ func TestYAMLConfig_applyUserDefaultsFrom_proxyAndJwt(t *testing.T) {
 			t.Fatal("expected listing.singleClick false on user")
 		}
 		if len(u.BackendScopes) != 0 {
-			t.Fatalf("defaultEnabled must not grant scopes at runtime: %+v", u.BackendScopes)
+			t.Fatalf("defaultEnabled must not persist BackendScopes: %+v", u.BackendScopes)
 		}
 	})
 }

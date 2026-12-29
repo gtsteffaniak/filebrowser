@@ -6051,6 +6051,26 @@ const docTemplate = `{
                 }
             }
         },
+        "settings.AccessGroupActions": {
+            "type": "object",
+            "properties": {
+                "create": {
+                    "type": "boolean"
+                },
+                "delete": {
+                    "type": "boolean"
+                },
+                "download": {
+                    "type": "boolean"
+                },
+                "modify": {
+                    "type": "boolean"
+                },
+                "read": {
+                    "type": "boolean"
+                }
+            }
+        },
         "settings.ActivityConfig": {
             "type": "object",
             "properties": {
@@ -6363,26 +6383,6 @@ const docTemplate = `{
                 "readRate": {
                     "description": "VOD producer input pacing in Nx realtime (-readrate); unset or \u003c1 clamps to \u003e=1 (default: 2)",
                     "type": "number"
-                }
-            }
-        },
-        "settings.GroupAccessActions": {
-            "type": "object",
-            "properties": {
-                "create": {
-                    "type": "boolean"
-                },
-                "delete": {
-                    "type": "boolean"
-                },
-                "download": {
-                    "type": "boolean"
-                },
-                "modify": {
-                    "type": "boolean"
-                },
-                "read": {
-                    "type": "boolean"
                 }
             }
         },
@@ -7228,16 +7228,23 @@ const docTemplate = `{
         "settings.SourceConfig": {
             "type": "object",
             "properties": {
+                "accessGroups": {
+                    "description": "AccessGroups upserts source bindings for named groups on startup. Membership is\nnot set here (IdP claims, Access UI, or ` + "`" + `set group` + "`" + ` / ` + "`" + `set binding -m` + "`" + `).",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/settings.AccessGroupActions"
+                    }
+                },
                 "createUserDir": {
-                    "description": "deprecated: when true, non-admin browse scope is defaultUserScope + username (must stay under a group binding).",
+                    "description": "when true, non-admin browse scope is /{username} under a group binding.",
                     "type": "boolean"
                 },
                 "defaultEnabled": {
-                    "description": "deprecated: ignored at runtime; source grants are group bindings in Access.",
+                    "description": "YAML-only: grant this source to every user. Not set in Access or User Edit.",
                     "type": "boolean"
                 },
                 "defaultPermissions": {
-                    "description": "deprecated: DefaultPermissions is ignored at runtime; file actions come from group bindings.",
+                    "description": "YAML-only file actions when defaultEnabled grants a source and the user has no matching group binding.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/users.SourceFilePermissions"
@@ -7245,7 +7252,7 @@ const docTemplate = `{
                     ]
                 },
                 "defaultUserScope": {
-                    "description": "parent path for createUserDir homes; also YAML default browse prefix when homes are off and no frozen scope.",
+                    "description": "deprecated: ignored at runtime; createUserDir homes are /{username}.",
                     "type": "string"
                 },
                 "denyByDefault": {
@@ -7255,13 +7262,6 @@ const docTemplate = `{
                 "disabled": {
                     "description": "disable the source, this is useful so you don't need to remove it from the config file",
                     "type": "boolean"
-                },
-                "groupAccess": {
-                    "description": "GroupAccess upserts source bindings for named groups on startup. Membership is\nnot set here (IdP claims, Access UI, or ` + "`" + `set group` + "`" + ` / ` + "`" + `set binding -m` + "`" + `).",
-                    "type": "object",
-                    "additionalProperties": {
-                        "$ref": "#/definitions/settings.GroupAccessActions"
-                    }
                 },
                 "private": {
                     "description": "designate as source as private -- currently just means no sharing permitted.",

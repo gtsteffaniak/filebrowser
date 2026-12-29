@@ -10,7 +10,7 @@ server:
       name: "playwright + files"
       config:
         defaultEnabled: true
-        groupAccess: &playwright-group-access
+        accessGroups: &playwright-access-groups
           Administrators:
             read: true
             download: true
@@ -22,7 +22,7 @@ server:
       config:
         private: true
         defaultEnabled: true
-        groupAccess: *playwright-group-access
+        accessGroups: *playwright-access-groups
 
 auth:
   adminPassword: "playwright-password"

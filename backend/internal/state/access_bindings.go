@@ -61,7 +61,11 @@ func AccessSourceCatalog(userID uint64) []AccessSourceCatalogEntry {
 		}
 		if pol, ok := byPath[src.Path]; ok {
 			entry.BindingCount = bindCount[pol.ID]
-			entry.CanBrowse = len(p.BindingRoots(uid, src.Path)) > 0
+			yamlGrant := false
+			if yamlDefaultEnabledApplies(userID, "") {
+				_, yamlGrant = yamlDefaultEnabledActions(src.Path)
+			}
+			entry.CanBrowse = len(p.BindingRoots(uid, src.Path)) > 0 || yamlGrant
 		}
 		out = append(out, entry)
 	}
@@ -257,19 +261,19 @@ func policySourceByPath(p *access.PolicySnapshot, path string) (access.AccessSou
 	return access.AccessSource{}, false
 }
 
-func applyConfigGroupAccess() error {
+func applyConfigAccessGroups() error {
 	for _, src := range settings.Config.Server.Sources {
-		if src == nil || len(src.Config.GroupAccess) == 0 {
+		if src == nil || len(src.Config.AccessGroups) == 0 {
 			continue
 		}
 		name := src.Name
 		if name == "" {
 			name = src.Path
 		}
-		for group, acts := range src.Config.GroupAccess {
+		for group, acts := range src.Config.AccessGroups {
 			group = strings.TrimSpace(group)
 			if group == "" {
-				return fmt.Errorf("groupAccess on source %q: empty group name", name)
+				return fmt.Errorf("accessGroups on source %q: empty group name", name)
 			}
 			if err := UpsertSourceBinding(name, group, access.FileActions{
 				Read:     acts.Read,

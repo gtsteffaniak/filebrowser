@@ -15,7 +15,7 @@ server:
           download: true
           modify: true
           create: true
-        groupAccess: &playwright-group-access
+        accessGroups: &playwright-access-groups
           Administrators:
             read: true
             download: true
@@ -33,7 +33,7 @@ server:
       config:
         defaultEnabled: true
         useLogicalSize: true
-        groupAccess: *playwright-group-access
+        accessGroups: *playwright-access-groups
         rules:
           - includeRootItem: "myfolder"
           - includeRootItem: "subfolderExclusions"

@@ -12,7 +12,7 @@ server:
           download: true
           modify: true
           create: true
-        groupAccess:
+        accessGroups:
           Administrators:
             read: true
             download: true

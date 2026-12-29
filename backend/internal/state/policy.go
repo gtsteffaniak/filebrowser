@@ -54,8 +54,8 @@ func InitAccessPolicy() error {
 		snap = live
 	}
 	setAccessPolicy(snap)
-	if err = applyConfigGroupAccess(); err != nil {
-		return fmt.Errorf("apply config groupAccess: %w", err)
+	if err = applyConfigAccessGroups(); err != nil {
+		return fmt.Errorf("apply config accessGroups: %w", err)
 	}
 	if err = reloadAccessPolicy(); err != nil {
 		return err
@@ -127,11 +127,18 @@ func (policyAccessImpl) EffectiveScope(userID uint64, username, sourcePath, json
 
 func (policyAccessImpl) HasSourcePath(userID uint64, username, sourcePath string) bool {
 	p := CurrentAccessPolicy()
-	return len(p.BindingRoots(access.PolicyUserID(userID), sourcePath)) > 0
+	if len(p.BindingRoots(access.PolicyUserID(userID), sourcePath)) > 0 {
+		return true
+	}
+	if !yamlDefaultEnabledApplies(userID, username) {
+		return false
+	}
+	_, ok := yamlDefaultEnabledActions(sourcePath)
+	return ok
 }
 
 func (policyAccessImpl) SourcePaths(userID uint64, username string) []string {
-	return CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID))
+	return grantedSourcePaths(userID, username)
 }
 
 func (policyAccessImpl) FilePermsForSourcePath(userID uint64, username, sourcePath, jsonScope string) (users.SourceFilePermissions, bool) {
@@ -160,8 +167,16 @@ func resolveSourceAccess(userID uint64, username, sourcePath, jsonScope string) 
 	}
 	uid := access.PolicyUserID(userID)
 	roots := p.BindingRoots(uid, sourcePath)
+	yamlOK := false
+	var yamlActions access.FileActions
+	if yamlDefaultEnabledApplies(userID, username) {
+		yamlActions, yamlOK = yamlDefaultEnabledActions(sourcePath)
+	}
 	if len(roots) == 0 {
-		return "", access.Decision{Reason: "no matching group binding"}, fmt.Errorf("scope not found for source %v", sourcePath)
+		if !yamlOK {
+			return "", access.Decision{Reason: "no matching group binding"}, fmt.Errorf("scope not found for source %v", sourcePath)
+		}
+		roots = []string{"/"}
 	}
 	home := ""
 	applyHome := false
@@ -177,6 +192,17 @@ func resolveSourceAccess(userID uint64, username, sourcePath, jsonScope string) 
 	// Path visibility is enforced on listing and item requests. Binding
 	// membership must still expose the source when denyByDefault hides `/`.
 	d := p.Decide(uid, username, sourcePath, ip, nil)
+	if d.OK {
+		return scope, d, nil
+	}
+	if yamlOK {
+		return scope, access.Decision{
+			OK:      true,
+			Browse:  true,
+			Actions: yamlActions,
+			Root:    "/",
+		}, nil
+	}
 	return scope, d, nil
 }
 
@@ -216,7 +242,98 @@ func DecideFileAccess(userID uint64, username, sourcePath, indexPath string) acc
 		return access.Decision{Reason: "no policy"}
 	}
 	ip := utils.IndexPathFromNormalized(indexPath, true)
-	return p.Decide(access.PolicyUserID(userID), username, sourcePath, ip, AccessPermitted)
+	d := p.Decide(access.PolicyUserID(userID), username, sourcePath, ip, AccessPermitted)
+	if d.OK {
+		return d
+	}
+	if !yamlDefaultEnabledApplies(userID, username) {
+		return d
+	}
+	actions, ok := yamlDefaultEnabledActions(sourcePath)
+	if !ok {
+		return d
+	}
+	if !AccessPermitted(sourcePath, ip, username) {
+		return access.Decision{Reason: "path not visible"}
+	}
+	return access.Decision{
+		OK:      true,
+		Browse:  true,
+		Actions: actions,
+		Root:    "/",
+	}
+}
+
+func yamlDefaultEnabledApplies(userID uint64, username string) bool {
+	if userID == 0 || username == users.AnonymousUserName {
+		return false
+	}
+	return true
+}
+
+func yamlDefaultEnabledSource(sourcePath string) *settings.Source {
+	if src, ok := settings.Config.Server.SourceMap[sourcePath]; ok && src != nil {
+		return src
+	}
+	for _, src := range settings.Config.Server.Sources {
+		if src != nil && src.Path == sourcePath {
+			return src
+		}
+	}
+	return nil
+}
+
+func yamlDefaultEnabledActions(sourcePath string) (access.FileActions, bool) {
+	src := yamlDefaultEnabledSource(sourcePath)
+	if src == nil || src.Config.Disabled || !src.Config.DefaultEnabled {
+		return access.FileActions{}, false
+	}
+	p := settings.NormalizeSourceFilePermissions(src.Config.DefaultPermissions)
+	return access.FileActions{
+		Read:     p.View,
+		Download: p.Download,
+		Create:   p.Create,
+		Modify:   p.Modify,
+		Delete:   p.Delete,
+	}, true
+}
+
+func yamlDefaultEnabledSourcePaths() []string {
+	var out []string
+	for _, src := range settings.Config.Server.Sources {
+		if src == nil || src.Path == "" || src.Config.Disabled || !src.Config.DefaultEnabled {
+			continue
+		}
+		out = append(out, src.Path)
+	}
+	return out
+}
+
+func grantedSourcePaths(userID uint64, username string) []string {
+	bound := CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID))
+	seen := make(map[string]struct{}, len(bound)+len(settings.Config.Server.Sources))
+	out := make([]string, 0, len(bound)+len(settings.Config.Server.Sources))
+	for _, path := range bound {
+		if path == "" {
+			continue
+		}
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		out = append(out, path)
+	}
+	if !yamlDefaultEnabledApplies(userID, username) {
+		return out
+	}
+	for _, path := range yamlDefaultEnabledSourcePaths() {
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		out = append(out, path)
+	}
+	return out
 }
 
 func ensureConfiguredSources(snap *access.PolicySnapshot) error {
@@ -489,9 +606,10 @@ func SyncAdministratorsMembership(userID uint64, isAdmin bool) error {
 	return reloadAccessPolicy()
 }
 
-// UserHasBoundSources reports whether the user can enter any source via group policy.
+// UserHasBoundSources reports whether the user can enter any source via group
+// bindings or YAML defaultEnabled.
 func UserHasBoundSources(userID uint64) bool {
-	return len(CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID))) > 0
+	return len(grantedSourcePaths(userID, "")) > 0
 }
 
 func policyGroupNamesForUsername(username string) []string {

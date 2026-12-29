@@ -14,7 +14,7 @@ server:
         defaultEnabled: true
         defaultPermissions:
           modify: false
-        groupAccess: &playwright-group-access
+        accessGroups: &playwright-access-groups
           Administrators:
             read: true
             download: true
@@ -31,7 +31,7 @@ server:
       name: "docker"
       config:
         defaultEnabled: true
-        groupAccess: *playwright-group-access
+        accessGroups: *playwright-access-groups
         rules:
           - folderPath: "/"
             viewable: true
@@ -40,7 +40,7 @@ server:
       config:
         defaultEnabled: true
         denyByDefault: true
-        groupAccess: *playwright-group-access
+        accessGroups: *playwright-access-groups
 frontend:
   name: "Graham's Filebrowser"
   disableDefaultLinks: true

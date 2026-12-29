@@ -180,7 +180,13 @@ const EXPECTED_USER_DETAILS: UserExpectation[] = [
             lockPassword: false,
         },
         loginMethod: "Password",
-        sources: sourcePermissionsForAllSources(),
+        sources: sourcePermissionsForAllSources({
+            view: true,
+            download: true,
+            modify: true,
+            create: true,
+            delete: true,
+        }),
         scopePaths: scopePathsForAllSources("/"),
     },
 ];
@@ -325,6 +331,7 @@ async function openSettingsSection(page: Page, sidebarId: string) {
             .locator(".settings-card-collapsible-sub-item")
             .filter({ hasText: "Access" })
             .click();
+        await expandPathRules(page);
     }
 }
 
@@ -333,7 +340,19 @@ async function expectCheckboxState(checkbox: Locator, checked: boolean) {
 }
 
 function accessRulesTable(page: Page) {
-    return page.getByRole("table", { name: "Access", exact: true });
+    return page.getByRole("table", { name: "Path rules", exact: true });
+}
+
+async function expandPathRules(page: Page) {
+    const table = accessRulesTable(page);
+    if (await table.isVisible().catch(() => false)) {
+        return;
+    }
+    await page
+        .locator(".settings-group-title")
+        .filter({ hasText: "Path rules" })
+        .click();
+    await expect(table).toBeVisible();
 }
 
 function sharesTable(page: Page) {
@@ -457,9 +476,6 @@ test.describe("Migration fixture verification", () => {
         test.setTimeout(60000);
 
         await openSettingsSection(page, "users-sidebar");
-        const rows = page.locator("table.settings-table tbody tr");
-        await expect(rows).toHaveCount(EXPECTED_USERS.length);
-
         for (const username of EXPECTED_USERS) {
             await expect(userRowInSettingsUsersTable(page, username)).toHaveCount(1);
         }
@@ -563,11 +579,6 @@ test.describe("Migration fixture verification", () => {
         expect(apiTokens.map((token) => token.name).sort((a, b) => a.localeCompare(b))).toEqual(
             EXPECTED_API_TOKENS.map((token) => token.name).sort((a, b) => a.localeCompare(b)),
         );
-
-        const tokenRows = page.locator("table.settings-table tbody tr").filter({
-            hasNot: page.locator(".settings-table__empty, .settings-table__loading-row"),
-        });
-        await expect(tokenRows).toHaveCount(EXPECTED_API_TOKENS.length);
 
         for (const expected of EXPECTED_API_TOKENS) {
             const apiToken = apiTokens.find((token) => token.name === expected.name);

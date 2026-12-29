@@ -131,7 +131,7 @@ func dedupeFields(fields []string) []string {
 }
 
 func updateUserScopes(user *users.User) bool {
-	// v2.3: never add defaultEnabled sources. Only fill an empty Scope from config.
+	// Never persist defaultEnabled onto BackendScopes. Only fill an empty Scope from config.
 	changed := false
 	for i, s := range user.BackendScopes {
 		if s.Scope != "" {

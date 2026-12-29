@@ -6,6 +6,7 @@ server:
       apiFilter: 'disabled'
   sources:
     - path: "../frontend/tests/playwright-files"
+      name: "playwright-files"
       config:
         defaultEnabled: true
         createUserDir: true
@@ -14,7 +15,7 @@ server:
           download: true
           modify: true
           create: true
-        groupAccess:
+        accessGroups:
           Administrators:
             read: true
             download: true

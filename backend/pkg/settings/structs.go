@@ -45,24 +45,24 @@ type Http struct {
 }
 
 type Environment struct {
-	IsCLIMode                        bool            `json:"-"` // true when running a CLI subcommand (user set, promote, etc.)
-	IsPlaywright                     bool            `json:"-"`
-	IsDevMode                        bool            `json:"-"`
-	IsFirstLoad                      bool            `json:"-"` // used internally to track if this is the first load of the application
-	ConfigUserDefaultsSpecified      bool            `json:"-"` // true when the config file contained a userDefaults section
-	ConfigUserDefaultsSpecifiedPaths []string        `json:"-"` // dot-paths explicitly set under userDefaults in config
-	ConfigMediaSpecifiedPaths        []string        `json:"-"` // dot-paths explicitly set under integrations.media in config
-	EmbeddedFs                       bool            `json:"-"` // used internally if compiled with embedded fs support
-	FFmpegPath                       string          `json:"-"`
-	FFprobePath                      string          `json:"-"`
-	FFmpegAvailable                  bool            `json:"-"`
-	HardwareAccelerationAvailable    bool            `json:"-"` // true when ffmpeg reports at least one usable hardware encoder
-	LoginIconPath                    string          `json:"-"` // resolved login icon path (filesystem or embedded)
-	LoginIconIsCustom                bool            `json:"-"` // true if login icon is from custom filesystem path
-	LoginIconEmbeddedPath            string          `json:"-"` // embedded asset path for default icon
-	FaviconPath                      string          `json:"-"` // resolved favicon path (filesystem or embedded)
-	FaviconIsCustom                  bool            `json:"-"` // true if favicon is from custom filesystem path
-	FaviconEmbeddedPath              string          `json:"-"` // embedded asset path for default favicon
+	IsCLIMode                        bool     `json:"-"` // true when running a CLI subcommand (user set, promote, etc.)
+	IsPlaywright                     bool     `json:"-"`
+	IsDevMode                        bool     `json:"-"`
+	IsFirstLoad                      bool     `json:"-"` // used internally to track if this is the first load of the application
+	ConfigUserDefaultsSpecified      bool     `json:"-"` // true when the config file contained a userDefaults section
+	ConfigUserDefaultsSpecifiedPaths []string `json:"-"` // dot-paths explicitly set under userDefaults in config
+	ConfigMediaSpecifiedPaths        []string `json:"-"` // dot-paths explicitly set under integrations.media in config
+	EmbeddedFs                       bool     `json:"-"` // used internally if compiled with embedded fs support
+	FFmpegPath                       string   `json:"-"`
+	FFprobePath                      string   `json:"-"`
+	FFmpegAvailable                  bool     `json:"-"`
+	HardwareAccelerationAvailable    bool     `json:"-"` // true when ffmpeg reports at least one usable hardware encoder
+	LoginIconPath                    string   `json:"-"` // resolved login icon path (filesystem or embedded)
+	LoginIconIsCustom                bool     `json:"-"` // true if login icon is from custom filesystem path
+	LoginIconEmbeddedPath            string   `json:"-"` // embedded asset path for default icon
+	FaviconPath                      string   `json:"-"` // resolved favicon path (filesystem or embedded)
+	FaviconIsCustom                  bool     `json:"-"` // true if favicon is from custom filesystem path
+	FaviconEmbeddedPath              string   `json:"-"` // embedded asset path for default favicon
 }
 
 type Server struct {
@@ -340,21 +340,22 @@ type SourceConfig struct {
 	Disabled         bool              `json:"disabled,omitempty"`      // disable the source, this is useful so you don't need to remove it from the config file
 	Rules            []ConditionalRule `json:"rules"`                   // list of item rules to apply to specific paths
 	DefaultUserScope string            `json:"defaultUserScope"`        // deprecated: ignored at runtime; createUserDir homes are /{username}.
-	DefaultEnabled   bool              `json:"defaultEnabled"`          // deprecated: ignored at runtime; source grants are group bindings in Access.
+	DefaultEnabled   bool              `json:"defaultEnabled"`          // YAML-only: grant this source to every user. Not set in Access or User Edit.
 	CreateUserDir    bool              `json:"createUserDir"`           // when true, non-admin browse scope is /{username} under a group binding.
 	UseLogicalSize   bool              `json:"useLogicalSize"`          // calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
-	// deprecated: DefaultPermissions is ignored at runtime; file actions come from group bindings.
+	// DefaultPermissions are YAML-only file actions when defaultEnabled grants a source
+	// and the user has no matching group binding. Bindings win when present.
 	DefaultPermissions users.SourceFilePermissions `json:"defaultPermissions,omitempty" yaml:"defaultPermissions,omitempty"`
-	// GroupAccess upserts source bindings for named groups on startup. Membership is
+	// AccessGroups upserts source bindings for named groups on startup. Membership is
 	// not set here (IdP claims, Access UI, or `set group` / `set binding -m`).
-	GroupAccess map[string]GroupAccessActions `json:"groupAccess,omitempty" yaml:"groupAccess,omitempty"`
+	AccessGroups map[string]AccessGroupActions `json:"accessGroups,omitempty" yaml:"accessGroups,omitempty"`
 	// hidden but used internally - optimized map lookups for conditional rules
 	ResolvedRules ResolvedRulesConfig `json:"-"`
 }
 
-// GroupAccessActions are file actions for a config.yaml groupAccess map value.
+// AccessGroupActions are file actions for a config.yaml accessGroups map value.
 // Browse (listing) follows the binding itself; omitted flags stay false.
-type GroupAccessActions struct {
+type AccessGroupActions struct {
 	Read     bool `json:"read" yaml:"read"`
 	Download bool `json:"download" yaml:"download"`
 	Create   bool `json:"create" yaml:"create"`
