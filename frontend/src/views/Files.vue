@@ -293,8 +293,8 @@ export default {
       const clean = pHighlight.path.replace(/\/+$/, "");
       const idx = clean.lastIndexOf("/");
       const parent = idx <= 0 ? "/" : clean.slice(0, idx);
-      const name = clean.slice(idx + 1);
       if (norm(parent) !== norm(state.req?.path)) return;
+      const name = clean.slice(idx + 1);
       if (this.selectAndScroll(name, true) || final) {
         state.pendingHighlight = null;
       }

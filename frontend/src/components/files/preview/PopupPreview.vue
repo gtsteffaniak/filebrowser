@@ -121,7 +121,6 @@ export default {
       const height = popup.offsetHeight || (hasFixedSize ? size3d : 0);
       const padding = 10;
       const minLeft = getters.isSidebarVisible() && !this.fullscreenHost ? 320 : padding;
-      const minTop = padding + 100;
 
       if (getters.isMobile()) {
         this.applyPopupStyle({
@@ -135,7 +134,7 @@ export default {
         });
         return;
       }
-
+      const minTop = padding + 100;
       // Keep popup in frame: right/bottom bounds (padding from edges)
       const maxLeft = innerWidth - width - padding;
       const maxTop = innerHeight - height - padding;

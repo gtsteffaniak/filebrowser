@@ -1447,12 +1447,12 @@ export const mutations = {
     const hasPrevious = queueNav
       ? getters.playbackQueueCanGoPrevious()
       : Boolean(state.navigation.previousLink);
-    const hasNext = queueNav
-      ? getters.playbackQueueCanGoNext()
-      : Boolean(state.navigation.nextLink);
     if (side === 'left' && !hasPrevious) {
       return;
     }
+    const hasNext = queueNav
+      ? getters.playbackQueueCanGoNext()
+      : Boolean(state.navigation.nextLink);
     if (side === 'right' && !hasNext) {
       return;
     }

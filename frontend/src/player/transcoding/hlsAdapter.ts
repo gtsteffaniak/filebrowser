@@ -462,8 +462,6 @@ export function attachHlsToVideo({
     // The synthetic VOD playlist lists the full media duration; a single
     // buffered fragment is enough to start playback.
     const minBufferFrags = 1;
-    let startup503Retries = 0;
-    let last503FragSn: Fragment["sn"] | null = null;
     let destroyed = false;
 
     const tryRecoverPlayback = (data: ErrorData, reason: string): boolean => {
@@ -584,7 +582,6 @@ export function attachHlsToVideo({
       stallTimeoutId = setTimeout(onAttachTimeout, Math.min(FRAG_MAX_LOAD_MS, remaining));
     };
 
-    let appendRecoveryAttempts = 0;
     const startPlaybackReady = (reason: string) => {
       if (settled || readyToPlay) {
         return;
@@ -709,6 +706,9 @@ export function attachHlsToVideo({
       onAbort();
       return;
     }
+    let startup503Retries = 0;
+    let last503FragSn: Fragment["sn"] | null = null;
+    let appendRecoveryAttempts = 0;
 
     hls.on(Hls.Events.MEDIA_ATTACHED, () => {
       transcodeLog("hls media attached", { video: describeVideo(video) });

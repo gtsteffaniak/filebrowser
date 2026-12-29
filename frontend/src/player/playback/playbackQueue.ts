@@ -290,10 +290,10 @@ export function getEndOfMediaAction(
 export function navigatePlaybackQueue(direction: number): boolean {
   const queue = state.playbackQueue.queue;
   const currentIndex = state.playbackQueue.currentIndex;
-  const mode = state.playbackQueue.mode;
-  const loop = state.playbackQueue.loop;
 
   if (!queue.length || currentIndex < 0) return false;
+  const mode = state.playbackQueue.mode;
+  const loop = state.playbackQueue.loop;
 
   const result = getNextItem(queue, currentIndex, loop, direction);
   if (!result) return false;

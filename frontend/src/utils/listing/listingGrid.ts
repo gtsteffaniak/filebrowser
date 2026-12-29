@@ -103,8 +103,8 @@ export function visibleRows(args: {
   overscan?: number;
 }): RowWindow {
   const { firstRowTop, rowPitch, rows } = args;
-  const overscan = args.overscan ?? 0;
   if (rows <= 0 || rowPitch <= 0) return { firstRow: 0, endRow: 0 };
+  const overscan = args.overscan ?? 0;
   const top = args.viewportTop - overscan;
   const bottom = args.viewportBottom + overscan;
   const first = Math.floor((top - firstRowTop) / rowPitch);

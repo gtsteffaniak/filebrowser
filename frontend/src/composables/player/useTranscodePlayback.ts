@@ -565,6 +565,9 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
     if (isTornDown() || !el || snapshot?.wasPlaying === false) {
       return;
     }
+    if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && !el.paused) {
+      return;
+    }
     const generation = fileGeneration;
     const tryPlay = () => {
       if (generation !== fileGeneration || isTornDown()) {
@@ -580,9 +583,6 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
         })
         .catch(() => {});
     };
-    if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && !el.paused) {
-      return;
-    }
     if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
       tryPlay();
       return;
@@ -689,10 +689,10 @@ export function useTranscodePlayback(options: UseTranscodePlaybackOptions) {
   }
 
   function resumeTranscodePlayback(): Promise<void> {
-    const media = getPlaybackMedia();
     if (isTornDown()) {
       return Promise.resolve();
     }
+    const media = getPlaybackMedia();
     transcodeLog("resumeTranscodePlayback", {
       playerPaused: player.value?.paused,
       mediaPaused: media?.paused,

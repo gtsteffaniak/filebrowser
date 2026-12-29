@@ -780,11 +780,10 @@ export default {
       this.keyboardHandler = (e) => {
         const k = e.key.toLowerCase();
         if (['+', '=', '-', '_', ' ', 'q', 'e', 'w', 's', 'r'].includes(k)) e.preventDefault();
+        if (!this.model) return;
 
         const ROT_SPEED = Math.PI / 2;
         const ZOOM = 0.3;
-
-        if (!this.model) return;
 
         switch (k) {
           case ' ': if (this.hasAnimations) this.toggleAnimation(); else this.toggleAutoRotate(); break;

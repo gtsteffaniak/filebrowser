@@ -98,11 +98,11 @@ export function installWebVitals(page: {
     try {
       const po = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
+          if (!state.collectingEvents) continue;
           const e = entry as PerformanceEntry & {
             processingStart?: number;
             processingEnd?: number;
           };
-          if (!state.collectingEvents) continue;
           if (e.startTime < state.activeFrom) continue;
           state.eventTimings.push(e.duration);
           if (typeof e.processingStart === "number" && typeof e.processingEnd === "number") {

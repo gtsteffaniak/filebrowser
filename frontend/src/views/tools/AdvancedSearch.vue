@@ -781,8 +781,8 @@ function applyQueryFromRoute() {
     const colonIndex = raw.indexOf(":");
     if (colonIndex > 0) {
       const sourceNameFromClause = raw.slice(0, colonIndex).trim();
-      let relativePath = raw.slice(colonIndex + 1).trim();
       if (sourceNameFromClause === "") continue;
+      let relativePath = raw.slice(colonIndex + 1).trim();
       if (relativePath === "") relativePath = "/";
       if (!relativePath.startsWith("/")) relativePath = `/${relativePath}`;
       if (catalogue.includes(sourceNameFromClause)) {

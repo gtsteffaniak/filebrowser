@@ -201,26 +201,20 @@ export const getters = {
   playbackQueueCanGoPrevious: () => {
     const queue = state.playbackQueue.queue;
     const currentIndex = state.playbackQueue.currentIndex ?? -1;
-    const loop = state.playbackQueue.loop || 'off';
     if (queue.length <= 1 || currentIndex < 0) {
       return false;
     }
-    if (currentIndex === 0 && loop !== 'all') {
-      return false;
-    }
-    return true;
+    const loop = state.playbackQueue.loop || 'off';
+    return currentIndex !== 0 || loop === 'all';
   },
   playbackQueueCanGoNext: () => {
     const queue = state.playbackQueue.queue;
     const currentIndex = state.playbackQueue.currentIndex ?? -1;
-    const loop = state.playbackQueue.loop || 'off';
     if (queue.length <= 1 || currentIndex < 0) {
       return false;
     }
-    if (currentIndex >= queue.length - 1 && loop !== 'all') {
-      return false;
-    }
-    return true;
+    const loop = state.playbackQueue.loop || 'off';
+    return currentIndex < queue.length - 1 || loop === 'all';
   },
   isCardView: () =>
     getters.viewMode() === 'gallery' ||
@@ -297,10 +291,10 @@ export const getters = {
     return item ? buildItemUrl(item.source, item.path) : "";
   },
   reqNumDirs: () => {
-    let dirCount = 0
     if (!state.req.items) {
       return 0
     }
+    let dirCount = 0
     for (const item of state.req.items) {
       // Check if the item is a directory
       if (item.type === 'directory') {
@@ -312,10 +306,10 @@ export const getters = {
     return dirCount
   },
   reqNumFiles: () => {
-    let fileCount = 0
     if (!state.req.items) {
       return 0
     }
+    let fileCount = 0
     for (const item of state.req.items) {
       // Check if the item is a directory
       if (item.type !== 'directory') {
@@ -437,8 +431,8 @@ export const getters = {
   },
   currentView: (): string => {
     if (state.navigation.isTransitioning) return 'loading';
-    const pathname = getters.routePath();
     if (!state.user || state.user?.username === "") return 'login';
+    const pathname = getters.routePath();
     if (pathname.startsWith(`/settings`)) return 'settings';
     if (pathname.startsWith(`/tools`)) return 'tools';
 
@@ -740,13 +734,6 @@ export const getters = {
     }
     const activeSource =
       source ?? state.req?.source ?? state.sources?.current ?? "";
-    const denyFile = {
-      view: false,
-      download: false,
-      modify: false,
-      create: false,
-      delete: false,
-    };
     if ((globalVars.devMode || globalVars.playwrightTest) && activeSource === 'mockData') {
       return {
         view: true,
@@ -756,6 +743,13 @@ export const getters = {
         delete: false,
       };
     }
+    const denyFile = {
+      view: false,
+      download: false,
+      modify: false,
+      create: false,
+      delete: false,
+    };
     if (!activeSource || !Array.isArray(state.user?.scopes)) {
       return denyFile;
     }

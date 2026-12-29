@@ -1192,6 +1192,10 @@ export default {
       this.$emit("enforced-change", { section, field, value });
     },
     onThumbnailMasterChange() {
+      if (this.showThumbnailsForPreviews) {
+        this.emitSectionChange("preview", "image");
+        return;
+      }
       const previewFields = [
         "image",
         "audio",
@@ -1202,10 +1206,6 @@ export default {
         "folder",
         "models",
       ];
-      if (this.showThumbnailsForPreviews) {
-        this.emitSectionChange("preview", "image");
-        return;
-      }
       for (const field of previewFields) {
         this.emitSectionChange("preview", field);
       }

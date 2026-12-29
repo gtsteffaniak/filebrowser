@@ -88,8 +88,6 @@ export default {
     },
     buttonLabel() {
       const hasSource = typeof this.source === "string" && this.source.length > 0;
-      const p =
-        typeof this.path === "string" && this.path.length > 0 ? this.path : "/";
       if (!hasSource) {
         return (
           this.placeholder !== undefined && this.placeholder !== null && this.placeholder !== ""
@@ -97,6 +95,8 @@ export default {
             : this.$t("tools.fileWatcher.chooseFile")
         );
       }
+      const p =
+        typeof this.path === "string" && this.path.length > 0 ? this.path : "/";
       return `${p} (${this.source})`;
     },
   },
