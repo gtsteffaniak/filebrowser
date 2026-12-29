@@ -8,7 +8,7 @@ import {
   notifyUploadError,
   notifyOperationError,
 } from "@/notify/appNotifications.js";
-import { rejectUploadIfQuotaExceeded, isQuotaExceededError, extractQuotaErrorMessage } from "@/utils/transfer/uploadQuota.js";
+import { rejectUploadIfQuotaExceeded, isQuotaExceededError, extractQuotaErrorMessage } from "@/utils/transfer/uploadQuota.ts";
 
 export type UploadStatus = "pending" | "uploading" | "paused" | "completed" | "error" | "conflict";
 
@@ -76,10 +76,6 @@ export type RequestError = Error & {
 };
 
 /**
- * Upload session token for isolating concurrent uploads to the same path.
- * Prefers crypto.randomUUID(); falls back for older browsers / non-secure contexts.
- */
-/**
  * Header that carries the file's last-modified time (Unix seconds), so the
  * server keeps the original date instead of the upload time. Only sent when
  * the user turned on "preserve original modification time".
@@ -90,6 +86,10 @@ export function mtimeHeader(file?: File, enabled = state.user?.fileLoading?.pres
   return Number.isFinite(ms) && ms > 0 ? { "X-File-Mtime": Math.floor(ms / 1000) } : {};
 }
 
+/**
+ * Upload session token for isolating concurrent uploads to the same path.
+ * Prefers crypto.randomUUID(); falls back for older browsers / non-secure contexts.
+ */
 export function newUploadSessionId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -619,10 +619,8 @@ class UploadManager {
     if (this.isOverallPaused) {
       return;
     }
-
-    if (this.quotaBatchAborted) {
-      // Still run batch bookkeeping below; only block scheduling new uploads.
-    } else {
+    // An aborted batch still needs the bookkeeping below, only no new uploads are scheduled
+    if (!this.quotaBatchAborted) {
       const maxConcurrent = state.user.fileLoading?.maxConcurrentUpload || 3;
       const queue = toRaw(this.queue);
       // Directories stay open until completed
@@ -685,6 +683,29 @@ class UploadManager {
     }
   }
 
+  private send(
+    upload: UploadItem,
+    content: Blob,
+    onProgress: ((percent: number) => void) | undefined,
+    headers: Record<string, string | number>,
+    isDir = false,
+  ): UploadRequest {
+    const onSent = () => this.markSentToServer(upload);
+    if (getters.isShare()) {
+      return resourcesApi.postPublic(state.shareInfo?.hash, upload.path, content, upload.overwrite, onProgress, headers, isDir, onSent);
+    }
+    return resourcesApi.post(upload.source, upload.path, content, upload.overwrite, onProgress, headers, isDir, onSent);
+  }
+
+  private fileHeaders(upload: FileUploadItem, chunkOffset?: number): Record<string, string | number> {
+    return {
+      "X-File-Upload-Session": upload.sessionId,
+      ...(chunkOffset !== undefined && { "X-File-Chunk-Offset": chunkOffset }),
+      "X-File-Total-Size": upload.size,
+      ...mtimeHeader(upload.file),
+    };
+  }
+
   async startDirectoryUpload(upload: UploadItem): Promise<void> {
     this.activeUploads++;
     this.hadActiveUploads = true; // Mark that we've had active uploads
@@ -693,13 +714,7 @@ class UploadManager {
     this.startProgressTimeout(upload);
 
     try {
-      const onSent = () => this.markSentToServer(upload);
-      let promise: UploadRequest;
-      if (getters.isShare()) {
-        promise = resourcesApi.postPublic(state.shareInfo?.hash, upload.path, new Blob([]), upload.overwrite, undefined, {}, true, onSent);
-      } else {
-        promise = resourcesApi.post(upload.source, upload.path, new Blob([]), upload.overwrite, undefined, {}, true, onSent);
-      }
+      const promise = this.send(upload, new Blob([]), undefined, {}, true);
       upload.xhrPromise = promise;
       await promise;
 
@@ -738,21 +753,7 @@ class UploadManager {
       this.startProgressTimeout(upload);
 
       try {
-        const onSent = () => this.markSentToServer(upload);
-        let promise: UploadRequest;
-        if (getters.isShare()) {
-          promise = resourcesApi.postPublic(state.shareInfo?.hash, upload.path, upload.file, upload.overwrite, progress, {
-            "X-File-Upload-Session": upload.sessionId,
-            "X-File-Total-Size": upload.size,
-            ...mtimeHeader(upload.file),
-          }, false, onSent);
-        } else {
-          promise = resourcesApi.post(upload.source, upload.path, upload.file, upload.overwrite, progress, {
-            "X-File-Upload-Session": upload.sessionId,
-            "X-File-Total-Size": upload.size,
-            ...mtimeHeader(upload.file),
-          }, false, onSent);
-        }
+        const promise = this.send(upload, upload.file, progress, this.fileHeaders(upload));
 
         upload.xhrPromise = promise;
         upload.xhr = promise.xhr;
@@ -762,7 +763,6 @@ class UploadManager {
         this.recordUploadActivity(upload);
         // Clear timeout on successful completion
         this.clearProgressTimeout(upload.id);
-        upload.awaitingServer = false;
         upload.status = "completed";
         upload.progress = 100;
         upload.connectionIssue = false;
@@ -803,41 +803,7 @@ class UploadManager {
       };
 
       try {
-        const onSent = () => this.markSentToServer(upload);
-        let promise: UploadRequest;
-        if (getters.isShare()) {
-          promise = resourcesApi.postPublic(
-            state.shareInfo?.hash,
-            upload.path,
-            chunk,
-            upload.overwrite,
-            chunkProgress,
-            {
-              "X-File-Upload-Session": upload.sessionId,
-              "X-File-Chunk-Offset": upload.chunkOffset,
-              "X-File-Total-Size": upload.size,
-              ...mtimeHeader(upload.file),
-            },
-            false,
-            onSent
-          );
-        } else {
-          promise = resourcesApi.post(
-            upload.source,
-            upload.path,
-            chunk,
-            upload.overwrite,
-            chunkProgress,
-            {
-              "X-File-Upload-Session": upload.sessionId,
-              "X-File-Chunk-Offset": upload.chunkOffset,
-              "X-File-Total-Size": upload.size,
-              ...mtimeHeader(upload.file),
-            },
-            false,
-            onSent
-          );
-        }
+        const promise = this.send(upload, chunk, chunkProgress, this.fileHeaders(upload, upload.chunkOffset));
 
         upload.xhrPromise = promise;
         upload.xhr = promise.xhr;
@@ -977,7 +943,6 @@ class UploadManager {
   }
 
   startProgressTimeout(upload: UploadItem, delay = this.stallLimitMs(upload)): void {
-    // Clear any existing timeout
     this.clearProgressTimeout(upload.id);
 
     // Requests can wait for bandwidth or a browser connection while siblings upload.

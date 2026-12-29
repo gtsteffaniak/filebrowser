@@ -10,7 +10,7 @@ vi.mock("@/api", () => ({
   },
 }));
 vi.mock("@/notify", () => ({ notify: { showSuccessToast: vi.fn() } }));
-vi.mock("@/i18n", () => ({ default: { global: { t: (key, params) => `${key}:${params?.count}` } } }));
+vi.mock("@/i18n", () => ({ default: { global: { t: (key: string, params?: { count?: number }) => `${key}:${params?.count}` } } }));
 vi.mock("@/store", () => ({
   state: {
     req: { source: "test", path: "/base/", items: [] },
@@ -21,7 +21,7 @@ vi.mock("@/store", () => ({
   getters: { isShare: vi.fn(() => false) },
 }));
 vi.mock("@/notify/appNotifications", async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = await importOriginal<typeof import("@/notify/appNotifications.js")>();
   return {
     ...actual,
     notifyUploadComplete: vi.fn(),
@@ -41,28 +41,46 @@ import {
   UploadRateMeter,
   uploadManager,
   mtimeHeader,
+  type FileUploadItem,
+  type UploadItem,
+  type UploadStatus,
 } from "../upload.ts";
 
-function addUpload(status = "uploading", file = new Blob(["a"])) {
-  uploadManager.queue.push({
+const post = vi.mocked(resourcesApi.post);
+const postPublic = vi.mocked(resourcesApi.postPublic);
+const listDirectoryEntries = vi.mocked(resourcesApi.listDirectoryEntries);
+const isShare = vi.mocked(getters.isShare);
+
+function uploadItem(overrides: Partial<FileUploadItem> = {}): FileUploadItem {
+  const file = overrides.file ?? new File(["a"], "file");
+  return {
     id: uploadManager.nextId++,
+    sessionId: "session",
+    name: file.name,
     type: "file",
     source: "test",
     path: "/file",
     file,
     size: file.size,
-    status,
+    status: "uploading",
     progress: 0,
     chunkOffset: 0,
     lastProgressTime: Date.now(),
     connectionIssue: false,
-  });
-  return uploadManager.queue.at(-1);
+    ...overrides,
+  };
 }
 
+function addUpload(status: UploadStatus = "uploading", file = new File(["a"], "file")): FileUploadItem {
+  uploadManager.queue.push(uploadItem({ status, file }));
+  return uploadManager.queue.at(-1) as FileUploadItem;
+}
+
+const listed = (name: string, size: number, type = "video/quicktime") => ({ name, path: `/base/${name}`, type, size });
+
 function deferred() {
-  let resolve;
-  const promise = new Promise((done) => { resolve = done; });
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((done) => { resolve = done; });
   return { promise, resolve };
 }
 
@@ -71,7 +89,7 @@ beforeEach(() => {
   vi.setSystemTime(0);
   vi.clearAllMocks();
   vi.spyOn(console, "log").mockImplementation(() => {});
-  getters.isShare.mockReturnValue(false);
+  isShare.mockReturnValue(false);
   uploadManager.queue.length = 0;
   uploadManager.activeUploads = 0;
   uploadManager.nextId = 0;
@@ -92,18 +110,18 @@ afterEach(() => {
 describe("directory upload ordering", () => {
   it("waits for each directory before starting its children", async () => {
     // A populated listing avoids the separate top-level directory probe.
-    state.req.items = [{ name: "unrelated.txt" }];
+    state.req.items = [listed("unrelated.txt", 1)];
     const parent = deferred();
-    resourcesApi.post.mockReturnValueOnce(parent.promise).mockResolvedValue("");
+    post.mockReturnValueOnce(parent.promise).mockResolvedValue(undefined);
 
     await uploadManager.add("/base/", [
       { file: new File(["a"], "a.txt"), relativePath: "folder/child/a.txt" },
     ]);
-    expect(resourcesApi.post.mock.calls.map((call) => call[1])).toEqual(["/base/folder/"]);
+    expect(post.mock.calls.map((call) => call[1])).toEqual(["/base/folder/"]);
 
-    parent.resolve("");
+    parent.resolve();
     await vi.advanceTimersByTimeAsync(0);
-    expect(resourcesApi.post.mock.calls.map((call) => call[1])).toEqual([
+    expect(post.mock.calls.map((call) => call[1])).toEqual([
       "/base/folder/", "/base/folder/child/", "/base/folder/child/a.txt",
     ]);
     state.req.items = [];
@@ -142,10 +160,10 @@ describe("upload stall detection", () => {
   });
 
   it.each([false, true])("keeps completion activity after a sibling finishes (share=%s)", async (share) => {
-    getters.isShare.mockReturnValue(share);
+    isShare.mockReturnValue(share);
     const request = deferred();
-    const post = share ? resourcesApi.postPublic : resourcesApi.post;
-    post.mockReturnValueOnce(request.promise);
+    const send = share ? postPublic : post;
+    send.mockReturnValueOnce(request.promise);
     const waiting = addUpload();
     const finishing = addUpload("pending");
     uploadManager.activeUploads = 1;
@@ -153,7 +171,7 @@ describe("upload stall detection", () => {
     const done = uploadManager.startFileUpload(finishing);
 
     await vi.advanceTimersByTimeAsync(9900);
-    request.resolve("");
+    request.resolve();
     await done;
     expect(finishing.status).toBe("completed");
     await vi.advanceTimersByTimeAsync(9999);
@@ -163,23 +181,23 @@ describe("upload stall detection", () => {
   });
 
   it.each([false, true])("counts a successful chunk even without progress events (share=%s)", async (share) => {
-    getters.isShare.mockReturnValue(share);
+    isShare.mockReturnValue(share);
     const first = deferred();
     const second = deferred();
-    const post = share ? resourcesApi.postPublic : resourcesApi.post;
-    post.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const send = share ? postPublic : post;
+    send.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const waiting = addUpload();
-    const chunked = addUpload("pending", new Blob([new Uint8Array(5 * 1024 * 1024 + 1)]));
+    const chunked = addUpload("pending", new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large"));
     uploadManager.activeUploads = 1;
     uploadManager.startProgressTimeout(waiting);
     const done = uploadManager.startFileUpload(chunked);
 
     await vi.advanceTimersByTimeAsync(9900);
-    first.resolve("");
+    first.resolve();
     await vi.advanceTimersByTimeAsync(100);
     expect(chunked.chunkOffset).toBe(5 * 1024 * 1024);
     expect(waiting.status).toBe("uploading");
-    second.resolve("");
+    second.resolve();
     await done;
   });
 
@@ -201,11 +219,11 @@ describe("upload stall detection", () => {
     await uploadManager.pause(upload.id);
     await vi.advanceTimersByTimeAsync(20000);
     const request = deferred();
-    resourcesApi.post.mockReturnValueOnce(request.promise);
+    post.mockReturnValueOnce(request.promise);
     uploadManager.resume(upload.id);
     await vi.advanceTimersByTimeAsync(9999);
     expect(upload.status).toBe("uploading");
-    request.resolve("");
+    request.resolve();
     await vi.advanceTimersByTimeAsync(0);
     expect(upload.status).toBe("completed");
     expect(uploadManager.progressTimeouts.size).toBe(0);
@@ -238,14 +256,14 @@ describe(isSameSize, () => {
 });
 
 describe("skip existing files", () => {
-  const fileOf = (name, size) => ({ name, size });
-  const item = (relativePath, size) => ({
-    file: fileOf(relativePath.split("/").pop(), size),
+  const fileOf = (name: string, size: number) => ({ name, size }) as File;
+  const item = (relativePath: string, size: number) => ({
+    file: fileOf(relativePath.split("/").pop() as string, size),
     relativePath,
   });
 
   it("skips same-size files, keeps missing ones and flags size mismatches for replacement", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([
         ["done.mov", { size: 100, type: "file" }],
         ["empty.mov", { size: 0, type: "file" }],
@@ -257,35 +275,35 @@ describe("skip existing files", () => {
       item("Cam/new.mov", 300),
     ]);
 
-    expect(resourcesApi.listDirectoryEntries).toHaveBeenCalledWith("test", "/base/Cam/");
+    expect(listDirectoryEntries).toHaveBeenCalledWith("test", "/base/Cam/");
     expect(skipped).toBe(1);
     expect(items.map((i) => i.relativePath)).toEqual(["Cam/empty.mov", "Cam/new.mov"]);
-    expect(items[0].overwriteExisting).toBe(true);
-    expect(items[1].overwriteExisting).toBeUndefined();
+    expect(items[0]?.overwriteExisting).toBe(true);
+    expect(items[1]?.overwriteExisting).toBeUndefined();
   });
 
   it("treats every file as missing when the destination folder can't be listed", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(null);
+    listDirectoryEntries.mockResolvedValue(null);
     const { items, skipped } = await uploadManager.filterExistingItems("/base/", [
       item("Cam/sub/a.mov", 1),
     ]);
     expect(skipped).toBe(0);
     expect(items).toHaveLength(1);
-    expect(items[0].overwriteExisting).toBeUndefined();
+    expect(items[0]?.overwriteExisting).toBeUndefined();
   });
 
   it("uploads under a numbered name when the existing entry is a folder", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([["a.mov", { size: 1, type: "directory" }]])
     );
     const { items, skipped } = await uploadManager.filterExistingItems("/base/", [item("a.mov", 1)]);
     expect(skipped).toBe(0);
-    expect(items[0].relativePath).toBe("a_01.mov");
-    expect(items[0].overwriteExisting).toBeUndefined();
+    expect(items[0]?.relativePath).toBe("a_01.mov");
+    expect(items[0]?.overwriteExisting).toBeUndefined();
   });
 
   it("never overwrites a non-empty file of a different size: uploads it as name_01, then name_02", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([
         ["clip.mov", { size: 100, type: "file" }],
         ["clip_01.mov", { size: 100, type: "file" }],
@@ -297,13 +315,13 @@ describe("skip existing files", () => {
     // "Cam/" listing is the mocked one above, so the numbered names are taken from it
     expect(skipped).toBe(0);
     expect(renamed).toBe(1);
-    expect(items[0].relativePath).toBe("Cam/clip_02.mov");
-    expect(items[0].uploadName).toBe("clip_02.mov");
-    expect(items[0].overwriteExisting).toBeUndefined();
+    expect(items[0]?.relativePath).toBe("Cam/clip_02.mov");
+    expect(items[0]?.uploadName).toBe("clip_02.mov");
+    expect(items[0]?.overwriteExisting).toBeUndefined();
   });
 
   it("skips a file when a numbered copy of it with the same size already exists", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([
         ["clip.mov", { size: 100, type: "file" }],
         ["clip_01.mov", { size: 500, type: "file" }],
@@ -318,7 +336,7 @@ describe("skip existing files", () => {
   });
 
   it("gives two different items of a batch different numbered names", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([["clip.mov", { size: 100, type: "file" }]])
     );
     const { items } = await uploadManager.filterExistingItems("/base/", [
@@ -329,7 +347,7 @@ describe("skip existing files", () => {
   });
 
   it("add() with skipExisting queues only the missing/incomplete files with the right overwrite flags", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([
         ["done.mov", { size: 100, type: "file" }],
         ["empty.mov", { size: 0, type: "file" }],
@@ -355,7 +373,7 @@ describe("skip existing files", () => {
   });
 
   it("add() queues a different-size file under a numbered destination path and name", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([["big.mov", { size: 4096, type: "file" }]])
     );
     vi.spyOn(uploadManager, "processQueue").mockResolvedValue();
@@ -363,14 +381,14 @@ describe("skip existing files", () => {
     await uploadManager.add("/base/", [item("Cam/big.mov", 900000)], false, true);
 
     const [upload] = uploadManager.queue.filter((u) => u.type !== "directory");
-    expect(upload.path).toBe("/base/Cam/big_01.mov");
-    expect(upload.name).toBe("big_01.mov");
-    expect(upload.overwrite).toBe(false);
+    expect(upload?.path).toBe("/base/Cam/big_01.mov");
+    expect(upload?.name).toBe("big_01.mov");
+    expect(upload?.overwrite).toBe(false);
     expect(notify.showSuccessToast).toHaveBeenCalledWith("prompts.uploadRenamed:1");
   });
 
   it("add() with skipExisting queues nothing when everything is already uploaded", async () => {
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    listDirectoryEntries.mockResolvedValue(
       new Map([["done.mov", { size: 100, type: "file" }]])
     );
     await uploadManager.add("/base/", [item("Cam/done.mov", 100)], false, true);
@@ -380,7 +398,7 @@ describe("skip existing files", () => {
 });
 
 describe("conflicts on loose files", () => {
-  const looseItem = (name, size) => ({ file: { name, size }, relativePath: name });
+  const looseItem = (name: string, size: number) => ({ file: { name, size } as File, relativePath: name });
 
   afterEach(() => {
     state.req.items = [];
@@ -389,20 +407,20 @@ describe("conflicts on loose files", () => {
   });
 
   it("asks what to do when a loose file already exists in the current folder, without offering rename", async () => {
-    state.req.items = [{ name: "done.mov", type: "video/quicktime", size: 100 }];
+    state.req.items = [listed("done.mov", 100)];
     const onConflict = vi.fn();
     uploadManager.setOnConflict(onConflict);
 
     await uploadManager.add("/base/", [looseItem("done.mov", 100), looseItem("new.mov", 5)]);
 
     expect(onConflict).toHaveBeenCalledTimes(1);
-    expect(onConflict.mock.calls[0][1]).toEqual({ allowRename: false });
+    expect(onConflict.mock.calls[0]?.[1]).toEqual({ allowRename: false });
     expect(uploadManager.queue).toHaveLength(0);
   });
 
   it("uploads only the missing files after choosing to skip existing ones", async () => {
-    state.req.items = [{ name: "done.mov", type: "video/quicktime", size: 4096 }];
-    resourcesApi.listDirectoryEntries.mockResolvedValue(
+    state.req.items = [listed("done.mov", 4096)];
+    listDirectoryEntries.mockResolvedValue(
       new Map([["done.mov", { size: 4096, type: "video/quicktime" }]])
     );
     vi.spyOn(uploadManager, "processQueue").mockResolvedValue();
@@ -411,8 +429,8 @@ describe("conflicts on loose files", () => {
     await uploadManager.add("/base/", [looseItem("done.mov", 100), looseItem("new.mov", 5)]);
     await vi.waitFor(() => expect(uploadManager.queue).toHaveLength(1));
 
-    expect(uploadManager.queue[0].name).toBe("new.mov");
-    expect(uploadManager.queue[0].overwrite).toBe(false);
+    expect(uploadManager.queue[0]?.name).toBe("new.mov");
+    expect(uploadManager.queue[0]?.overwrite).toBe(false);
     expect(notify.showSuccessToast).toHaveBeenCalledWith("prompts.uploadSkipped:1");
   });
 
@@ -421,9 +439,9 @@ describe("conflicts on loose files", () => {
     const onConflict = vi.fn();
     uploadManager.setOnConflict(onConflict);
 
-    state.req.items = [{ name: "other.mov", type: "video/quicktime", size: 1 }];
+    state.req.items = [listed("other.mov", 1)];
     await uploadManager.add("/base/", [looseItem("new.mov", 5)]);
-    state.req.items = [{ name: "new.mov", type: "video/quicktime", size: 1 }];
+    state.req.items = [listed("new.mov", 1)];
     await uploadManager.add("/elsewhere/", [looseItem("new.mov", 5)]);
 
     expect(onConflict).not.toHaveBeenCalled();
@@ -454,24 +472,25 @@ describe("hasOngoingUploads", () => {
   it("clears isUploading when the last paused upload is cancelled", () => {
     const item = addUpload("paused");
     uploadManager.activeUploads = 0;
-    mutations.setIsUploading.mockClear();
+    vi.mocked(mutations.setIsUploading).mockClear();
     uploadManager.cancel(item.id);
     expect(mutations.setIsUploading).toHaveBeenCalledWith(false);
   });
 
   it("clears isUploading when clearAll removes the last paused upload", () => {
-    state.user.fileLoading.clearAll = true;
+    Object.assign(state.user.fileLoading ?? {}, { clearAll: true });
     addUpload("paused");
     uploadManager.activeUploads = 0;
-    mutations.setIsUploading.mockClear();
+    vi.mocked(mutations.setIsUploading).mockClear();
     uploadManager.clearCompleted();
     expect(mutations.setIsUploading).toHaveBeenCalledWith(false);
-    state.user.fileLoading.clearAll = false;
+    Object.assign(state.user.fileLoading ?? {}, { clearAll: false });
   });
 });
 
 describe(summarizeUploads, () => {
-  const item = (status, size, progress = 0, type = "file") => ({ status, size, progress, type });
+  const item = (status: UploadStatus, size: number, progress = 0, type = "file"): UploadItem =>
+    uploadItem({ status, size, progress, type });
 
   it("counts files and bytes, ignoring folders", () => {
     const summary = summarizeUploads([
@@ -504,7 +523,7 @@ describe(summarizeUploads, () => {
 
 describe(UploadRateMeter, () => {
   const MiB = 1024 * 1024;
-  const bytes = (entries) => new Map(entries);
+  const bytes = (entries: [number, number][]) => new Map(entries);
 
   it("measures the speed between samples and smooths it", () => {
     const meter = new UploadRateMeter(0.5);
@@ -546,9 +565,9 @@ describe(UploadRateMeter, () => {
 describe(uploadedBytesById, () => {
   it("maps each file to the bytes it sent, ignoring folders", () => {
     const queue = [
-      { id: 1, status: "completed", size: 100, progress: 100, type: "file" },
-      { id: 2, status: "uploading", size: 200, progress: 25, type: "file" },
-      { id: 3, status: "completed", size: 0, progress: 100, type: "directory" },
+      uploadItem({ id: 1, status: "completed", size: 100, progress: 100 }),
+      uploadItem({ id: 2, status: "uploading", size: 200, progress: 25 }),
+      uploadItem({ id: 3, status: "completed", size: 0, progress: 100, type: "directory" }),
     ];
     expect(uploadedBytesById(queue)).toEqual(new Map([[1, 100], [2, 50]]));
   });
@@ -586,7 +605,7 @@ describe(mtimeHeader, () => {
 
   it("sends nothing when the time is missing or not usable", () => {
     expect(mtimeHeader(undefined, true)).toEqual({});
-    expect(mtimeHeader(new Blob(["a"]), true)).toEqual({});
-    expect(mtimeHeader({ lastModified: 0 }, true)).toEqual({});
+    expect(mtimeHeader(new Blob(["a"]) as File, true)).toEqual({});
+    expect(mtimeHeader({ lastModified: 0 } as File, true)).toEqual({});
   });
 });

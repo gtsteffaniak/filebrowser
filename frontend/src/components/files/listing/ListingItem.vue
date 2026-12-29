@@ -95,7 +95,7 @@
 <script>
 import { computed, provide, shallowRef } from "vue";
 import { globalVars } from "@/utils/config/constants.ts";
-import downloadFiles from "@/utils/transfer/download.js";
+import downloadFiles from "@/utils/transfer/download.ts";
 import { getKindKey } from "@/utils/files/mimetype.ts";
 import { isTextPreviewableType } from "@/utils/preview/textPreview.ts";
 import { hasCachedThumbnailBlob } from "@/utils/cache/imageCache.ts";

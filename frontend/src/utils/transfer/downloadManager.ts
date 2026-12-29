@@ -105,11 +105,7 @@ class DownloadManager {
   reset(): void {
     for (const item of this.queue) {
       if (item.abortController) {
-        try {
-          item.abortController.abort();
-        } catch (_) {
-          // ignore
-        }
+        item.abortController.abort();
       }
     }
     this.queue.length = 0;

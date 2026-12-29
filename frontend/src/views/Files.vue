@@ -32,7 +32,7 @@ import { clearImageCache } from "@/utils/cache/imageCache.ts";
 import { markRaw, toRaw } from "vue";
 import { isPlaybackOnlyRouteChange } from "@/player/playback/playbackQuery.ts";
 import { listingCacheKey, getCachedListing, cacheListing, deleteCachedListing, clearListingCache } from "@/utils/cache/listingCache.ts";
-import { showShareDownloadPrompt as openShareDownloadPrompt } from "@/utils/transfer/download.js";
+import { showShareDownloadPrompt as openShareDownloadPrompt } from "@/utils/transfer/download.ts";
 
 function directoryListingHasMediaChildren(req) {
   return (

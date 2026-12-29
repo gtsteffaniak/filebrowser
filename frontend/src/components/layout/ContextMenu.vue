@@ -126,7 +126,7 @@ import { hideInteractiveTooltip, showHoverTooltip } from "@/utils/ui/tooltipHelp
 import { buildWebDavUrl, goToItem, getParentDir, removeLastDir } from "@/utils/files/url.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
-import downloadFiles from "@/utils/transfer/download.js";
+import downloadFiles from "@/utils/transfer/download.ts";
 import { canNativeShare, nativeShareFile } from "@/utils/browser/nativeShare.ts";
 import { isRichTextPreviewMimeType, getTypeInfoFromExt, isMediaRequest } from "@/utils/files/mimetype.ts";
 import { actionIconClass } from "@/components/layout/Action.vue";

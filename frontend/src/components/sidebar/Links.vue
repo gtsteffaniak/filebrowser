@@ -174,7 +174,7 @@ import { getObjectProperty } from '@/utils/browser/object.ts';
 import IndexInfo from "@/components/sidebar/IndexInfo.vue";
 import { globalVars } from "@/utils/config/constants.ts";
 import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
-import { showShareDownloadPrompt } from "@/utils/transfer/download.js";
+import { showShareDownloadPrompt } from "@/utils/transfer/download.ts";
 import ShareInfoBanner from "@/components/share/ShareInfoBanner.vue";
 import FileTree from '@/components/sidebar/FileTree.vue';
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";

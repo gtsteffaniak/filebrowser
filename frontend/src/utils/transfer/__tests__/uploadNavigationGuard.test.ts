@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { RouteLocationNormalized } from "vue-router";
 
 const { closeTopPrompt } = vi.hoisted(() => ({
   closeTopPrompt: vi.fn(),
@@ -26,7 +27,7 @@ import {
   hasCloseWithActiveUploadsPrompt,
 } from "../uploadNavigationGuard.ts";
 
-const to = (fullPath) => ({ fullPath, path: fullPath, hash: "", query: {} });
+const to = (fullPath: string) => ({ fullPath, path: fullPath, hash: "", query: {} }) as RouteLocationNormalized;
 
 beforeEach(() => {
   clearApprovedUploadNavigation();

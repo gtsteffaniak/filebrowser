@@ -41,7 +41,7 @@ import "ace-builds/src-min-noconflict/mode-markdown";
 import EditorToolbar from "@/components/files/editor/EditorToolbar.vue";
 import MarkdownSplitView from "@/components/files/editor/MarkdownSplitView.vue";
 import { editorConfig, type EditorConfig } from "@/utils/config/editorConfig.ts";
-import { rejectPutIfQuotaExceeded } from "@/utils/transfer/uploadQuota.js";
+import { rejectPutIfQuotaExceeded } from "@/utils/transfer/uploadQuota.ts";
 
 type Req = typeof state.req;
 interface AceRendererInternal { $gutterLayer: { $renderer: object | null } }
