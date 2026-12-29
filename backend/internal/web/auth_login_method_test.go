@@ -9,6 +9,7 @@ import (
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/auth"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	fberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
@@ -39,6 +40,41 @@ func TestGetOrCreateAuthenticatedUserRejectsLoginMethodMismatch(t *testing.T) {
 	}
 	if loaded.LoginMethod != users.LoginMethodPassword {
 		t.Fatalf("loginMethod changed to %q, want password", loaded.LoginMethod)
+	}
+}
+
+func TestGetOrCreateAuthenticatedUserMismatchDoesNotChangeMemberships(t *testing.T) {
+	setupTestEnv(t)
+	state.InstallProductionPolicyAccessForTest(t)
+
+	passwordUser := &users.User{
+		FrontendUser: users.FrontendUser{
+			Username:    "graham",
+			LoginMethod: users.LoginMethodPassword,
+		},
+	}
+	if err := state.CreateUser(passwordUser, "secret"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	if src, ok := settings.Config.Server.NameToSource["srv"]; ok && src != nil {
+		src.Config.DefaultEnabled = false
+		settings.Config.Server.Sources = []*settings.Source{src}
+		settings.Config.Server.SourceMap[src.Path] = src
+	}
+	if err := state.UpsertSourceBinding("srv", "staff", access.FileActions{Read: true}, []string{}, true); err != nil {
+		t.Fatalf("bind: %v", err)
+	}
+
+	_, err := getOrCreateAuthenticatedUser("graham", users.LoginMethodOidc, false, []string{"staff"}, true)
+	if !errors.Is(err, fberrors.ErrWrongLoginMethod) {
+		t.Fatalf("getOrCreateAuthenticatedUser() err = %v, want ErrWrongLoginMethod", err)
+	}
+	loaded, err := state.GetUserByUsername("graham")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = loaded.GetScopeForSourcePath("/srv"); err == nil {
+		t.Fatal("rejected OIDC login must not grant source membership")
 	}
 }
 

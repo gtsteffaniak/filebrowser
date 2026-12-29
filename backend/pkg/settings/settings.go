@@ -72,7 +72,7 @@ func AdminSourceFilePermissions() users.SourceFilePermissions {
 }
 
 // MergeDefaultEnabledBackendScopes only mutates frozen user JSON for v2.2 rollback.
-// v2.3 authorization reads YAML defaultEnabled; it does not persist these scopes.
+// v2.3 authorization uses group bindings (including converted auto-apply groups).
 func MergeDefaultEnabledBackendScopes(existing []users.BackendScope, declined []string) []users.BackendScope {
 	declinedSet := make(map[string]struct{}, len(declined))
 	for _, path := range declined {
@@ -178,7 +178,7 @@ func applyUserDefaultsFrom(u *users.User, d UserDefaults, keepAccountPermissions
 	sourceDefaults := DefaultSourceFilePermissions()
 
 	// Frozen BackendScopes are leftover v2.2 data for rollback only and are not
-	// expanded here. YAML defaultEnabled grants at policy time, not via JSON.
+	// expanded here. Source access is group bindings, not JSON.
 	if len(u.SidebarLinks) == 0 && len(u.BackendScopes) > 0 {
 		scope := u.BackendScopes[0]
 		u.SidebarLinks = append(u.SidebarLinks, users.SidebarLink{

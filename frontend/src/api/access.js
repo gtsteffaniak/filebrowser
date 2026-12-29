@@ -143,7 +143,7 @@ export async function updatePath(source, oldPath, newPath) {
 
 /**
  * Admin catalog of every configured source, including those the admin cannot browse.
- * @returns {Promise<{sources: Array<{name: string, path: string, bindingCount: number, canBrowse: boolean, defaultUserScope?: string, createUserDir?: boolean}>, unboundSourceCount: number}>}
+ * @returns {Promise<{sources: Array<{name: string, path: string, bindingCount: number, canBrowse: boolean, defaultEnabled?: boolean, defaultPermissions?: object, defaultUserScope?: string, createUserDir?: boolean}>, unboundSourceCount: number}>}
  */
 export async function getSources() {
   return fetchJSON(getApiPath('access/sources', {}));

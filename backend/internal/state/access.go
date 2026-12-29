@@ -143,15 +143,18 @@ func SyncUsedPathACLGroups(username, origin string, want []string) error {
 	for _, n := range want {
 		wantSet[strings.ToLower(strings.TrimSpace(n))] = struct{}{}
 	}
-	for lower, name := range usedProviderGroupNames(origin) {
-		if _, ok := wantSet[lower]; ok {
-			if err := accessDb.AddUserToGroup(name, username); err != nil {
+	for lower, names := range usedProviderGroupNames(origin) {
+		_, keep := wantSet[lower]
+		for _, name := range names {
+			if keep {
+				if err := accessDb.AddUserToGroup(name, username); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := accessDb.RemoveUserFromGroup(name, username); err != nil {
 				return err
 			}
-			continue
-		}
-		if err := accessDb.RemoveUserFromGroup(name, username); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -308,6 +311,9 @@ func GetGroupMembers() map[string][]string {
 
 // SetGroupMembers creates the group if needed and replaces its member list.
 func SetGroupMembers(group string, usernames []string) error {
+	if isSystemAdministratorsName(group) {
+		return fmt.Errorf("cannot set members on the system %s group", access.AdministratorsGroup)
+	}
 	if err := accessDb.SetGroupMembers(group, usernames); err != nil {
 		return err
 	}

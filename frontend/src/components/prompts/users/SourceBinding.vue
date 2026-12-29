@@ -41,6 +41,8 @@
     <span class="members-label">{{ $t("general.permissions") }}</span>
     <SourceFilePermissions
       :permissions="permissions"
+      :read-only="lockedFromConfig"
+      :config-locked-paths="permissionLockPaths"
       @changed="onPermissionChanged"
     />
   </div>
@@ -89,6 +91,7 @@ export default {
     root: { type: String, default: "/" },
     actions: { type: Object, default: null },
     members: { type: Array, default: () => [] },
+    lockedFromConfig: { type: Boolean, default: false },
   },
   data() {
     return {
@@ -132,7 +135,19 @@ export default {
       return this.selectedGroups[0] || "";
     },
     showMembers() {
-      return !this.isEdit && this.selectedGroup !== "Administrators";
+      return this.selectedGroup !== "Administrators";
+    },
+    permissionLockPaths() {
+      if (!this.lockedFromConfig) {
+        return [];
+      }
+      return [
+        "defaultPermissions.view",
+        "defaultPermissions.download",
+        "defaultPermissions.create",
+        "defaultPermissions.modify",
+        "defaultPermissions.delete",
+      ];
     },
     membersLabel() {
       return `${this.$t("access.groupMembers")} (${this.selectedMembers.length})`;
@@ -177,7 +192,7 @@ export default {
       void this.loadMembers(this.selectedGroup);
     },
     async loadMembers(name) {
-      if (!name || name === "Administrators" || this.isEdit) {
+      if (!name || name === "Administrators") {
         this.membersLoading = false;
         this.membersLoadFailed = false;
         return;
@@ -227,7 +242,7 @@ export default {
         if (this.groupId) {
           body.groupId = this.groupId;
         }
-        if (this.showMembers && !this.isEdit) {
+        if (this.showMembers) {
           body.members = this.selectedMembers;
         }
         await accessApi.putSourceBinding(this.sourceName, body);

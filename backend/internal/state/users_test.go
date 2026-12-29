@@ -419,7 +419,7 @@ func TestCreateUserKeepsRequestedPermissions(t *testing.T) {
 	settings.Config = settings.SetDefaults(true)
 	source := &settings.Source{Path: "/data/a", Name: "a", Config: settings.SourceConfig{
 		DefaultEnabled:     true,
-		DefaultPermissions: users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true},
+		DefaultPermissions: &users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true},
 	}}
 	settings.Config.Server.Sources = []*settings.Source{source}
 	settings.Config.Server.SourceMap = map[string]*settings.Source{source.Path: source}
@@ -472,7 +472,7 @@ func TestCreateUserNonAdminDoesNotKeepAdminScopePermissions(t *testing.T) {
 	sourceDefaults := users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true}
 	source := &settings.Source{Path: "/data/a", Name: "a", Config: settings.SourceConfig{
 		DefaultEnabled:     true,
-		DefaultPermissions: sourceDefaults,
+		DefaultPermissions: &sourceDefaults,
 	}}
 	settings.Config.Server.Sources = []*settings.Source{source}
 	settings.Config.Server.SourceMap = map[string]*settings.Source{source.Path: source}
@@ -530,7 +530,7 @@ func setupCreateUserDefaultsTest(t *testing.T) {
 	SetEffectiveUserDefaultsForTest(t, d)
 	source := &settings.Source{Path: "/data/a", Name: "a", Config: settings.SourceConfig{
 		DefaultEnabled:     true,
-		DefaultPermissions: users.SourceFilePermissions{View: true, Download: true},
+		DefaultPermissions: &users.SourceFilePermissions{View: true, Download: true},
 	}}
 	settings.Config.Server.Sources = []*settings.Source{source}
 	settings.Config.Server.SourceMap = map[string]*settings.Source{source.Path: source}

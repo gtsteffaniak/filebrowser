@@ -331,6 +331,9 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 	if err := SyncAdministratorsMembership(user.ID, user.Permissions.Admin); err != nil {
 		return err
 	}
+	if err := EnsureAutoApplyMemberships(user.ID, user.Username); err != nil {
+		return err
+	}
 
 	return nil
 }

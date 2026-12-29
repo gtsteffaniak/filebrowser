@@ -91,6 +91,7 @@
       <div style="padding-bottom: 1em" v-if="stateUser.permissions.admin">
         <label for="scopes">{{ $t("settings.scopes") }}</label>
         <p class="small">{{ $t("settings.sourcePermissionsHelp") }}</p>
+        <p v-if="hasDefaultEnabledSources" class="small">{{ $t("settings.sourceDefaultEnabledHelp") }}</p>
         <ExpandDropdown
           v-model="selectedSourceNames"
           class="source-dropdown-select"
@@ -357,6 +358,7 @@ export default {
       profileUser: { preview: {}, permissions: {}, fileLoading: {} },
       originalUserScope: ".",
       sourceList: [],
+      catalogByName: {},
       selectedSources: [],
       expandedSourceName: null,
       passwordRef: "",
@@ -444,8 +446,13 @@ export default {
     allSourceOptions() {
       return (this.sourceList || []).map((source) => ({
         value: source.name,
-        label: source.name,
+        label: this.isDefaultEnabledSource(source.name)
+          ? this.$t("settings.sourceGrantedToAllUsersTitle", { name: source.name })
+          : source.name,
       }));
+    },
+    hasDefaultEnabledSources() {
+      return (this.selectedSources || []).some((source) => this.isDefaultEnabledSource(source.name));
     },
     selectedSourceNames: {
       get() {
@@ -682,8 +689,15 @@ export default {
       }
       return scope.permissions;
     },
+    isDefaultEnabledSource(name) {
+      return Boolean(name && this.catalogByName[name]?.defaultEnabled);
+    },
     sourceBlockTitle(source) {
-      return source?.name || "";
+      const name = source?.name || "";
+      if (this.isDefaultEnabledSource(name)) {
+        return this.$t("settings.sourceGrantedToAllUsersTitle", { name });
+      }
+      return name;
     },
     normalizeFormUser(raw, { fromDefaultsTemplate = false } = {}) {
       const user = { ...(raw ?? {}) };
@@ -851,10 +865,16 @@ export default {
       } else {
         try {
           const catalog = await accessApi.getSources();
-          this.sourceList = (catalog.sources || []).map((source) => ({ name: source.name }));
+          const sources = catalog.sources || [];
+          this.catalogByName = Object.fromEntries(sources.map((source) => [source.name, source]));
+          this.sourceList = sources.map((source) => ({
+            name: source.name,
+            defaultEnabled: Boolean(source.defaultEnabled),
+          }));
         } catch (e) {
           console.error(e);
           this.sourceList = [];
+          this.catalogByName = {};
         }
         if (!this.sourceList.length) {
           const sources = await settingsApi.get("sources");
@@ -877,6 +897,7 @@ export default {
         quota: scope.quota ? { ...scope.quota } : undefined,
         permissionsExplicit: !!scope.permissions,
       }));
+      this.mergeDefaultEnabledSources();
 
       if (this.isNew && this.selectedSources.length === 0) {
         this.selectedSourceNames = [];
@@ -948,8 +969,30 @@ export default {
         props: { title: this.$t("settings.userEditSidebarLinks") },
       });
     },
+    mergeDefaultEnabledSources() {
+      const present = new Set(this.selectedSources.map((source) => source.name));
+      for (const source of this.sourceList || []) {
+        if (!source?.name || !this.isDefaultEnabledSource(source.name) || present.has(source.name)) {
+          continue;
+        }
+        const catalog = this.catalogByName[source.name] || {};
+        const perms = catalog.defaultPermissions || {};
+        this.selectedSources.push({
+          name: source.name,
+          scope: "/",
+          permissions: {
+            view: Boolean(perms.read ?? perms.view),
+            download: Boolean(perms.download),
+            create: Boolean(perms.create),
+            modify: Boolean(perms.modify),
+            delete: Boolean(perms.delete),
+          },
+          grantFromConfig: true,
+        });
+      }
+    },
     buildScopesPayload() {
-      return this.selectedSources.map((source) => {
+      return this.selectedSources.filter((source) => !source.grantFromConfig).map((source) => {
         const entry = {
           name: source.name || "",
           scope: this.normalizeScopeForApi(source.scope),

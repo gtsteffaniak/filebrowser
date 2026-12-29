@@ -20,6 +20,9 @@ var createBackup = false
 var addApiToken = state.AddApiToken
 
 func validateUserInfo(newDB bool) {
+	if err := state.EnsureAutoApplyMembershipsForAllUsers(); err != nil {
+		logger.Errorf("could not apply YAML auto-apply groups: %v", err)
+	}
 	// update source info for users if names/sources/paths might have changed
 	usersList, err := state.GetAllUsers()
 	if err != nil {

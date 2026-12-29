@@ -546,3 +546,16 @@ func TestOidcGroupsClaimPresent(t *testing.T) {
 		t.Fatal("nested empty roles must be present")
 	}
 }
+
+func TestOidcShouldFetchUserInfoForGroups(t *testing.T) {
+	empty := map[string]interface{}{"groups": []interface{}{}}
+	if oidcShouldFetchUserInfoForGroups(true, empty, "groups") {
+		t.Fatal("explicit empty groups claim must not fall back to UserInfo")
+	}
+	if !oidcShouldFetchUserInfoForGroups(true, map[string]interface{}{"sub": "1"}, "groups") {
+		t.Fatal("missing groups claim must fall back when groups are needed")
+	}
+	if oidcShouldFetchUserInfoForGroups(false, map[string]interface{}{"sub": "1"}, "groups") {
+		t.Fatal("missing claim must not force UserInfo when groups are unused")
+	}
+}

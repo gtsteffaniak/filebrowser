@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"golang.org/x/tools/go/packages"
 	"gopkg.in/yaml.v3"
 )
@@ -960,6 +961,7 @@ func GenerateYaml() {
 				Rules: []ConditionalRule{
 					{}, // Add empty sample rule to show all fields in generated YAML
 				},
+				DefaultPermissions: &users.SourceFilePermissions{},
 			},
 		},
 	}

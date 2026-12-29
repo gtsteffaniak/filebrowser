@@ -383,6 +383,15 @@ async function readAccessRuleRows(page: Page): Promise<AccessRuleExpectation[]> 
     return result;
 }
 
+function accessSourceLabelPattern(sourceName: string): RegExp {
+    const escaped = sourceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`^${escaped}(?: \\(all users\\))?$`);
+}
+
+function isSelectedAccessSource(label: string, sourceName: string): boolean {
+    return accessSourceLabelPattern(sourceName).test(label.trim());
+}
+
 async function selectAccessSource(page: Page, sourceName: string) {
     const accessCard = page.locator(".card-title").filter({
         has: page.getByRole("heading", { name: "Access", exact: true }),
@@ -391,7 +400,7 @@ async function selectAccessSource(page: Page, sourceName: string) {
     const currentSource = (
         (await sourceButton.locator(".expand-dropdown-trigger-label").textContent()) ?? ""
     ).trim();
-    if (currentSource === sourceName) {
+    if (isSelectedAccessSource(currentSource, sourceName)) {
         await expect(accessRulesTable(page)).not.toHaveAttribute("aria-busy", "true");
         return;
     }
@@ -402,7 +411,7 @@ async function selectAccessSource(page: Page, sourceName: string) {
     await expect(sourceButton).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
 
     const listbox = page.getByRole("listbox", { name: "Source" });
-    const option = listbox.getByRole("option", { name: sourceName, exact: true });
+    const option = listbox.getByRole("option", { name: accessSourceLabelPattern(sourceName) });
     await expect(option).toBeVisible({ timeout: 15_000 });
 
     const rulesLoaded = page.waitForResponse(

@@ -676,11 +676,10 @@ func (s *Storage) PathACLGroupNames() []string {
 		if name == "" {
 			return
 		}
-		k := strings.ToLower(name)
-		if _, ok := seen[k]; ok {
+		if _, ok := seen[name]; ok {
 			return
 		}
-		seen[k] = struct{}{}
+		seen[name] = struct{}{}
 		out = append(out, name)
 	}
 	for _, rules := range s.AllRules {

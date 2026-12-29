@@ -6057,6 +6057,10 @@ const docTemplate = `{
                 "create": {
                     "type": "boolean"
                 },
+                "defaultEnabled": {
+                    "description": "auto-apply this group to every signed-in user (ignored for Administrators)",
+                    "type": "boolean"
+                },
                 "delete": {
                     "type": "boolean"
                 },
@@ -7229,7 +7233,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "accessGroups": {
-                    "description": "AccessGroups upserts source bindings for named groups on startup. Membership is\nnot set here (IdP claims, Access UI, or ` + "`" + `set group` + "`" + ` / ` + "`" + `set binding -m` + "`" + `).",
+                    "description": "AccessGroups upserts source bindings for named groups on startup. Groups are\ncreated if missing. defaultEnabled auto-applies that group to every signed-in user.",
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/settings.AccessGroupActions"
@@ -7240,11 +7244,11 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "defaultEnabled": {
-                    "description": "YAML-only: grant this source to every user. Not set in Access or User Edit.",
+                    "description": "converted on startup to local auto-apply group defaultPermissions-\u003csource\u003e. Prefer accessGroups.\u003cname\u003e.defaultEnabled.",
                     "type": "boolean"
                 },
                 "defaultPermissions": {
-                    "description": "DefaultPermissions are YAML-only file actions when defaultEnabled grants a source\nand the user has no matching group binding. Bindings win when present.",
+                    "description": "converted on startup to group defaultPermissions-\u003csource\u003e (view maps to Read). Prefer accessGroups.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/users.SourceFilePermissions"
@@ -8626,10 +8630,6 @@ const docTemplate = `{
         "users.SourceFilePermissions": {
             "type": "object",
             "properties": {
-                "configured": {
-                    "description": "true when explicitly set (allows intentional deny-all)",
-                    "type": "boolean"
-                },
                 "create": {
                     "type": "boolean"
                 },

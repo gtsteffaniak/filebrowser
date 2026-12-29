@@ -45,6 +45,7 @@
       <button type="button" class="button button--flat" @click="retryCatalog">{{ $t("general.retry") }}</button>
     </p>
     <p v-else-if="!catalogSources.length && !loading" class="note">{{ $t("access.noBindingsHelp") }}</p>
+    <p v-else-if="sourceDefaultEnabled" class="note">{{ $t("access.defaultEnabledNote") }}</p>
     <settings-table
       :columns="bindingTableColumns"
       :items="bindingTableRows"
@@ -57,9 +58,19 @@
     >
       <template #empty>
         <div class="empty-bindings">
-          <p>{{ $t("access.noBindings") }}</p>
-          <p class="small">{{ $t("access.noBindingsHelp") }}</p>
+          <p>{{ sourceDefaultEnabled ? $t("access.noBindingsDefaultEnabled") : $t("access.noBindings") }}</p>
+          <p class="small">{{ sourceDefaultEnabled ? $t("access.noBindingsDefaultEnabledHelp") : $t("access.noBindingsHelp") }}</p>
         </div>
+      </template>
+      <template #cell-groupLabel="{ row }">
+        <span class="binding-group-cell">
+          {{ row.groupLabel }}
+          <i
+            v-if="row.lockedFromConfig"
+            class="material-symbols"
+            :title="row.lockMessage || $t('settings.lockedFromConfig')"
+          >lock</i>
+        </span>
       </template>
       <template #cell-actionsSummary="{ value }">{{ value }}</template>
       <template #cell-edit="{ row }">
@@ -78,10 +89,10 @@
         <button
           type="button"
           class="action"
-          :disabled="!bindingsLoaded"
+          :disabled="!bindingsLoaded || row.lockedFromConfig"
           @click="removeBinding(row)"
           :aria-label="$t('general.delete')"
-          :title="$t('general.delete')"
+          :title="row.lockedFromConfig ? (row.lockMessage || $t('settings.lockedFromConfig')) : $t('general.delete')"
         >
           <i class="material-symbols">delete</i>
         </button>
@@ -184,8 +195,14 @@ export default {
     sourceOptions() {
       return this.catalogSources.map((source) => ({
         value: source.name,
-        label: source.name,
+        label: source.defaultEnabled
+          ? this.$t("access.sourceAllUsersLabel", { name: source.name })
+          : source.name,
       }));
+    },
+    sourceDefaultEnabled() {
+      const selected = this.catalogSources.find((source) => source.name === this.selectedSource);
+      return Boolean(selected?.defaultEnabled);
     },
     bindingTableRows() {
       return this.bindings.map((binding) => ({
@@ -251,10 +268,14 @@ export default {
     },
   },
   methods: {
-    retryCatalog() {
+    async retryCatalog() {
       this.catalogError = "";
       this.error = null;
-      void this.fetchCatalog();
+      await this.fetchCatalog();
+      if (this.catalogError || !this.selectedSource) {
+        return;
+      }
+      await Promise.all([this.fetchBindings(), this.fetchRules()]);
     },
     async fetchCatalog() {
       const gen = ++this.loadGen;
@@ -416,6 +437,7 @@ export default {
           origin: row.origin,
           root: row.root,
           actions: row.actions,
+          lockedFromConfig: !!row.lockedFromConfig,
         },
       });
     },
@@ -534,6 +556,12 @@ export default {
   align-items: center;
   gap: 0.5em;
   padding: 1em;
+}
+
+.binding-group-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
 }
 
 .note,

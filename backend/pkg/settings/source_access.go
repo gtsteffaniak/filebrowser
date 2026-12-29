@@ -18,34 +18,32 @@ func BuiltinDefaultSourceFilePermissions() users.SourceFilePermissions {
 	}
 }
 
-// NormalizeSourceFilePermissions returns built-in defaults when all flags are unset.
-func NormalizeSourceFilePermissions(p users.SourceFilePermissions) users.SourceFilePermissions {
-	if p.IsUnset() {
+// EffectiveSourceFilePermissions returns specified permissions, or built-in defaults when omitted.
+func EffectiveSourceFilePermissions(p *users.SourceFilePermissions) users.SourceFilePermissions {
+	if p == nil {
 		return BuiltinDefaultSourceFilePermissions()
 	}
-	return p
+	return *p
 }
 
 // ApplySourceAccessDefaultsToAllSources copies the same template onto every configured source.
 func ApplySourceAccessDefaultsToAllSources(perms users.SourceFilePermissions) {
-	p := users.MarkSourceFilePermissionsConfigured(NormalizeSourceFilePermissions(perms))
 	for _, src := range Config.Server.Sources {
 		if src == nil {
 			continue
 		}
-		src.Config.DefaultPermissions = p
+		cp := perms
+		src.Config.DefaultPermissions = &cp
 	}
 }
 
 // DefaultSourceFilePermissions returns the effective global source access defaults.
 func DefaultSourceFilePermissions() users.SourceFilePermissions {
 	for _, src := range Config.Server.Sources {
-		if src == nil {
+		if src == nil || src.Config.DefaultPermissions == nil {
 			continue
 		}
-		if !src.Config.DefaultPermissions.IsUnset() {
-			return NormalizeSourceFilePermissions(src.Config.DefaultPermissions)
-		}
+		return *src.Config.DefaultPermissions
 	}
 	return BuiltinDefaultSourceFilePermissions()
 }
@@ -78,5 +76,5 @@ func MergeSourceDefaultsPatchJSON(base users.SourceFilePermissions, patchJSON []
 	if err := json.Unmarshal(mergedBytes, &wrapper); err != nil {
 		return users.SourceFilePermissions{}, fmt.Errorf("unmarshal merged source defaults: %w", err)
 	}
-	return NormalizeSourceFilePermissions(wrapper.DefaultPermissions), nil
+	return wrapper.DefaultPermissions, nil
 }

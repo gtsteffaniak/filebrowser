@@ -127,14 +127,7 @@ func (policyAccessImpl) EffectiveScope(userID uint64, username, sourcePath, json
 
 func (policyAccessImpl) HasSourcePath(userID uint64, username, sourcePath string) bool {
 	p := CurrentAccessPolicy()
-	if len(p.BindingRoots(access.PolicyUserID(userID), sourcePath)) > 0 {
-		return true
-	}
-	if !yamlDefaultEnabledApplies(userID, username) {
-		return false
-	}
-	_, ok := yamlDefaultEnabledActions(sourcePath)
-	return ok
+	return len(p.BindingRoots(access.PolicyUserID(userID), sourcePath)) > 0
 }
 
 func (policyAccessImpl) SourcePaths(userID uint64, username string) []string {
@@ -151,13 +144,13 @@ func (policyAccessImpl) ResolveSource(userID uint64, username, sourcePath, jsonS
 	if err != nil || !d.OK {
 		return "", users.DenyAllSourceFilePermissions(), false
 	}
-	return scope, users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	return scope, users.SourceFilePermissions{
 		View:     d.Actions.Read,
 		Download: d.Actions.Download,
 		Create:   d.Actions.Create,
 		Modify:   d.Actions.Modify,
 		Delete:   d.Actions.Delete,
-	}), true
+	}, true
 }
 
 func resolveSourceAccess(userID uint64, username, sourcePath, jsonScope string) (string, access.Decision, error) {
@@ -167,22 +160,14 @@ func resolveSourceAccess(userID uint64, username, sourcePath, jsonScope string) 
 	}
 	uid := access.PolicyUserID(userID)
 	roots := p.BindingRoots(uid, sourcePath)
-	yamlOK := false
-	var yamlActions access.FileActions
-	if yamlDefaultEnabledApplies(userID, username) {
-		yamlActions, yamlOK = yamlDefaultEnabledActions(sourcePath)
-	}
 	if len(roots) == 0 {
-		if !yamlOK {
-			return "", access.Decision{Reason: "no matching group binding"}, fmt.Errorf("scope not found for source %v", sourcePath)
-		}
-		roots = []string{"/"}
+		return "", access.Decision{Reason: "no matching group binding"}, fmt.Errorf("scope not found for source %v", sourcePath)
 	}
 	home := ""
 	applyHome := false
 	if !policyUserIsAdmin(p, uid) {
 		home = createUserDirHome(username, sourcePath)
-		applyHome = home != ""
+		applyHome = shouldApplyCreateUserDirHome(roots, jsonScope, home)
 	}
 	scope := access.ResolveEffectiveScope(roots, jsonScope, home, applyHome)
 	if scope == "" {
@@ -192,17 +177,6 @@ func resolveSourceAccess(userID uint64, username, sourcePath, jsonScope string) 
 	// Path visibility is enforced on listing and item requests. Binding
 	// membership must still expose the source when denyByDefault hides `/`.
 	d := p.Decide(uid, username, sourcePath, ip, nil)
-	if d.OK {
-		return scope, d, nil
-	}
-	if yamlOK {
-		return scope, access.Decision{
-			OK:      true,
-			Browse:  true,
-			Actions: yamlActions,
-			Root:    "/",
-		}, nil
-	}
 	return scope, d, nil
 }
 
@@ -217,6 +191,30 @@ func policyUserIsAdmin(p *access.PolicySnapshot, userID string) bool {
 		}
 	}
 	return false
+}
+
+func shouldApplyCreateUserDirHome(roots []string, jsonScope, home string) bool {
+	if home == "" {
+		return false
+	}
+	frozen := strings.TrimSpace(jsonScope)
+	if frozen == "/" {
+		frozen = ""
+	}
+	if frozen == "" {
+		return true
+	}
+	fp := utils.IndexPathFromNormalized(frozen, true)
+	hp := utils.IndexPathFromNormalized(home, true)
+	if utils.PathUnderRoot(fp, hp) || utils.PathUnderRoot(hp, fp) {
+		return true
+	}
+	for _, r := range roots {
+		if utils.PathUnderRoot(fp, utils.IndexPathFromNormalized(r, true)) {
+			return false
+		}
+	}
+	return true
 }
 
 func createUserDirHome(username, sourcePath string) string {
@@ -242,98 +240,11 @@ func DecideFileAccess(userID uint64, username, sourcePath, indexPath string) acc
 		return access.Decision{Reason: "no policy"}
 	}
 	ip := utils.IndexPathFromNormalized(indexPath, true)
-	d := p.Decide(access.PolicyUserID(userID), username, sourcePath, ip, AccessPermitted)
-	if d.OK {
-		return d
-	}
-	if !yamlDefaultEnabledApplies(userID, username) {
-		return d
-	}
-	actions, ok := yamlDefaultEnabledActions(sourcePath)
-	if !ok {
-		return d
-	}
-	if !AccessPermitted(sourcePath, ip, username) {
-		return access.Decision{Reason: "path not visible"}
-	}
-	return access.Decision{
-		OK:      true,
-		Browse:  true,
-		Actions: actions,
-		Root:    "/",
-	}
-}
-
-func yamlDefaultEnabledApplies(userID uint64, username string) bool {
-	if userID == 0 || username == users.AnonymousUserName {
-		return false
-	}
-	return true
-}
-
-func yamlDefaultEnabledSource(sourcePath string) *settings.Source {
-	if src, ok := settings.Config.Server.SourceMap[sourcePath]; ok && src != nil {
-		return src
-	}
-	for _, src := range settings.Config.Server.Sources {
-		if src != nil && src.Path == sourcePath {
-			return src
-		}
-	}
-	return nil
-}
-
-func yamlDefaultEnabledActions(sourcePath string) (access.FileActions, bool) {
-	src := yamlDefaultEnabledSource(sourcePath)
-	if src == nil || src.Config.Disabled || !src.Config.DefaultEnabled {
-		return access.FileActions{}, false
-	}
-	p := settings.NormalizeSourceFilePermissions(src.Config.DefaultPermissions)
-	return access.FileActions{
-		Read:     p.View,
-		Download: p.Download,
-		Create:   p.Create,
-		Modify:   p.Modify,
-		Delete:   p.Delete,
-	}, true
-}
-
-func yamlDefaultEnabledSourcePaths() []string {
-	var out []string
-	for _, src := range settings.Config.Server.Sources {
-		if src == nil || src.Path == "" || src.Config.Disabled || !src.Config.DefaultEnabled {
-			continue
-		}
-		out = append(out, src.Path)
-	}
-	return out
+	return p.Decide(access.PolicyUserID(userID), username, sourcePath, ip, AccessPermitted)
 }
 
 func grantedSourcePaths(userID uint64, username string) []string {
-	bound := CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID))
-	seen := make(map[string]struct{}, len(bound)+len(settings.Config.Server.Sources))
-	out := make([]string, 0, len(bound)+len(settings.Config.Server.Sources))
-	for _, path := range bound {
-		if path == "" {
-			continue
-		}
-		if _, ok := seen[path]; ok {
-			continue
-		}
-		seen[path] = struct{}{}
-		out = append(out, path)
-	}
-	if !yamlDefaultEnabledApplies(userID, username) {
-		return out
-	}
-	for _, path := range yamlDefaultEnabledSourcePaths() {
-		if _, ok := seen[path]; ok {
-			continue
-		}
-		seen[path] = struct{}{}
-		out = append(out, path)
-	}
-	return out
+	return CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID))
 }
 
 func ensureConfiguredSources(snap *access.PolicySnapshot) error {
@@ -419,17 +330,20 @@ func ProviderNeedsGroups(origin string) bool {
 	return len(usedProviderGroupNames(origin)) > 0
 }
 
-func usedProviderGroupNames(origin string) map[string]string {
-	used := map[string]string{}
+func usedProviderGroupNames(origin string) map[string][]string {
+	used := map[string][]string{}
 	add := func(name string) {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			return
 		}
 		k := strings.ToLower(name)
-		if _, ok := used[k]; !ok {
-			used[k] = name
+		for _, existing := range used[k] {
+			if existing == name {
+				return
+			}
 		}
+		used[k] = append(used[k], name)
 	}
 	switch origin {
 	case access.OriginOIDC:
@@ -461,6 +375,9 @@ func usedProviderGroupNames(origin string) map[string]string {
 		}
 		for _, g := range p.Groups {
 			if g.Inactive || g.Origin == access.OriginSystem {
+				continue
+			}
+			if isAutoApplyGroupID(g.ID) {
 				continue
 			}
 			if g.Origin == origin {
@@ -527,7 +444,7 @@ func SyncProviderMemberships(userID uint64, origin, providerID string, groupKeys
 		if err := sqlDb.UpsertAccessMembership(uid, gid, origin); err != nil {
 			return err
 		}
-		mapped := 0
+		var localMatches []access.AccessGroup
 		for _, g := range p.Groups {
 			if g.Inactive || g.Origin == access.OriginSystem {
 				continue
@@ -535,15 +452,23 @@ func SyncProviderMemberships(userID uint64, origin, providerID string, groupKeys
 			if !groupNameMatches(g, key) {
 				continue
 			}
-			if g.Origin != origin && g.Origin != access.OriginLocal && g.Origin != access.OriginMigration {
+			if g.ID == gid || g.Origin == origin {
+				want[g.ID] = struct{}{}
+				if err := sqlDb.UpsertAccessMembership(uid, g.ID, origin); err != nil {
+					return err
+				}
 				continue
 			}
-			mapped++
-			if mapped > 1 && g.Origin != origin {
-				return fmt.Errorf("ambiguous group name %q", key)
+			if g.Origin == access.OriginLocal || g.Origin == access.OriginMigration {
+				localMatches = append(localMatches, g)
 			}
-			want[g.ID] = struct{}{}
-			if err := sqlDb.UpsertAccessMembership(uid, g.ID, origin); err != nil {
+		}
+		if len(localMatches) > 1 {
+			return fmt.Errorf("ambiguous group name %q", key)
+		}
+		if len(localMatches) == 1 {
+			want[localMatches[0].ID] = struct{}{}
+			if err := sqlDb.UpsertAccessMembership(uid, localMatches[0].ID, origin); err != nil {
 				return err
 			}
 		}
@@ -570,6 +495,9 @@ func SyncProviderMemberships(userID uint64, origin, providerID string, groupKeys
 			}
 		}
 		if !drop {
+			continue
+		}
+		if isAutoApplyGroupID(m.GroupID) {
 			continue
 		}
 		if err := sqlDb.DeleteAccessMembership(uid, m.GroupID); err != nil {
@@ -606,8 +534,7 @@ func SyncAdministratorsMembership(userID uint64, isAdmin bool) error {
 	return reloadAccessPolicy()
 }
 
-// UserHasBoundSources reports whether the user can enter any source via group
-// bindings or YAML defaultEnabled.
+// UserHasBoundSources reports whether the user can enter any source via group bindings.
 func UserHasBoundSources(userID uint64) bool {
 	return len(grantedSourcePaths(userID, "")) > 0
 }

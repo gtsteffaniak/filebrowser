@@ -12,22 +12,26 @@ import (
 // AccessSourceCatalogEntry is one configured source as seen by an admin,
 // including sources they cannot browse.
 type AccessSourceCatalogEntry struct {
-	Name             string `json:"name"`
-	Path             string `json:"path"`
-	BindingCount     int    `json:"bindingCount"`
-	CanBrowse        bool   `json:"canBrowse"`
-	DefaultUserScope string `json:"defaultUserScope"`
-	CreateUserDir    bool   `json:"createUserDir"`
+	Name               string             `json:"name"`
+	Path               string             `json:"path"`
+	BindingCount       int                `json:"bindingCount"`
+	CanBrowse          bool               `json:"canBrowse"`
+	DefaultUserScope   string             `json:"defaultUserScope"`
+	CreateUserDir      bool               `json:"createUserDir"`
+	DefaultEnabled     bool               `json:"defaultEnabled"`
+	DefaultPermissions access.FileActions `json:"defaultPermissions,omitempty"`
 }
 
 // AccessBindingView is a group binding on a source.
 type AccessBindingView struct {
-	ID      string             `json:"id"`
-	Group   string             `json:"group"`
-	GroupID string             `json:"groupId"`
-	Origin  string             `json:"origin"`
-	Root    string             `json:"root"`
-	Actions access.FileActions `json:"actions"`
+	ID               string             `json:"id"`
+	Group            string             `json:"group"`
+	GroupID          string             `json:"groupId"`
+	Origin           string             `json:"origin"`
+	Root             string             `json:"root"`
+	Actions          access.FileActions `json:"actions"`
+	LockedFromConfig bool               `json:"lockedFromConfig"`
+	LockMessage      string             `json:"lockMessage,omitempty"`
 }
 
 // AccessSourceCatalog lists every configured source with binding counts.
@@ -53,19 +57,20 @@ func AccessSourceCatalog(userID uint64) []AccessSourceCatalogEntry {
 		if name == "" {
 			name = src.Path
 		}
+		acts, autoApply := sourceAutoApplyBinding(p, src.Path)
 		entry := AccessSourceCatalogEntry{
 			Name:             name,
 			Path:             src.Path,
 			DefaultUserScope: SourceDefaultUserScope(src),
 			CreateUserDir:    SourceCreateUserDir(src),
+			DefaultEnabled:   autoApply,
 		}
-		if pol, ok := byPath[src.Path]; ok {
-			entry.BindingCount = bindCount[pol.ID]
-			yamlGrant := false
-			if yamlDefaultEnabledApplies(userID, "") {
-				_, yamlGrant = yamlDefaultEnabledActions(src.Path)
-			}
-			entry.CanBrowse = len(p.BindingRoots(uid, src.Path)) > 0 || yamlGrant
+		if autoApply {
+			entry.DefaultPermissions = acts
+		}
+		if _, ok := byPath[src.Path]; ok {
+			entry.BindingCount = bindCount[byPath[src.Path].ID]
+			entry.CanBrowse = p != nil && len(p.BindingRoots(uid, src.Path)) > 0
 		}
 		out = append(out, entry)
 	}
@@ -99,14 +104,19 @@ func ListSourceBindings(sourceName string) ([]AccessBindingView, error) {
 		if root == "" {
 			root = "/"
 		}
-		out = append(out, AccessBindingView{
+		view := AccessBindingView{
 			ID:      b.ID,
 			Group:   g.Name,
 			GroupID: g.ID,
 			Origin:  g.Origin,
 			Root:    root,
 			Actions: b.Actions,
-		})
+		}
+		if settings.AccessGroupBindingLocked(src.Name, g.Name) || settings.AccessGroupBindingLocked(src.Path, g.Name) {
+			view.LockedFromConfig = true
+			view.LockMessage = settings.AccessGroupBindingLockMessage
+		}
+		out = append(out, view)
 	}
 	return out, nil
 }
@@ -124,7 +134,12 @@ func UpsertSourceBinding(sourceName, groupName string, actions access.FileAction
 	if groupName == "" {
 		return fmt.Errorf("group is required")
 	}
-	existed := GroupExists(groupName)
+	p := CurrentAccessPolicy()
+	existingID, err := policyGroupIDByName(p, groupName)
+	if err != nil {
+		return err
+	}
+	existed := existingID != ""
 	if !existed {
 		if _, nerr := access.NormalizeGroupName(groupName); nerr != nil {
 			return nerr
@@ -142,7 +157,21 @@ func UpsertSourceBinding(sourceName, groupName string, actions access.FileAction
 	if err != nil {
 		return err
 	}
-	p := CurrentAccessPolicy()
+	p = CurrentAccessPolicy()
+	if err := rejectLockedAccessGroupActionChange(sourceName, groupName, existingBindingActions(p, sourceID, gid), actions); err != nil {
+		return err
+	}
+	if settings.AccessGroupBindingLocked(sourceName, groupName) {
+		if !isSystemAdministratorsName(groupName) && membersSet {
+			if members == nil {
+				members = []string{}
+			}
+			if err := SetGroupMembers(groupName, members); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	roots := existingBindingRoots(p, sourceID, gid)
 	if len(roots) == 0 {
 		roots = []string{"/"}
@@ -152,7 +181,7 @@ func UpsertSourceBinding(sourceName, groupName string, actions access.FileAction
 			return err
 		}
 	}
-	if groupName != access.AdministratorsGroup {
+	if !isSystemAdministratorsName(groupName) {
 		if membersSet {
 			if members == nil {
 				members = []string{}
@@ -243,6 +272,9 @@ func DeleteSourceBinding(sourceName, groupName string) error {
 	if gid == "" {
 		return fmt.Errorf("group not found: %s", groupName)
 	}
+	if err := rejectLockedAccessGroupDelete(sourceName, groupName); err != nil {
+		return err
+	}
 	if err := sqlDb.DeleteAccessBindings(pol.ID, gid); err != nil {
 		return err
 	}
@@ -261,34 +293,6 @@ func policySourceByPath(p *access.PolicySnapshot, path string) (access.AccessSou
 	return access.AccessSource{}, false
 }
 
-func applyConfigAccessGroups() error {
-	for _, src := range settings.Config.Server.Sources {
-		if src == nil || len(src.Config.AccessGroups) == 0 {
-			continue
-		}
-		name := src.Name
-		if name == "" {
-			name = src.Path
-		}
-		for group, acts := range src.Config.AccessGroups {
-			group = strings.TrimSpace(group)
-			if group == "" {
-				return fmt.Errorf("accessGroups on source %q: empty group name", name)
-			}
-			if err := UpsertSourceBinding(name, group, access.FileActions{
-				Read:     acts.Read,
-				Download: acts.Download,
-				Create:   acts.Create,
-				Modify:   acts.Modify,
-				Delete:   acts.Delete,
-			}, nil, false); err != nil {
-				return fmt.Errorf("source %q group %q: %w", name, group, err)
-			}
-		}
-	}
-	return nil
-}
-
 func configuredSource(name string) (*settings.Source, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -305,6 +309,44 @@ func configuredSource(name string) (*settings.Source, error) {
 	return nil, fmt.Errorf("source not found: %s", name)
 }
 
+func upsertConfigSourceBinding(sourceName, groupName string, actions access.FileActions) error {
+	src, err := configuredSource(sourceName)
+	if err != nil {
+		return err
+	}
+	groupName = strings.TrimSpace(groupName)
+	if groupName == "" {
+		return fmt.Errorf("group is required")
+	}
+	display := src.Name
+	if display == "" {
+		display = src.Path
+	}
+	sourceID, err := sqlDb.EnsureAccessSource(src.Path, display)
+	if err != nil {
+		return err
+	}
+	gid, err := ensureNamedPolicyGroupForConfig(groupName)
+	if err != nil {
+		return err
+	}
+	p := CurrentAccessPolicy()
+	roots := existingBindingRoots(p, sourceID, gid)
+	if len(roots) == 0 {
+		roots = []string{"/"}
+	}
+	for _, root := range roots {
+		if err := sqlDb.EnsureAccessBinding(sourceID, gid, root, actions); err != nil {
+			return err
+		}
+	}
+	return reloadAccessPolicy()
+}
+
+func isSystemAdministratorsName(name string) bool {
+	return strings.EqualFold(strings.TrimSpace(name), access.AdministratorsGroup)
+}
+
 func ensureNamedPolicyGroup(name string) (string, error) {
 	p := CurrentAccessPolicy()
 	id, err := policyGroupIDByName(p, name)
@@ -314,15 +356,54 @@ func ensureNamedPolicyGroup(name string) (string, error) {
 	if id != "" {
 		return id, nil
 	}
+	return createNamedPolicyGroup(name)
+}
+
+func ensureNamedPolicyGroupForConfig(name string) (string, error) {
+	if id := policyGroupIDForConfig(CurrentAccessPolicy(), name); id != "" {
+		return id, nil
+	}
+	return createNamedPolicyGroup(name)
+}
+
+func createNamedPolicyGroup(name string) (string, error) {
 	origin := access.OriginLocal
-	if name == access.AdministratorsGroup {
+	if isSystemAdministratorsName(name) {
 		origin = access.OriginSystem
+		name = access.AdministratorsGroup
 	}
 	return sqlDb.EnsureAccessGroup(access.AccessGroup{
 		Name:        name,
 		Origin:      origin,
 		ExternalKey: name,
 	})
+}
+
+func policyGroupIDForConfig(p *access.PolicySnapshot, name string) string {
+	if p == nil {
+		return ""
+	}
+	var locals, others []access.AccessGroup
+	for _, g := range p.Groups {
+		if g.Inactive || !strings.EqualFold(g.Name, name) {
+			continue
+		}
+		if g.Origin == access.OriginSystem {
+			return g.ID
+		}
+		if g.Origin == access.OriginLocal || g.Origin == access.OriginMigration {
+			locals = append(locals, g)
+			continue
+		}
+		others = append(others, g)
+	}
+	if len(locals) > 0 {
+		return locals[0].ID
+	}
+	if len(others) == 1 {
+		return others[0].ID
+	}
+	return ""
 }
 
 func policyGroupIDByName(p *access.PolicySnapshot, name string) (string, error) {
@@ -373,6 +454,13 @@ func UpdateSourceBindingByID(sourceName, bindingID string, actions access.FileAc
 		if b.SourceID != pol.ID {
 			return fmt.Errorf("binding %s does not belong to source %s", bindingID, sourceName)
 		}
+		groupName := policyGroupName(p, b.GroupID)
+		if err := rejectLockedAccessGroupActionChange(sourceName, groupName, b.Actions, actions); err != nil {
+			return err
+		}
+		if settings.AccessGroupBindingLocked(sourceName, groupName) {
+			return nil
+		}
 		root := b.RootTemplate
 		if root == "" {
 			root = "/"
@@ -410,6 +498,9 @@ func DeleteSourceBindingByID(sourceName, bindingID string) error {
 		if b.SourceID != pol.ID {
 			return fmt.Errorf("binding %s does not belong to source %s", bindingID, sourceName)
 		}
+		if err := rejectLockedAccessGroupDelete(sourceName, policyGroupName(p, b.GroupID)); err != nil {
+			return err
+		}
 		root := b.RootTemplate
 		if root == "" {
 			root = "/"
@@ -426,7 +517,7 @@ func replaceLocalPolicyMembers(groupName string, usernames []string) error {
 	if sqlDb == nil {
 		return nil
 	}
-	gid, err := ensureNamedPolicyGroup(groupName)
+	gid, err := ensureNamedPolicyGroupForConfig(groupName)
 	if err != nil {
 		return err
 	}
@@ -445,7 +536,7 @@ func replaceLocalPolicyMembers(groupName string, usernames []string) error {
 		}
 		uid := access.PolicyUserID(u.ID)
 		keep[uid] = struct{}{}
-		if err := sqlDb.UpsertAccessMembership(uid, gid, access.OriginLocal); err != nil {
+		if err := sqlDb.InsertAccessMembershipIfAbsent(uid, gid, access.OriginLocal); err != nil {
 			return err
 		}
 	}
@@ -480,11 +571,11 @@ func addPolicyMemberByUsername(groupName, username string) error {
 		}
 		return err
 	}
-	gid, err := ensureNamedPolicyGroup(groupName)
+	gid, err := ensureNamedPolicyGroupForConfig(groupName)
 	if err != nil {
 		return err
 	}
-	if err := sqlDb.UpsertAccessMembership(access.PolicyUserID(u.ID), gid, access.OriginLocal); err != nil {
+	if err := sqlDb.InsertAccessMembershipIfAbsent(access.PolicyUserID(u.ID), gid, access.OriginLocal); err != nil {
 		return err
 	}
 	return reloadAccessPolicy()
@@ -519,9 +610,6 @@ func deletePolicyGroupByName(groupName string) error {
 	if sqlDb == nil {
 		return nil
 	}
-	if groupName == access.AdministratorsGroup {
-		return fmt.Errorf("cannot delete the system %s group", access.AdministratorsGroup)
-	}
 	p := CurrentAccessPolicy()
 	gid, err := policyGroupIDByName(p, groupName)
 	if err != nil {
@@ -530,8 +618,85 @@ func deletePolicyGroupByName(groupName string) error {
 	if gid == "" {
 		return reloadAccessPolicy()
 	}
+	if g, ok := p.GroupByID(gid); ok && g.Origin == access.OriginSystem && isSystemAdministratorsName(g.Name) {
+		return fmt.Errorf("cannot delete the system %s group", access.AdministratorsGroup)
+	}
 	if err := sqlDb.DeleteAccessGroup(gid); err != nil {
 		return err
 	}
 	return reloadAccessPolicy()
+}
+
+// SetBindingMembersByID replaces local members of the group on a source binding.
+func SetBindingMembersByID(sourceName, bindingID string, members []string) error {
+	src, err := configuredSource(sourceName)
+	if err != nil {
+		return err
+	}
+	p := CurrentAccessPolicy()
+	if p == nil {
+		return fmt.Errorf("source not found: %s", sourceName)
+	}
+	pol, ok := policySourceByPath(p, src.Path)
+	if !ok {
+		return fmt.Errorf("source not found: %s", sourceName)
+	}
+	bindingID = strings.TrimSpace(bindingID)
+	for _, b := range p.Bindings {
+		if b.ID != bindingID {
+			continue
+		}
+		if b.SourceID != pol.ID {
+			return fmt.Errorf("binding %s does not belong to source %s", bindingID, sourceName)
+		}
+		groupName := policyGroupName(p, b.GroupID)
+		if isSystemAdministratorsName(groupName) {
+			return nil
+		}
+		return SetGroupMembers(groupName, members)
+	}
+	return fmt.Errorf("binding not found: %s", bindingID)
+}
+
+func rejectLockedAccessGroupDelete(sourceName, groupName string) error {
+	if !settings.AccessGroupBindingLocked(sourceName, groupName) {
+		return nil
+	}
+	return fmt.Errorf("%s", settings.AccessGroupBindingLockMessage)
+}
+
+func rejectLockedAccessGroupActionChange(sourceName, groupName string, existing access.FileActions, incoming access.FileActions) error {
+	if !settings.AccessGroupBindingLocked(sourceName, groupName) {
+		return nil
+	}
+	if fileActionsEqual(existing, incoming) {
+		return nil
+	}
+	return fmt.Errorf("%s", settings.AccessGroupBindingLockMessage)
+}
+
+func existingBindingActions(p *access.PolicySnapshot, sourceID, groupID string) access.FileActions {
+	if p == nil {
+		return access.FileActions{}
+	}
+	for _, b := range p.Bindings {
+		if b.SourceID == sourceID && b.GroupID == groupID {
+			return b.Actions
+		}
+	}
+	return access.FileActions{}
+}
+
+func policyGroupName(p *access.PolicySnapshot, groupID string) string {
+	if p == nil {
+		return ""
+	}
+	if g, ok := p.GroupByID(groupID); ok {
+		return g.Name
+	}
+	return ""
+}
+
+func fileActionsEqual(a, b access.FileActions) bool {
+	return a.Read == b.Read && a.Download == b.Download && a.Create == b.Create && a.Modify == b.Modify && a.Delete == b.Delete
 }

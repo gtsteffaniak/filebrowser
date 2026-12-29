@@ -663,6 +663,8 @@ export interface MessageParams {
   "settings.permissions.realtime": never;
   "settings.permissionsHelp": never;
   "settings.sourcePermissionsHelp": never;
+  "settings.sourceDefaultEnabledHelp": never;
+  "settings.sourceGrantedToAllUsersTitle": "name";
   "settings.settingsUpdated": never;
   "settings.shareDeleted": never;
   "settings.userDeleted": never;
@@ -857,6 +859,10 @@ export interface MessageParams {
   "access.sourceAccess": never;
   "access.noBindings": never;
   "access.noBindingsHelp": never;
+  "access.defaultEnabledNote": never;
+  "access.noBindingsDefaultEnabled": never;
+  "access.noBindingsDefaultEnabledHelp": never;
+  "access.sourceAllUsersLabel": "name";
   "access.pathRules": never;
   "access.deleteBindingConfirm": "group";
   "access.administratorsMembersNote": never;

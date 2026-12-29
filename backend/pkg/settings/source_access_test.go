@@ -7,14 +7,19 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
-func TestNormalizeSourceFilePermissions_explicitDenyAllPreserved(t *testing.T) {
+func TestEffectiveSourceFilePermissions_nilUsesBuiltin(t *testing.T) {
+	got := settings.EffectiveSourceFilePermissions(nil)
+	builtin := settings.BuiltinDefaultSourceFilePermissions()
+	if got != builtin {
+		t.Fatalf("nil pointer: %+v want %+v", got, builtin)
+	}
+}
+
+func TestEffectiveSourceFilePermissions_explicitDenyAllPreserved(t *testing.T) {
 	deny := users.DenyAllSourceFilePermissions()
-	got := settings.NormalizeSourceFilePermissions(deny)
+	got := settings.EffectiveSourceFilePermissions(&deny)
 	if got.View || got.Download || got.Modify || got.Create || got.Delete {
 		t.Fatalf("deny-all should stay false: %+v", got)
-	}
-	if !got.Configured {
-		t.Fatal("expected configured marker on deny-all")
 	}
 }
 
@@ -24,10 +29,10 @@ func TestApplySourceAccessDefaultsToAllSources(t *testing.T) {
 		{Path: "/a", Name: "a"},
 		{Path: "/b", Name: "b"},
 	}
-	perms := users.SourceFilePermissions{View: true, Modify: true, Configured: true}
+	perms := users.SourceFilePermissions{View: true, Modify: true}
 	settings.ApplySourceAccessDefaultsToAllSources(perms)
 	for _, src := range settings.Config.Server.Sources {
-		if !src.Config.DefaultPermissions.View || !src.Config.DefaultPermissions.Modify {
+		if src.Config.DefaultPermissions == nil || !src.Config.DefaultPermissions.View || !src.Config.DefaultPermissions.Modify {
 			t.Fatalf("source %s: %+v", src.Name, src.Config.DefaultPermissions)
 		}
 	}

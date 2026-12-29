@@ -129,3 +129,123 @@ func TestFilterUsedProviderGroups_PathACLDeny(t *testing.T) {
 		t.Fatalf("path-rule group missing from used set: %v", got)
 	}
 }
+
+func TestSyncProviderMemberships_ProviderAndLocalSameName(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+	InstallProductionPolicyAccessForTest(t)
+
+	root := t.TempDir()
+	source := &settings.Source{Path: root, Name: "files"}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpsertSourceBinding("files", "staff", access.FileActions{Read: true}, []string{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sqlDb.EnsureAccessGroup(access.AccessGroup{
+		Name:        "staff",
+		Origin:      access.OriginOIDC,
+		ExternalKey: "staff",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reloadAccessPolicy(); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncProviderMemberships(alice.ID, access.OriginOIDC, "", []string{"staff"}, true); err != nil {
+		t.Fatalf("provider+local staff: %v", err)
+	}
+}
+
+func TestSyncProviderMemberships_TwoLocalMatchesAmbiguous(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+
+	if _, err := sqlDb.EnsureAccessGroup(access.AccessGroup{
+		Name: "staff", Origin: access.OriginLocal, ExternalKey: "staff",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sqlDb.EnsureAccessGroup(access.AccessGroup{
+		Name: "staff", Origin: access.OriginMigration, ExternalKey: "staff-mig",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := reloadAccessPolicy(); err != nil {
+		t.Fatal(err)
+	}
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	err := SyncProviderMemberships(alice.ID, access.OriginOIDC, "", []string{"staff"}, true)
+	if err == nil || !strings.Contains(err.Error(), "ambiguous") {
+		t.Fatalf("err=%v, want ambiguous", err)
+	}
+}
+
+func TestSyncUsedPathACLGroups_RevokesEverySpelling(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+
+	root := t.TempDir()
+	source := &settings.Source{Path: root, Name: "files"}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := DenyGroup(root, utils.IndexPathFromNormalized("/secret", true), "Team"); err != nil {
+		t.Fatal(err)
+	}
+	if err := DenyGroup(root, utils.IndexPathFromNormalized("/other", true), "team"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddUserToGroup("Team", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AddUserToGroup("team", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncUsedPathACLGroups("alice", access.OriginOIDC, nil); err != nil {
+		t.Fatal(err)
+	}
+	members := GetGroupMembers()
+	for _, name := range []string{"Team", "team"} {
+		for _, u := range members[name] {
+			if u == "alice" {
+				t.Fatalf("%s still contains alice: %v", name, members)
+			}
+		}
+	}
+}

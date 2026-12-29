@@ -245,8 +245,6 @@ export interface SourceFilePermissions {
   modify: boolean;
   delete: boolean;
   create: boolean;
-  /** True when explicitly set */
-  configured?: boolean;
 }
 
 export interface SourceFilePermissionsEnforcement {

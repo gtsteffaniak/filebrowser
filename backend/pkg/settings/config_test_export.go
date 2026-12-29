@@ -17,8 +17,8 @@ func LoadConfigWithDefaultsForTest(configPath string) error {
 
 func applyInitialSourceAccessFromLoadedConfig() {
 	for _, src := range Config.Server.Sources {
-		if src != nil && !src.Config.DefaultPermissions.IsUnset() {
-			ApplySourceAccessDefaultsToAllSources(src.Config.DefaultPermissions)
+		if src != nil && src.Config.DefaultPermissions != nil {
+			ApplySourceAccessDefaultsToAllSources(*src.Config.DefaultPermissions)
 			return
 		}
 	}

@@ -89,6 +89,9 @@ func accessBindingsPutHandler(w http.ResponseWriter, r *http.Request, d *Context
 	var err error
 	if strings.TrimSpace(body.ID) != "" {
 		err = state.UpdateSourceBindingByID(name, body.ID, body.Actions)
+		if err == nil && membersSet {
+			err = state.SetBindingMembersByID(name, body.ID, members)
+		}
 	} else {
 		if strings.TrimSpace(body.GroupID) != "" {
 			err = state.UpsertSourceBindingByGroupID(name, body.GroupID, body.Actions, members, membersSet)
@@ -98,7 +101,7 @@ func accessBindingsPutHandler(w http.ResponseWriter, r *http.Request, d *Context
 	}
 	if err != nil {
 		msg := err.Error()
-		if strings.Contains(msg, "not found") || strings.Contains(msg, "required") || strings.Contains(msg, "invalid") || strings.Contains(msg, "must") {
+		if strings.Contains(msg, "not found") || strings.Contains(msg, "required") || strings.Contains(msg, "invalid") || strings.Contains(msg, "must") || strings.Contains(msg, "config file") {
 			return http.StatusBadRequest, err
 		}
 		return http.StatusInternalServerError, err
@@ -125,7 +128,7 @@ func accessBindingsDeleteHandler(w http.ResponseWriter, r *http.Request, d *Cont
 	}
 	if err != nil {
 		msg := err.Error()
-		if strings.Contains(msg, "not found") || strings.Contains(msg, "required") || strings.Contains(msg, "invalid") {
+		if strings.Contains(msg, "not found") || strings.Contains(msg, "required") || strings.Contains(msg, "invalid") || strings.Contains(msg, "config file") {
 			return http.StatusBadRequest, err
 		}
 		return http.StatusInternalServerError, err

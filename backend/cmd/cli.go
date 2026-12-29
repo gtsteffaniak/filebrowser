@@ -156,6 +156,16 @@ func setBinding(sourceName string, allSources bool, group, membersCSV string, me
 	}
 	members := parseCSV(membersCSV)
 	for _, name := range names {
+		if settings.AccessGroupBindingLocked(name, group) {
+			if !membersSet {
+				return fmt.Errorf("failed to bind group %q to source %q: %s", group, name, settings.AccessGroupBindingLockMessage)
+			}
+			if err := state.SetGroupMembers(group, members); err != nil {
+				return fmt.Errorf("failed to set members for group %q: %w", group, err)
+			}
+			fmt.Printf("successfully set members for group %q on locked source %q\n", group, name)
+			continue
+		}
 		if err := state.UpsertSourceBinding(name, group, actions, members, membersSet); err != nil {
 			return fmt.Errorf("failed to bind group %q to source %q: %w", group, name, err)
 		}
@@ -169,7 +179,7 @@ func setGroupMembers(group, membersCSV string) error {
 	if group == "" {
 		return fmt.Errorf("group name is required: use --name / -n")
 	}
-	if group == access.AdministratorsGroup {
+	if strings.EqualFold(group, access.AdministratorsGroup) {
 		return fmt.Errorf("cannot set members on the system %s group", access.AdministratorsGroup)
 	}
 	if err := state.SetGroupMembers(group, parseCSV(membersCSV)); err != nil {
@@ -358,13 +368,13 @@ func createConfig(configpath string, noInput bool) error {
 	}
 
 	modifyDefault := askYesNoQuestion(reader, "Should a new user be able to modify content by default?", "no")
-	config.Server.Sources[0].Config.DefaultPermissions = settings.NormalizeSourceFilePermissions(users.SourceFilePermissions{
+	config.Server.Sources[0].Config.DefaultPermissions = &users.SourceFilePermissions{
 		View:     true,
 		Download: true,
 		Modify:   modifyDefault,
 		Create:   modifyDefault,
 		Delete:   modifyDefault,
-	})
+	}
 	config.UserDefaults.Account.Permissions.Share = askYesNoQuestion(reader, "Should a new user be able to create shares by default?", "no")
 
 	fmt.Println("--- 	Configuration Complete 	---")

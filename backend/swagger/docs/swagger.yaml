@@ -284,6 +284,9 @@ definitions:
     properties:
       create:
         type: boolean
+      defaultEnabled:
+        description: auto-apply this group to every signed-in user (ignored for Administrators)
+        type: boolean
       delete:
         type: boolean
       download:
@@ -1195,23 +1198,22 @@ definitions:
         additionalProperties:
           $ref: '#/definitions/settings.AccessGroupActions'
         description: |-
-          AccessGroups upserts source bindings for named groups on startup. Membership is
-          not set here (IdP claims, Access UI, or `set group` / `set binding -m`).
+          AccessGroups upserts source bindings for named groups on startup. Groups are
+          created if missing. defaultEnabled auto-applies that group to every signed-in user.
         type: object
       createUserDir:
         description: when true, non-admin browse scope is /{username} under a group
           binding.
         type: boolean
       defaultEnabled:
-        description: 'YAML-only: grant this source to every user. Not set in Access
-          or User Edit.'
+        description: converted on startup to local auto-apply group defaultPermissions-<source>.
+          Prefer accessGroups.<name>.defaultEnabled.
         type: boolean
       defaultPermissions:
         allOf:
         - $ref: '#/definitions/users.SourceFilePermissions'
-        description: |-
-          DefaultPermissions are YAML-only file actions when defaultEnabled grants a source
-          and the user has no matching group binding. Bindings win when present.
+        description: converted on startup to group defaultPermissions-<source> (view
+          maps to Read). Prefer accessGroups.
       defaultUserScope:
         description: 'deprecated: ignored at runtime; createUserDir homes are /{username}.'
         type: string
@@ -2195,9 +2197,6 @@ definitions:
     type: object
   users.SourceFilePermissions:
     properties:
-      configured:
-        description: true when explicitly set (allows intentional deny-all)
-        type: boolean
       create:
         type: boolean
       delete:

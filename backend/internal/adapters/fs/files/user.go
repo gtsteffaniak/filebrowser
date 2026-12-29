@@ -38,7 +38,7 @@ func MakeUserDirs(u *users.User, createDir bool) error {
 		if !ok {
 			return fmt.Errorf("MakeUserDirs: source not found: %s", sourcePath)
 		}
-		if !source.Config.CreateUserDir {
+		if !settings.EffectiveCreateUserDir(source) {
 			continue
 		}
 		scope, err := u.GetScopeForSourcePath(sourcePath)

@@ -511,7 +511,13 @@ func TestGenerateConfigYaml_defaultPermissionsDocumentsView(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out, "defaultPermissions:") {
-		t.Fatal("YAML-only defaultPermissions must appear in generated YAML")
+		t.Fatal("defaultPermissions must appear in generated YAML")
+	}
+	if !strings.Contains(out, "accessGroups") {
+		t.Fatal("accessGroups must appear in generated YAML")
+	}
+	if strings.Contains(out, "configured:") {
+		t.Fatal("configured is an internal sentinel and must not appear in generated YAML")
 	}
 }
 
@@ -522,7 +528,10 @@ func TestGenerateConfigYaml_OmitsEmptyRulesWhenFiltered(t *testing.T) {
 	cfg.Server.Sources = []*Source{{
 		Path: "./",
 		Config: SourceConfig{
-			DefaultPermissions: BuiltinDefaultSourceFilePermissions(),
+			DefaultPermissions: func() *users.SourceFilePermissions {
+				p := BuiltinDefaultSourceFilePermissions()
+				return &p
+			}(),
 		},
 	}}
 	cfg.Server.DatabaseV2.Path = "./filebrowser.sqlite"

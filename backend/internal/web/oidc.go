@@ -550,7 +550,7 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 				if _, ok := userdata.Claims[oidcCfg.UserIdentifier]; ok {
 					claimsFromIDToken = true
 					needsGroups := oidcCfg.AdminGroup != "" || len(oidcCfg.UserGroups) > 0 || state.ProviderNeedsGroups(access.OriginOIDC)
-					if needsGroups && len(userdata.Groups) == 0 {
+					if oidcShouldFetchUserInfoForGroups(needsGroups, userdata.Claims, oidcCfg.GroupsClaim) {
 						logger.Debugf("OIDC: ID token missing groups claim (adminGroup/userGroups configured); fetching UserInfo")
 						claimsFromIDToken = false
 					}
@@ -597,6 +597,10 @@ func oidcCallbackHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	// Proceed to log the user in with the OIDC data
 	// userdata struct now contains info from either verified ID token or UserInfo endpoint
 	return loginWithOidcUser(w, r, loginUsername, userdata.Groups, oidcGroupsClaimPresent(userdata.Claims, oidcCfg.GroupsClaim), postLoginRedirect)
+}
+
+func oidcShouldFetchUserInfoForGroups(needsGroups bool, claims map[string]interface{}, groupsClaimField string) bool {
+	return needsGroups && !oidcGroupsClaimPresent(claims, groupsClaimField)
 }
 
 func oidcGroupsClaimPresent(claims map[string]interface{}, groupsClaimField string) bool {

@@ -97,6 +97,10 @@ func getOrCreateAuthenticatedUser(username string, loginMethod users.LoginMethod
 	origin := originForLoginMethod(loginMethod)
 	usedGroups := state.FilterUsedProviderGroups(origin, groups)
 	if existing {
+		if userValue.LoginMethod != loginMethod {
+			logger.Debugf("login rejected: user %q attempted %s login but account loginMethod is %q", username, loginMethod, userValue.LoginMethod)
+			return nil, errors.ErrWrongLoginMethod
+		}
 		if err = state.SyncUsedPathACLGroups(username, origin, usedGroups); err != nil {
 			return nil, fmt.Errorf("failed to sync user %s groups: %w", username, err)
 		}

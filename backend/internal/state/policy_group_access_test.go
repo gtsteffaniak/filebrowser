@@ -2,6 +2,7 @@ package state
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/access"
@@ -34,12 +35,12 @@ func TestApplyConfigAccessGroups_UpsertsBindingsWithoutMembers(t *testing.T) {
 	settings.Config.Server.Sources = []*settings.Source{source}
 	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
 	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+	if err := applyConfigAccessGroups(); err != nil {
+		t.Fatal(err)
+	}
 
 	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
 	if err := CreateUser(alice, "password"); err != nil {
-		t.Fatal(err)
-	}
-	if err := applyConfigAccessGroups(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -191,7 +192,7 @@ func TestYamlDefaultEnabled_GrantsWithoutBinding(t *testing.T) {
 		Name: "files",
 		Config: settings.SourceConfig{
 			DefaultEnabled: true,
-			DefaultPermissions: users.SourceFilePermissions{
+			DefaultPermissions: &users.SourceFilePermissions{
 				View:     true,
 				Download: true,
 				Modify:   false,
@@ -204,6 +205,9 @@ func TestYamlDefaultEnabled_GrantsWithoutBinding(t *testing.T) {
 	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
 	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
 
+	if err := applyConfigAccessGroups(); err != nil {
+		t.Fatal(err)
+	}
 	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
 	if err := CreateUser(alice, "password"); err != nil {
 		t.Fatal(err)
@@ -211,8 +215,15 @@ func TestYamlDefaultEnabled_GrantsWithoutBinding(t *testing.T) {
 	if len(alice.BackendScopes) != 0 {
 		t.Fatalf("defaultEnabled must not persist BackendScopes: %+v", alice.BackendScopes)
 	}
+	bindings, err := ListSourceBindings("files")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bindings) != 1 || bindings[0].Group != "defaultPermissions-files" || !bindings[0].Actions.Read {
+		t.Fatalf("converted binding=%#v", bindings)
+	}
 	if !UserHasBoundSources(alice.ID) {
-		t.Fatal("YAML defaultEnabled must grant the source")
+		t.Fatal("converted defaultEnabled group must grant the source")
 	}
 	scope, perms, ok := (policyAccessImpl{}).ResolveSource(alice.ID, alice.Username, root, "")
 	if !ok || scope != "/" {
@@ -225,4 +236,182 @@ func TestYamlDefaultEnabled_GrantsWithoutBinding(t *testing.T) {
 	if !d.OK || !d.Actions.Read || d.Actions.Modify {
 		t.Fatalf("decide: %+v", d)
 	}
+}
+
+func TestApplyConfigAccessGroups_LocalPlusProviderSameName(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+	InstallProductionPolicyAccessForTest(t)
+
+	root := t.TempDir()
+	source := &settings.Source{
+		Path: root,
+		Name: "files",
+		Config: settings.SourceConfig{
+			AccessGroups: map[string]settings.AccessGroupActions{
+				"staff": {Read: true},
+			},
+		},
+	}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyConfigAccessGroups(); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncProviderMemberships(alice.ID, access.OriginOIDC, "", []string{"staff"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyConfigAccessGroups(); err != nil {
+		t.Fatalf("restart with local+oidc staff: %v", err)
+	}
+	bindings, err := ListSourceBindings("files")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bindings) != 1 || bindings[0].Origin != access.OriginLocal {
+		t.Fatalf("want local staff binding, got %#v", bindings)
+	}
+}
+
+func TestUpsertSourceBinding_ActionOnlyPreservesMembers(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+	InstallProductionPolicyAccessForTest(t)
+
+	root := t.TempDir()
+	source := &settings.Source{Path: root, Name: "files"}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpsertSourceBinding("files", "staff", access.FileActions{Read: true}, []string{"alice"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpsertSourceBinding("files", "STAFF", access.FileActions{Read: true, Download: true}, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := GetUserByUsername("alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = saved.GetScopeForSourcePath(root); err != nil {
+		t.Fatalf("action-only update wiped members: %v", err)
+	}
+}
+
+func TestDeleteAccessGroup_ProtectsAdministratorsCase(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+
+	admin := &users.User{
+		FrontendUser: users.FrontendUser{
+			Username:    "admin-protect",
+			Permissions: users.Permissions{Admin: true},
+		},
+	}
+	if err := CreateUser(admin, "password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := DeleteGroup("administrators"); err == nil {
+		t.Fatal("expected error deleting Administrators")
+	}
+}
+
+func TestReplaceLocalMembers_PreservesProviderProvenance(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+	InstallProductionPolicyAccessForTest(t)
+
+	root := t.TempDir()
+	source := &settings.Source{Path: root, Name: "files"}
+	settings.Config.Server.Sources = []*settings.Source{source}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{root: source}
+	settings.Config.Server.NameToSource = map[string]*settings.Source{"files": source}
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpsertSourceBinding("files", "staff", access.FileActions{Read: true}, []string{}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncProviderMemberships(alice.ID, access.OriginOIDC, "", []string{"staff"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := membershipProvenance(t, alice.ID, "staff", access.OriginLocal); got != access.OriginOIDC {
+		t.Fatalf("local staff provenance=%q, want oidc", got)
+	}
+	if err := SetGroupMembers("staff", []string{"alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := membershipProvenance(t, alice.ID, "staff", access.OriginLocal); got != access.OriginOIDC {
+		t.Fatalf("save members overwrote provenance=%q", got)
+	}
+	if err := SetGroupMembers("staff", []string{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := membershipProvenance(t, alice.ID, "staff", access.OriginLocal); got == "" {
+		t.Fatal("empty local save removed IdP membership")
+	}
+}
+
+func membershipProvenance(t *testing.T, userID uint64, groupName, origin string) string {
+	t.Helper()
+	p := CurrentAccessPolicy()
+	if p == nil {
+		t.Fatal("no policy")
+	}
+	uid := access.PolicyUserID(userID)
+	for _, m := range p.Memberships {
+		if m.UserID != uid {
+			continue
+		}
+		g, ok := p.GroupByID(m.GroupID)
+		if !ok || !strings.EqualFold(g.Name, groupName) {
+			continue
+		}
+		if origin != "" && g.Origin != origin {
+			continue
+		}
+		return m.Provenance
+	}
+	return ""
 }

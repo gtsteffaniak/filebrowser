@@ -9,6 +9,10 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
+func init() {
+	settings.CreateUserDirOverride = SourceCreateUserDir
+}
+
 const sourceHomeSettingsKey = "sourceHomeSettings"
 
 type sourceHomeFields struct {

@@ -20,5 +20,4 @@ RUN dd if=/dev/zero of=/app/frontend/tests/playwright-files/1.1MB.bin bs=1024 co
 # Run tests
 ENV FILEBROWSER_PLAYWRIGHT_TEST=true
 RUN ./filebrowser user set testuser1 --password testuser1
-RUN ./filebrowser set group -n playwright -m testuser1
 RUN ./filebrowser & sleep 2 && cd ../frontend && npx playwright test

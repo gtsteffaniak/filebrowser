@@ -780,6 +780,7 @@ func loadConfigWithDefaults(configFile string, generate bool) error {
 	}
 
 	MigrateLegacyPasswordAdminFromAuth()
+	RecordConfigAccessGroupLocks()
 
 	if err := applyLoadedUserDefaultsFromConfig(generate); err != nil {
 		return err

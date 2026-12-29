@@ -93,6 +93,16 @@ func (s *SQLStore) UpsertAccessMembership(userID, groupID, provenance string) er
 	return err
 }
 
+// InsertAccessMembershipIfAbsent adds a membership without changing an existing row's provenance.
+func (s *SQLStore) InsertAccessMembershipIfAbsent(userID, groupID, provenance string) error {
+	_, err := s.db.Exec(
+		`INSERT INTO access_memberships (user_id, group_id, provenance) VALUES (?, ?, ?)
+		 ON CONFLICT(user_id, group_id) DO NOTHING`,
+		userID, groupID, provenance,
+	)
+	return err
+}
+
 func (s *SQLStore) DeleteAccessMembership(userID, groupID string) error {
 	_, err := s.db.Exec(`DELETE FROM access_memberships WHERE user_id = ? AND group_id = ?`, userID, groupID)
 	return err

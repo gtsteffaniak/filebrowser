@@ -179,30 +179,20 @@ func (u *User) EffectiveGlobalPermissionsMask() GlobalPermissionsFieldMask {
 
 // SourceFilePermissions holds per-source file operation permissions (v4+).
 type SourceFilePermissions struct {
-	View       bool `json:"view"`
-	Download   bool `json:"download"`
-	Modify     bool `json:"modify"`
-	Delete     bool `json:"delete"`
-	Create     bool `json:"create"`
-	Configured bool `json:"configured,omitempty"` // true when explicitly set (allows intentional deny-all)
+	View     bool `json:"view"`
+	Download bool `json:"download"`
+	Modify   bool `json:"modify"`
+	Delete   bool `json:"delete"`
+	Create   bool `json:"create"`
 }
 
-// MarkSourceFilePermissionsConfigured marks permissions as explicitly set (including deny-all).
-func MarkSourceFilePermissionsConfigured(p SourceFilePermissions) SourceFilePermissions {
-	p.Configured = true
-	return p
-}
-
-// DenyAllSourceFilePermissions returns a SourceFilePermissions with all flags false and Configured set.
+// DenyAllSourceFilePermissions returns all file-action flags false (browse-only).
 func DenyAllSourceFilePermissions() SourceFilePermissions {
-	return MarkSourceFilePermissionsConfigured(SourceFilePermissions{})
+	return SourceFilePermissions{}
 }
 
-// IsUnset reports whether no permission bit is set and the value was never explicitly configured.
+// IsUnset reports whether no permission bit is set (legacy JSON scopes with omitted permissions).
 func (p SourceFilePermissions) IsUnset() bool {
-	if p.Configured {
-		return false
-	}
 	return !p.View && !p.Download && !p.Modify && !p.Delete && !p.Create
 }
 

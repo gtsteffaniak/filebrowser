@@ -57,9 +57,9 @@ func setupSearchViewPermFixture(t *testing.T) (*users.User, *users.User, string,
 		indexing.GetIndex(tc.name).UpdateMetadata(&iteminfo.FileInfo{Path: "/", Files: files}, nil, true)
 	}
 
-	dropBoxPerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	dropBoxPerms := users.SourceFilePermissions{
 		Create: true,
-	})
+	}
 	viewPerms := users.SourceFilePermissions{View: true, Download: true}
 
 	noViewUser := &users.User{

@@ -27,7 +27,7 @@ func TestYAMLConfig_proxy_newStyleUserDefaults(t *testing.T) {
 		t.Fatalf("source config: createUserDir=%v defaultEnabled=%v", src.Config.CreateUserDir, src.Config.DefaultEnabled)
 	}
 	p := src.Config.DefaultPermissions
-	if !p.View || !p.Download || !p.Modify || !p.Create {
+	if p == nil || !p.View || !p.Download || !p.Modify || !p.Create {
 		t.Fatalf("source defaultPermissions: %+v", p)
 	}
 	ud := Config.UserDefaults
