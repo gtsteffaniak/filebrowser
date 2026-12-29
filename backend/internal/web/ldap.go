@@ -18,7 +18,7 @@ func AuthenticateLDAPUser(username, password string) (*users.User, error) {
 	if username == "" {
 		return nil, fmt.Errorf("username required")
 	}
-	groups, userAttributes, err := authenticateLDAP(username, password)
+	groups, groupsPresent, userAttributes, err := authenticateLDAP(username, password)
 	if err != nil {
 		logger.Debugf("ldap authentication failed: %v", err)
 		return nil, err
@@ -37,10 +37,10 @@ func AuthenticateLDAPUser(username, password string) (*users.User, error) {
 	}
 
 	logger.Debugf("ldap authentication successful, getting or creating user %s", mappedUsername)
-	return getOrCreateLdapUser(mappedUsername, groups)
+	return getOrCreateLdapUser(mappedUsername, groups, groupsPresent)
 }
 
-func authenticateLDAP(username, password string) ([]string, map[string]string, error) {
+func authenticateLDAP(username, password string) ([]string, bool, map[string]string, error) {
 	c := settings.Config.Auth.Methods.LdapAuth
 	logger.Debugf("ldap: connecting to %s", c.Server)
 
@@ -52,7 +52,7 @@ func authenticateLDAP(username, password string) ([]string, map[string]string, e
 
 	conn, err := ldap.DialURL(c.Server, opts...)
 	if err != nil {
-		return nil, nil, fmt.Errorf("ldap connect: %w", err)
+		return nil, false, nil, fmt.Errorf("ldap connect: %w", err)
 	}
 	defer conn.Close()
 
@@ -60,7 +60,7 @@ func authenticateLDAP(username, password string) ([]string, map[string]string, e
 	if c.UserPassword != "" {
 		logger.Debugf("ldap: binding as service account %s", c.UserDN)
 		if err = conn.Bind(c.UserDN, c.UserPassword); err != nil {
-			return nil, nil, fmt.Errorf("ldap bind (service): %w", err)
+			return nil, false, nil, fmt.Errorf("ldap bind (service): %w", err)
 		}
 	} else {
 		logger.Debugf("ldap: no service account bind (userPassword empty)")
@@ -87,11 +87,11 @@ func authenticateLDAP(username, password string) ([]string, map[string]string, e
 
 	result, err := conn.Search(searchRequest)
 	if err != nil {
-		return nil, nil, fmt.Errorf("ldap search (%s): %w", c.Server, err)
+		return nil, false, nil, fmt.Errorf("ldap search (%s): %w", c.Server, err)
 	}
 
 	if len(result.Entries) == 0 {
-		return nil, nil, fmt.Errorf("user not found: %s (LDAP search for %s returned no entries)", username, filter)
+		return nil, false, nil, fmt.Errorf("user not found: %s (LDAP search for %s returned no entries)", username, filter)
 	}
 
 	entry := result.Entries[0]
@@ -101,7 +101,7 @@ func authenticateLDAP(username, password string) ([]string, map[string]string, e
 			entry = u
 			logger.Debugf("ldap: multiple entries, using user entry DN=%s", entry.DN)
 		} else {
-			return nil, nil, fmt.Errorf("multiple entries for user: %s (set userFilter to narrow, e.g. (&(cn=%%s)(objectClass=user)))", username)
+			return nil, false, nil, fmt.Errorf("multiple entries for user: %s (set userFilter to narrow, e.g. (&(cn=%%s)(objectClass=user)))", username)
 		}
 	}
 	userDN := entry.DN
@@ -109,7 +109,7 @@ func authenticateLDAP(username, password string) ([]string, map[string]string, e
 	// Verify password by binding as the user
 	if err := conn.Bind(userDN, password); err != nil {
 		logger.Debugf("ldap: bind as user failed: %v", err)
-		return nil, nil, fmt.Errorf("ldap bind (user): %w", err)
+		return nil, false, nil, fmt.Errorf("ldap bind (user): %w", err)
 	}
 
 	// Re-bind as service account for any follow-up (we're done; this is optional)
@@ -118,6 +118,7 @@ func authenticateLDAP(username, password string) ([]string, map[string]string, e
 	}
 
 	groups := entry.GetAttributeValues(groupAttr)
+	groupsPresent := ldapAttributePresent(entry, groupAttr)
 
 	// Extract user attributes for identifier mapping
 	userAttributes := make(map[string]string)
@@ -128,7 +129,19 @@ func authenticateLDAP(username, password string) ([]string, map[string]string, e
 		}
 	}
 
-	return groups, userAttributes, nil
+	return groups, groupsPresent, userAttributes, nil
+}
+
+func ldapAttributePresent(entry *ldap.Entry, name string) bool {
+	if entry == nil || name == "" {
+		return false
+	}
+	for _, a := range entry.Attributes {
+		if a != nil && strings.EqualFold(a.Name, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // pickUserEntry returns the entry that represents a user when multiple entries match (e.g. Authentik user + virtual group).
@@ -159,60 +172,20 @@ func pickUserEntry(entries []*ldap.Entry) *ldap.Entry {
 }
 
 // ldapGroupMatches reports whether an LDAP group membership value matches a
-// configured group. Matching is case-insensitive and accepts a full DN or a
-// CN-only value. When both sides are DNs, the complete DN must match (case-
-// insensitive); CN-only fallback applies only when one side is not a DN, so
-// groups that share a CN under different parents cannot authorize each other.
+// configured group. Keys are full DNs (or exact strings); matching is
+// case-insensitive with no CN-only fallback.
 func ldapGroupMatches(member, configured string) bool {
 	member = strings.TrimSpace(member)
 	configured = strings.TrimSpace(configured)
-	if configured == "" {
+	if configured == "" || member == "" {
 		return false
 	}
-	if strings.EqualFold(member, configured) {
-		return true
-	}
-	memberIsDN := ldapIsDN(member)
-	configuredIsDN := ldapIsDN(configured)
-	memberCN := ldapCN(member)
-	configuredCN := ldapCN(configured)
-
-	// Config CN-only vs member full DN.
-	if memberIsDN && !configuredIsDN && memberCN != "" && strings.EqualFold(memberCN, configured) {
-		return true
-	}
-	// Config full DN vs member CN-only.
-	if configuredIsDN && !memberIsDN && configuredCN != "" && strings.EqualFold(member, configuredCN) {
-		return true
-	}
-	return false
-}
-
-// ldapIsDN reports whether s parses as an LDAP distinguished name.
-func ldapIsDN(s string) bool {
-	_, err := ldap.ParseDN(s)
-	return err == nil
-}
-
-// ldapCN returns the first CN RDN value from an LDAP DN string, or "" if none.
-func ldapCN(s string) string {
-	dn, err := ldap.ParseDN(s)
-	if err != nil {
-		return ""
-	}
-	for _, rdn := range dn.RDNs {
-		for _, attr := range rdn.Attributes {
-			if strings.EqualFold(attr.Type, "cn") {
-				return attr.Value
-			}
-		}
-	}
-	return ""
+	return strings.EqualFold(member, configured)
 }
 
 // getOrCreateLdapUser returns the filebrowser user for an LDAP-authenticated username, creating one if configured.
 // userGroups authorization is enforced in getOrCreateAuthenticatedUser via ldapGroupMatches.
-func getOrCreateLdapUser(username string, groups []string) (*users.User, error) {
+func getOrCreateLdapUser(username string, groups []string, groupsPresent bool) (*users.User, error) {
 	logger.Debugf("getting or creating ldap user %s", username)
 	ldapCfg := settings.Config.Auth.Methods.LdapAuth
 
@@ -227,5 +200,8 @@ func getOrCreateLdapUser(username string, groups []string) (*users.User, error) 
 		}
 	}
 
-	return getOrCreateAuthenticatedUser(username, users.LoginMethodLdap, isAdmin, groups, true)
+	if !groupsPresent {
+		isAdmin = false
+	}
+	return getOrCreateAuthenticatedUser(username, users.LoginMethodLdap, isAdmin, groups, groupsPresent)
 }

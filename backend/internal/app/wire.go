@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/activity"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/files"
@@ -27,6 +28,10 @@ func WireServices(store *state.Store) (*App, error) {
 
 // WireServicesWithContext wires services using ctx for background workers.
 func WireServicesWithContext(ctx context.Context, store *state.Store) (*App, error) {
+	closeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	_ = transcoding.CloseDefault(closeCtx)
+	cancel()
+
 	filesSvc := files.New(store, store, store)
 	authSvc := auth.New(store)
 	files.SetDefault(filesSvc)

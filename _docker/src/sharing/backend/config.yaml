@@ -10,11 +10,19 @@ server:
       name: "playwright + files"
       config:
         defaultEnabled: true
+        accessGroups: &playwright-access-groups
+          Administrators:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
     - path: "."
       name: "docker"
       config:
         private: true
         defaultEnabled: true
+        accessGroups: *playwright-access-groups
 
 auth:
   adminPassword: "playwright-password"

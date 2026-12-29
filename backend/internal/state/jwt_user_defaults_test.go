@@ -36,10 +36,7 @@ func TestJwtAutoCreateUserPersistsCreateUserDirScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(loaded.BackendScopes) != 1 {
-		t.Fatalf("scopes: %+v", loaded.BackendScopes)
-	}
-	if loaded.BackendScopes[0].Scope != "/testadmin" {
-		t.Fatalf("scope=%q want /testadmin after reload", loaded.BackendScopes[0].Scope)
+	if len(loaded.BackendScopes) != 0 {
+		t.Fatalf("defaultEnabled must not persist scopes: %+v", loaded.BackendScopes)
 	}
 }

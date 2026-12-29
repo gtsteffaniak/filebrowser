@@ -91,12 +91,14 @@
       <div style="padding-bottom: 1em" v-if="stateUser.permissions.admin">
         <label for="scopes">{{ $t("settings.scopes") }}</label>
         <p class="small">{{ $t("settings.sourcePermissionsHelp") }}</p>
+        <p v-if="hasDefaultEnabledSources" class="small">{{ $t("settings.sourceDefaultEnabledHelp") }}</p>
         <ExpandDropdown
           v-model="selectedSourceNames"
           class="source-dropdown-select"
           :options="allSourceOptions"
           allow-multiple
           multi-summary-mode="count"
+          disabled
           :default-placeholder-if-empty="noSourcesPlaceholder"
           :aria-label="$t('settings.scopes')"
         />
@@ -115,13 +117,13 @@
                   :id="`user-edit-scope-path-${source.name}`"
                   :aria-label="`user-edit-scope-path-${source.name}`"
                   class="clickable button scope-path-display"
-                  @click="onScopePathRowClick(source)"
+                  disabled
                 >{{ scopePathDisplay(source) }}
                 </button>
               </div>
               <source-file-permissions
                 :permissions="sourcePermissionsFor(source.name)"
-                @changed="({ key, value }) => onSourcePermissionChange(source.name, key, value)"
+                read-only
               />
               <div class="scope-quota-block">
                 <ToggleSwitch
@@ -356,6 +358,7 @@ export default {
       profileUser: { preview: {}, permissions: {}, fileLoading: {} },
       originalUserScope: ".",
       sourceList: [],
+      catalogByName: {},
       selectedSources: [],
       expandedSourceName: null,
       passwordRef: "",
@@ -366,7 +369,6 @@ export default {
       originalGroups: [],
       groupsReady: false,
       createdUser: false,
-      sourceFilePermissionDefaults: null,
       sessionUnsubscribe: null,
       editAccount: {
         lockPassword: false,
@@ -444,8 +446,13 @@ export default {
     allSourceOptions() {
       return (this.sourceList || []).map((source) => ({
         value: source.name,
-        label: source.name,
+        label: this.isDefaultEnabledSource(source.name)
+          ? this.$t("settings.sourceGrantedToAllUsersTitle", { name: source.name })
+          : source.name,
       }));
+    },
+    hasDefaultEnabledSources() {
+      return (this.selectedSources || []).some((source) => this.isDefaultEnabledSource(source.name));
     },
     selectedSourceNames: {
       get() {
@@ -639,9 +646,6 @@ export default {
       applySectionsToFlatUser(this.user, sectionsFromFlatUser(this.profileUser));
     },
     async fetchExistingUserRecord(username) {
-      if (username === state.user?.username) {
-        return this.cloneUserRecord(state.user);
-      }
       return await usersApi.get(username);
     },
     defaultPermissions() {
@@ -653,9 +657,6 @@ export default {
       };
     },
     defaultSourceFilePermissions() {
-      if (this.sourceFilePermissionDefaults) {
-        return { ...this.sourceFilePermissionDefaults };
-      }
       return {
         view: true,
         download: true,
@@ -663,31 +664,6 @@ export default {
         create: false,
         delete: false,
       };
-    },
-    async loadSourceFilePermissionDefaults() {
-      if (this.sourceFilePermissionDefaults) {
-        return;
-      }
-      try {
-        const settings = await settingsApi.getSourceSettings();
-        const defaults = settings?.defaultPermissions ?? {};
-        this.sourceFilePermissionDefaults = {
-          view: defaults.view !== false,
-          download: defaults.download !== false,
-          modify: !!defaults.modify,
-          create: !!defaults.create,
-          delete: !!defaults.delete,
-        };
-      } catch (e) {
-        console.error(e);
-        this.sourceFilePermissionDefaults = {
-          view: true,
-          download: true,
-          modify: false,
-          create: false,
-          delete: false,
-        };
-      }
     },
     onSourcePermissionChange(sourceName, key, value) {
       const scope = this.selectedSources.find((entry) => entry.name === sourceName);
@@ -713,8 +689,15 @@ export default {
       }
       return scope.permissions;
     },
+    isDefaultEnabledSource(name) {
+      return Boolean(name && this.catalogByName[name]?.defaultEnabled);
+    },
     sourceBlockTitle(source) {
-      return source?.name || "";
+      const name = source?.name || "";
+      if (this.isDefaultEnabledSource(name)) {
+        return this.$t("settings.sourceGrantedToAllUsersTitle", { name });
+      }
+      return name;
     },
     normalizeFormUser(raw, { fromDefaultsTemplate = false } = {}) {
       const user = { ...(raw ?? {}) };
@@ -877,19 +860,34 @@ export default {
       }
     },
     async initializeForm() {
-      await this.loadSourceFilePermissionDefaults();
       if (!this.stateUser.permissions.admin) {
         this.sourceList = this.user.scopes || [];
       } else {
-        this.sourceList = await settingsApi.get("sources");
+        try {
+          const catalog = await accessApi.getSources();
+          const sources = catalog.sources || [];
+          this.catalogByName = Object.fromEntries(sources.map((source) => [source.name, source]));
+          this.sourceList = sources.map((source) => ({
+            name: source.name,
+            defaultEnabled: Boolean(source.defaultEnabled),
+          }));
+        } catch (e) {
+          console.error(e);
+          this.sourceList = [];
+          this.catalogByName = {};
+        }
+        if (!this.sourceList.length) {
+          const sources = await settingsApi.get("sources");
+          this.sourceList = Array.isArray(sources) ? sources : [];
+        }
       }
 
       this.user.password = this.user.password || "";
       // Set default login method
       this.setDefaultLoginMethod();
-      const catalogueNames = new Set((this.sourceList || []).map((source) => source.name));
-      this.selectedSources = (this.user.scopes || [])
-        .filter((scope) => scope?.name && catalogueNames.has(scope.name))
+      const effectiveScopes = Array.isArray(this.user.scopes) ? this.user.scopes : [];
+      this.selectedSources = effectiveScopes
+        .filter((scope) => scope?.name)
         .map((scope) => ({
         name: scope.name || "",
         scope: this.normalizeScopeForApi(scope.scope),
@@ -899,9 +897,10 @@ export default {
         quota: scope.quota ? { ...scope.quota } : undefined,
         permissionsExplicit: !!scope.permissions,
       }));
+      this.mergeDefaultEnabledSources();
 
-      if (this.isNew && this.selectedSources.length === 0 && this.sourceList.length > 0) {
-        this.selectedSourceNames = [this.sourceList[0].name];
+      if (this.isNew && this.selectedSources.length === 0) {
+        this.selectedSourceNames = [];
       }
       this.syncEditAccountForm();
       if (!this.isNew) {
@@ -970,8 +969,30 @@ export default {
         props: { title: this.$t("settings.userEditSidebarLinks") },
       });
     },
+    mergeDefaultEnabledSources() {
+      const present = new Set(this.selectedSources.map((source) => source.name));
+      for (const source of this.sourceList || []) {
+        if (!source?.name || !this.isDefaultEnabledSource(source.name) || present.has(source.name)) {
+          continue;
+        }
+        const catalog = this.catalogByName[source.name] || {};
+        const perms = catalog.defaultPermissions || {};
+        this.selectedSources.push({
+          name: source.name,
+          scope: "/",
+          permissions: {
+            view: Boolean(perms.read ?? perms.view),
+            download: Boolean(perms.download),
+            create: Boolean(perms.create),
+            modify: Boolean(perms.modify),
+            delete: Boolean(perms.delete),
+          },
+          grantFromConfig: true,
+        });
+      }
+    },
     buildScopesPayload() {
-      return this.selectedSources.map((source) => {
+      return this.selectedSources.filter((source) => !source.grantFromConfig).map((source) => {
         const entry = {
           name: source.name || "",
           scope: this.normalizeScopeForApi(source.scope),
@@ -1259,12 +1280,13 @@ export default {
         this.applyProfileUserToFormUser();
         // Profile sections carry a stale account snapshot; restore admin-edited account fields.
         this.applyEditAccountToUser();
-        const scopesToSend = this.buildScopesPayload();
-        const payload = {
-          ...this.user,
-          scopes: scopesToSend,
-        };
+        const payload = { ...this.user };
         delete payload.sourcePermissions;
+        if (this.isNew) {
+          payload.scopes = this.buildScopesPayload();
+        } else {
+          delete payload.scopes;
+        }
 
         if (this.isNew) {
           if (!state.user.permissions.admin) {
@@ -1295,6 +1317,9 @@ export default {
           mutations.closeTopPrompt();
         } else {
           const fields = this.computeChangedFields();
+          if (fields.includes("scopes")) {
+            payload.scopes = this.buildScopesPayload();
+          }
           if (fields.length === 0) {
             // Group membership is saved separately from the user fields.
             await this.saveGroups(payload.username);

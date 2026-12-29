@@ -95,3 +95,42 @@ func (p IndexPath) Join(name string, isDir bool) IndexPath {
 func (p IndexPath) RuleKey() string {
 	return p.AsDirectory().String()
 }
+
+// FoldPathSegment is the single case fold used for policy keys and matching.
+// Matching must not mix EqualFold with ToLower; both use this fold.
+func FoldPathSegment(s string) string {
+	return strings.ToLower(s)
+}
+
+// PolicyKey is the case-folded directory key for ACL, override, and cache lookup.
+// Display and storage keep original casing; this key is lookup-only.
+func (p IndexPath) PolicyKey() string {
+	if len(p.Parts) == 0 {
+		return "/"
+	}
+	parts := make([]string, len(p.Parts))
+	for i, part := range p.Parts {
+		parts[i] = FoldPathSegment(part)
+	}
+	return "/" + strings.Join(parts, "/") + "/"
+}
+
+// PathSegmentsEqual reports whether two path segments are the same under FoldPathSegment.
+func PathSegmentsEqual(a, b string) bool {
+	return FoldPathSegment(a) == FoldPathSegment(b)
+}
+
+// PathUnderRoot reports whether p is equal to or a descendant of root using
+// case-insensitive, component-aware comparison. Sibling prefixes such as
+// alice vs alice2 do not match.
+func PathUnderRoot(p, root IndexPath) bool {
+	if len(p.Parts) < len(root.Parts) {
+		return false
+	}
+	for i, part := range root.Parts {
+		if !PathSegmentsEqual(p.Parts[i], part) {
+			return false
+		}
+	}
+	return true
+}

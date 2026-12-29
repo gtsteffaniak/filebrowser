@@ -60,15 +60,6 @@ func applyEnforcedSourcePermissionFlag(perms *users.SourceFilePermissions, flag 
 	}
 }
 
-func setSourcePermissionFlag(perms *users.SourceFilePermissions, flag string, value bool) {
-	for _, f := range sourcePermissionFields {
-		if f.name == flag {
-			*f.field(perms) = value
-			return
-		}
-	}
-}
-
 // MergeSourceEnforcedPatchJSON merges a partial JSON patch into base source permission enforcement.
 func MergeSourceEnforcedPatchJSON(base SourceFilePermissionsEnforcement, patchJSON []byte) (SourceFilePermissionsEnforcement, error) {
 	baseBytes, err := json.Marshal(base)
@@ -86,7 +77,8 @@ func MergeSourceEnforcedPatchJSON(base SourceFilePermissionsEnforcement, patchJS
 	return merged, nil
 }
 
-// ApplyEnforcedSourcePermissionsFrom sets enforced permission bits on every scope from defaults.
+// deprecated: ApplyEnforcedSourcePermissionsFrom mutates frozen user JSON only. v2.3
+// file actions come from group bindings and this is not applied on create/update/login.
 func ApplyEnforcedSourcePermissionsFrom(u *users.User, defaults users.SourceFilePermissions, enforced SourceFilePermissionsEnforcement) {
 	if u == nil || u.Username == users.AnonymousUserName || !EnforcementAppliesToUser(u) {
 		return
@@ -95,12 +87,11 @@ func ApplyEnforcedSourcePermissionsFrom(u *users.User, defaults users.SourceFile
 	if len(flags) == 0 {
 		return
 	}
-	normalized := NormalizeSourceFilePermissions(defaults)
+	normalized := defaults
 	for i := range u.BackendScopes {
 		for flag := range flags {
 			applyEnforcedSourcePermissionFlag(&u.BackendScopes[i].Permissions, flag, normalized)
 		}
-		u.BackendScopes[i].Permissions = users.MarkSourceFilePermissionsConfigured(u.BackendScopes[i].Permissions)
 	}
 	users.SyncBackendSourcePermissionsMap(u)
 }
@@ -114,14 +105,13 @@ func SyncEnforcedSourcePermissionsOntoUser(u *users.User, defaults users.SourceF
 	if len(flags) == 0 {
 		return false
 	}
-	normalized := NormalizeSourceFilePermissions(defaults)
+	normalized := defaults
 	changed := false
 	for i := range u.BackendScopes {
 		before := u.BackendScopes[i].Permissions
 		for flag := range flags {
 			applyEnforcedSourcePermissionFlag(&u.BackendScopes[i].Permissions, flag, normalized)
 		}
-		u.BackendScopes[i].Permissions = users.MarkSourceFilePermissionsConfigured(u.BackendScopes[i].Permissions)
 		if u.BackendScopes[i].Permissions != before {
 			changed = true
 		}
@@ -141,7 +131,7 @@ func ValidateUserScopePermissionsAgainstEnforced(u *users.User, defaults users.S
 	if len(flags) == 0 {
 		return nil
 	}
-	normalized := NormalizeSourceFilePermissions(defaults)
+	normalized := defaults
 	for _, scope := range u.BackendScopes {
 		for flag := range flags {
 			expected := sourcePermissionValue(normalized, flag)

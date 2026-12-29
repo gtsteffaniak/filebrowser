@@ -6,6 +6,20 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 )
 
+// CreateUserDirOverride, when set, reports live createUserDir including Access overlays.
+var CreateUserDirOverride func(*Source) bool
+
+// EffectiveCreateUserDir is YAML createUserDir, or the Access overlay when installed.
+func EffectiveCreateUserDir(src *Source) bool {
+	if src == nil {
+		return false
+	}
+	if CreateUserDirOverride != nil {
+		return CreateUserDirOverride(src)
+	}
+	return src.Config.CreateUserDir
+}
+
 // InitializeUserResolvers sets up the global resolvers and config providers in the users package
 // This should be called once during application initialization
 func InitializeUserResolvers() {

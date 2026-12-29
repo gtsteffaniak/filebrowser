@@ -307,9 +307,6 @@ func settingsSourcePatchHandler(w http.ResponseWriter, r *http.Request, d *Conte
 		if err := settings.ValidateSinglePropertyUserDefaultsPatch(valuesPatch); err != nil {
 			return http.StatusBadRequest, err
 		}
-		if err := settings.ValidateSourceDefaultsPatchNotConfigLocked(valuesPatch); err != nil {
-			return http.StatusBadRequest, err
-		}
 		if err := state.PatchSourceAccessDefaults(valuesPatch); err != nil {
 			logger.Errorf("failed to update source settings: %v", err)
 			return http.StatusInternalServerError, fmt.Errorf("failed to update source settings")

@@ -1,19 +1,10 @@
 <template>
-  <FloatingActionButton
-    icon="add"
-    variant="primary"
-    position="bottom-right"
-    :edge-offset="{ bottom: '1rem', right: '1rem' }"
-    :auto-hide="false"
-    :label="$t('access.newGroup')"
-    @press="openPrompt(null)"
-  />
   <errors v-if="error" :errorCode="error.status" />
   <div class="card-title">
     <h2>{{ $t("general.groups") }}</h2>
   </div>
 
-  <div class="card-content full has-fab-bottom-right">
+  <div class="card-content full">
     <p class="note">{{ $t("access.groupsOidcNote") }}</p>
     <settings-table
       :columns="columns"
@@ -22,6 +13,8 @@
       default-sort-key="name"
       :aria-label="$t('general.groups')"
       :loading="loading"
+      :add-aria-label="$t('access.newGroup')"
+      @add="openPrompt(null)"
     >
       <template #cell-members="{ row }">{{ row.members.join(", ") }}</template>
       <template #cell-actions="{ row }">
@@ -56,12 +49,11 @@ import { accessApi } from "@/api/index.js";
 import { notify } from "@/notify/index.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
-import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { eventBus } from "@/store/eventBus.ts";
 
 export default {
   name: "groups",
-  components: { Errors, SettingsTable, FloatingActionButton },
+  components: { Errors, SettingsTable },
   data() {
     return {
       error: null,

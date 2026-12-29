@@ -27,7 +27,7 @@ func TestYAMLConfig_proxy_newStyleUserDefaults(t *testing.T) {
 		t.Fatalf("source config: createUserDir=%v defaultEnabled=%v", src.Config.CreateUserDir, src.Config.DefaultEnabled)
 	}
 	p := src.Config.DefaultPermissions
-	if !p.View || !p.Download || !p.Modify || !p.Create {
+	if p == nil || !p.View || !p.Download || !p.Modify || !p.Create {
 		t.Fatalf("source defaultPermissions: %+v", p)
 	}
 	ud := Config.UserDefaults
@@ -67,6 +67,10 @@ func TestYAMLConfig_jwt_organizedUserDefaults(t *testing.T) {
 	if !got.Modify || !got.Create || !got.Download {
 		t.Fatalf("source defaultPermissions from jwt yaml: %+v", got)
 	}
+	ga := Config.Server.Sources[0].Config.AccessGroups
+	if len(ga) != 2 || !ga["Administrators"].Read || !ga["mygroup"].Download {
+		t.Fatalf("accessGroups map: %#v", ga)
+	}
 }
 
 func TestYAMLConfig_validConfig_organizedPermissions(t *testing.T) {
@@ -90,12 +94,8 @@ func TestYAMLConfig_applyUserDefaultsFrom_proxyAndJwt(t *testing.T) {
 		if !u.Permissions.Share {
 			t.Fatal("Share=false after ApplyUserDefaultsFrom")
 		}
-		if len(u.BackendScopes) != 1 || u.BackendScopes[0].Scope != "/" {
-			t.Fatalf("scope after applying defaults: %+v", u.BackendScopes)
-		}
-		perms := u.BackendScopes[0].Permissions
-		if !perms.View || !perms.Modify || !perms.Create || !perms.Download {
-			t.Fatalf("scope permissions: %+v", perms)
+		if len(u.BackendScopes) != 0 {
+			t.Fatalf("defaultEnabled must not persist BackendScopes: %+v", u.BackendScopes)
 		}
 	})
 
@@ -115,8 +115,8 @@ func TestYAMLConfig_applyUserDefaultsFrom_proxyAndJwt(t *testing.T) {
 		if u.SingleClick {
 			t.Fatal("expected listing.singleClick false on user")
 		}
-		if u.BackendScopes[0].Scope != "/" {
-			t.Fatalf("scope=%q", u.BackendScopes[0].Scope)
+		if len(u.BackendScopes) != 0 {
+			t.Fatalf("defaultEnabled must not persist BackendScopes: %+v", u.BackendScopes)
 		}
 	})
 }

@@ -2,15 +2,12 @@ package web
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
-	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
@@ -60,9 +57,9 @@ func setupSearchViewPermFixture(t *testing.T) (*users.User, *users.User, string,
 		indexing.GetIndex(tc.name).UpdateMetadata(&iteminfo.FileInfo{Path: "/", Files: files}, nil, true)
 	}
 
-	dropBoxPerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	dropBoxPerms := users.SourceFilePermissions{
 		Create: true,
-	})
+	}
 	viewPerms := users.SourceFilePermissions{View: true, Download: true}
 
 	noViewUser := &users.User{
@@ -90,19 +87,24 @@ func setupSearchViewPermFixture(t *testing.T) (*users.User, *users.User, string,
 	return noViewUser, viewUser, viewSource, noViewSource
 }
 
-func TestSearchHandlerRequiresViewPermission(t *testing.T) {
+func TestSearchHandlerAllowsBrowseOnlySource(t *testing.T) {
 	noViewUser, _, _, noViewSource := setupSearchViewPermFixture(t)
 	req := httptest.NewRequest("GET", fmt.Sprintf("/api/tools/search?query=secret&sources=%s", noViewSource), nil)
-	status, err := searchHandler(httptest.NewRecorder(), req, &Context{User: noViewUser})
-	if status != http.StatusForbidden {
-		t.Fatalf("status=%d, want %d (err=%v)", status, http.StatusForbidden, err)
+	rec := httptest.NewRecorder()
+	status, err := searchHandler(rec, req, &Context{User: noViewUser})
+	if err != nil {
+		t.Fatalf("status %d: %v", status, err)
 	}
-	if !errors.Is(err, libErrors.ErrViewNotAllowedInSource) {
-		t.Fatalf("err=%v, want %v", err, libErrors.ErrViewNotAllowedInSource)
+	var results []indexing.SearchResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &results); err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 || results[0].Source != noViewSource {
+		t.Fatalf("want browse-only listing from %q, got %#v", noViewSource, results)
 	}
 }
 
-func TestSearchHandlerSkipsSourcesWithoutView(t *testing.T) {
+func TestSearchHandlerIncludesBrowseOnlyAmongSources(t *testing.T) {
 	noViewUser, _, viewSource, noViewSource := setupSearchViewPermFixture(t)
 	req := httptest.NewRequest("GET", fmt.Sprintf("/api/tools/search?query=secret&sources=%s,%s", noViewSource, viewSource), nil)
 	rec := httptest.NewRecorder()
@@ -114,17 +116,17 @@ func TestSearchHandlerSkipsSourcesWithoutView(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &results); err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 1 || results[0].Source != viewSource {
-		t.Fatalf("want one result from %q, got %#v", viewSource, results)
+	if len(results) != 2 {
+		t.Fatalf("want results from both granted sources, got %#v", results)
 	}
 }
 
-func TestSearchLargestRequiresViewPermission(t *testing.T) {
+func TestSearchLargestAllowsBrowseOnlySource(t *testing.T) {
 	noViewUser, _, _, noViewSource := setupSearchViewPermFixture(t)
 	req := httptest.NewRequest("GET", fmt.Sprintf("/api/tools/search?query=secret&sources=%s&largest=true", noViewSource), nil)
 	status, err := searchHandler(httptest.NewRecorder(), req, &Context{User: noViewUser})
-	if status != http.StatusForbidden {
-		t.Fatalf("status=%d, want %d (err=%v)", status, http.StatusForbidden, err)
+	if err != nil {
+		t.Fatalf("status %d: %v", status, err)
 	}
 }
 

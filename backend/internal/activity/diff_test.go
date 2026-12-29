@@ -36,12 +36,12 @@ func TestUserUpdateChangesFiltersUnchangedFields(t *testing.T) {
 		FrontendUser: users.FrontendUser{
 			Username: "akadmin",
 			NonAdminEditable: users.NonAdminEditable{
-				DarkMode:       users.DarkModeDark,
-				StickySidebar:  true,
-				Locale:         "en",
-				SingleClick:    false,
-				ThemeColor:     "var(--blue)",
-				QuickDownload:  false,
+				DarkMode:           users.DarkModeDark,
+				StickySidebar:      true,
+				Locale:             "en",
+				SingleClick:        false,
+				ThemeColor:         "var(--blue)",
+				QuickDownload:      false,
 				DeleteAfterArchive: true,
 			},
 		},
@@ -72,7 +72,7 @@ func TestUserUpdateChangesFiltersUnchangedFields(t *testing.T) {
 }
 
 func TestValueFieldChangesPointerTransitions(t *testing.T) {
-	perms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{View: true})
+	perms := users.SourceFilePermissions{View: true}
 
 	t.Run("nil and nil", func(t *testing.T) {
 		var before, after *users.SourceFilePermissions
@@ -239,12 +239,12 @@ func TestUserUpdateChangesExpandsBackendSourcePermissions(t *testing.T) {
 
 	downloadsPath := testDownloadsPath
 	accessPath := testAccessPath
-	beforePerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	beforePerms := users.SourceFilePermissions{
 		View: true, Download: true,
-	})
-	afterDownloadsPerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	}
+	afterDownloadsPerms := users.SourceFilePermissions{
 		View: true, Download: true, Modify: true, Delete: true, Create: true,
-	})
+	}
 	afterAccessPerms := beforePerms
 
 	before := &users.User{
@@ -284,12 +284,12 @@ func TestUserUpdateChangesExpandsScopePermissions(t *testing.T) {
 
 	downloadsPath := testDownloadsPath
 	accessPath := testAccessPath
-	basePerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	basePerms := users.SourceFilePermissions{
 		View: true, Download: true,
-	})
-	downloadsPerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	}
+	downloadsPerms := users.SourceFilePermissions{
 		View: true, Download: true, Modify: true, Delete: true, Create: true,
-	})
+	}
 
 	before := &users.User{
 		BackendScopes: []users.BackendScope{

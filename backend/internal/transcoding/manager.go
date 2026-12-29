@@ -168,6 +168,16 @@ func Default() *Manager {
 	return defaultManager.Load()
 }
 
+// CloseDefault shuts down the process-wide manager so its janitor cannot race
+// later tests or config reloads. Safe when none is registered.
+func CloseDefault(ctx context.Context) error {
+	m := defaultManager.Swap(nil)
+	if m == nil {
+		return nil
+	}
+	return m.Close(ctx)
+}
+
 // NewManager constructs a session manager around an Engine and a Store.
 // baseURL is the public URL prefix the app is served under; segment/playlist
 // URLs the manager writes are prefixed with it.

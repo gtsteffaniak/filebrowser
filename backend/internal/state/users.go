@@ -297,12 +297,8 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 	defaults := EffectiveUserDefaults()
 	enforced := EffectiveEnforced()
 	settings.ApplyEnforcedDefaultsFrom(user, defaults, enforced)
-	settings.ApplyEnforcedSourcePermissionsFrom(user, GetSourceAccessDefaults(), GetEnforcedSourcePermissions())
 
 	users.SyncBackendSourcePermissionsMap(user)
-	if !user.Permissions.Admin {
-		settings.ExpandBackendScopesForCreateUserDir(user)
-	}
 
 	applySidebarLinkDefaults(user)
 
@@ -328,6 +324,16 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 	}
 
 	putUserInCache(user)
+
+	if err := ensureUserPolicyFromScopes(user); err != nil {
+		return err
+	}
+	if err := SyncAdministratorsMembership(user.ID, user.Permissions.Admin); err != nil {
+		return err
+	}
+	if err := EnsureAutoApplyMemberships(user.ID, user.Username); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -365,9 +371,6 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 	if err := validatePatchFieldList(fields...); err != nil {
 		return err
 	}
-
-	sourceDefaults := GetSourceAccessDefaults()
-	sourceEnforced := GetEnforcedSourcePermissions()
 
 	usersMux.Lock()
 	defer usersMux.Unlock()
@@ -445,7 +448,7 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 	}
 
 	revokeApiTokens := FieldListIncludes(fields, "permissions") && !existingUser.Permissions.Api
-	return commitUserUpdate(existingUser, storedSnapshot, sourceDefaults, sourceEnforced, revokeApiTokens)
+	return commitUserUpdate(existingUser, storedSnapshot, revokeApiTokens)
 }
 
 type ErrUserAPIKeyRevocation struct {
@@ -460,7 +463,7 @@ func (e ErrUserAPIKeyRevocation) Unwrap() error {
 	return e.Err
 }
 
-func commitUserUpdate(existingUser, storedSnapshot *users.User, sourceDefaults users.SourceFilePermissions, sourceEnforced settings.SourceFilePermissionsEnforcement, revokeApiTokens bool) error {
+func commitUserUpdate(existingUser, storedSnapshot *users.User, revokeApiTokens bool) error {
 	oldUsername := storedSnapshot.Username
 	oldUserID := storedSnapshot.ID
 
@@ -471,9 +474,6 @@ func commitUserUpdate(existingUser, storedSnapshot *users.User, sourceDefaults u
 	defaults := EffectiveUserDefaults()
 	enforced := EffectiveEnforced()
 	if err := settings.ValidateUserAgainstEnforcedDefaults(existingUser, defaults, enforced); err != nil {
-		return err
-	}
-	if err := settings.ValidateUserScopePermissionsAgainstEnforced(existingUser, sourceDefaults, sourceEnforced); err != nil {
 		return err
 	}
 	if err := usersidebar.ValidateEnforcedSidebarLinks(existingUser.SidebarLinks, existingUser.BackendScopes, EffectiveSidebarLinkDefaults(), existingUser.Permissions.Admin); err != nil {
@@ -548,6 +548,9 @@ func commitUserUpdate(existingUser, storedSnapshot *users.User, sourceDefaults u
 	}
 
 	putUserInCache(existingUser)
+	if err := SyncAdministratorsMembership(existingUser.ID, existingUser.Permissions.Admin); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -631,6 +634,9 @@ func sidebarFieldsPatched(fields []string) bool {
 // applyScopesFromAPI converts API scopes (with nested permissions) into BackendScopes.
 // Legacy sourcePermissions map is merged into scopes when permissions are omitted per scope.
 func applyScopesFromAPI(user *users.User) error {
+	if users.PolicyAccessInstalled() {
+		return mergeQuotaFromFrontendScopes(user)
+	}
 	if len(user.SourcePermissions) > 0 && len(user.FrontendScopes) > 0 {
 		byName := make(map[string]users.SourceFilePermissions, len(user.SourcePermissions))
 		for name, perms := range user.SourcePermissions {
@@ -677,6 +683,52 @@ func applyScopesFromAPI(user *users.User) error {
 	}
 	user.FrontendScopes = nil
 	user.SourcePermissions = nil
+	return nil
+}
+
+// mergeQuotaFromFrontendScopes updates quota metadata only. Frozen paths and
+// permissions are kept. Group-only users get a deny-all quota row so rollback
+// does not invent a grant.
+func mergeQuotaFromFrontendScopes(user *users.User) error {
+	incoming := user.FrontendScopes
+	user.FrontendScopes = nil
+	user.SourcePermissions = nil
+	quotaByPath := map[string]*users.ScopeQuota{}
+	removal := map[string]struct{}{}
+	for _, scope := range incoming {
+		source, ok := users.ResolveSourceKey(scope.Name)
+		if !ok {
+			continue
+		}
+		if scope.Quota == nil || scope.Quota.LimitBytes <= 0 {
+			removal[source.Path] = struct{}{}
+			continue
+		}
+		q := *scope.Quota
+		quotaByPath[source.Path] = &q
+	}
+	seen := map[string]bool{}
+	for i, bs := range user.BackendScopes {
+		seen[bs.Path] = true
+		if _, drop := removal[bs.Path]; drop {
+			user.BackendScopes[i].Quota = nil
+			continue
+		}
+		if q, ok := quotaByPath[bs.Path]; ok {
+			user.BackendScopes[i].Quota = q
+		}
+	}
+	for path, q := range quotaByPath {
+		if seen[path] {
+			continue
+		}
+		user.BackendScopes = append(user.BackendScopes, users.BackendScope{
+			Path:        path,
+			Scope:       "/",
+			Permissions: users.DenyAllSourceFilePermissions(),
+			Quota:       q,
+		})
+	}
 	return nil
 }
 

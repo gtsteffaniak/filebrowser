@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
@@ -23,7 +22,7 @@ func TestAdminHasSharePermissionAfterPlaywrightStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.MustWireServices(state.Default())
+	mustWireServices(t, state.Default())
 	t.Cleanup(func() { _ = state.Close() })
 
 	validateUserInfo(true)
@@ -44,7 +43,7 @@ func TestAdminHasSharePermissionAfterPlaywrightStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.MustWireServices(state.Default())
+	mustWireServices(t, state.Default())
 	admin, err = state.GetUserByUsername("admin")
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +71,7 @@ func TestAdminHasSharePermissionAfterSettingsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.MustWireServices(state.Default())
+	mustWireServices(t, state.Default())
 	t.Cleanup(func() { _ = state.Close() })
 
 	validateUserInfo(false)
@@ -127,7 +126,7 @@ auth:
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.MustWireServices(state.Default())
+	mustWireServices(t, state.Default())
 	t.Cleanup(func() { _ = state.Close() })
 
 	validateUserInfo(false)
@@ -143,18 +142,8 @@ auth:
 			break
 		}
 	}
-	if !foundScope {
-		t.Fatalf("graham should gain access scope after validateUserInfo: %#v", graham.BackendScopes)
-	}
-	foundLink := false
-	for _, link := range graham.SidebarLinks {
-		if link.Name == "access" || link.SourceName == fixtureAccessSource {
-			foundLink = true
-			break
-		}
-	}
-	if !foundLink {
-		t.Fatalf("graham should have access sidebar link after validateUserInfo: %#v", graham.SidebarLinks)
+	if foundScope {
+		t.Fatalf("defaultEnabled must not add access scope: %#v", graham.BackendScopes)
 	}
 }
 
@@ -175,7 +164,7 @@ func TestGrahamGainsAccessAfterSettingsMigrationStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.MustWireServices(state.Default())
+	mustWireServices(t, state.Default())
 	t.Cleanup(func() { _ = state.Close() })
 
 	validateUserInfo(false)
@@ -191,21 +180,8 @@ func TestGrahamGainsAccessAfterSettingsMigrationStartup(t *testing.T) {
 			break
 		}
 	}
-	if !foundScope {
-		t.Fatalf("graham should gain access scope after validateUserInfo: %#v", graham.BackendScopes)
-	}
-	foundLink := false
-	for _, link := range graham.SidebarLinks {
-		if link.Name == "access" || link.SourceName == fixtureAccessSource {
-			foundLink = true
-			break
-		}
-	}
-	if !foundLink {
-		t.Fatalf("graham should have access sidebar link after validateUserInfo: %#v", graham.SidebarLinks)
-	}
-	if len(graham.SidebarLinks) == 0 {
-		t.Fatal("graham should have sidebar links after migration so frontend does not fall back to all sources")
+	if foundScope {
+		t.Fatalf("defaultEnabled must not add access scope: %#v", graham.BackendScopes)
 	}
 }
 

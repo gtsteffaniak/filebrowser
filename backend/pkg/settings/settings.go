@@ -71,11 +71,8 @@ func AdminSourceFilePermissions() users.SourceFilePermissions {
 	}
 }
 
-// MergeDefaultEnabledBackendScopes ensures every defaultEnabled source is present in
-// BackendScopes. Existing scopes for configured sources are preserved (empty Scope is
-// filled from DefaultUserScope). Unknown paths not in Config.Server.Sources are kept
-// at the end. defaultEnabled: false sources are never auto-added.
-// declined lists defaultEnabled source paths the user explicitly removed via scope edits.
+// MergeDefaultEnabledBackendScopes only mutates frozen user JSON for v2.2 rollback.
+// v2.3 authorization uses group bindings (including converted auto-apply groups).
 func MergeDefaultEnabledBackendScopes(existing []users.BackendScope, declined []string) []users.BackendScope {
 	declinedSet := make(map[string]struct{}, len(declined))
 	for _, path := range declined {
@@ -180,7 +177,8 @@ func applyUserDefaultsFrom(u *users.User, d UserDefaults, keepAccountPermissions
 
 	sourceDefaults := DefaultSourceFilePermissions()
 
-	u.BackendScopes = MergeDefaultEnabledBackendScopes(u.BackendScopes, nil)
+	// Frozen BackendScopes are leftover v2.2 data for rollback only and are not
+	// expanded here. Source access is group bindings, not JSON.
 	if len(u.SidebarLinks) == 0 && len(u.BackendScopes) > 0 {
 		scope := u.BackendScopes[0]
 		u.SidebarLinks = append(u.SidebarLinks, users.SidebarLink{

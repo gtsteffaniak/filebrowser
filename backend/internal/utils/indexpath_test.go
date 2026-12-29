@@ -167,6 +167,24 @@ func TestIndexPath_RuleKey(t *testing.T) {
 	}
 }
 
+func TestPathUnderRootAndPolicyKey(t *testing.T) {
+	root := IndexPathFromNormalized("/classes/alice", true)
+	child := IndexPathFromNormalized("/Classes/ALICE/hw", false)
+	sib := IndexPathFromNormalized("/classes/alice2", true)
+	if !PathUnderRoot(child, root) {
+		t.Fatal("case-insensitive descendant")
+	}
+	if PathUnderRoot(sib, root) {
+		t.Fatal("alice2 is not under alice")
+	}
+	if root.PolicyKey() != "/classes/alice/" {
+		t.Fatalf("PolicyKey=%q", root.PolicyKey())
+	}
+	if child.AsDirectory().PolicyKey() != IndexPathFromNormalized("/classes/alice/hw", true).PolicyKey() {
+		t.Fatal("equivalent paths must share policy keys")
+	}
+}
+
 func TestAddTrailingSlashIfNotExists(t *testing.T) {
 	if AddTrailingSlashIfNotExists("/foo") != "/foo/" {
 		t.Errorf("expected /foo/")

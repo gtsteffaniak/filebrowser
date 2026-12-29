@@ -188,6 +188,9 @@ func TestSubtitlesHandler_ShareScopedOwnerLoadsSidecar(t *testing.T) {
 	mockVideoWithExternalSubtitle(t, "clip.srt", videoPath)
 
 	adminUser.BackendScopes = []users.BackendScope{{Path: sourceRoot, Scope: "/users/alice"}}
+	if err := state.EnsurePolicyFromUserScopes(adminUser); err != nil {
+		t.Fatal(err)
+	}
 	req := httptest.NewRequest(http.MethodGet, "/public/api/media/subtitles?hash=h&path=clip.mov&name=clip.srt&embedded=false", nil)
 	rec := httptest.NewRecorder()
 	status, handlerErr := subtitlesHandler(rec, req, &Context{

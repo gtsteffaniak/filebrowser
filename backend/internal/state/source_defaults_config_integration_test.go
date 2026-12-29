@@ -8,7 +8,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
-func TestInitSourceAccessDefaults_overlaysConfigOnRestart(t *testing.T) {
+func TestInitSourceAccessDefaults_persistsSQLiteOverYAML(t *testing.T) {
 	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
 	t.Setenv("FILEBROWSER_PLAYWRIGHT_TEST", "true")
 	settings.Initialize("../../../_docker/src/jwt/backend/config.yaml")
@@ -22,10 +22,9 @@ func TestInitSourceAccessDefaults_overlaysConfigOnRestart(t *testing.T) {
 
 	access := GetSourceAccessDefaults()
 	if !access.Modify || !access.Create {
-		t.Fatalf("initial source access defaults: %+v", access)
+		t.Fatalf("initial source access defaults from yaml: %+v", access)
 	}
 
-	// Simulate admin changing modify in SQLite; config should re-overlay on next init.
 	sourceAccessMu.Lock()
 	doc := sourceAccessSettingsDocument{
 		DefaultPermissions: users.SourceFilePermissions{
@@ -44,10 +43,10 @@ func TestInitSourceAccessDefaults_overlaysConfigOnRestart(t *testing.T) {
 	}
 
 	access = GetSourceAccessDefaults()
-	if !access.Modify {
-		t.Fatal("expected modify re-overlaid from jwt config on restart")
+	if access.Modify {
+		t.Fatal("expected sqlite modify=false to survive restart without yaml overlay")
 	}
-	if settings.Env.ConfigSourceDefaultPermissions == nil {
-		t.Fatal("expected config source default permissions for jwt yaml")
+	if !access.Create {
+		t.Fatal("expected create preserved from sqlite")
 	}
 }

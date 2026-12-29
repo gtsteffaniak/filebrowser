@@ -257,11 +257,9 @@ export default {
       if (getters.isShare() && state.shareInfo?.sidebarLinks?.length > 0) {
         return state.shareInfo.sidebarLinks;
       }
-      // If user has custom links, use those
       if (this.hasCustomLinks) {
-        return this.user.sidebarLinks;
+        return this.withGrantedSourceLinks(this.user.sidebarLinks);
       }
-      // Otherwise, return default links (sources)
       return this.getDefaultLinks();
     },
     // List all source names for the dropdown menu
@@ -365,6 +363,27 @@ export default {
         return;
       }
       this.$router.push('/');
+    },
+    withGrantedSourceLinks(links) {
+      const list = Array.isArray(links) ? [...links] : [];
+      const named = new Set(
+        list
+          .filter((link) => this.isSourceCategory(link.category) && link.sourceName)
+          .map((link) => link.sourceName),
+      );
+      for (const sourceName of Object.keys(this.sourceInfo || {})) {
+        if (named.has(sourceName)) {
+          continue;
+        }
+        list.push({
+          name: sourceName,
+          category: "source",
+          target: "/",
+          icon: "",
+          sourceName,
+        });
+      }
+      return list;
     },
     getDefaultLinks() {
       // Generate default links from sources the user can access.

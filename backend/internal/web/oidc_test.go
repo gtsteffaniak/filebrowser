@@ -523,3 +523,39 @@ func TestOidcCallbackUpgradeCompatAndMismatchedState(t *testing.T) {
 		}
 	})
 }
+
+func TestOidcGroupsClaimPresent(t *testing.T) {
+	if oidcGroupsClaimPresent(nil, "groups") {
+		t.Fatal("nil claims must be omitted")
+	}
+	if oidcGroupsClaimPresent(map[string]interface{}{"sub": "1"}, "groups") {
+		t.Fatal("missing groups claim must be omitted")
+	}
+	if !oidcGroupsClaimPresent(map[string]interface{}{"groups": []interface{}{}}, "groups") {
+		t.Fatal("empty groups array is present")
+	}
+	if !oidcGroupsClaimPresent(map[string]interface{}{"groups": []interface{}{"staff"}}, "groups") {
+		t.Fatal("groups array must be present")
+	}
+	nested := map[string]interface{}{
+		"resource_access": map[string]interface{}{
+			"filebrowser-client": map[string]interface{}{"roles": []interface{}{}},
+		},
+	}
+	if !oidcGroupsClaimPresent(nested, "resource_access.filebrowser-client.roles") {
+		t.Fatal("nested empty roles must be present")
+	}
+}
+
+func TestOidcShouldFetchUserInfoForGroups(t *testing.T) {
+	empty := map[string]interface{}{"groups": []interface{}{}}
+	if oidcShouldFetchUserInfoForGroups(true, empty, "groups") {
+		t.Fatal("explicit empty groups claim must not fall back to UserInfo")
+	}
+	if !oidcShouldFetchUserInfoForGroups(true, map[string]interface{}{"sub": "1"}, "groups") {
+		t.Fatal("missing groups claim must fall back when groups are needed")
+	}
+	if oidcShouldFetchUserInfoForGroups(false, map[string]interface{}{"sub": "1"}, "groups") {
+		t.Fatal("missing claim must not force UserInfo when groups are unused")
+	}
+}

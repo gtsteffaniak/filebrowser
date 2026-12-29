@@ -153,6 +153,61 @@ func createSchema(db *sql.DB) error {
 		version INTEGER NOT NULL DEFAULT 0,
 		updated_at INTEGER NOT NULL
 	);
+
+	-- Group-managed source access (v2.3). Additive; schema_version stays 6 so a
+	-- v2.2.x binary can open this file. The existing groups(name, members) table
+	-- is unchanged for path-ACL names.
+	CREATE TABLE IF NOT EXISTS access_sources (
+		id TEXT PRIMARY KEY NOT NULL,
+		canonical_path TEXT NOT NULL UNIQUE,
+		display_name TEXT NOT NULL,
+		active INTEGER NOT NULL DEFAULT 1
+	);
+	CREATE TABLE IF NOT EXISTS access_groups (
+		id TEXT PRIMARY KEY NOT NULL,
+		name TEXT NOT NULL,
+		origin TEXT NOT NULL,
+		provider_id TEXT NOT NULL DEFAULT '',
+		external_key TEXT NOT NULL DEFAULT '',
+		inactive INTEGER NOT NULL DEFAULT 0,
+		UNIQUE(origin, provider_id, external_key)
+	);
+	CREATE INDEX IF NOT EXISTS idx_access_groups_name ON access_groups(name);
+	CREATE TABLE IF NOT EXISTS access_memberships (
+		user_id TEXT NOT NULL,
+		group_id TEXT NOT NULL,
+		provenance TEXT NOT NULL,
+		PRIMARY KEY (user_id, group_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_access_memberships_group ON access_memberships(group_id);
+	CREATE TABLE IF NOT EXISTS access_bindings (
+		id TEXT PRIMARY KEY NOT NULL,
+		source_id TEXT NOT NULL,
+		group_id TEXT NOT NULL,
+		root_template TEXT NOT NULL,
+		actions TEXT NOT NULL,
+		UNIQUE(source_id, group_id, root_template)
+	);
+	CREATE INDEX IF NOT EXISTS idx_access_bindings_source ON access_bindings(source_id);
+	CREATE INDEX IF NOT EXISTS idx_access_bindings_group ON access_bindings(group_id);
+	CREATE TABLE IF NOT EXISTS access_overrides (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		source_id TEXT NOT NULL,
+		path TEXT NOT NULL,
+		principal_kind TEXT NOT NULL,
+		principal_id TEXT NOT NULL,
+		actions TEXT NOT NULL,
+		UNIQUE(source_id, path, principal_kind, principal_id)
+	);
+	CREATE INDEX IF NOT EXISTS idx_access_overrides_source_path ON access_overrides(source_id, path);
+	CREATE TABLE IF NOT EXISTS access_policy_audit (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		created_at INTEGER NOT NULL,
+		revision INTEGER NOT NULL,
+		actor_user_id TEXT,
+		action TEXT NOT NULL,
+		details TEXT NOT NULL
+	);
 	`
 
 	_, err := db.Exec(schema)

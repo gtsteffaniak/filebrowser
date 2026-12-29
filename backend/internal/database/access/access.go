@@ -205,10 +205,19 @@ func ClearCache() {
 	rulesCache = cache.NewCache[map[string]FrontendAccessRule](1 * time.Minute)
 }
 
-// clearAllCaches clears ALL caches. This should be called whenever rules are created, updated, or deleted.
+// clearAllCaches invalidates permission and rule caches. Version keys are
+// incremented (not dropped) so in-flight lookups cannot reuse a stale hit.
+// Caller typically holds s.mux.
 func (s *Storage) clearAllCaches() {
+	for src := range s.AllRules {
+		versionKey := "version:" + src
+		next := 1
+		if v, ok := versionCache.Get(versionKey); ok {
+			next = v + 1
+		}
+		versionCache.Set(versionKey, next)
+	}
 	accessCache.ClearAll()
-	versionCache.ClearAll()
 	permissionCache.ClearAll()
 	rulesCache.ClearAll()
 }
@@ -654,6 +663,40 @@ func (s *Storage) AddUserToGroup(group, username string) error {
 	}
 	s.clearAllCaches()
 	return nil
+}
+
+// PathACLGroupNames returns group names referenced by allow or deny path rules.
+func (s *Storage) PathACLGroupNames() []string {
+	s.mux.RLock()
+	defer s.mux.RUnlock()
+	seen := map[string]struct{}{}
+	var out []string
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		if _, ok := seen[name]; ok {
+			return
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	for _, rules := range s.AllRules {
+		for _, rule := range rules {
+			if rule == nil {
+				continue
+			}
+			for g := range rule.Allow.Groups {
+				add(g)
+			}
+			for g := range rule.Deny.Groups {
+				add(g)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // GetAllGroups returns all group names.

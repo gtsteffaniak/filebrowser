@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gtsteffaniak/filebrowser/backend/internal/app"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
@@ -22,7 +21,7 @@ func setupCLIUserTest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.MustWireServices(store)
+	mustWireServices(t, store)
 	t.Cleanup(func() { _ = state.Close() })
 }
 

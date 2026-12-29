@@ -179,30 +179,20 @@ func (u *User) EffectiveGlobalPermissionsMask() GlobalPermissionsFieldMask {
 
 // SourceFilePermissions holds per-source file operation permissions (v4+).
 type SourceFilePermissions struct {
-	View       bool `json:"view"`
-	Download   bool `json:"download"`
-	Modify     bool `json:"modify"`
-	Delete     bool `json:"delete"`
-	Create     bool `json:"create"`
-	Configured bool `json:"configured,omitempty"` // true when explicitly set (allows intentional deny-all)
+	View     bool `json:"view"`
+	Download bool `json:"download"`
+	Modify   bool `json:"modify"`
+	Delete   bool `json:"delete"`
+	Create   bool `json:"create"`
 }
 
-// MarkSourceFilePermissionsConfigured marks permissions as explicitly set (including deny-all).
-func MarkSourceFilePermissionsConfigured(p SourceFilePermissions) SourceFilePermissions {
-	p.Configured = true
-	return p
-}
-
-// DenyAllSourceFilePermissions returns a SourceFilePermissions with all flags false and Configured set.
+// DenyAllSourceFilePermissions returns all file-action flags false (browse-only).
 func DenyAllSourceFilePermissions() SourceFilePermissions {
-	return MarkSourceFilePermissionsConfigured(SourceFilePermissions{})
+	return SourceFilePermissions{}
 }
 
-// IsUnset reports whether no permission bit is set and the value was never explicitly configured.
+// IsUnset reports whether no permission bit is set (legacy JSON scopes with omitted permissions).
 func (p SourceFilePermissions) IsUnset() bool {
-	if p.Configured {
-		return false
-	}
 	return !p.View && !p.Download && !p.Modify && !p.Delete && !p.Create
 }
 
@@ -425,9 +415,23 @@ func SourceConfigLoaded() bool {
 	return sourceConfig != nil
 }
 
+// jsonScopeForSourcePath is the frozen user JSON (or source default) path used
+// only to tighten a group binding, never to grant a source.
+func (u *User) jsonScopeForSourcePath(sourcePath string) string {
+	for _, scope := range u.BackendScopes {
+		if scope.Path == sourcePath && strings.TrimSpace(scope.Scope) != "" {
+			return scope.Scope
+		}
+	}
+	return ""
+}
+
 // GetScopeForSourcePath returns the scope for a given source path (backend-style)
 // This method works with backend-style scopes where Name is the source path
 func (u *User) GetScopeForSourcePath(sourcePath string) (string, error) {
+	if u.usesPolicyAccess() {
+		return policyAccess.EffectiveScope(u.ID, u.Username, sourcePath, u.jsonScopeForSourcePath(sourcePath))
+	}
 	for _, scope := range u.BackendScopes {
 		if scope.Path == sourcePath {
 			return scope.Scope, nil
@@ -453,6 +457,9 @@ func (u *User) GetScopeForSourceName(sourceName string) (string, error) {
 
 // HasSourceByPath checks if the user has access to a given source path
 func (u *User) HasSourceByPath(sourcePath string) bool {
+	if u.usesPolicyAccess() {
+		return policyAccess.HasSourcePath(u.ID, u.Username, sourcePath)
+	}
 	for _, scope := range u.BackendScopes {
 		if scope.Path == sourcePath {
 			return true
@@ -463,6 +470,9 @@ func (u *User) HasSourceByPath(sourcePath string) bool {
 
 // GetSourcePaths returns all source paths the user has access to
 func (u *User) GetSourcePaths() []string {
+	if u.usesPolicyAccess() {
+		return policyAccess.SourcePaths(u.ID, u.Username)
+	}
 	paths := make([]string, 0, len(u.BackendScopes))
 	for _, scope := range u.BackendScopes {
 		paths = append(paths, scope.Path)

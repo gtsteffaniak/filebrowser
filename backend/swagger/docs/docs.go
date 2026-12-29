@@ -6051,6 +6051,30 @@ const docTemplate = `{
                 }
             }
         },
+        "settings.AccessGroupActions": {
+            "type": "object",
+            "properties": {
+                "create": {
+                    "type": "boolean"
+                },
+                "defaultEnabled": {
+                    "description": "auto-apply this group to every signed-in user (ignored for Administrators)",
+                    "type": "boolean"
+                },
+                "delete": {
+                    "type": "boolean"
+                },
+                "download": {
+                    "type": "boolean"
+                },
+                "modify": {
+                    "type": "boolean"
+                },
+                "read": {
+                    "type": "boolean"
+                }
+            }
+        },
         "settings.ActivityConfig": {
             "type": "object",
             "properties": {
@@ -7208,16 +7232,23 @@ const docTemplate = `{
         "settings.SourceConfig": {
             "type": "object",
             "properties": {
+                "accessGroups": {
+                    "description": "AccessGroups upserts source bindings for named groups on startup. Groups are\ncreated if missing. defaultEnabled auto-applies that group to every signed-in user.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/settings.AccessGroupActions"
+                    }
+                },
                 "createUserDir": {
-                    "description": "create a user directory for each user under defaultUserScope + username",
+                    "description": "when true, non-admin browse scope is /{username} under a group binding.",
                     "type": "boolean"
                 },
                 "defaultEnabled": {
-                    "description": "should be added as a default source for new users?",
+                    "description": "converted on startup to local auto-apply group defaultPermissions-\u003csource\u003e. Prefer accessGroups.\u003cname\u003e.defaultEnabled.",
                     "type": "boolean"
                 },
                 "defaultPermissions": {
-                    "description": "DefaultPermissions is the template for new user scopes on this source (also synced globally via Access settings).",
+                    "description": "converted on startup to group defaultPermissions-\u003csource\u003e (view maps to Read). Prefer accessGroups.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/users.SourceFilePermissions"
@@ -7225,7 +7256,7 @@ const docTemplate = `{
                     ]
                 },
                 "defaultUserScope": {
-                    "description": "defaults to root of index \"/\" should match folders under path",
+                    "description": "deprecated: ignored at runtime; createUserDir homes are /{username}.",
                     "type": "string"
                 },
                 "denyByDefault": {
@@ -8599,10 +8630,6 @@ const docTemplate = `{
         "users.SourceFilePermissions": {
             "type": "object",
             "properties": {
-                "configured": {
-                    "description": "true when explicitly set (allows intentional deny-all)",
-                    "type": "boolean"
-                },
                 "create": {
                     "type": "boolean"
                 },
