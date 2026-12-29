@@ -46,12 +46,8 @@ func TestStateInit_proxyYAML_seedsDefaultsAndCreatesUser(t *testing.T) {
 	if !loaded.Permissions.Share {
 		t.Fatal("Share not persisted")
 	}
-	if loaded.BackendScopes[0].Scope != "/demo-127.0.0.1" {
-		t.Fatalf("scope=%q", loaded.BackendScopes[0].Scope)
-	}
-	p := loaded.BackendScopes[0].Permissions
-	if !p.Modify || !p.Create {
-		t.Fatalf("user scope file permissions: %+v", p)
+	if len(loaded.BackendScopes) != 0 {
+		t.Fatalf("defaultEnabled must not persist scopes: %+v", loaded.BackendScopes)
 	}
 }
 
@@ -93,7 +89,7 @@ func TestStateInit_jwtYAML_organizedDefaultsOnNewUser(t *testing.T) {
 	if !loaded.DarkMode.IsDark() || !loaded.Preview.Image {
 		t.Fatalf("profile fields: darkMode=%v preview.image=%v", loaded.DarkMode, loaded.Preview.Image)
 	}
-	if loaded.BackendScopes[0].Permissions.Modify != access.Modify {
-		t.Fatalf("scope perms=%+v access=%+v", loaded.BackendScopes[0].Permissions, access)
+	if len(loaded.BackendScopes) != 0 {
+		t.Fatalf("defaultEnabled must not persist scopes: %+v", loaded.BackendScopes)
 	}
 }

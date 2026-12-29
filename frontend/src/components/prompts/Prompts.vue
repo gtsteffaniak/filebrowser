@@ -113,6 +113,7 @@ import GroupEdit from "./users/GroupEdit.vue";
 import Totp from "./users/Totp.vue";
 import RequirePasswordChange from "./users/RequirePasswordChange.vue";
 import Access from "./users/Access.vue";
+import SourceBinding from "./users/SourceBinding.vue";
 import Password from "./users/Password.vue";
 import PlaybackQueue from "./viewers/PlaybackQueue.vue";
 import PlaybackSpeed from "./viewers/PlaybackSpeed.vue";
@@ -182,6 +183,8 @@ export default {
     SidebarLinks,
     IconPicker,
     Access,
+    SourceBinding,
+    "source-binding": SourceBinding,
     Password,
     PlaybackQueue,
     PlaybackSpeed,
@@ -424,6 +427,8 @@ export default {
           return this.$t("prompts.deleteTitle");
         case "access":
           return this.$t("access.rules");
+        case "source-binding":
+          return this.$t("access.addGroupToSource");
         case "quota":
           return this.$t("quotas.title");
         case "officedebug":

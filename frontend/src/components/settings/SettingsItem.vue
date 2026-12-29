@@ -3,6 +3,7 @@
         <div v-if="!hidden" class="settings-group-title button" :class="{ 'unclickable': !collapsable }"
             @click="collapsable ? toggleCollapse() : null">
             <h3>{{ title }}</h3>
+            <HelpTooltipIcon v-if="description" :text="description" />
             <i v-if="collapsable" class="material-symbols-outlined collapse-icon" :class="{ 'rotated': !actuallyCollapsed }">
                 expand_more
             </i>
@@ -19,9 +20,11 @@
 <script>
 import { SETTINGS_ACCORDION_KEY } from "./SettingsAccordion.vue";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
+import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 
 export default {
   name: 'SettingsItem',
+  components: { HelpTooltipIcon },
   inject: {
     settingsAccordion: {
       from: SETTINGS_ACCORDION_KEY,
@@ -32,6 +35,10 @@ export default {
     title: {
       type: String,
       required: true
+    },
+    description: {
+      type: String,
+      default: ""
     },
     collapsable: {
       type: Boolean,
@@ -113,7 +120,11 @@ export default {
 
 .settings-group-title h3 {
     margin: 0;
-    flex: 1;
+    margin-right: 0.25em;
+}
+
+.settings-group-title :deep(.tooltip-info-icon) {
+    margin-right: auto;
 }
 
 .collapse-icon {

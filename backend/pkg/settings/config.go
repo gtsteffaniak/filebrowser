@@ -539,23 +539,6 @@ func setupSources(generate bool) {
 	}
 	Config.UserDefaults.DefaultScopes = defaultScopes
 	Config.Server.Sources = sourceList
-	finalizeConfigSourceDefaultPermissions()
-}
-
-func finalizeConfigSourceDefaultPermissions() {
-	Env.ConfigSourceDefaultPermissions = nil
-	for _, source := range Config.Server.Sources {
-		if source == nil || len(source.Config.DefaultPermissionsFromConfig) == 0 {
-			continue
-		}
-		Env.ConfigSourceDefaultPermissions = source.Config.DefaultPermissionsFromConfig
-		perms := NormalizeSourceFilePermissions(source.Config.DefaultPermissions)
-		for flag, val := range source.Config.DefaultPermissionsFromConfig {
-			setSourcePermissionFlag(&perms, flag, val)
-		}
-		source.Config.DefaultPermissions = users.MarkSourceFilePermissionsConfigured(perms)
-		return
-	}
 }
 
 func setupUrls() {
@@ -699,7 +682,7 @@ func setupLogging() {
 }
 
 func loadConfigWithDefaults(configFile string, generate bool) error {
-	Config = SetDefaults(generate)
+	replaceLiveConfig(SetDefaults(generate))
 
 	// Check if config file exists
 	if _, err := os.Stat(configFile); err != nil {
@@ -789,18 +772,19 @@ func loadConfigWithDefaults(configFile string, generate bool) error {
 	// UseJSONUnmarshaler lets typed fields with custom UnmarshalJSON (e.g. users.DarkMode)
 	// handle YAML scalars like booleans instead of the generic decoder casting them to strings.
 	decoder := yaml.NewDecoder(bytes.NewReader(filteredYAML), yaml.DisallowUnknownField(), yaml.UseJSONUnmarshaler())
+	mediaMu.Lock()
 	err = decoder.Decode(&Config)
+	mediaMu.Unlock()
 	if err != nil {
 		return fmt.Errorf("error unmarshaling YAML data: %v", err)
 	}
 
 	MigrateLegacyPasswordAdminFromAuth()
+	RecordConfigAccessGroupLocks()
 
 	if err := applyLoadedUserDefaultsFromConfig(generate); err != nil {
 		return err
 	}
-
-	attachSourceDefaultPermissionsFromConfig(filteredConfig)
 
 	loadEnvConfig()
 	return ResolveDatabasePaths()
@@ -820,41 +804,6 @@ func applyLoadedUserDefaultsFromConfig(generate bool) error {
 	}
 	Config.UserDefaults = merged
 	return nil
-}
-
-func attachSourceDefaultPermissionsFromConfig(raw map[string]interface{}) {
-	server, ok := raw["server"].(map[string]interface{})
-	if !ok {
-		return
-	}
-	sources, ok := server["sources"].([]interface{})
-	if !ok {
-		return
-	}
-	for i, srcRaw := range sources {
-		if i >= len(Config.Server.Sources) || Config.Server.Sources[i] == nil {
-			continue
-		}
-		src, ok := srcRaw.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		config, ok := src["config"].(map[string]interface{})
-		if !ok {
-			continue
-		}
-		dp, ok := config["defaultPermissions"].(map[string]interface{})
-		if !ok || len(dp) == 0 {
-			continue
-		}
-		fromConfig := make(map[string]bool, len(dp))
-		for key, val := range dp {
-			if b, ok := val.(bool); ok {
-				fromConfig[key] = b
-			}
-		}
-		Config.Server.Sources[i].Config.DefaultPermissionsFromConfig = fromConfig
-	}
 }
 
 func ValidateConfig(config Settings) error {

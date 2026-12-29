@@ -3,13 +3,9 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
-	"sort"
-	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 )
-
-const SourceDefaultsConfigLockMessage = "some source access defaults were set in the config file and cannot be changed here until an admin removes them from the config file"
 
 // BuiltinDefaultSourceFilePermissions is used when no source access defaults are configured.
 func BuiltinDefaultSourceFilePermissions() users.SourceFilePermissions {
@@ -22,61 +18,34 @@ func BuiltinDefaultSourceFilePermissions() users.SourceFilePermissions {
 	}
 }
 
-// NormalizeSourceFilePermissions returns built-in defaults when all flags are unset.
-func NormalizeSourceFilePermissions(p users.SourceFilePermissions) users.SourceFilePermissions {
-	if p.IsUnset() {
+// EffectiveSourceFilePermissions returns specified permissions, or built-in defaults when omitted.
+func EffectiveSourceFilePermissions(p *users.SourceFilePermissions) users.SourceFilePermissions {
+	if p == nil {
 		return BuiltinDefaultSourceFilePermissions()
 	}
-	return p
+	return *p
 }
 
 // ApplySourceAccessDefaultsToAllSources copies the same template onto every configured source.
 func ApplySourceAccessDefaultsToAllSources(perms users.SourceFilePermissions) {
-	p := users.MarkSourceFilePermissionsConfigured(NormalizeSourceFilePermissions(perms))
 	for _, src := range Config.Server.Sources {
 		if src == nil {
 			continue
 		}
-		src.Config.DefaultPermissions = p
+		cp := perms
+		src.Config.DefaultPermissions = &cp
 	}
 }
 
 // DefaultSourceFilePermissions returns the effective global source access defaults.
 func DefaultSourceFilePermissions() users.SourceFilePermissions {
 	for _, src := range Config.Server.Sources {
-		if src == nil {
+		if src == nil || src.Config.DefaultPermissions == nil {
 			continue
 		}
-		if !src.Config.DefaultPermissions.IsUnset() {
-			return NormalizeSourceFilePermissions(src.Config.DefaultPermissions)
-		}
+		return *src.Config.DefaultPermissions
 	}
 	return BuiltinDefaultSourceFilePermissions()
-}
-
-// ConfigSourceDefaultLockedPaths returns API lock paths for config-specified defaultPermissions flags.
-func ConfigSourceDefaultLockedPaths() []string {
-	if len(Env.ConfigSourceDefaultPermissions) == 0 {
-		return nil
-	}
-	paths := make([]string, 0, len(Env.ConfigSourceDefaultPermissions))
-	for flag := range Env.ConfigSourceDefaultPermissions {
-		paths = append(paths, "defaultPermissions."+flag)
-	}
-	sort.Strings(paths)
-	return paths
-}
-
-// OverlayConfigSourceDefaults applies config-locked permission flags onto stored defaults.
-func OverlayConfigSourceDefaults(stored users.SourceFilePermissions) users.SourceFilePermissions {
-	if len(Env.ConfigSourceDefaultPermissions) == 0 {
-		return stored
-	}
-	stored = NormalizeSourceFilePermissions(stored)
-	for flag, val := range Env.ConfigSourceDefaultPermissions {
-		setSourcePermissionFlag(&stored, flag, val)
-	}
-	return users.MarkSourceFilePermissionsConfigured(stored)
 }
 
 func sourcePermissionsPatchWrapper(p users.SourceFilePermissions) map[string]interface{} {
@@ -107,23 +76,5 @@ func MergeSourceDefaultsPatchJSON(base users.SourceFilePermissions, patchJSON []
 	if err := json.Unmarshal(mergedBytes, &wrapper); err != nil {
 		return users.SourceFilePermissions{}, fmt.Errorf("unmarshal merged source defaults: %w", err)
 	}
-	return NormalizeSourceFilePermissions(wrapper.DefaultPermissions), nil
-}
-
-// ValidateSourceDefaultsPatchNotConfigLocked rejects patches touching config-locked permission flags.
-func ValidateSourceDefaultsPatchNotConfigLocked(patchJSON []byte) error {
-	if len(Env.ConfigSourceDefaultPermissions) == 0 {
-		return nil
-	}
-	paths, err := CollectJSONPatchLeafPaths(patchJSON)
-	if err != nil {
-		return err
-	}
-	for _, path := range paths {
-		flag := strings.TrimPrefix(path, "defaultPermissions.")
-		if _, locked := Env.ConfigSourceDefaultPermissions[flag]; locked {
-			return fmt.Errorf("source default %q is locked from config file", path)
-		}
-	}
-	return nil
+	return wrapper.DefaultPermissions, nil
 }

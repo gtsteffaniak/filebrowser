@@ -7,9 +7,9 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 )
 
-// ExpandBackendScopesForCreateUserDir appends the username to each default scope when the
-// source has createUserDir enabled. Must run before persisting a new user so JWT/proxy/OIDC
-// auto-create stores the personal folder scope, not only the source root.
+// deprecated: ExpandBackendScopesForCreateUserDir only mutates frozen user JSON.
+// v2.3 source grants are group bindings; path access rules hide/show (including subtrees).
+// This only mutates frozen user JSON and is not called on create/login.
 func ExpandBackendScopesForCreateUserDir(u *users.User) {
 	if u == nil || u.Username == "" || u.Username == users.AnonymousUserName {
 		return
@@ -32,8 +32,13 @@ func ExpandBackendScopesForCreateUserDir(u *users.User) {
 		if scopeBaseName(scope.Scope) == cleanedUserName && !sameScopePath(scope.Scope, source.Config.DefaultUserScope) {
 			continue
 		}
-		u.BackendScopes[i].Scope = joinUnixScopePath(scope.Scope, cleanedUserName)
+		u.BackendScopes[i].Scope = JoinUnixScopePath(scope.Scope, cleanedUserName)
 	}
+}
+
+// JoinUnixScopePath joins a source-relative scope with a single path element.
+func JoinUnixScopePath(base, elem string) string {
+	return joinUnixScopePath(base, elem)
 }
 
 func sameScopePath(a, b string) bool {

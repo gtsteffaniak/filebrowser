@@ -21,8 +21,8 @@ import (
 	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
-	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -30,6 +30,13 @@ import (
 func setupTestEnv(t *testing.T) {
 	lockWebGlobals(t)
 	utils.BcryptCost = bcrypt.MinCost
+	for _, src := range settings.Config.Server.Sources {
+		if src == nil {
+			continue
+		}
+		src.Config.DefaultEnabled = false
+		src.Config.DefaultPermissions = nil
+	}
 	dbPath := filepath.Join(t.TempDir(), "test.sqlite")
 
 	// Initialize state with SQLite database
@@ -43,20 +50,23 @@ func setupTestEnv(t *testing.T) {
 	})
 	stopTranscodeManagerOnCleanup(t)
 
-	settings.Config.Server.SourceMap = map[string]*settings.Source{
-		"/srv": {
-			Path: "/srv",
-			Name: "srv",
-		},
+	srv := &settings.Source{
+		Path: "/srv",
+		Name: "srv",
 	}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{
+		"/srv": srv,
+	}
+	settings.Config.Server.Sources = []*settings.Source{srv}
 	settings.Config.Server.NameToSource = map[string]*settings.Source{
-		"srv": {
-			Path: "/srv",
-			Name: "srv",
-		},
+		"srv": srv,
 	}
 	// Initialize user resolvers so users package can resolve source names
 	settings.InitializeUserResolvers()
+	settings.RecordConfigAccessGroupLocks()
+	if err := state.ApplyYAMLAccessGroups(); err != nil {
+		t.Fatal(err)
+	}
 	mockFileInfoFaster(t) // Mock FileInfoFasterFunc for this test
 }
 
@@ -843,6 +853,9 @@ func TestPublicUploadShareReadRoutesDoNotRevealMissingPaths(t *testing.T) {
 	}
 	itemsOwner := owner
 	itemsOwner.BackendScopes = []users.BackendScope{{Path: srvRoot, Scope: "/"}}
+	if err := state.EnsurePolicyFromUserScopes(&itemsOwner); err != nil {
+		t.Fatal(err)
+	}
 	indexing.SetTestIndex("srv", srvRoot)
 	t.Cleanup(indexing.ClearTestIndices)
 	idx := indexing.GetIndex("srv")

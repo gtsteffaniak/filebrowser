@@ -298,12 +298,8 @@ func filterSearchSourcesByViewPermission(d *Context, sources []string, combinedP
 	filtered := make([]string, 0, len(sources))
 	filteredCombined := make(map[string]string, len(sources))
 	for _, source := range sources {
-		filePerms, err := effectiveFilePerms(d, source)
-		if err != nil {
+		if _, err := effectiveFilePerms(d, source); err != nil {
 			return nil, nil, &prepSearchStatusError{status: http.StatusForbidden, err: err}
-		}
-		if !filePerms.View {
-			continue
 		}
 		filtered = append(filtered, source)
 		filteredCombined[source] = combinedPath[source]

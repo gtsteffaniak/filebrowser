@@ -86,7 +86,7 @@ func TestCreateUserCreateUserDirRespectsFinalAdminPermission(t *testing.T) {
 		wantDir   bool
 	}{
 		{name: "admin keeps source root", admin: true, username: "new-admin", wantScope: "/", wantDir: false},
-		{name: "non-admin gets personal directory", admin: false, username: "new-user", wantScope: "/new-user", wantDir: true},
+		{name: "non-admin stays at source root", admin: false, username: "new-user", wantScope: "/", wantDir: false},
 	}
 
 	for _, tc := range tests {
@@ -419,7 +419,7 @@ func TestCreateUserKeepsRequestedPermissions(t *testing.T) {
 	settings.Config = settings.SetDefaults(true)
 	source := &settings.Source{Path: "/data/a", Name: "a", Config: settings.SourceConfig{
 		DefaultEnabled:     true,
-		DefaultPermissions: users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true},
+		DefaultPermissions: &users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true},
 	}}
 	settings.Config.Server.Sources = []*settings.Source{source}
 	settings.Config.Server.SourceMap = map[string]*settings.Source{source.Path: source}
@@ -472,7 +472,7 @@ func TestCreateUserNonAdminDoesNotKeepAdminScopePermissions(t *testing.T) {
 	sourceDefaults := users.SourceFilePermissions{View: true, Download: true, Modify: true, Create: true}
 	source := &settings.Source{Path: "/data/a", Name: "a", Config: settings.SourceConfig{
 		DefaultEnabled:     true,
-		DefaultPermissions: sourceDefaults,
+		DefaultPermissions: &sourceDefaults,
 	}}
 	settings.Config.Server.Sources = []*settings.Source{source}
 	settings.Config.Server.SourceMap = map[string]*settings.Source{source.Path: source}
@@ -510,18 +510,8 @@ func TestCreateUserNonAdminDoesNotKeepAdminScopePermissions(t *testing.T) {
 	if !loaded.Permissions.Share {
 		t.Fatal("expected requested share permission to be kept")
 	}
-	if len(loaded.BackendScopes) == 0 {
-		t.Fatal("expected default-enabled source scope")
-	}
-	got := loaded.BackendScopes[0].Permissions
-	adminPerms := settings.AdminSourceFilePermissions()
-	if got.Delete == adminPerms.Delete && got.Modify == adminPerms.Modify && got.Create == adminPerms.Create {
-		t.Fatalf("non-admin kept admin scope permissions: %+v", got)
-	}
-	want := settings.DefaultSourceFilePermissions()
-	if got.View != want.View || got.Download != want.Download || got.Modify != want.Modify ||
-		got.Create != want.Create || got.Delete != want.Delete {
-		t.Fatalf("scope permissions = %+v, want non-admin defaults %+v", got, want)
+	if len(loaded.BackendScopes) != 0 {
+		t.Fatalf("defaultEnabled must not persist scopes: %+v", loaded.BackendScopes)
 	}
 }
 
@@ -540,7 +530,7 @@ func setupCreateUserDefaultsTest(t *testing.T) {
 	SetEffectiveUserDefaultsForTest(t, d)
 	source := &settings.Source{Path: "/data/a", Name: "a", Config: settings.SourceConfig{
 		DefaultEnabled:     true,
-		DefaultPermissions: users.SourceFilePermissions{View: true, Download: true},
+		DefaultPermissions: &users.SourceFilePermissions{View: true, Download: true},
 	}}
 	settings.Config.Server.Sources = []*settings.Source{source}
 	settings.Config.Server.SourceMap = map[string]*settings.Source{source.Path: source}

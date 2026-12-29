@@ -237,9 +237,6 @@ func publicShareMediaContentPolicy(d *Context) (int, error) {
 	if err != nil {
 		return http.StatusForbidden, err
 	}
-	if !filePerms.View {
-		return http.StatusForbidden, fmt.Errorf("user is not allowed to view files in this source")
-	}
 	if !filePerms.Download {
 		return http.StatusForbidden, fmt.Errorf("downloads are not allowed for this share")
 	}

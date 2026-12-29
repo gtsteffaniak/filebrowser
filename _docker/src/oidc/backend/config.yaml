@@ -12,6 +12,25 @@ server:
           download: true
           modify: true
           create: true
+        accessGroups:
+          Administrators:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
+          Admins:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
+          Users:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
 
 frontend:
   name: "Graham's Filebrowser"

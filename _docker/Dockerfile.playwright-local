@@ -15,6 +15,7 @@ COPY [ "./frontend/dist/", "./internal/web/dist/"]
 
 ENV FILEBROWSER_PLAYWRIGHT_TEST=true
 RUN ./filebrowser user set testuser1 --password testuser1
+RUN ./filebrowser set group -n playwright -m testuser1
 RUN ./filebrowser set rule -s access -p / -r user -v admin --allow -c config.yaml
 RUN ./filebrowser set rule -s access -p /excluded/showme.txt -r user -v admin --allow -c config.yaml
 RUN ./filebrowser set rule -s access -p /denied -r user -v admin -c config.yaml

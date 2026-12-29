@@ -13,6 +13,13 @@ server:
       name: "playwright"
       config:
         defaultEnabled: true
+        accessGroups:
+          Administrators:
+            read: true
+            download: true
+            create: true
+            modify: true
+            delete: true
 userDefaults:
   listing:
     viewMode: "normal"

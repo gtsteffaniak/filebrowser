@@ -140,3 +140,64 @@ export async function updatePath(source, oldPath, newPath) {
     headers: { 'Content-Type': 'application/json' }
   });
 }
+
+/**
+ * Admin catalog of every configured source, including those the admin cannot browse.
+ * @returns {Promise<{sources: Array<{name: string, path: string, bindingCount: number, canBrowse: boolean, defaultEnabled?: boolean, defaultPermissions?: object, defaultUserScope?: string, createUserDir?: boolean}>, unboundSourceCount: number}>}
+ */
+export async function getSources() {
+  return fetchJSON(getApiPath('access/sources', {}));
+}
+
+/**
+ * @param {string} source
+ * @returns {Promise<{source: string, bindings: Array<{id: string, group: string, root: string, actions: object}>}>}
+ */
+export async function getSourceBindings(source) {
+  return fetchJSON(getApiPath(`access/sources/${encodeURIComponent(source)}/bindings`, {}));
+}
+
+/**
+ * @param {string} source
+ * @param {{ group: string, root?: string, actions?: object, members?: string[] }} body
+ * @returns {Promise<{source: string, bindings: Array<object>}>}
+ */
+export async function putSourceBinding(source, body) {
+  return fetchJSON(getApiPath(`access/sources/${encodeURIComponent(source)}/bindings`, {}), {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * @param {string} source
+ * @param {string} group
+ * @param {string} [root]
+ * @returns {Promise<any>}
+ */
+export async function deleteSourceBinding(source, group, id) {
+  const query = id ? { id } : { group };
+  return fetchJSON(getApiPath(`access/sources/${encodeURIComponent(source)}/bindings`, query), {
+    method: 'DELETE',
+  });
+}
+
+/**
+ * @param {string} source
+ * @returns {Promise<{source: string, defaultUserScope: string, createUserDir: boolean, exampleHome?: string}>}
+ */
+export async function getSourceHome(source) {
+  return fetchJSON(getApiPath(`access/sources/${encodeURIComponent(source)}/home`, {}));
+}
+
+/**
+ * @param {string} source
+ * @param {{ defaultUserScope?: string, createUserDir?: boolean }} body
+ * @returns {Promise<{source: string, defaultUserScope: string, createUserDir: boolean, exampleHome?: string}>}
+ */
+export async function patchSourceHome(source, body) {
+  return fetchJSON(getApiPath(`access/sources/${encodeURIComponent(source)}/home`, {}), {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}

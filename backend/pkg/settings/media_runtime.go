@@ -21,6 +21,14 @@ import (
 // manager read them, so every access goes through this lock.
 var mediaMu sync.RWMutex
 
+// replaceLiveConfig swaps the process-wide Config under mediaMu so transcode
+// janitors cannot race YAML reloads in tests or CLI re-init.
+func replaceLiveConfig(s Settings) {
+	mediaMu.Lock()
+	Config = s
+	mediaMu.Unlock()
+}
+
 // ffmpegInitMu serializes ffmpeg (re-)initialization. The hardware codec probe
 // takes seconds, so it runs outside mediaMu and only one probe may be in flight.
 var ffmpegInitMu sync.Mutex

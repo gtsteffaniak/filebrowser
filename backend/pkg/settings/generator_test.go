@@ -465,7 +465,7 @@ func TestGenerateConfigYaml_EdgeCases(t *testing.T) {
 				UserDefaults: UserDefaults{
 					UI: UserDefaultsUI{
 						DarkMode: users.DarkModeDark, // default value
-						Locale:   "en",          // default value
+						Locale:   "en",               // default value
 					},
 				},
 			},
@@ -510,8 +510,14 @@ func TestGenerateConfigYaml_defaultPermissionsDocumentsView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "defaultPermissions:") || !strings.Contains(out, "view:") {
-		t.Fatalf("expected defaultPermissions to include view, got excerpt around block")
+	if !strings.Contains(out, "defaultPermissions:") {
+		t.Fatal("defaultPermissions must appear in generated YAML")
+	}
+	if !strings.Contains(out, "accessGroups") {
+		t.Fatal("accessGroups must appear in generated YAML")
+	}
+	if strings.Contains(out, "configured:") {
+		t.Fatal("configured is an internal sentinel and must not appear in generated YAML")
 	}
 }
 
@@ -522,7 +528,10 @@ func TestGenerateConfigYaml_OmitsEmptyRulesWhenFiltered(t *testing.T) {
 	cfg.Server.Sources = []*Source{{
 		Path: "./",
 		Config: SourceConfig{
-			DefaultPermissions: BuiltinDefaultSourceFilePermissions(),
+			DefaultPermissions: func() *users.SourceFilePermissions {
+				p := BuiltinDefaultSourceFilePermissions()
+				return &p
+			}(),
 		},
 	}}
 	cfg.Server.DatabaseV2.Path = "./filebrowser.sqlite"

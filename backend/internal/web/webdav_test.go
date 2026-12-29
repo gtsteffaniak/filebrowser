@@ -1167,6 +1167,9 @@ func TestWebDAVDeleteNestedQuota(t *testing.T) {
 				t.Fatal(err)
 			}
 			user.BackendScopes[0].Scope = scope
+			if err = state.EnsurePolicyFromUserScopes(&user); err != nil {
+				t.Fatal(err)
+			}
 			nested, sibling := seedNestedQuotaFixture(t, sourcePath, scope, &user)
 			ffs := &filteredFileSystem{fs: failedDeleteFileSystem{webdav.Dir(filepath.Join(sourcePath, scope))}, source: "Downloads", user: &user}
 			if err = ffs.RemoveAll(context.Background(), "/public"); err == nil {

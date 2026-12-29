@@ -981,6 +981,19 @@ func webDAVHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	if r.Method == http.MethodOptions {
 		return writeWebDAVOptions(w, r, filteredFS, prefix, filePerms)
 	}
+	if r.Method == "COPY" || r.Method == "MOVE" {
+		destExists := false
+		if destRealPath, ok := resolveDestination(r, prefix, scopePath); ok {
+			exists, statErr := destEntryExists(destRealPath)
+			if statErr != nil {
+				return http.StatusInternalServerError, statErr
+			}
+			destExists = exists
+		}
+		if status, destErr := webDAVCopyMoveDestPermission(r.Method, filePerms, destExists); destErr != nil {
+			return status, destErr
+		}
+	}
 
 	wd := &webdav.Handler{
 		Prefix:     prefix,
@@ -1122,9 +1135,7 @@ func isWebDAVWriteMethod(method string) bool {
 func webDAVMethodPermission(method string, perms users.SourceFilePermissions) (int, error) {
 	switch method {
 	case "PROPFIND", http.MethodOptions:
-		if !perms.View {
-			return http.StatusForbidden, fmt.Errorf("view permission required")
-		}
+		// Browse-only bindings may list; Read is not required.
 	case http.MethodGet, http.MethodHead:
 		if !perms.Download {
 			return http.StatusForbidden, fmt.Errorf("download permission required")
@@ -1146,11 +1157,44 @@ func webDAVMethodPermission(method string, perms users.SourceFilePermissions) (i
 			return http.StatusForbidden, fmt.Errorf("copy permission required")
 		}
 	case "MOVE":
-		if !perms.Modify {
-			return http.StatusForbidden, fmt.Errorf("modify permission required")
+		if !perms.Modify || !perms.Delete {
+			return http.StatusForbidden, fmt.Errorf("move permission required")
 		}
 	default:
 		return http.StatusForbidden, fmt.Errorf("webdav method %s not permitted", method)
+	}
+	return 0, nil
+}
+
+func destEntryExists(path string) (bool, error) {
+	_, err := os.Lstat(path)
+	if err == nil {
+		return true, nil
+	}
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return false, err
+}
+
+func webDAVCopyMoveDestPermission(method string, perms users.SourceFilePermissions, destExists bool) (int, error) {
+	switch method {
+	case "COPY":
+		if destExists {
+			if !perms.Create || !perms.Modify {
+				return http.StatusForbidden, fmt.Errorf("create and modify permission required to replace destination")
+			}
+		} else if !perms.Create {
+			return http.StatusForbidden, fmt.Errorf("create permission required")
+		}
+	case "MOVE":
+		if destExists {
+			if !perms.Modify {
+				return http.StatusForbidden, fmt.Errorf("modify permission required to replace destination")
+			}
+		} else if !perms.Create {
+			return http.StatusForbidden, fmt.Errorf("create permission required")
+		}
 	}
 	return 0, nil
 }

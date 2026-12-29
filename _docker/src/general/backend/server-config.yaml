@@ -15,10 +15,17 @@ server-main: &server-main
           download: true
           modify: true
           create: true
+          delete: true
     - path: "."
       name: "docker"
       config:
         defaultEnabled: true
+        defaultPermissions:
+          view: true
+          download: true
+          modify: true
+          create: true
+          delete: true
         rules:
           - folderPath: "/"
             viewable: true

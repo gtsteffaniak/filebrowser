@@ -1397,7 +1397,7 @@ func testInput(t *testing.T, username, path string) StartInput {
 		UserLimit: 1,
 		Source:    "s",
 		Path:      path,
-		RealPath:  filepath.Join(t.TempDir(), path),
+		RealPath:  filepath.Join(t.TempDir(), filepath.FromSlash(strings.TrimPrefix(path, "/"))),
 		Profile:   ProfileQuality,
 		ClientID:  "c1",
 	}

@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/adapters/fs/fileutils"
-	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	dbsql "github.com/gtsteffaniak/filebrowser/backend/internal/database/sql"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	libErrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
@@ -46,9 +46,9 @@ func setupDuplicatesViewPermFixture(t *testing.T) (*users.User, *users.User, str
 	settings.Config.Server.SourceMap[source.Path] = source
 	indexing.Initialize(source, true, false)
 
-	dropBoxPerms := users.MarkSourceFilePermissionsConfigured(users.SourceFilePermissions{
+	dropBoxPerms := users.SourceFilePermissions{
 		Create: true,
-	})
+	}
 	viewPerms := users.SourceFilePermissions{View: true, Download: true}
 
 	noViewUser := &users.User{

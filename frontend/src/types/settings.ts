@@ -245,8 +245,6 @@ export interface SourceFilePermissions {
   modify: boolean;
   delete: boolean;
   create: boolean;
-  /** True when explicitly set */
-  configured?: boolean;
 }
 
 export interface SourceFilePermissionsEnforcement {
@@ -260,8 +258,6 @@ export interface SourceFilePermissionsEnforcement {
 export interface SourceSettings {
   defaultPermissions: SourceFilePermissions;
   enforcedPermissions: SourceFilePermissionsEnforcement;
-  lockedFromConfigPaths?: string[];
-  lockMessage?: string;
 }
 
 // --- global config (GET /api/settings) ---

@@ -1,20 +1,10 @@
 <template>
-  <FloatingActionButton
-    v-if="isAdmin"
-    icon="add"
-    variant="primary"
-    position="bottom-right"
-    :edge-offset="{ bottom: '1rem', right: '1rem' }"
-    :auto-hide="false"
-    :label="newUserLabel()"
-    @press="openPrompt(null)"
-  />
   <errors v-if="error" :errorCode="error.status" />
   <div class="card-title">
     <h2>{{ $t("general.users") }}</h2>
   </div>
 
-  <div class="card-content full has-fab-bottom-right">
+  <div class="card-content full">
     <div v-if="isAdmin" class="settings-items user-defaults-entry">
       <SettingsButton
         class="item"
@@ -43,6 +33,8 @@
       default-sort-key="username"
       :aria-label="$t('general.users')"
       :loading="loading"
+      :add-aria-label="isAdmin ? newUserLabel() : ''"
+      @add="openPrompt(null)"
     >
       <template #cell-admin="{ row }">
         <i v-if="row.permissions.admin" class="material-symbols">done</i>
@@ -75,7 +67,6 @@ import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";
 
@@ -86,7 +77,6 @@ export default {
     SettingsTable,
     SettingsButton,
     ActivityViewerButton,
-    FloatingActionButton,
   },
   data: () => ({
       error: null,

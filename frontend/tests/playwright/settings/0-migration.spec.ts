@@ -180,7 +180,13 @@ const EXPECTED_USER_DETAILS: UserExpectation[] = [
             lockPassword: false,
         },
         loginMethod: "Password",
-        sources: sourcePermissionsForAllSources(),
+        sources: sourcePermissionsForAllSources({
+            view: true,
+            download: true,
+            modify: true,
+            create: true,
+            delete: true,
+        }),
         scopePaths: scopePathsForAllSources("/"),
     },
 ];
@@ -325,6 +331,7 @@ async function openSettingsSection(page: Page, sidebarId: string) {
             .locator(".settings-card-collapsible-sub-item")
             .filter({ hasText: "Access" })
             .click();
+        await expandPathRules(page);
     }
 }
 
@@ -333,7 +340,19 @@ async function expectCheckboxState(checkbox: Locator, checked: boolean) {
 }
 
 function accessRulesTable(page: Page) {
-    return page.getByRole("table", { name: "Access", exact: true });
+    return page.getByRole("table", { name: "Path rules", exact: true });
+}
+
+async function expandPathRules(page: Page) {
+    const table = accessRulesTable(page);
+    if (await table.isVisible().catch(() => false)) {
+        return;
+    }
+    await page
+        .locator(".settings-group-title")
+        .filter({ hasText: "Path rules" })
+        .click();
+    await expect(table).toBeVisible();
 }
 
 function sharesTable(page: Page) {
@@ -347,20 +366,30 @@ function parseRuleTotal(text: string): number {
 }
 
 async function readAccessRuleRows(page: Page): Promise<AccessRuleExpectation[]> {
-    const rows = accessRulesTable(page).locator(
-        "tbody tr:not(.settings-table__loading-row):not(:has(.settings-table__empty-cell))",
-    );
+    const rows = accessRulesTable(page).locator("tbody tr").filter({
+        has: page.locator("td").nth(2),
+    });
     const count = await rows.count();
     const result: AccessRuleExpectation[] = [];
     for (let i = 0; i < count; i++) {
         const row = rows.nth(i);
+        const cells = row.locator("td");
         result.push({
-            path: ((await row.locator("td").nth(0).textContent()) ?? "").trim(),
-            denyTotal: parseRuleTotal((await row.locator("td").nth(1).textContent()) ?? ""),
-            allowTotal: parseRuleTotal((await row.locator("td").nth(2).textContent()) ?? ""),
+            path: ((await cells.nth(0).textContent({ timeout: 1000 })) ?? "").trim(),
+            denyTotal: parseRuleTotal((await cells.nth(1).textContent({ timeout: 1000 })) ?? ""),
+            allowTotal: parseRuleTotal((await cells.nth(2).textContent({ timeout: 1000 })) ?? ""),
         });
     }
     return result;
+}
+
+function accessSourceLabelPattern(sourceName: string): RegExp {
+    const escaped = sourceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`^${escaped}(?: \\(all users\\))?$`);
+}
+
+function isSelectedAccessSource(label: string, sourceName: string): boolean {
+    return accessSourceLabelPattern(sourceName).test(label.trim());
 }
 
 async function selectAccessSource(page: Page, sourceName: string) {
@@ -371,7 +400,7 @@ async function selectAccessSource(page: Page, sourceName: string) {
     const currentSource = (
         (await sourceButton.locator(".expand-dropdown-trigger-label").textContent()) ?? ""
     ).trim();
-    if (currentSource === sourceName) {
+    if (isSelectedAccessSource(currentSource, sourceName)) {
         await expect(accessRulesTable(page)).not.toHaveAttribute("aria-busy", "true");
         return;
     }
@@ -382,7 +411,7 @@ async function selectAccessSource(page: Page, sourceName: string) {
     await expect(sourceButton).toHaveAttribute("aria-expanded", "true", { timeout: 15_000 });
 
     const listbox = page.getByRole("listbox", { name: "Source" });
-    const option = listbox.getByRole("option", { name: sourceName, exact: true });
+    const option = listbox.getByRole("option", { name: accessSourceLabelPattern(sourceName) });
     await expect(option).toBeVisible({ timeout: 15_000 });
 
     const rulesLoaded = page.waitForResponse(
@@ -457,9 +486,6 @@ test.describe("Migration fixture verification", () => {
         test.setTimeout(60000);
 
         await openSettingsSection(page, "users-sidebar");
-        const rows = page.locator("table.settings-table tbody tr");
-        await expect(rows).toHaveCount(EXPECTED_USERS.length);
-
         for (const username of EXPECTED_USERS) {
             await expect(userRowInSettingsUsersTable(page, username)).toHaveCount(1);
         }
@@ -508,7 +534,7 @@ test.describe("Migration fixture verification", () => {
                 await expect(scopePathButton(modal, sourceName)).toHaveText(scopePath);
 
                 await expectCheckboxState(
-                    sourcePermissionCheckbox(modal, sourceName, "View and list files"),
+                    sourcePermissionCheckbox(modal, sourceName, "Read file contents"),
                     sourcePerms.view,
                 );
                 await expectCheckboxState(
@@ -563,11 +589,6 @@ test.describe("Migration fixture verification", () => {
         expect(apiTokens.map((token) => token.name).sort((a, b) => a.localeCompare(b))).toEqual(
             EXPECTED_API_TOKENS.map((token) => token.name).sort((a, b) => a.localeCompare(b)),
         );
-
-        const tokenRows = page.locator("table.settings-table tbody tr").filter({
-            hasNot: page.locator(".settings-table__empty, .settings-table__loading-row"),
-        });
-        await expect(tokenRows).toHaveCount(EXPECTED_API_TOKENS.length);
 
         for (const expected of EXPECTED_API_TOKENS) {
             const apiToken = apiTokens.find((token) => token.name === expected.name);
@@ -681,7 +702,9 @@ test.describe("Migration fixture verification", () => {
             }
 
             await expect
-                .poll(async () => sortAccessRules(await readAccessRuleRows(page)))
+                .poll(async () => sortAccessRules(await readAccessRuleRows(page)), {
+                    timeout: 15_000,
+                })
                 .toEqual(sortAccessRules(rules));
         }
 

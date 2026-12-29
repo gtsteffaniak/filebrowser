@@ -45,35 +45,35 @@ type Http struct {
 }
 
 type Environment struct {
-	IsCLIMode                        bool            `json:"-"` // true when running a CLI subcommand (user set, promote, etc.)
-	IsPlaywright                     bool            `json:"-"`
-	IsDevMode                        bool            `json:"-"`
-	IsFirstLoad                      bool            `json:"-"` // used internally to track if this is the first load of the application
-	ConfigUserDefaultsSpecified      bool            `json:"-"` // true when the config file contained a userDefaults section
-	ConfigUserDefaultsSpecifiedPaths []string        `json:"-"` // dot-paths explicitly set under userDefaults in config
-	ConfigMediaSpecifiedPaths        []string        `json:"-"` // dot-paths explicitly set under integrations.media in config
-	ConfigSourceDefaultPermissions   map[string]bool `json:"-"`
-	EmbeddedFs                       bool            `json:"-"` // used internally if compiled with embedded fs support
-	FFmpegPath                       string          `json:"-"`
-	FFprobePath                      string          `json:"-"`
-	FFmpegAvailable                  bool            `json:"-"`
-	HardwareAccelerationAvailable    bool            `json:"-"` // true when ffmpeg reports at least one usable hardware encoder
-	LoginIconPath                    string          `json:"-"` // resolved login icon path (filesystem or embedded)
-	LoginIconIsCustom                bool            `json:"-"` // true if login icon is from custom filesystem path
-	LoginIconEmbeddedPath            string          `json:"-"` // embedded asset path for default icon
-	FaviconPath                      string          `json:"-"` // resolved favicon path (filesystem or embedded)
-	FaviconIsCustom                  bool            `json:"-"` // true if favicon is from custom filesystem path
-	FaviconEmbeddedPath              string          `json:"-"` // embedded asset path for default favicon
+	IsCLIMode                        bool                    `json:"-"` // true when running a CLI subcommand (user set, promote, etc.)
+	IsPlaywright                     bool                    `json:"-"`
+	IsDevMode                        bool                    `json:"-"`
+	IsFirstLoad                      bool                    `json:"-"` // used internally to track if this is the first load of the application
+	ConfigUserDefaultsSpecified      bool                    `json:"-"` // true when the config file contained a userDefaults section
+	ConfigUserDefaultsSpecifiedPaths []string                `json:"-"` // dot-paths explicitly set under userDefaults in config
+	ConfigAccessGroupLocks           []ConfigAccessGroupLock `json:"-"` // source+group pairs listed under YAML accessGroups
+	ConfigMediaSpecifiedPaths        []string                `json:"-"` // dot-paths explicitly set under integrations.media in config
+	EmbeddedFs                       bool                    `json:"-"` // used internally if compiled with embedded fs support
+	FFmpegPath                       string                  `json:"-"`
+	FFprobePath                      string                  `json:"-"`
+	FFmpegAvailable                  bool                    `json:"-"`
+	HardwareAccelerationAvailable    bool                    `json:"-"` // true when ffmpeg reports at least one usable hardware encoder
+	LoginIconPath                    string                  `json:"-"` // resolved login icon path (filesystem or embedded)
+	LoginIconIsCustom                bool                    `json:"-"` // true if login icon is from custom filesystem path
+	LoginIconEmbeddedPath            string                  `json:"-"` // embedded asset path for default icon
+	FaviconPath                      string                  `json:"-"` // resolved favicon path (filesystem or embedded)
+	FaviconIsCustom                  bool                    `json:"-"` // true if favicon is from custom filesystem path
+	FaviconEmbeddedPath              string                  `json:"-"` // embedded asset path for default favicon
 }
 
 type Server struct {
 	SearchResultsLimit           int            `json:"searchResultsLimit" yaml:"searchResultsLimit" validate:"gte=1,lte=5000"` // maximum requested search results across all sources, hard max 5000 (default: 1000); quick search defaults to 100, advanced search to 500; size viewer remains limited to 200
-	MinSearchLength              int            `json:"minSearchLength" yaml:"minSearchLength"`                        // minimum length of search query to begin searching (default: 3)
-	DisableUpdateCheck           bool           `json:"disableUpdateCheck"`                                            // disables backend update check service
-	NumImageProcessors           int            `json:"numImageProcessors"`                                            // number of concurrent image processing jobs used to create previews, default is 4.
-	DisablePreviews              bool           `json:"disablePreviews"`                                               // disable all previews thumbnails, simple icons will be used
-	DisableResize                bool           `json:"disablePreviewResize"`                                          // disable resizing of previews for faster loading over slow connections
-	DisableTypeDetectionByHeader bool           `json:"disableTypeDetectionByHeader"`                                  // disable type detection by header, useful if filesystem is slow.
+	MinSearchLength              int            `json:"minSearchLength" yaml:"minSearchLength"`                                 // minimum length of search query to begin searching (default: 3)
+	DisableUpdateCheck           bool           `json:"disableUpdateCheck"`                                                     // disables backend update check service
+	NumImageProcessors           int            `json:"numImageProcessors"`                                                     // number of concurrent image processing jobs used to create previews, default is 4.
+	DisablePreviews              bool           `json:"disablePreviews"`                                                        // disable all previews thumbnails, simple icons will be used
+	DisableResize                bool           `json:"disablePreviewResize"`                                                   // disable resizing of previews for faster loading over slow connections
+	DisableTypeDetectionByHeader bool           `json:"disableTypeDetectionByHeader"`                                           // disable type detection by header, useful if filesystem is slow.
 	Logging                      []LogConfig    `json:"logging" yaml:"logging"`
 	Sources                      []*Source      `json:"sources" validate:"required,dive"`
 	CacheDir                     string         `json:"cacheDir"`          // path to the cache directory, used for thumbnails and other cached files
@@ -340,16 +340,29 @@ type SourceConfig struct {
 	ReadOnly         bool              `json:"readOnly,omitempty"`      // read-only source, changes from the UI, webdav, and API will be disabled.
 	Disabled         bool              `json:"disabled,omitempty"`      // disable the source, this is useful so you don't need to remove it from the config file
 	Rules            []ConditionalRule `json:"rules"`                   // list of item rules to apply to specific paths
-	DefaultUserScope string            `json:"defaultUserScope"`        // defaults to root of index "/" should match folders under path
-	DefaultEnabled   bool              `json:"defaultEnabled"`          // should be added as a default source for new users?
-	CreateUserDir    bool              `json:"createUserDir"`           // create a user directory for each user under defaultUserScope + username
+	DefaultUserScope string            `json:"defaultUserScope"`        // deprecated: ignored at runtime; createUserDir homes are /{username}.
+	DefaultEnabled   bool              `json:"defaultEnabled"`          // converted on startup to local auto-apply group defaultPermissions-<source>. Prefer accessGroups.<name>.defaultEnabled.
+	CreateUserDir    bool              `json:"createUserDir"`           // when true, non-admin browse scope is /{username} under a group binding.
 	UseLogicalSize   bool              `json:"useLogicalSize"`          // calculate sizes based on logical size instead of disk utilization (du -sh), folders will be 0 bytes when empty.
-	// DefaultPermissions is the template for new user scopes on this source (also synced globally via Access settings).
-	DefaultPermissions users.SourceFilePermissions `json:"defaultPermissions,omitempty" yaml:"defaultPermissions,omitempty"`
-	// DefaultPermissionsFromConfig holds permission flags explicitly set under defaultPermissions in config YAML.
-	DefaultPermissionsFromConfig map[string]bool `json:"-"`
+	// converted on startup to group defaultPermissions-<source> (view maps to Read). Prefer accessGroups.
+	DefaultPermissions *users.SourceFilePermissions `json:"defaultPermissions,omitempty" yaml:"defaultPermissions,omitempty"`
+	// AccessGroups upserts source bindings for named groups on startup. Groups are
+	// created if missing. defaultEnabled auto-applies that group to every signed-in user.
+	AccessGroups map[string]AccessGroupActions `json:"accessGroups,omitempty" yaml:"accessGroups,omitempty"`
 	// hidden but used internally - optimized map lookups for conditional rules
 	ResolvedRules ResolvedRulesConfig `json:"-"`
+}
+
+// AccessGroupActions are file actions for a config.yaml accessGroups map value.
+// Browse (listing) follows the binding itself; omitted flags stay false.
+// DefaultEnabled auto-applies this group to every signed-in user (not Administrators).
+type AccessGroupActions struct {
+	Read           bool `json:"read" yaml:"read"`
+	Download       bool `json:"download" yaml:"download"`
+	Create         bool `json:"create" yaml:"create"`
+	Modify         bool `json:"modify" yaml:"modify"`
+	Delete         bool `json:"delete" yaml:"delete"`
+	DefaultEnabled bool `json:"defaultEnabled,omitempty" yaml:"defaultEnabled,omitempty"` // auto-apply this group to every signed-in user (ignored for Administrators)
 }
 
 type ConditionalRule struct {

@@ -104,16 +104,16 @@ func TestLdapGroupMatches(t *testing.T) {
 			want:       true,
 		},
 		{
-			name:       "CN match",
+			name:       "CN-only config does not match member DN",
 			member:     "cn=authentik Admins,ou=groups,dc=ldap,dc=goauthentik,dc=io",
 			configured: "authentik Admins",
-			want:       true,
+			want:       false,
 		},
 		{
-			name:       "CN match case-insensitive",
+			name:       "CN-only config does not match member DN case-insensitive",
 			member:     "cn=it department,ou=groups,dc=example,dc=com",
 			configured: "IT Department",
-			want:       true,
+			want:       false,
 		},
 		{
 			name:       "full DN match case-insensitive",
@@ -125,7 +125,7 @@ func TestLdapGroupMatches(t *testing.T) {
 			name:       "config full DN vs member CN-only",
 			member:     "Employees",
 			configured: "cn=Employees,ou=groups,dc=example,dc=com",
-			want:       true,
+			want:       false,
 		},
 		{
 			name:       "CN no match",

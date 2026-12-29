@@ -519,19 +519,23 @@ export default {
 
           // Redirect if multiple sources and user went to /files/
           if (routePath === "/files") {
-            let targetPath = `/${state.sources.current}`;
+            // Raw source name: vue-router encodeURI keeps "+" (Playwright glob playwright%20+%20files).
+            let targetPath = state.sources.current
+              ? `/files/${state.sources.current}/`
+              : "/files/";
             for (const link of state.user?.sidebarLinks || []) {
               if (link.target.startsWith('/')) {
                 if (!link.category.startsWith('source')) {
                   continue;
                 }
-                targetPath = `/files/${link.sourceName}${link.target}`;
+                const dest = link.target.endsWith("/") ? link.target : `${link.target}/`;
+                targetPath = `/files/${link.sourceName}${dest}`;
                 break;
               }
             }
             // Source named "files" yields targetPath "/files", which is a no-op from /files/.
             if (removeTrailingSlash(targetPath) === "/files" && state.sources.current) {
-              targetPath = `/files/${encodeURIComponent(state.sources.current)}/`;
+              targetPath = `/files/${state.sources.current}/`;
             }
             void router.push(targetPath);
             return;

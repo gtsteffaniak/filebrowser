@@ -8,14 +8,14 @@ import (
 
 func TestSyncEnforcedSourcePermissionsOntoUser_setsCreate(t *testing.T) {
 	defaults := users.SourceFilePermissions{
-		View: true, Download: true, Modify: false, Create: true, Delete: false, Configured: true,
+		View: true, Download: true, Modify: false, Create: true, Delete: false,
 	}
 	enforced := SourceFilePermissionsEnforcement{Create: true}
 	u := &users.User{
 		FrontendUser: users.FrontendUser{Username: "alice"},
 		BackendScopes: []users.BackendScope{{
 			Path:        "/data",
-			Permissions: users.SourceFilePermissions{View: true, Download: true, Configured: true},
+			Permissions: users.SourceFilePermissions{View: true, Download: true},
 		}},
 	}
 	if !SyncEnforcedSourcePermissionsOntoUser(u, defaults, enforced) {
@@ -30,7 +30,7 @@ func TestSyncEnforcedSourcePermissionsOntoUser_setsCreate(t *testing.T) {
 }
 
 func TestSyncEnforcedSourcePermissionsOntoUser_skipsAdmin(t *testing.T) {
-	defaults := users.SourceFilePermissions{Create: true, Configured: true}
+	defaults := users.SourceFilePermissions{Create: true}
 	enforced := SourceFilePermissionsEnforcement{Create: true}
 	u := &users.User{
 		FrontendUser: users.FrontendUser{
@@ -39,7 +39,7 @@ func TestSyncEnforcedSourcePermissionsOntoUser_skipsAdmin(t *testing.T) {
 		},
 		BackendScopes: []users.BackendScope{{
 			Path:        "/data",
-			Permissions: users.SourceFilePermissions{Configured: true},
+			Permissions: users.SourceFilePermissions{},
 		}},
 	}
 	if SyncEnforcedSourcePermissionsOntoUser(u, defaults, enforced) {
@@ -48,13 +48,13 @@ func TestSyncEnforcedSourcePermissionsOntoUser_skipsAdmin(t *testing.T) {
 }
 
 func TestValidateUserScopePermissionsAgainstEnforced_rejectsMismatch(t *testing.T) {
-	defaults := users.SourceFilePermissions{Create: true, Configured: true}
+	defaults := users.SourceFilePermissions{Create: true}
 	enforced := SourceFilePermissionsEnforcement{Create: true}
 	u := &users.User{
 		FrontendUser: users.FrontendUser{Username: "alice"},
 		BackendScopes: []users.BackendScope{{
 			Path:        "/data",
-			Permissions: users.SourceFilePermissions{Create: false, Configured: true},
+			Permissions: users.SourceFilePermissions{Create: false},
 		}},
 	}
 	if err := ValidateUserScopePermissionsAgainstEnforced(u, defaults, enforced); err == nil {

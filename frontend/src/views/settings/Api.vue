@@ -1,19 +1,10 @@
 <template>
-  <FloatingActionButton
-    icon="add"
-    variant="primary"
-    position="bottom-right"
-    :edge-offset="{ bottom: '1rem', right: '1rem' }"
-    :auto-hide="false"
-    :label="$t('general.new')"
-    @press="createPrompt"
-  />
   <errors v-if="error" :errorCode="error.status" />
   <div class="card-title">
     <h2>{{ $t("api.title") }}</h2>
   </div>
 
-  <div class="card-content full has-fab-bottom-right">
+  <div class="card-content full">
     <div class="settings-items">
       <ActivityViewerButton class="item" :href="activityViewerHref" />
     </div>
@@ -30,6 +21,8 @@
       default-sort-key="name"
       :aria-label="$t('api.title')"
       :loading="loading"
+      :add-aria-label="$t('general.new')"
+      @add="createPrompt"
     >
         <template #cell-name="{ row }">
           {{ row.name }}
@@ -85,7 +78,6 @@ import { copyToClipboard } from "@/utils/browser/clipboard.js";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";
-import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { eventBus } from "@/store/eventBus.ts";
 
@@ -95,7 +87,6 @@ export default {
     Errors,
     SettingsTable,
     ActivityViewerButton,
-    FloatingActionButton,
   },
   data: () => ({
     error: null,

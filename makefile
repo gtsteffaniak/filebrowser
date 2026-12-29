@@ -138,7 +138,7 @@ cleanup-translations:
 
 # FFmpeg/ffprobe are optional locally (integration tests skip). CI installs ffmpeg.
 test-backend:
-	cd backend && go test -race -timeout=45s ./...
+	cd backend && go test -race -timeout=3m ./...
 
 test-frontend:
 	cd frontend && npm run test

@@ -67,7 +67,7 @@ func TestSetupJwtUser_OmittedGroupsClaimPreservesMembership(t *testing.T) {
 func TestSetupJwtUser_EmptyGroupsClaimClearsMembership(t *testing.T) {
 	setupTestEnv(t)
 	settings.Config.Auth.Methods.JwtAuth.GroupsClaim = "groups"
-	settings.Config.Auth.Methods.JwtAuth.UserGroups = nil
+	settings.Config.Auth.Methods.JwtAuth.UserGroups = []string{"developers"}
 
 	user := users.User{
 		FrontendUser: users.FrontendUser{
@@ -84,19 +84,19 @@ func TestSetupJwtUser_EmptyGroupsClaimClearsMembership(t *testing.T) {
 	}
 
 	req := httptestNewRequest(t)
-	if _, err := SetupJwtUser(req, &Context{}, "jwt-user", map[string]interface{}{"groups": []string{}}); err != nil {
-		t.Fatalf("SetupJwtUser: %v", err)
+	if _, err := SetupJwtUser(req, &Context{}, "jwt-user", map[string]interface{}{"groups": []string{}}); err == nil {
+		t.Fatal("empty groups claim with userGroups configured must deny login")
 	}
 	groups := state.GetUserGroups("jwt-user")
 	if len(groups) != 0 {
-		t.Fatalf("empty groups claim should clear membership, got %#v", groups)
+		t.Fatalf("empty claim must revoke used login groups even when login is denied, got %#v", groups)
 	}
 }
 
 func TestSetupJwtUser_FailsWhenGroupSyncFails(t *testing.T) {
 	setupTestEnv(t)
 	settings.Config.Auth.Methods.JwtAuth.GroupsClaim = "groups"
-	settings.Config.Auth.Methods.JwtAuth.UserGroups = nil
+	settings.Config.Auth.Methods.JwtAuth.UserGroups = []string{"developers"}
 
 	user := users.User{
 		FrontendUser: users.FrontendUser{
@@ -108,19 +108,15 @@ func TestSetupJwtUser_FailsWhenGroupSyncFails(t *testing.T) {
 	if err := state.CreateUser(&user, ""); err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
-	if err := state.AddUserToGroup("developers", "jwt-user"); err != nil {
-		t.Fatalf("seed group: %v", err)
-	}
-
 	state.SetAccessSQLStoreForTest(&stubGroupSQL{saveErr: errors.New("save failed")})
 
 	req := httptestNewRequest(t)
-	if _, err := SetupJwtUser(req, &Context{}, "jwt-user", map[string]interface{}{"groups": []string{}}); err == nil {
+	if _, err := SetupJwtUser(req, &Context{}, "jwt-user", map[string]interface{}{"groups": []string{"developers"}}); err == nil {
 		t.Fatal("expected authentication to fail when group sync fails")
 	}
 	groups := state.GetUserGroups("jwt-user")
-	if len(groups) != 1 || groups[0] != "developers" {
-		t.Fatalf("expected membership preserved after failed sync, got %#v", groups)
+	if len(groups) != 0 {
+		t.Fatalf("expected membership unchanged after failed sync, got %#v", groups)
 	}
 }
 

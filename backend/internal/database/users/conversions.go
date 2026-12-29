@@ -70,10 +70,42 @@ func APIScopesToBackend(apiScopes []FrontendScope) ([]BackendScope, error) {
 	return newScopes, nil
 }
 
-// GetFrontendScopes returns API-style scopes from BackendScopes (source display names + permissions).
+// GetFrontendScopes returns API-style scopes from group policy when installed,
+// otherwise from frozen BackendScopes (source display names + permissions).
 func (u *User) GetFrontendScopes() []FrontendScope {
 	if sourceConfig == nil {
 		return []FrontendScope{}
+	}
+
+	if u.usesPolicyAccess() {
+		newScopes := []FrontendScope{}
+		for _, path := range policyAccess.SourcePaths(u.ID, u.Username) {
+			source, ok := sourceConfig.GetSourceByPath(path)
+			if !ok {
+				continue
+			}
+			jsonScope := u.jsonScopeForSourcePath(path)
+			scopePath, perms, ok := policyAccess.ResolveSource(u.ID, u.Username, path, jsonScope)
+			if !ok {
+				continue
+			}
+			p := perms
+			var quota *ScopeQuota
+			for _, frozen := range u.BackendScopes {
+				if frozen.Path == path && frozen.Quota != nil {
+					q := *frozen.Quota
+					quota = &q
+					break
+				}
+			}
+			newScopes = append(newScopes, FrontendScope{
+				Name:        source.Name,
+				Scope:       scopePath,
+				Permissions: &p,
+				Quota:       quota,
+			})
+		}
+		return newScopes
 	}
 
 	newScopes := []FrontendScope{}
@@ -170,6 +202,9 @@ func (u *User) GetFrontendSourcePermissions() map[string]SourceFilePermissions {
 
 // FilePermsForSourcePath returns per-source file permissions for a backend source path.
 func (u *User) FilePermsForSourcePath(sourcePath string) (SourceFilePermissions, bool) {
+	if u.usesPolicyAccess() {
+		return policyAccess.FilePermsForSourcePath(u.ID, u.Username, sourcePath, u.jsonScopeForSourcePath(sourcePath))
+	}
 	for _, scope := range u.BackendScopes {
 		if scope.Path == sourcePath {
 			perms := scope.Permissions
@@ -201,7 +236,7 @@ func (u *User) FilePermsForSourceName(sourceName string) (SourceFilePermissions,
 	}
 	perms, ok := u.FilePermsForSourcePath(sourcePath)
 	if !ok {
-		return DenyAllSourceFilePermissions(), nil
+		return DenyAllSourceFilePermissions(), fmt.Errorf("user has no access to source: %v", sourceName)
 	}
 	return perms, nil
 }

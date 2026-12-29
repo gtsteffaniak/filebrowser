@@ -11,7 +11,6 @@ import {
     openUserEdit,
     openUserEditPreferences,
     userEditSourcePermissionCheckbox,
-    userEditSourcePermissionToggle,
     userRowInSettingsUsersTable,
 } from "./user-edit-helpers.ts";
 
@@ -189,38 +188,18 @@ test.describe("User Settings Persistence", () => {
         await checkTogglePersistence(page, "Administrator");
     });
 
-    test('should persist per-source "Edit files" setting', async ({ page }) => {
+    test('per-source file actions are read-only from group policy', async ({ page }) => {
         const userRow = userRowInSettingsUsersTable(page, username);
         const modal = await openUserEdit(page, userRow, { username });
         await expandUserEditSourceScope(modal, SETTINGS_TEST_SOURCE);
 
-        const editFilesToggle = userEditSourcePermissionToggle(
-            modal,
-            SETTINGS_TEST_SOURCE,
-            "Edit files",
-        );
         const editFilesCheckbox = userEditSourcePermissionCheckbox(
             modal,
             SETTINGS_TEST_SOURCE,
             "Edit files",
         );
-
-        const wasChecked = await editFilesCheckbox.isChecked();
-        await editFilesToggle.click();
-        await expect(editFilesCheckbox).toBeChecked({ checked: !wasChecked });
-
-        await modal.locator('button[aria-label="Save"]').click();
-        await confirmActorPasswordPrompt(page);
-        await expect(modal).not.toBeVisible();
-
-        await openUserEdit(page, userRow, { username });
-        await expandUserEditSourceScope(modal, SETTINGS_TEST_SOURCE);
-        await expect(editFilesCheckbox).toBeChecked({ checked: !wasChecked });
-
-        await editFilesToggle.click();
-        await modal.locator('button[aria-label="Save"]').click();
-        await confirmActorPasswordPrompt(page);
-        await expect(modal).not.toBeVisible();
+        await expect(editFilesCheckbox).toBeDisabled();
+        await expect(editFilesCheckbox).toBeChecked();
     });
 
     test('should persist "Share files" setting', async ({ page }) => {
@@ -244,7 +223,7 @@ test.describe("User Settings Persistence", () => {
         checkForErrors();
     });
 
-    test('should persist a scope path chosen in the picker', async ({ page }) => {
+    test('scope path is read-only and is not a picker', async ({ page }) => {
         const userRow = userRowInSettingsUsersTable(page, username);
         const modal = await openUserEdit(page, userRow, { username });
         await expandUserEditSourceScope(modal, SETTINGS_TEST_SOURCE);
@@ -253,32 +232,6 @@ test.describe("User Settings Persistence", () => {
             exact: true,
         });
         await expect(scopeButton).toHaveText("/");
-
-        await scopeButton.click();
-        const picker = page.locator('div[aria-label="pathPicker-prompt"]');
-        await expect(picker).toBeVisible();
-        await picker.getByRole("button", { name: "myfolder", exact: true }).click();
-        await picker.locator('button[aria-label="Select"]').click();
-        await expect(picker).not.toBeVisible();
-        const chosenPath = ((await scopeButton.textContent()) ?? "").trim();
-        expect(chosenPath).toContain("myfolder");
-
-        await modal.locator('button[aria-label="Save"]').click();
-        await confirmActorPasswordPrompt(page);
-        await expect(modal).not.toBeVisible();
-
-        await openUserEdit(page, userRow, { username });
-        await expandUserEditSourceScope(modal, SETTINGS_TEST_SOURCE);
-        await expect(scopeButton).toHaveText(chosenPath.replace(/\/$/, ""));
-
-        await scopeButton.click();
-        await expect(picker).toBeVisible();
-        await picker.getByRole("button", { name: "..", exact: true }).click();
-        await picker.locator('button[aria-label="Select"]').click();
-        await expect(picker).not.toBeVisible();
-        await expect(scopeButton).toHaveText("/");
-        await modal.locator('button[aria-label="Save"]').click();
-        await confirmActorPasswordPrompt(page);
-        await expect(modal).not.toBeVisible();
+        await expect(scopeButton).toBeDisabled();
     });
 });

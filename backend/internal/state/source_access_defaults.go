@@ -3,7 +3,6 @@ package state
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"sync"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
@@ -18,7 +17,7 @@ var (
 )
 
 type sourceAccessSettingsDocument struct {
-	DefaultPermissions  users.SourceFilePermissions                `json:"defaultPermissions"`
+	DefaultPermissions  users.SourceFilePermissions               `json:"defaultPermissions"`
 	EnforcedPermissions settings.SourceFilePermissionsEnforcement `json:"enforcedPermissions,omitempty"`
 }
 
@@ -27,6 +26,8 @@ func InitSourceAccessDefaults() error {
 	if sqlDb == nil {
 		return fmt.Errorf("sqlDb not initialized")
 	}
+
+	CaptureYAMLDefaultPermissionSources()
 
 	doc, found, err := loadSourceAccessSettingsDocument()
 	if err != nil {
@@ -37,16 +38,6 @@ func InitSourceAccessDefaults() error {
 		doc = sourceAccessSettingsDocument{DefaultPermissions: perms}
 		if saveErr := saveSourceAccessSettingsDocument(doc); saveErr != nil {
 			return saveErr
-		}
-	}
-
-	if settings.Env.ConfigSourceDefaultPermissions != nil {
-		overlaid := settings.OverlayConfigSourceDefaults(doc.DefaultPermissions)
-		if !reflect.DeepEqual(doc.DefaultPermissions, overlaid) {
-			doc.DefaultPermissions = overlaid
-			if saveErr := saveSourceAccessSettingsDocument(doc); saveErr != nil {
-				return fmt.Errorf("save config-synced source defaults: %w", saveErr)
-			}
 		}
 	}
 
@@ -63,8 +54,8 @@ func InitSourceAccessDefaults() error {
 
 func deriveInitialSourceAccessDefaults() users.SourceFilePermissions {
 	for _, src := range settings.Config.Server.Sources {
-		if src != nil && !src.Config.DefaultPermissions.IsUnset() {
-			return settings.NormalizeSourceFilePermissions(src.Config.DefaultPermissions)
+		if src != nil && src.Config.DefaultPermissions != nil {
+			return *src.Config.DefaultPermissions
 		}
 	}
 	return settings.BuiltinDefaultSourceFilePermissions()
@@ -88,7 +79,6 @@ func loadSourceAccessSettingsDocument() (sourceAccessSettingsDocument, bool, err
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			return sourceAccessSettingsDocument{}, false, fmt.Errorf("parse %s: %w", sourceAccessDefaultsSettingKey, err)
 		}
-		doc.DefaultPermissions = settings.NormalizeSourceFilePermissions(doc.DefaultPermissions)
 		return doc, true, nil
 	}
 
@@ -97,14 +87,11 @@ func loadSourceAccessSettingsDocument() (sourceAccessSettingsDocument, bool, err
 		return sourceAccessSettingsDocument{}, false, fmt.Errorf("parse legacy %s: %w", sourceAccessDefaultsSettingKey, err)
 	}
 	return sourceAccessSettingsDocument{
-		DefaultPermissions: settings.NormalizeSourceFilePermissions(legacy),
+		DefaultPermissions: legacy,
 	}, true, nil
 }
 
 func saveSourceAccessSettingsDocument(doc sourceAccessSettingsDocument) error {
-	doc.DefaultPermissions = settings.NormalizeSourceFilePermissions(
-		users.MarkSourceFilePermissionsConfigured(doc.DefaultPermissions),
-	)
 	return sqlDb.SaveSetting(sourceAccessDefaultsSettingKey, doc)
 }
 
@@ -124,26 +111,13 @@ func GetSourceAccessDefaults() users.SourceFilePermissions {
 
 // SourceSettings is the admin API payload for GET/PATCH /api/settings/source.
 type SourceSettings struct {
-	DefaultPermissions    users.SourceFilePermissions                `json:"defaultPermissions"`
-	EnforcedPermissions   settings.SourceFilePermissionsEnforcement `json:"enforcedPermissions"`
-	LockedFromConfigPaths []string                                   `json:"lockedFromConfigPaths,omitempty"`
-	LockMessage           string                                     `json:"lockMessage,omitempty"`
+	DefaultPermissions  users.SourceFilePermissions               `json:"defaultPermissions"`
+	EnforcedPermissions settings.SourceFilePermissionsEnforcement `json:"enforcedPermissions"`
 }
 
 // GetSourceSettings returns admin-editable source-wide settings.
 func GetSourceSettings() SourceSettings {
-	doc := currentSourceAccessSettingsDocument()
-	lockedPaths := settings.ConfigSourceDefaultLockedPaths()
-	lockMessage := ""
-	if len(lockedPaths) > 0 {
-		lockMessage = settings.SourceDefaultsConfigLockMessage
-	}
-	return SourceSettings{
-		DefaultPermissions:    doc.DefaultPermissions,
-		EnforcedPermissions:   doc.EnforcedPermissions,
-		LockedFromConfigPaths: lockedPaths,
-		LockMessage:           lockMessage,
-	}
+	return SourceSettings(currentSourceAccessSettingsDocument())
 }
 
 // GetEnforcedSourcePermissions returns universal enforced source permission flags.
@@ -155,9 +129,6 @@ func GetEnforcedSourcePermissions() settings.SourceFilePermissionsEnforcement {
 
 // PatchSourceAccessDefaults merges a partial defaultPermissions patch and persists.
 func PatchSourceAccessDefaults(patchJSON []byte) error {
-	if err := settings.ValidateSourceDefaultsPatchNotConfigLocked(patchJSON); err != nil {
-		return err
-	}
 	current := GetSourceAccessDefaults()
 	merged, mergeErr := settings.MergeSourceDefaultsPatchJSON(current, patchJSON)
 	if mergeErr != nil {
@@ -173,7 +144,7 @@ func SetSourceAccessDefaults(perms users.SourceFilePermissions) error {
 	}
 	sourceAccessMu.Lock()
 	doc := sourceAccessSettingsDocument{
-		DefaultPermissions:  settings.NormalizeSourceFilePermissions(users.MarkSourceFilePermissionsConfigured(perms)),
+		DefaultPermissions:  perms,
 		EnforcedPermissions: sourceAccessEnforcedDefault,
 	}
 	if err := saveSourceAccessSettingsDocument(doc); err != nil {

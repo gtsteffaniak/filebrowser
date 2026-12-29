@@ -9,6 +9,7 @@
       :kind="kind"
       :multiple="multiple"
       :exclude="exclude"
+      :extra-options="initialSelected"
       v-model="picked"
       @enter="confirmSelection"
     />

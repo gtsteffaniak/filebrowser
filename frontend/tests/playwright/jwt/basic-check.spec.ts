@@ -4,7 +4,7 @@ test("admin user jwt works", async({ page, checkForErrors }) => {
     test.skip(test.info().project.name !== "admin-user", "Only run on admin-user project");
     
     await page.goto("/files/");
-    await expect(page).toHaveTitle("Graham's Filebrowser - Files - testadmin");
+    await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
     checkForErrors();
 });
 

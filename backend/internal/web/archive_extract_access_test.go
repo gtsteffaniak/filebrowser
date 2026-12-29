@@ -509,6 +509,9 @@ func TestUnarchiveHandler_accessDeniedAndSanitizesErrors(t *testing.T) {
 			user.BackendScopes[i].Permissions = noModify
 		}
 	}
+	if err := state.EnsurePolicyFromUserScopes(&user); err != nil {
+		t.Fatal(err)
+	}
 	body = `{"fromSource":"data","toSource":"data","path":"/overwrite.zip","destination":"/dest"}`
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, "/api/resources/unarchive", strings.NewReader(body))

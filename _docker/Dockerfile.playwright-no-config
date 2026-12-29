@@ -16,4 +16,6 @@ COPY [ "./frontend/dist/", "./internal/web/dist/"]
 # Run tests
 ENV FILEBROWSER_PLAYWRIGHT_TEST=true
 ENV FILEBROWSER_ADMIN_PASSWORD=playwright-password
+# No config.yaml: CLI is the only way to bind Administrators to the default source.
+RUN ./filebrowser set binding --all-sources -g Administrators --full
 RUN ./filebrowser & sleep 2 && cd ../frontend && npx playwright test

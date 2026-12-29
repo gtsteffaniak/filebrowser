@@ -22,7 +22,7 @@ func TestMergeDefaultEnabledBackendScopes_PreservesPersistedScope(t *testing.T) 
 					}
 					original := []users.BackendScope{{
 						Path: "/source", Scope: scope,
-						Permissions: users.SourceFilePermissions{View: true, Create: true, Configured: true},
+						Permissions: users.SourceFilePermissions{View: true, Create: true},
 						Quota:       &users.ScopeQuota{ID: "persisted-quota", LimitBytes: 30 * 1024 * 1024, Meter: meter},
 					}}
 					// Use separate decoded copies so an in-place mutation cannot change the expected value.

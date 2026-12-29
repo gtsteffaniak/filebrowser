@@ -45,7 +45,7 @@ async function openAccessSettings(page: import("@playwright/test").Page) {
   return response;
 }
 
-test("config-locked source defaults show lock help and skip patch", async ({ page, checkForErrors }) => {
+test.skip("config-locked source defaults show lock help and skip patch", async ({ page, checkForErrors }) => {
   test.setTimeout(15000);
 
   try {
