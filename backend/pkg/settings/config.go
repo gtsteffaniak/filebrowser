@@ -539,6 +539,11 @@ func setupSources(generate bool) {
 	}
 	Config.UserDefaults.DefaultScopes = defaultScopes
 	Config.Server.Sources = sourceList
+	sourcePathOrder := make([]string, 0, len(sourceList))
+	for _, src := range sourceList {
+		sourcePathOrder = append(sourcePathOrder, src.Path)
+	}
+	Config.Server.SourcePathOrder = sourcePathOrder
 }
 
 func setupUrls() {

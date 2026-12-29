@@ -244,7 +244,35 @@ func DecideFileAccess(userID uint64, username, sourcePath, indexPath string) acc
 }
 
 func grantedSourcePaths(userID uint64, username string) []string {
-	return CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID))
+	return applyCachedSourcePathOrder(CurrentAccessPolicy().BoundSources(access.PolicyUserID(userID)))
+}
+
+// applyCachedSourcePathOrder filters BoundSources to YAML order captured at startup.
+func applyCachedSourcePathOrder(bound []string) []string {
+	order := settings.Config.Server.SourcePathOrder
+	if len(bound) <= 1 || len(order) == 0 {
+		return bound
+	}
+	inBound := make(map[string]struct{}, len(bound))
+	for _, p := range bound {
+		inBound[p] = struct{}{}
+	}
+	out := make([]string, 0, len(bound))
+	seen := make(map[string]struct{}, len(bound))
+	for _, path := range order {
+		if _, ok := inBound[path]; !ok {
+			continue
+		}
+		out = append(out, path)
+		seen[path] = struct{}{}
+	}
+	for _, p := range bound {
+		if _, ok := seen[p]; ok {
+			continue
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 func ensureConfiguredSources(snap *access.PolicySnapshot) error {

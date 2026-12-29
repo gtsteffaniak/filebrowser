@@ -83,9 +83,10 @@ type Server struct {
 	Filesystem                   Filesystem     `json:"filesystem"`        // filesystem settings
 	IndexSqlConfig               IndexSqlConfig `json:"indexSqlConfig"`    // Index database SQL configuration
 	// not exposed to config
-	SourceMap    map[string]*Source `json:"-" validate:"omitempty"` // uses realpath as key
-	NameToSource map[string]*Source `json:"-" validate:"omitempty"` // uses name as key
-	DatabaseV2   Database           `json:"database"`               // SQLite database configuration
+	SourceMap       map[string]*Source `json:"-" validate:"omitempty"` // uses realpath as key
+	NameToSource    map[string]*Source `json:"-" validate:"omitempty"` // uses name as key
+	SourcePathOrder []string           `json:"-"`                       // server.sources order from config load
+	DatabaseV2      Database           `json:"database"`               // SQLite database configuration
 }
 
 type ActivityConfig struct {

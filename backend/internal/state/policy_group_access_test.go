@@ -415,3 +415,39 @@ func membershipProvenance(t *testing.T, userID uint64, groupName, origin string)
 	}
 	return ""
 }
+
+func TestGrantedSourcePaths_FollowsConfigSourceOrder(t *testing.T) {
+	t.Setenv("FILEBROWSER_ONLYOFFICE_SECRET", "")
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := Initialize(dbPath); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Close() })
+	InstallProductionPolicyAccessForTest(t)
+
+	sources := settings.Config.Server.Sources
+	if len(sources) < 2 {
+		t.Fatal("fixture config must list two sources")
+	}
+	first, second := sources[0], sources[1]
+
+	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
+	if err := CreateUser(alice, "password"); err != nil {
+		t.Fatal(err)
+	}
+	full := access.FileActions{Read: true, Download: true, Create: true, Modify: true, Delete: true}
+	if err := UpsertSourceBinding(second.Name, "staff", full, []string{"alice"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := UpsertSourceBinding(first.Name, "staff", full, []string{"alice"}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	got := grantedSourcePaths(alice.ID, alice.Username)
+	if len(got) != 2 || got[0] != first.Path || got[1] != second.Path {
+		t.Fatalf("source order want [%s %s], got %v", first.Path, second.Path, got)
+	}
+}
