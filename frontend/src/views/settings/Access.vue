@@ -91,7 +91,7 @@
       :title="$t('access.pathRules')"
       :description="$t('access.pathRulesHelp')"
       :collapsable="true"
-      :start-collapsed="true"
+      :start-collapsed="false"
     >
     <settings-table
       :columns="accessTableColumns"

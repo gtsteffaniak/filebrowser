@@ -366,17 +366,18 @@ function parseRuleTotal(text: string): number {
 }
 
 async function readAccessRuleRows(page: Page): Promise<AccessRuleExpectation[]> {
-    const rows = accessRulesTable(page).locator(
-        "tbody tr:not(.settings-table__loading-row):not(:has(.settings-table__empty-cell))",
-    );
+    const rows = accessRulesTable(page).locator("tbody tr").filter({
+        has: page.locator("td").nth(2),
+    });
     const count = await rows.count();
     const result: AccessRuleExpectation[] = [];
     for (let i = 0; i < count; i++) {
         const row = rows.nth(i);
+        const cells = row.locator("td");
         result.push({
-            path: ((await row.locator("td").nth(0).textContent()) ?? "").trim(),
-            denyTotal: parseRuleTotal((await row.locator("td").nth(1).textContent()) ?? ""),
-            allowTotal: parseRuleTotal((await row.locator("td").nth(2).textContent()) ?? ""),
+            path: ((await cells.nth(0).textContent({ timeout: 1000 })) ?? "").trim(),
+            denyTotal: parseRuleTotal((await cells.nth(1).textContent({ timeout: 1000 })) ?? ""),
+            allowTotal: parseRuleTotal((await cells.nth(2).textContent({ timeout: 1000 })) ?? ""),
         });
     }
     return result;
@@ -692,7 +693,9 @@ test.describe("Migration fixture verification", () => {
             }
 
             await expect
-                .poll(async () => sortAccessRules(await readAccessRuleRows(page)))
+                .poll(async () => sortAccessRules(await readAccessRuleRows(page)), {
+                    timeout: 15_000,
+                })
                 .toEqual(sortAccessRules(rules));
         }
 

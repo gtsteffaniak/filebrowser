@@ -7244,7 +7244,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "defaultPermissions": {
-                    "description": "YAML-only file actions when defaultEnabled grants a source and the user has no matching group binding.",
+                    "description": "DefaultPermissions are YAML-only file actions when defaultEnabled grants a source\nand the user has no matching group binding. Bindings win when present.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/users.SourceFilePermissions"

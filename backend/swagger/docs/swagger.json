@@ -7229,11 +7229,11 @@
                     "type": "boolean"
                 },
                 "defaultEnabled": {
-                    "description": "deprecated: ignored at runtime; source grants are group bindings in Access.",
+                    "description": "YAML-only: grant this source to every user. Not set in Access or User Edit.",
                     "type": "boolean"
                 },
                 "defaultPermissions": {
-                    "description": "deprecated: DefaultPermissions is ignored at runtime; file actions come from group bindings.",
+                    "description": "DefaultPermissions are YAML-only file actions when defaultEnabled grants a source\nand the user has no matching group binding. Bindings win when present.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/users.SourceFilePermissions"
