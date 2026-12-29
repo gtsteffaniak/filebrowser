@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { post, postPublic } from "./resources.js";
+import { post, postPublic } from "../resources.js";
 import { renew } from "@/utils/users/auth.js";
 
 vi.mock("@/utils/users/auth.js", () => ({ renew: vi.fn(), VIEW_REFRESH_BEFORE_MS: 60000 }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEditableTarget } from "./editableTarget.ts";
+import { isEditableTarget } from "../editableTarget.ts";
 
 function element(html: string): HTMLElement {
   const host = document.createElement("div");
