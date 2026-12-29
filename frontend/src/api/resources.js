@@ -7,11 +7,11 @@ import {
   notifyDownloadError,
 } from "@/notify/appNotifications.js"
 import { renew } from "@/utils/users/auth.js"
-import { getApiPath, getPublicApiPath } from '@/utils/files/url.js'
+import { getApiPath, getPublicApiPath } from '@/utils/files/url.ts'
 import { adjustedData, fetchURL } from "./utils.ts"
 import { rememberViewToken } from "./viewToken.js"
 import { isMediaFile } from "@/utils/files/mimetype.ts"
-import { isDirectoryItem } from "@/utils/files/files.js"
+import { isDirectoryItem } from "@/utils/files/files.ts"
 import { getObjectProperty } from "@/utils/browser/object.ts"
 import { getStreamURL } from "./media.ts"
 import {

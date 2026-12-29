@@ -197,7 +197,7 @@ import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import Item from "@/components/files/listing/ListingItem.vue";
-import { removeTrailingSlash, removeLeadingSlash, isSameItem, goToItem } from "@/utils/files/url.js";
+import { removeTrailingSlash, removeLeadingSlash, isSameItem, goToItem } from "@/utils/files/url.ts";
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import ListingHeader from "@/components/files/listing/ListingHeader.vue";
 import SearchFilters from "@/components/tools/SearchFilters.vue";

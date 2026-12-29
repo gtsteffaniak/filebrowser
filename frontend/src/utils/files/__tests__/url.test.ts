@@ -39,7 +39,7 @@ vi.mock('@/utils/config/constants', () => {
   };
 });
 
-import { buildWebDavUrl, extractSourceFromPath, getApiPath, getPublicApiPath, pathsMatch, removePrefix } from '../url.js';
+import { buildWebDavUrl, extractSourceFromPath, getApiPath, getPublicApiPath, pathsMatch, removePrefix } from '../url.ts';
 
 describe('testurl', () => {
 

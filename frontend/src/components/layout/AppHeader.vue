@@ -43,7 +43,7 @@ import { router } from "@/router/index.ts";
 import { getters, state, mutations } from "@/store/index.ts";
 import Action from "@/components/layout/Action.vue";
 import { globalVars } from "@/utils/config/constants.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 
 export default {
   name: "AppHeader",

@@ -58,7 +58,7 @@ import { globalVars } from "@/utils/config/constants.ts";
 import { isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { isChromiumBasedBrowser } from "@/utils/browser/userAgent.ts";
 import { countMediaInListing } from "@/utils/preview/slideshow.ts";
-import { removeTrailingSlash } from "@/utils/files/url.js";
+import { removeTrailingSlash } from "@/utils/files/url.ts";
 
 const ExtendedImage = createAsyncComponent(() => import("@/components/files/preview/ExtendedImage.vue"));
 

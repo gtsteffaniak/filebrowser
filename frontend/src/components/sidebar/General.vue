@@ -79,7 +79,7 @@ import {
   showHoverTooltip,
 } from "@/utils/ui/tooltipHelp.ts";
 import SidebarLinks from "./Links.vue";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 

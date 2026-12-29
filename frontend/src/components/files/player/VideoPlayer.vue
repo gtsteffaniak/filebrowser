@@ -159,7 +159,7 @@ import PlayerSettingsMenu from "@/components/files/player/controls/PlayerSetting
 import PlayerTimeSlider from "@/components/files/player/controls/PlayerTimeSlider.vue";
 import ScrubPreview from "@/components/files/player/controls/ScrubPreview.vue";
 import VideoSkin from "@/components/files/player/skins/VideoSkin.vue";
-import { removeExtension } from "@/utils/files/files.js";
+import { removeExtension } from "@/utils/files/files.ts";
 import { usePlayerToast } from "@/composables/player/usePlayerToast.ts";
 import { getCaptionSizeLabel, useCaptionSize } from "@/composables/player/useCaptionSize.ts";
 import { createCaptionPreferenceSync, createPlaybackPreferenceSync } from "@/composables/player/playerPreferenceSync.ts";

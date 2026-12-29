@@ -4,7 +4,7 @@ import { resourcesApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import {
   isTypeAheadSessionActive,
   processTypeAheadKey,

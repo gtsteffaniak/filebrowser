@@ -73,7 +73,7 @@
 <script>
 import { getters, mutations, state } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
-import { removeLastDir } from "@/utils/files/url.js";
+import { removeLastDir } from "@/utils/files/url.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import {

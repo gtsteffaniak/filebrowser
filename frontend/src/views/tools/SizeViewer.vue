@@ -171,7 +171,7 @@ import {
   hideInteractiveTooltip,
   showHoverTooltip,
 } from "@/utils/ui/tooltipHelp.ts";
-import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { getTypeInfo } from "@/utils/files/mimetype.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";

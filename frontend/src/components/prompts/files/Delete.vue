@@ -80,7 +80,7 @@ import ListingItem from "@/components/files/listing/ListingItem.vue";
 import { eventBus } from "@/store/eventBus.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { removeFromFolderLists } from "@/utils/cache/listingCache.ts";
 import { removeFromPlaybackQueue } from "@/player/playback/playbackQueue.ts";
 

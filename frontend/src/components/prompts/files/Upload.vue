@@ -197,7 +197,7 @@ import {
   UploadRateMeter,
   uploadManager,
 } from "@/utils/transfer/upload.ts";
-import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 import type { UploadConflictResolution, UploadEntry, UploadItem, UploadStatus } from "@/utils/transfer/upload.ts";
 import { getTypeInfo, getTypeInfoFromExt } from "@/utils/files/mimetype.ts";
 import { getters, mutations, state } from "@/store/index.ts";

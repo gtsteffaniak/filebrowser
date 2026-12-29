@@ -100,7 +100,7 @@ import { computed, nextTick, onMounted, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import {
   cyclePlaybackModes,
   cycleLoopState,
@@ -116,7 +116,7 @@ import Icon from "@/components/files/listing/Icon.vue";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import { resourcesApi } from "@/api/index.js";
 import { globalVars } from "@/utils/config/constants.ts";
-import { formatDuration, getTypeFromMime, removeExtension } from "@/utils/files/files.js";
+import { formatDuration, getTypeFromMime, removeExtension } from "@/utils/files/files.ts";
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import type { VirtualItem } from "@/composables/listing/useListingVirtualization.ts";
 

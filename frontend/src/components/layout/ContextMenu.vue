@@ -123,7 +123,7 @@ import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem, ReqObject } from "@/types/files.ts";
 import { hideInteractiveTooltip, showHoverTooltip } from "@/utils/ui/tooltipHelp.ts";
-import { buildWebDavUrl, goToItem, getParentDir, removeLastDir } from "@/utils/files/url.js";
+import { buildWebDavUrl, goToItem, getParentDir, removeLastDir } from "@/utils/files/url.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import downloadFiles from "@/utils/transfer/download.js";

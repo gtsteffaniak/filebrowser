@@ -14,7 +14,7 @@ const { storeMock } = vi.hoisted(() => ({
 
 vi.mock('@/store', () => storeMock);
 vi.mock('@/utils/config/constants', () => ({ globalVars: { baseURL: '/', recaptcha: false } }));
-vi.mock('@/utils/files/url.js', () => ({
+vi.mock('@/utils/files/url.ts', () => ({
   getApiPath: (p, params = {}) =>
     `/api/${p}${params.username ? `?username=${params.username}` : ''}`,
 }));

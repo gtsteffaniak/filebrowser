@@ -1,5 +1,5 @@
 import { getters, state } from "@/store/index.ts";
-import { getApiPath, getPublicApiPath } from "@/utils/files/url.js";
+import { getApiPath, getPublicApiPath } from "@/utils/files/url.ts";
 import {
   VIEW_REFRESH_BEFORE_MS,
   msUntilRefresh,

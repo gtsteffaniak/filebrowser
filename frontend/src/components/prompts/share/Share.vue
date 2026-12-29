@@ -223,7 +223,7 @@ import { state, getters, mutations } from "@/store/index.ts";
 import { shareApi } from "@/api/index.js";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { fromNowSeconds } from "@/utils/listing/moment.ts";
-import { buildItemUrl } from "@/utils/files/url.js";
+import { buildItemUrl } from "@/utils/files/url.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";

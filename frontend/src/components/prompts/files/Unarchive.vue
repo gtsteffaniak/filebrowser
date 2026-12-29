@@ -147,7 +147,7 @@
 
 <script>
 import { state, mutations, getters } from "@/store/index.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { goToItemNotificationButton } from "@/notify/notificationActions.js";

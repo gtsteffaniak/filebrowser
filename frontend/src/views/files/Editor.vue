@@ -27,7 +27,7 @@ import type { Ace } from "ace-builds";
 import { state, getters, mutations } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { resourcesApi } from "@/api/index.js";
-import { pathsMatch, removeLastDir } from "@/utils/files/url.js";
+import { pathsMatch, removeLastDir } from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";
 import ace, { version as ace_version } from "ace-builds";
 import modelist from "ace-builds/src-noconflict/ext-modelist";

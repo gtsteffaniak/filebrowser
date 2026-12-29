@@ -89,7 +89,7 @@ import { state, getters, mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import type { FileListItem } from '@/types/files.ts';
 import type { MoveCopyPromptProps, MoveItem, SelectionCandidate } from '@/types/prompts.ts';
-import { buildItemUrl, goToItem, joinPath } from "@/utils/files/url.js";
+import { buildItemUrl, goToItem, joinPath } from "@/utils/files/url.ts";
 import { goToItemNotificationButton } from "@/notify/notificationActions.js";
 import { notify } from "@/notify/index.ts";
 import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
@@ -653,7 +653,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
   let response: { items?: FileListItem[] } | undefined;
   try {
     if (isShare.value) {
-      response = await resourcesApi.fetchFilesPublic(node.path, shareHash.value);
+      response = await resourcesApi.fetchFilesPublic(node.path, shareHash.value ?? "");
     } else {
       response = await resourcesApi.fetchFiles(treeSource.value, node.path);
     }

@@ -1,5 +1,5 @@
 import { notify } from "@/notify/index.ts";
-import { getApiPath } from "@/utils/files/url.js";
+import { getApiPath } from "@/utils/files/url.ts";
 import { fetchURL } from "./utils.ts";
 
 export default async function search(base, sources, query, largest = false, extraParams = {}) {

@@ -37,7 +37,7 @@ import "@videojs/html/ui/slider-thumb";
 import "@videojs/html/ui/slider-preview";
 import type { AudioPlayerStore } from "@videojs/html";
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
-import { formatDuration } from "@/utils/files/files.js";
+import { formatDuration } from "@/utils/files/files.ts";
 
 type TimeSliderStore = Pick<
   AudioPlayerStore,

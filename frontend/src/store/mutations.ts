@@ -11,7 +11,7 @@ import {
 import { detectLocale, setLocale } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
-import url from "@/utils/files/url.js";
+import url from "@/utils/files/url.ts";
 import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 import { getTypeInfo } from "@/utils/files/mimetype.ts";
 import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/browser/object.ts';

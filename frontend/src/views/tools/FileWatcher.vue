@@ -95,7 +95,7 @@
 <script>
 import { state, getters } from "@/store/index.ts";
 import { toolsApi } from "@/api/index.js";
-import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
 import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";

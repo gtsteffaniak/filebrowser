@@ -1,7 +1,7 @@
 import { resourcesApi } from "@/api/index.js";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import { isDirectoryItem } from "@/utils/files/files.js";
+import { isDirectoryItem } from "@/utils/files/files.ts";
 
 function isSingleFileItem(items) {
   return items.length === 1 && !isDirectoryItem(items[0]);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VirtualListingHandle } from "../virtualListingRegistry.ts";
-import { base64Encode } from "@/utils/files/url.js";
+import { base64Encode } from "@/utils/files/url.ts";
 import { registerVirtualListing } from "../virtualListingRegistry.ts";
 import { selectAndScrollToIndex } from "../selectAndScroll.ts";
 

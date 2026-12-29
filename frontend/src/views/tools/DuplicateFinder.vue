@@ -128,7 +128,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { toolsApi } from "@/api/index.js";
 import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
-import { getHumanReadableFilesize } from "@/utils/files/files.js";
+import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import ListingItem from "@/components/files/listing/ListingItem.vue";
 import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";

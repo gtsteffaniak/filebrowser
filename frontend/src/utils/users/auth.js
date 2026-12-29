@@ -1,6 +1,6 @@
 import { getters, mutations, state } from "@/store/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
-import { getApiPath } from "@/utils/files/url.js";
+import { getApiPath } from "@/utils/files/url.ts";
 import { sanitizeLogoutDestination, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
 
 /** Session JWT: renew when within 30 minutes of expiry (former X-Renew-Token threshold). */

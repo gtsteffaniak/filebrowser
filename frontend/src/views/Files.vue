@@ -21,7 +21,7 @@ import ListingView from "@/views/files/ListingView.vue";
 import { state, mutations, getters } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
 import { handleUnauthorizedError } from "@/utils/users/auth.js";
-import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/files/url.js";
+import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/files/url.ts";
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { globalVars } from "@/utils/config/constants.ts";

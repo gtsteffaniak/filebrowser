@@ -150,7 +150,7 @@ import { toStandardLocale, useI18n } from "@/i18n/index.ts";
 import { closeMediaAudioGraph } from "@/player/audio/mediaAudioGraph.ts";
 import { getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
-import { getTypeFromMime } from "@/utils/files/files.js";
+import { getTypeFromMime } from "@/utils/files/files.ts";
 import type { LyricLines } from "@/player/tracks/lyrics.ts";
 import { formatArtist } from "@/player/playback/playbackQueue.ts";
 

@@ -64,8 +64,8 @@ vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn
 vi.mock("@/api", () => ({ resourcesApi: {}, shareApi: {}, usersApi: {} }));
 vi.mock("@/notify", () => ({ notify: {} }));
 vi.mock("@/utils/ui/tooltipHelp.ts", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
-vi.mock("@/utils/files/url.js", () => ({ default: {} }));
-vi.mock("@/utils/files/url.js", () => ({ goToItem: vi.fn(), getParentDir: vi.fn(), removeLastDir: vi.fn() }));
+vi.mock("@/utils/files/url.ts", () => ({ default: {} }));
+vi.mock("@/utils/files/url.ts", () => ({ goToItem: vi.fn(), getParentDir: vi.fn(), removeLastDir: vi.fn() }));
 vi.mock("@/utils/browser/clipboard", () => ({ copyToClipboard: vi.fn() }));
 vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
 vi.mock("@/utils/browser/nativeShare", () => ({ canNativeShare: () => false, nativeShareFile: vi.fn() }));

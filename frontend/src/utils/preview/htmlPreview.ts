@@ -2,7 +2,7 @@ import DOMPurify from "dompurify";
 import { getters, state } from "@/store/index.ts";
 import { getCachedViewToken } from "@/api/viewToken.js";
 import { getViewURL } from "@/api/resources.js";
-import { buildItemUrl, getParentDir, resolveRelativePath } from "@/utils/files/url.js";
+import { buildItemUrl, getParentDir, resolveRelativePath } from "@/utils/files/url.ts";
 
 export const HTML_SANITIZE_CONFIG = {
   USE_PROFILES: { html: true, svg: true, svgFilters: true },

@@ -19,7 +19,7 @@ import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { errorName, type PlayerError } from "@/player/playerErrors.ts";
 import { getters } from "@/store/index.ts";
-import { formatDuration } from "@/utils/files/files.js";
+import { formatDuration } from "@/utils/files/files.ts";
 import { fetchPreviewImage } from "@/utils/preview/previewRequests.ts";
 
 const props = defineProps<{

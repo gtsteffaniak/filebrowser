@@ -6,7 +6,7 @@ vi.mock("@/utils/users/auth.js", () => ({ renew: vi.fn(), VIEW_REFRESH_BEFORE_MS
 vi.mock("@/store/index.ts", () => ({ getters: { isShare: () => false }, state: {} }));
 vi.mock("@/utils/cache/metadataCache.ts", () => ({ markDirMetadataItemChanged: vi.fn() }));
 vi.mock("@/notify/index.ts", () => ({ notify: { showError: vi.fn() } }));
-vi.mock("@/utils/files/url.js", () => ({
+vi.mock("@/utils/files/url.ts", () => ({
   getApiPath: () => "/api/resources",
   getPublicApiPath: () => "/api/public/resources",
 }));

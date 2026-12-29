@@ -106,7 +106,7 @@ import { state, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { router } from "@/router/index.ts";
 import { ensureViewToken } from "@/api/viewToken.js";
-import { buildItemUrl } from "@/utils/files/url.js";
+import { buildItemUrl } from "@/utils/files/url.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { notify } from "@/notify/index.ts";
 import { slideshowConfig } from "@/utils/config/slideshowConfig.ts";

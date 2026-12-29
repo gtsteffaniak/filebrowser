@@ -2,7 +2,7 @@ import { fetchJSON } from "@/api/utils.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import i18n from "@/i18n/index.ts";
-import { getApiPath, getPublicApiPath } from "@/utils/files/url.js";
+import { getApiPath, getPublicApiPath } from "@/utils/files/url.ts";
 import { notifyOperationError } from "@/notify/appNotifications.js";
 
 /**

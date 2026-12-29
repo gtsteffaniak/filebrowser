@@ -1,6 +1,6 @@
 import { getters } from "@/store/index.ts";
 import { getObjectProperty } from "@/utils/browser/object.ts";
-import { goToItem } from "@/utils/files/url.js";
+import { goToItem } from "@/utils/files/url.ts";
 
 export const GO_TO_ITEM_ACTION = "goToItem";
 
