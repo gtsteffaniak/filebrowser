@@ -1454,10 +1454,10 @@ export default {
     },
     pieChartPluginOptions(theme, { title = "", totalCount = 0 } = {}) {
       const formatShare = (value) => {
-        const count = Number(value) || 0;
         if (totalCount <= 0) {
           return "0%";
         }
+        const count = Number(value) || 0;
         return `${Math.round((count / totalCount) * 100)}%`;
       };
       const base = this.chartPluginOptions(theme, {
@@ -1988,11 +1988,11 @@ export default {
       };
     },
     renderChart(retryCount = 0) {
-      const renderToken = this.chartRenderToken;
       if (this.loading || this.viewType === "table" || !this.hasChartData) {
         this.destroyChartInstance();
         return;
       }
+      const renderToken = this.chartRenderToken;
 
       const canvas = this.$refs.chartCanvas;
       if (!canvas || typeof canvas.getContext !== "function" || !canvas.isConnected) {

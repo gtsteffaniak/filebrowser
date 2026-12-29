@@ -54,7 +54,7 @@ vi.mock("@/utils/files/url.js", () => ({ default: {} }));
 vi.mock("@/utils/files/mimetype.ts", () => ({ getTypeInfo: vi.fn() }));
 vi.mock("@/utils/listing/sort.ts", () => ({ sortedItems: vi.fn() }));
 vi.mock("@/utils/users/sidebarCategory.ts", () => ({ isSourceSidebarCategory: vi.fn() }));
-vi.mock("@/utils/ui/theme.js", () => ({ syncEventTheme: vi.fn() }));
+vi.mock("@/utils/ui/theme.ts", () => ({ syncEventTheme: vi.fn() }));
 vi.mock("@/utils/transfer/uploadNavigationGuard.ts", () => ({
   cancelCloseUploadPrompt: vi.fn(),
   confirmCloseUploadPrompt: vi.fn(),

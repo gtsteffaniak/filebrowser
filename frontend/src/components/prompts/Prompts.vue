@@ -152,7 +152,7 @@ import MediaTranscodeSettings from "./viewers/MediaTranscodeSettings.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { getObjectProperty, omitObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
-import { isEditableTarget } from "@/utils/editableTarget.ts";
+import { isEditableTarget } from "@/utils/browser/editableTarget.ts";
 
 export default {
   name: "Prompts",

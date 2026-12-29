@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { wopiEditorUrl } from "./wopiEditorUrl.ts";
+import { wopiEditorUrl } from "../wopiEditorUrl.ts";
 
 const actionUrl =
   "https://office.example.com/browser/abc/cool.html?WOPISrc=https%3A%2F%2Ffiles.example.com%2Fwopi%2Ffiles%2F123&lang=en&closebutton=1";

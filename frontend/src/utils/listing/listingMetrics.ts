@@ -68,12 +68,13 @@ export function measureGroup(group: HTMLElement, itemClass = "listing-item"): La
     rowTops.length > 1
       ? ((rowTops.at(-1) as number) - firstRect.top) / (rowTops.length - 1)
       : firstRect.height + px(itemStyle.marginTop) + px(itemStyle.marginBottom) + rowGap;
+
+  if (!(rowPitch > 0)) return null;
+
   const colPitch =
     secondColumnLeft !== null
       ? secondColumnLeft - firstRect.left
       : firstRect.width + px(itemStyle.marginLeft) + px(itemStyle.marginRight) + columnGap;
-
-  if (!(rowPitch > 0)) return null;
 
   return {
     columns,

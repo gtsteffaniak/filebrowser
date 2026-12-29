@@ -42,8 +42,9 @@ const { FakeHls } = vi.hoisted(() => {
     // A VOD playlist still yields a live-edge guess from the latency controller
     liveSyncPosition = 18.593;
     startPosition = 10.508291;
-
-    constructor() {
+    config: { xhrSetup?: (xhr: XMLHttpRequest, url: string) => void };
+    constructor(config: HlsStub["config"] = {}) {
+      this.config = config;
       HlsStub.instances.push(this);
     }
 
@@ -146,6 +147,24 @@ describe(attachHlsToVideo, () => {
     expect(hls.startLoad).toHaveBeenCalledWith(12);
     expect(hls.startLoad).not.toHaveBeenCalledWith(18.593);
 
+    controller.abort();
+    await expect(attach).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("identifies the playback client on segment requests", async () => {
+    const controller = new AbortController();
+    const attach = attachHlsToVideo({
+      video: document.createElement("video"),
+      session: sessionInfo,
+      clientId: "player-client",
+      signal: controller.signal,
+    });
+    const xhr = new XMLHttpRequest();
+    const setRequestHeader = vi.spyOn(xhr, "setRequestHeader").mockImplementation(() => {});
+
+    FakeHls.instances.at(-1)?.config.xhrSetup?.(xhr, "/segment.m4s");
+
+    expect(setRequestHeader).toHaveBeenCalledWith("X-Transcode-Client-ID", "player-client");
     controller.abort();
     await expect(attach).rejects.toMatchObject({ name: "AbortError" });
   });

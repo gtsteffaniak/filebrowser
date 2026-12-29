@@ -58,6 +58,7 @@ export type HlsRecoverHandler = (request: HlsRecoverRequest) => Promise<boolean>
 export interface AttachHlsOptions {
   video: HTMLVideoElement;
   session: Pick<TranscodeSession, "id" | "state" | "reused" | "deliveryBaseUrl">;
+  clientId?: string;
   startPosition?: number;
   signal?: AbortSignal;
   onFatal?: (data: HlsFatalData) => void;
@@ -89,18 +90,21 @@ function resolveAttachDeadlineMs(startPosition: number, budgetMs?: number): numb
 
 const RECOVERABLE_HLS_DETAILS = new Set<string>(["bufferSeekOverHole", "bufferNudgeOnStall", "bufferStalledError"]);
 
-function authHeaders(): Record<string, string> {
+function authHeaders(clientId?: string): Record<string, string> {
   const headers: Record<string, string> = {};
   if (state.sessionId) {
     headers.sessionId = state.sessionId;
   }
+  if (clientId) {
+    headers["X-Transcode-Client-ID"] = clientId;
+  }
   return headers;
 }
 
-function applyAuthToFetchParams(initParams: RequestInit): RequestInit {
+function applyAuthToFetchParams(initParams: RequestInit, clientId?: string): RequestInit {
   initParams.credentials = "same-origin";
   const headers = new Headers(initParams.headers);
-  for (const [key, value] of Object.entries(authHeaders())) {
+  for (const [key, value] of Object.entries(authHeaders(clientId))) {
     headers.set(key, value);
   }
   initParams.headers = headers;
@@ -405,6 +409,7 @@ function attachNativeHls({
 export function attachHlsToVideo({
   video,
   session,
+  clientId,
   startPosition = -1,
   signal,
   onFatal,
@@ -462,8 +467,6 @@ export function attachHlsToVideo({
     // The synthetic VOD playlist lists the full media duration; a single
     // buffered fragment is enough to start playback.
     const minBufferFrags = 1;
-    let startup503Retries = 0;
-    let last503FragSn: Fragment["sn"] | null = null;
     let destroyed = false;
 
     const tryRecoverPlayback = (data: ErrorData, reason: string): boolean => {
@@ -584,7 +587,6 @@ export function attachHlsToVideo({
       stallTimeoutId = setTimeout(onAttachTimeout, Math.min(FRAG_MAX_LOAD_MS, remaining));
     };
 
-    let appendRecoveryAttempts = 0;
     const startPlaybackReady = (reason: string) => {
       if (settled || readyToPlay) {
         return;
@@ -667,7 +669,7 @@ export function attachHlsToVideo({
       },
       xhrSetup(xhr: XMLHttpRequest, url: string) {
         xhr.withCredentials = true;
-        for (const [key, value] of Object.entries(authHeaders())) {
+        for (const [key, value] of Object.entries(authHeaders(clientId))) {
           xhr.setRequestHeader(key, value);
         }
         transcodeVerbose("hls xhr open", { url });
@@ -681,7 +683,7 @@ export function attachHlsToVideo({
       },
       fetchSetup(context, initParams: RequestInit) {
         transcodeVerbose("hls fetch setup", { url: context.url });
-        applyAuthToFetchParams(initParams);
+        applyAuthToFetchParams(initParams, clientId);
         return new Request(context.url, initParams);
       },
     });
@@ -709,6 +711,9 @@ export function attachHlsToVideo({
       onAbort();
       return;
     }
+    let startup503Retries = 0;
+    let last503FragSn: Fragment["sn"] | null = null;
+    let appendRecoveryAttempts = 0;
 
     hls.on(Hls.Events.MEDIA_ATTACHED, () => {
       transcodeLog("hls media attached", { video: describeVideo(video) });

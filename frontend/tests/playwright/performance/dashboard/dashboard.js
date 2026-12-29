@@ -260,8 +260,8 @@ function growthCaption(scenario) {
     for (let i = 1; i < scales.length; i++) {
       const prev = durs[i - 1];
       const cur = durs[i];
-      const dataX = scales[i] / scales[i - 1];
       if (!prev || !cur) continue;
+      const dataX = scales[i] / scales[i - 1];
       const timeX = cur / prev;
       steps.push(
         `${scales[i - 1]}→${scales[i]} ${timeX.toFixed(1)}×` +

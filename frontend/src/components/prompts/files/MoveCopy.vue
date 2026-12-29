@@ -82,7 +82,7 @@
 import { mutations, state, getters } from "@/store/index.ts";
 import FileList from "@/components/files/listing/FileList.vue";
 import { resourcesApi } from "@/api/index.js";
-import buttons from "@/utils/ui/buttons.js";
+import buttons from "@/utils/ui/buttons.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import url from "@/utils/files/url.js";
 import { notify } from "@/notify/index.ts";

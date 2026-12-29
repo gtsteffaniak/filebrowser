@@ -224,7 +224,7 @@ test("copy destination dialog is sortable and remembers sort order", async ({ pa
 
   // Click the Name column header to sort descending
   await header.locator('.name').click();
-  const descendingLabels = [...ascendingLabels].reverse();
+  const descendingLabels = ascendingLabels.toReversed();
   const topLabel = descendingLabels[0];
   if (topLabel === undefined) {
     throw new Error("copy destination dialog listed no items to sort");

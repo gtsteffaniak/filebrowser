@@ -769,7 +769,7 @@ import {
 } from "@/utils/ui/tooltipHelp.ts";
 import { getters, mutations } from "@/store/index.ts";
 import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
-import { normalizeDarkMode } from "@/utils/ui/theme.js";
+import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import ProfilePreferenceToggle from "@/components/settings/ProfilePreferenceToggle.vue";
 import ProfileEnforceSwitch from "@/components/settings/ProfileEnforceSwitch.vue";
@@ -1192,6 +1192,10 @@ export default {
       this.$emit("enforced-change", { section, field, value });
     },
     onThumbnailMasterChange() {
+      if (this.showThumbnailsForPreviews) {
+        this.emitSectionChange("preview", "image");
+        return;
+      }
       const previewFields = [
         "image",
         "audio",
@@ -1202,10 +1206,6 @@ export default {
         "folder",
         "models",
       ];
-      if (this.showThumbnailsForPreviews) {
-        this.emitSectionChange("preview", "image");
-        return;
-      }
       for (const field of previewFields) {
         this.emitSectionChange("preview", field);
       }

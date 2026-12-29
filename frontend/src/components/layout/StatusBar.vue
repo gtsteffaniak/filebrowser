@@ -125,11 +125,11 @@ export default {
     directoryInfoText() {
       const dirs = this.numDirs;
       const files = this.numFiles;
-      const sizeText = `(${this.displayTotalSize})`;
 
       if (dirs === 0 && files === 0) {
         return this.$t('files.lonely');
       }
+      const sizeText = `(${this.displayTotalSize})`;
       const parts = [];
       if (dirs > 0) parts.push(`${dirs} ${this.foldersLabel}`);
       if (files > 0) parts.push(`${files} ${this.filesLabel}`);

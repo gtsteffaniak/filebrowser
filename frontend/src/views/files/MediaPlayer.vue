@@ -279,10 +279,10 @@ async function enrichAvFromMediaApi(isStale: () => boolean): Promise<boolean> {
   if (isStale()) {
     return false;
   }
-  const currentReq = state.req;
   if (!getters.isShare() && !getters.isLoggedIn()) {
     return false;
   }
+  const currentReq = state.req;
   try {
     const enriched = await mediaApi.getItemMediaMetadata(currentReq.path as string, {
       source: currentReq.source,

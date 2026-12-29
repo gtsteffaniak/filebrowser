@@ -513,12 +513,12 @@ async function chunkedRangeDownloadToBlob(
   downloadId,
   abortController
 ) {
-  const chunks = []
-  let offset = 0
-  let loaded = 0
   if (!Number.isFinite(fileSize) || fileSize <= 0) {
     throw new Error('Invalid file size for chunked download')
   }
+  const chunks = []
+  let offset = 0
+  let loaded = 0
   /** May be corrected from Content-Range when the listing size disagrees with the file on disk. */
   let totalSize = fileSize
 

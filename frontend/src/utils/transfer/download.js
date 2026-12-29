@@ -16,11 +16,11 @@ export default function downloadFiles(items) {
     // map the index to state.req.items
     items = items.map(i => state.req.items.at(i));
   }
-  
+
   // Chunked single-file (large) vs chunked multi-item archive (folder / multi-select)
   const downloadChunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
   const sizeThreshold = downloadChunkSizeMb * 1024 * 1024;
-  
+
   const willUseChunkedDownload =
     downloadChunkSizeMb > 0 &&
     items.length === 1 &&
@@ -119,8 +119,6 @@ export function showShareDownloadPrompt(items) {
     items[0].size >= sizeThreshold;
   const isMultiItemArchive =
     items.length > 1 || (items.length === 1 && isDirectoryItem(items[0]));
-  const willUseChunkedArchive =
-    downloadChunkSizeMb > 0 && isMultiItemArchive;
 
   if (isSingleFileItem(items)) {
     if (willUseChunkedDownload) {
@@ -133,6 +131,8 @@ export function showShareDownloadPrompt(items) {
     }
     return;
   }
+  const willUseChunkedArchive =
+    downloadChunkSizeMb > 0 && isMultiItemArchive;
 
   mutations.showPrompt({
     name: "download",

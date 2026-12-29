@@ -272,7 +272,7 @@ export function useListingVirtualization<T extends VirtualItem = FileListItemInd
     const viewportBottom = viewportTop + el.clientHeight;
     const overscan = el.clientHeight * OVERSCAN_VIEWPORTS;
     const buffer = Math.max(1, Math.floor((el.clientHeight * BUFFER_VIEWPORT_SHARE) / m.rowPitch));
-    const lastGroup = [...gridGroups.value].reverse().find((g) => g.count > 0);
+    const lastGroup = gridGroups.value.toReversed().find((g) => g.count > 0);
 
     const next = { ...windows.value };
     let changed = false;
@@ -312,7 +312,7 @@ export function useListingVirtualization<T extends VirtualItem = FileListItemInd
           await nextTick(); // let what changed get rendered
           if (!active.value || !container.value) break;
           const measured = measure();
-          if (!metrics.value && hasRenderedItems()) {
+          if (!measured && !metrics.value && hasRenderedItems()) {
             unmeasurable.value = true;
             break;
           }

@@ -12,12 +12,12 @@ import { detectLocale, setLocale } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import url from "@/utils/files/url.js";
-import { normalizeDarkMode } from "@/utils/ui/theme.js";
+import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 import { getTypeInfo } from "@/utils/files/mimetype.ts";
 import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/browser/object.js';
 import { sortedItems } from "@/utils/listing/sort.ts";
 import { isSourceSidebarCategory } from "@/utils/users/sidebarCategory.ts";
-import { syncEventTheme } from "@/utils/ui/theme.js";
+import { syncEventTheme } from "@/utils/ui/theme.ts";
 import {
   cancelCloseUploadPrompt,
   confirmCloseUploadPrompt,
@@ -1447,12 +1447,12 @@ export const mutations = {
     const hasPrevious = queueNav
       ? getters.playbackQueueCanGoPrevious()
       : Boolean(state.navigation.previousLink);
-    const hasNext = queueNav
-      ? getters.playbackQueueCanGoNext()
-      : Boolean(state.navigation.nextLink);
     if (side === 'left' && !hasPrevious) {
       return;
     }
+    const hasNext = queueNav
+      ? getters.playbackQueueCanGoNext()
+      : Boolean(state.navigation.nextLink);
     if (side === 'right' && !hasNext) {
       return;
     }

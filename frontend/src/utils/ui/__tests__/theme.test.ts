@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DarkMode } from '@/types/settings.ts';
 
 const { globalVarsMock } = vi.hoisted(() => ({
-  globalVarsMock: { darkMode: false },
+  globalVarsMock: { darkMode: false as DarkMode | boolean | null },
 }));
 
 vi.mock('@/utils/config/constants', () => ({
   globalVars: globalVarsMock,
 }));
 
-import { defaultDarkMode, normalizeDarkMode, syncDocumentTheme, systemPrefersDark } from '../theme.js';
+import { defaultDarkMode, normalizeDarkMode, syncDocumentTheme, systemPrefersDark } from '../theme.ts';
 
 describe('theme utils', () => {
   beforeEach(() => {
@@ -39,18 +40,21 @@ describe('theme utils', () => {
 
     syncDocumentTheme(true);
     expect(document.documentElement.classList.contains('dark-mode')).toBe(true);
-    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#141D24');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#141D24');
 
     document.documentElement.style.setProperty('--background', '#f5f5f5');
     syncDocumentTheme(false);
     expect(document.documentElement.classList.contains('dark-mode')).toBe(false);
-    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).toBe('#f5f5f5');
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#f5f5f5');
   });
 });
 
 describe('auto dark mode support', () => {
   beforeEach(() => {
     globalVarsMock.darkMode = false;
+  });
+
+  afterEach(() => {
   });
 
   it('defaultDarkMode resolves string values from globalVars', () => {
@@ -76,13 +80,11 @@ describe('auto dark mode support', () => {
     expect(defaultDarkMode()).toBe(false);
 
     expect(systemPrefersDark()).toBe(false);
-    vi.unstubAllGlobals();
   });
 
   it('systemPrefersDark returns false when matchMedia is unavailable', () => {
     vi.stubGlobal('matchMedia', undefined);
     expect(systemPrefersDark()).toBe(false);
-    vi.unstubAllGlobals();
   });
 
   it('normalizeDarkMode maps legacy booleans and passes through strings', () => {

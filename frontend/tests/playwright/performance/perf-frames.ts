@@ -68,12 +68,12 @@ export function installFrameTiming(page: {
     try {
       const po = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
+          if (!state.active) continue;
           const e = entry as PerformanceEntry & {
             duration?: number;
             blockingDuration?: number;
             startTime: number;
           };
-          if (!state.active) continue;
           if (e.startTime < state.startedAt) continue;
           const blocking = e.blockingDuration ?? 0;
           state.longFrameMs += blocking;

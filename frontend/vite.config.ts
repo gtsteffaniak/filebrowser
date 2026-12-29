@@ -37,7 +37,7 @@ const test = {
   ],
   exclude: ["src/**/*.vue"],
   environment: "jsdom",
-  setupFiles: "tests/mocks/setup.js",
+  setupFiles: "tests/mocks/setup.ts",
   silent: "passed-only" as const, // logs only for failing tests
   experimental: { diagnostics: { environment: false, isolate: false } },
 };

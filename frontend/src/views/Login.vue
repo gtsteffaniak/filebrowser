@@ -226,7 +226,7 @@ import { initAuth } from "@/utils/users/auth.js";
 import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
 import { globalVars } from "@/utils/config/constants.ts";
 import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
-import { defaultDarkMode, syncDocumentTheme } from "@/utils/ui/theme.js";
+import { defaultDarkMode, syncDocumentTheme } from "@/utils/ui/theme.ts";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import Tooltip from "@/components/ui/tooltip/Tooltip.vue";

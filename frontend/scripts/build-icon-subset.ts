@@ -1,10 +1,10 @@
-// scripts/build-icon-subset.js
-import fs from 'fs-extra';
-import { globSync } from 'node:fs';
+// scripts/build-icon-subset.ts
+import fs, { globSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import wawoff2 from 'wawoff2';
 
+const wawoff2: { compress(input: Uint8Array): Promise<Uint8Array> } = createRequire(import.meta.url)('wawoff2');
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendRoot = path.resolve(__dirname, '..');
@@ -70,14 +70,14 @@ const EXTRA_ICONS = [
   'download',
 ];
 
-function addIcon(icons, value) {
-  if (typeof value !== 'string') return;
+function addIcon(icons: Set<string>, value: string | undefined): void {
+  if (value === undefined) return;
   const name = value.trim();
   if (!name || !ICON_NAME_RE.test(name)) return;
   icons.add(name);
 }
 
-function scanVueAndTemplates(icons) {
+function scanVueAndTemplates(icons: Set<string>): void {
   const files = globSync(path.join(srcDir, '**/*.vue'));
   const materialTag = new RegExp(
     `material-symbols(?:-outlined)?[^>]*>\\s*(${ICON_NAME})\\s*<`,
@@ -125,48 +125,48 @@ function scanVueAndTemplates(icons) {
   }
 }
 
-function scanIconMapLiterals(icons) {
+function scanIconMapLiterals(icons: Set<string>): void {
   for (const rel of ICON_MAP_FILES) {
     const content = fs.readFileSync(path.join(srcDir, rel), 'utf8');
-    const block = content.match(/const icons = \{([^}]+)\}/s);
-    if (!block) continue;
-    for (const match of block[1].matchAll(/["']([a-z][a-z0-9_]*)["']/g)) {
+    const block = content.match(/const icons = \{([^}]+)\}/s)?.[1];
+    if (block === undefined) continue;
+    for (const match of block.matchAll(/["']([a-z][a-z0-9_]*)["']/g)) {
       addIcon(icons, match[1]);
     }
   }
 }
 
-function scanMimetype(icons) {
+function scanMimetype(icons: Set<string>): void {
   const content = fs.readFileSync(path.join(srcDir, 'utils/files/mimetype.ts'), 'utf8');
   const materialSymbol = new RegExp(`materialSymbol:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(materialSymbol)) addIcon(icons, match[1]);
 }
 
-function scanConstants(icons) {
+function scanConstants(icons: Set<string>): void {
   const content = fs.readFileSync(path.join(srcDir, 'utils/config/constants.ts'), 'utf8');
   const iconField = new RegExp(`\\bicon:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(iconField)) addIcon(icons, match[1]);
 }
 
-function scanPlaybackQueue(icons) {
+function scanPlaybackQueue(icons: Set<string>): void {
   const content = fs.readFileSync(path.join(srcDir, 'player/playback/playbackQueue.ts'), 'utf8');
   const switchReturn = new RegExp(`return\\s+['"](${ICON_NAME})['"]`, 'g');
   for (const match of content.matchAll(switchReturn)) addIcon(icons, match[1]);
 }
 
-function scanErrors(icons) {
+function scanErrors(icons: Set<string>): void {
   const content = fs.readFileSync(path.join(srcDir, 'views/Errors.vue'), 'utf8');
   const errorIcon = new RegExp(`\\bicon:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(errorIcon)) addIcon(icons, match[1]);
 }
 
-function scanSearchFilters(icons) {
+function scanSearchFilters(icons: Set<string>): void {
   const content = fs.readFileSync(path.join(srcDir, 'components/layout/Search.vue'), 'utf8');
   const filterIcon = new RegExp(`\\bicon:\\s*["'](${ICON_NAME})["']`, 'g');
   for (const match of content.matchAll(filterIcon)) addIcon(icons, match[1]);
 }
 
-function scanMarkdownViewer(icons) {
+function scanMarkdownViewer(icons: Set<string>): void {
   const content = fs.readFileSync(path.join(srcDir, 'views/files/MarkdownViewer.vue'), 'utf8');
   const materialInHtml = new RegExp(
     `material-symbols(?:-outlined)?[^>]*>(${ICON_NAME})<`,
@@ -175,8 +175,8 @@ function scanMarkdownViewer(icons) {
   for (const match of content.matchAll(materialInHtml)) addIcon(icons, match[1]);
 }
 
-function collectIcons() {
-  const icons = new Set(EXTRA_ICONS);
+function collectIcons(): string[] {
+  const icons = new Set<string>(EXTRA_ICONS);
   scanVueAndTemplates(icons);
   scanIconMapLiterals(icons);
   scanMimetype(icons);
@@ -189,25 +189,26 @@ function collectIcons() {
   return [...icons].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-function readInventory() {
+function readInventory(): string[] | null {
   if (!fs.existsSync(inventoryPath)) return null;
-  return fs.readJsonSync(inventoryPath);
+  const inventory: string[] = JSON.parse(fs.readFileSync(inventoryPath, 'utf8'));
+  return inventory;
 }
 
-function writeInventory(icons) {
-  fs.writeJsonSync(inventoryPath, icons, { spaces: 2 });
+function writeInventory(icons: string[]): void {
+  fs.writeFileSync(inventoryPath, `${JSON.stringify(icons, null, 2)}\n`);
 }
 
-function inventoriesMatch(a, b) {
+function inventoriesMatch(a: string[] | null, b: string[]): boolean {
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
   return a.every((icon, index) => icon === b[index]);
 }
 
-function coreFontExists() {
+function coreFontExists(): boolean {
   return fs.existsSync(coreFontPath);
 }
 
-async function fetchGoogleSubsetCss(iconNames) {
+async function fetchGoogleSubsetCss(iconNames: string[]): Promise<string> {
   const family = 'Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,1,0';
   const iconNamesParam = iconNames.join(',');
   const url = `https://fonts.googleapis.com/css2?family=${family}&icon_names=${iconNamesParam}`;
@@ -220,15 +221,16 @@ async function fetchGoogleSubsetCss(iconNames) {
   return response.text();
 }
 
-function extractFontUrl(css) {
+function extractFontUrl(css: string): string {
   const match = css.match(/src:\s*url\(([^)]+)\)\s*format\('truetype'\)/);
-  if (!match) {
+  const url = match?.[1];
+  if (!url) {
     throw new Error('Could not find font URL in Google Fonts CSS response');
   }
-  return match[1];
+  return url;
 }
 
-async function downloadTtf(url) {
+async function downloadTtf(url: string): Promise<Buffer> {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Failed to download subset font (${response.status})`);
@@ -236,19 +238,19 @@ async function downloadTtf(url) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function convertTtfToWoff2(ttfBuffer, outputPath) {
+async function convertTtfToWoff2(ttfBuffer: Buffer, outputPath: string): Promise<void> {
   const woff2Buffer = await wawoff2.compress(ttfBuffer);
   fs.writeFileSync(outputPath, woff2Buffer);
 }
 
-async function buildCoreFont(icons) {
+async function buildCoreFont(icons: string[]): Promise<void> {
   const css = await fetchGoogleSubsetCss(icons);
   const fontUrl = extractFontUrl(css);
   const ttfBuffer = await downloadTtf(fontUrl);
   await convertTtfToWoff2(ttfBuffer, coreFontPath);
 }
 
-async function main() {
+async function main(): Promise<void> {
   const icons = collectIcons();
   const existing = readInventory();
 
@@ -286,7 +288,7 @@ async function main() {
   console.log(`✅ Generated ${icons.length} core icons → filled ${coreKb} KB`);
 }
 
-main().catch((error) => {
+main().catch((error: Error) => {
   console.error('❌ Icon subset build failed:', error);
   process.exit(1);
 });

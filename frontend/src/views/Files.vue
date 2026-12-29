@@ -25,7 +25,7 @@ import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch }
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { globalVars } from "@/utils/config/constants.ts";
-import { syncEventTheme } from "@/utils/ui/theme.js";
+import { syncEventTheme } from "@/utils/ui/theme.ts";
 import { isRichTextPreviewMimeType } from "@/utils/files/mimetype.ts";
 import { invalidateDirMetadataCache } from "@/utils/cache/metadataCache.ts";
 import { clearImageCache } from "@/utils/cache/imageCache.ts";
@@ -293,8 +293,8 @@ export default {
       const clean = pHighlight.path.replace(/\/+$/, "");
       const idx = clean.lastIndexOf("/");
       const parent = idx <= 0 ? "/" : clean.slice(0, idx);
-      const name = clean.slice(idx + 1);
       if (norm(parent) !== norm(state.req?.path)) return;
+      const name = clean.slice(idx + 1);
       if (this.selectAndScroll(name, true) || final) {
         state.pendingHighlight = null;
       }

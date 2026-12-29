@@ -234,15 +234,16 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
   // Get the target path for this breadcrumb
   const targetPath = link.path;
   const currentPath = state.req.path;
-  const source = state.req.source ?? "";
-  const isShareMove = getters.isShare();
-  const shareHash = isShareMove ? state.shareInfo.hash : "";
 
   if (normalizePath(targetPath) === normalizePath(currentPath)) {
     notify.showErrorToast(t("files.sameFolder"));
     console.error("Cannot move to same folder");
     return;
   }
+
+  const source = state.req.source ?? "";
+  const isShareMove = getters.isShare();
+  const shareHash = isShareMove ? state.shareInfo.hash : "";
 
   // Build list of items to move from selected items
   let itemsToMove: MoveItem[] = [];

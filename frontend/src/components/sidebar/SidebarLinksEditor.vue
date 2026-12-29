@@ -422,12 +422,12 @@ import { state, getters, mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { shareApi } from "@/api/index.js";
 import { availableTools } from "@/utils/users/toolAccess.js";
-import { getIconClass } from "@/utils/ui/material-symbols.js";
+import { getIconClass } from "@/utils/ui/material-symbols.ts";
 import FileList from "../files/listing/FileList.vue";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import YamlEditorPanel from "@/components/prompts/admin/YamlEditorPanel.vue";
-import { createDragReorder } from "@/utils/ui/dragAndDropReorder.js";
+import { createDragReorder } from "@/utils/ui/dragAndDropReorder.ts";
 import { CORE_SCHEMA, dump, load, mergeTag } from "js-yaml";
 import {
   baseSidebarCategory,

@@ -285,10 +285,10 @@ function handleItemsDeleted(data?: BulkDeleteResult) {
 
 async function fetchData() {
   // Prevent rapid-fire requests - require at least 1 second between requests
-  const now = Date.now();
   if (loading.value) {
     return; // Already loading
   }
+  const now = Date.now();
   if (now - lastRequestTime < 1000) {
     console.log("Duplicate search throttled - please wait before searching again");
     return;

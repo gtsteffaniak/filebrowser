@@ -35,7 +35,7 @@
 				"useValidAnchor": "off"
 			},
 			"complexity": {
-				"noForEach": "on",
+				"noForEach": "error",
 				"noImportantStyles": "off",
 				"noRedundantDefaultExport": "warn",
 				"noUnnecessaryTemplateExpression": "error",
@@ -65,7 +65,6 @@
 			},
 			"nursery": {
 				"noArgumentsCallerOrCallee": "warn",
-				"noArrayForEach": "error",
 				"noBooleanSortComparator": "error",
 				"noBufferConstructor": "warn",
 				"noChainedComparison": "error",
@@ -226,7 +225,11 @@
 				"noVueRestrictedComponentOptions": "error",
 				"noUnsafeMemberAccess": "error",
 				"useConsistentGenericConstructors": "warn",
-				"useRegexIgnoreCase": "info"
+				"useRegexIgnoreCase": "info",
+				"noArrayReverse": "warn",
+				"noDeclarationsBeforeEarlyExit": "info",
+				"noMisleadingLineBreaks": "error",
+				"noMismatchedAccessorTypes": "warn"
 			},
 			"performance": { "useVueVapor": "off" },
 			"security": { "preset": "recommended", "useIframeSandbox": "off" },

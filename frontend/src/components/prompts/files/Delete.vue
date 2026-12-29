@@ -72,7 +72,7 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { resourcesApi } from "@/api/index.js";
-import buttons from "@/utils/ui/buttons.js";
+import buttons from "@/utils/ui/buttons.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { notify } from "@/notify/index.ts";
