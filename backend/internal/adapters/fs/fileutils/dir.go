@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/gtsteffaniak/go-logger/logger"
 )
 
 // CopyDir copies a directory from source to dest and all
@@ -16,9 +18,9 @@ func CopyDir(source, dest string) error {
 		return err
 	}
 
-	// Create the destination directory.
-	err = os.MkdirAll(dest, srcinfo.Mode())
-	if err != nil {
+	// Create the destination directory without following symlinks and keep it
+	// owner-writable while copying children.
+	if err = ensureRealDir(dest); err != nil {
 		return err
 	}
 
@@ -53,9 +55,12 @@ func CopyDir(source, dest string) error {
 			}
 		}
 	}
-	// Preserve directory mod times
-	if err := os.Chtimes(dest, srcinfo.ModTime(), srcinfo.ModTime()); err != nil {
-		errs = append(errs, err)
+	// Preserve directory mod times before applying final (possibly read-only) permissions.
+	if chtimesErr := os.Chtimes(dest, srcinfo.ModTime(), srcinfo.ModTime()); chtimesErr != nil {
+		errs = append(errs, chtimesErr)
+	}
+	if chmodErr := preserveFileMode(dest, srcinfo.Mode()); chmodErr != nil {
+		logger.Debugf("Could not set directory permissions for %s: %v", dest, chmodErr)
 	}
 
 	var errString string

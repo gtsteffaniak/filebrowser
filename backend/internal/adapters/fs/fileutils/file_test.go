@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"testing"
 	"time"
@@ -437,5 +438,521 @@ func TestCopyFileContentsFallsBackAfterCopyFileRangeBadFileDescriptor(t *testing
 	}
 	if dst.readFromCalls != 1 {
 		t.Fatalf("ReadFrom calls = %d, want 1", dst.readFromCalls)
+	}
+}
+
+func assertRealDir(t *testing.T, path string) {
+	t.Helper()
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("Lstat(%q): %v", path, err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("%q should be a real directory, not a symlink", path)
+	}
+	if !info.IsDir() {
+		t.Fatalf("%q should be a directory, mode=%v", path, info.Mode())
+	}
+}
+
+func TestCopyFile_DirectoryReplacesSymlinkSubdirWithoutFollowingTarget(t *testing.T) {
+	outside := t.TempDir()
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "nested", "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest", "src")
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dest, "nested")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(outside, "a.txt")); !os.IsNotExist(err) {
+		t.Fatalf("copy followed destination subdir symlink into outside directory: err=%v", err)
+	}
+	assertRealDir(t, filepath.Join(dest, "nested"))
+	got, err := os.ReadFile(filepath.Join(dest, "nested", "a.txt"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("dest nested file = %q, err=%v", got, err)
+	}
+}
+
+func TestCopyFile_DirectoryReplacesSymlinkRootWithoutFollowingTarget(t *testing.T) {
+	outside := t.TempDir()
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest-link")
+	if err := os.Symlink(outside, dest); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(outside, "a.txt")); !os.IsNotExist(err) {
+		t.Fatalf("copy followed destination root symlink into outside directory: err=%v", err)
+	}
+	assertRealDir(t, dest)
+	got, err := os.ReadFile(filepath.Join(dest, "a.txt"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("dest file = %q, err=%v", got, err)
+	}
+}
+
+func TestCopyFile_DirectoryReplacesDeeplyNestedSymlinkSubdir(t *testing.T) {
+	outside := t.TempDir()
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "a", "b", "c"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "a", "b", "c", "deep.txt"), []byte("deep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest")
+	if err := os.MkdirAll(filepath.Join(dest, "a"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dest, "a", "b")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(outside, "c")); !os.IsNotExist(err) {
+		t.Fatalf("copy followed deeply nested destination symlink into outside directory: err=%v", err)
+	}
+	assertRealDir(t, filepath.Join(dest, "a", "b"))
+	assertRealDir(t, filepath.Join(dest, "a", "b", "c"))
+	got, err := os.ReadFile(filepath.Join(dest, "a", "b", "c", "deep.txt"))
+	if err != nil || string(got) != "deep" {
+		t.Fatalf("dest deep file = %q, err=%v", got, err)
+	}
+}
+
+func TestCopyFile_DirectoryReplacesDanglingSymlinkSubdir(t *testing.T) {
+	outsideMissing := filepath.Join(t.TempDir(), "does-not-exist")
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "nested", "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest")
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideMissing, filepath.Join(dest, "nested")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	if _, err := os.Lstat(outsideMissing); !os.IsNotExist(err) {
+		t.Fatalf("dangling symlink target should remain absent: err=%v", err)
+	}
+	assertRealDir(t, filepath.Join(dest, "nested"))
+	got, err := os.ReadFile(filepath.Join(dest, "nested", "a.txt"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("dest nested file = %q, err=%v", got, err)
+	}
+}
+
+func TestCopyFile_DirectoryReplacesSymlinkToRegularFileAtSubdir(t *testing.T) {
+	outside := t.TempDir()
+	victim := filepath.Join(outside, "victim.txt")
+	if err := os.WriteFile(victim, []byte("keep me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	work := t.TempDir()
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "nested", "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest")
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dest, "nested")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	victimBody, err := os.ReadFile(victim)
+	if err != nil || string(victimBody) != "keep me" {
+		t.Fatalf("victim file was modified: %q err=%v", victimBody, err)
+	}
+	assertRealDir(t, filepath.Join(dest, "nested"))
+	got, err := os.ReadFile(filepath.Join(dest, "nested", "a.txt"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("dest nested file = %q, err=%v", got, err)
+	}
+}
+
+func TestCopyFile_DirectoryReplacesInScopeSymlinkSubdir(t *testing.T) {
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "nested", "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest")
+	sibling := filepath.Join(dest, "sibling")
+	if err := os.MkdirAll(sibling, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sibling, "keep.txt"), []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("sibling", filepath.Join(dest, "nested")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(sibling, "a.txt")); !os.IsNotExist(err) {
+		t.Fatalf("copy followed in-scope relative symlink into sibling: err=%v", err)
+	}
+	assertRealDir(t, filepath.Join(dest, "nested"))
+	got, err := os.ReadFile(filepath.Join(dest, "nested", "a.txt"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("dest nested file = %q, err=%v", got, err)
+	}
+}
+
+func TestCopyFile_DirectoryRejectsExistingRegularFileAtSubdir(t *testing.T) {
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "nested", "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest")
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	existingFile := filepath.Join(dest, "nested")
+	if err := os.WriteFile(existingFile, []byte("keep file"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err == nil {
+		t.Fatal("expected error when regular file collides with destination subdirectory")
+	}
+	got, err := os.ReadFile(existingFile)
+	if err != nil || string(got) != "keep file" {
+		t.Fatalf("existing regular file was modified: %q err=%v", got, err)
+	}
+}
+
+func TestCopyFile_ReadOnly0555SourceDirectoryAndNested(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix 0555 directory permissions are not enforced on Windows")
+	}
+
+	work := t.TempDir()
+	src := filepath.Join(work, "ro-src")
+	srcSub := filepath.Join(src, "sub")
+	dst := filepath.Join(work, "ro-dst")
+	dstSub := filepath.Join(dst, "sub")
+
+	t.Cleanup(func() {
+		for _, p := range []string{src, srcSub, dst, dstSub} {
+			_ = os.Chmod(p, 0o755)
+		}
+		for _, p := range []string{
+			filepath.Join(srcSub, "file.txt"),
+			filepath.Join(dstSub, "file.txt"),
+		} {
+			_ = os.Chmod(p, 0o644)
+		}
+	})
+
+	if err := os.MkdirAll(srcSub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "top.txt"), []byte("top"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcSub, "file.txt"), []byte("readonly"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+
+	dirTime := time.Date(2026, 4, 5, 6, 7, 8, 0, time.UTC)
+	subTime := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	if err := os.Chtimes(srcSub, subTime, subTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(src, dirTime, dirTime); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(srcSub, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(src, 0o555); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dst); err != nil {
+		t.Fatalf("CopyFile(0555 dir): %v", err)
+	}
+
+	if got, err := os.ReadFile(filepath.Join(dst, "top.txt")); err != nil || string(got) != "top" {
+		t.Fatalf("top.txt = %q, err=%v", got, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dstSub, "file.txt")); err != nil || string(got) != "readonly" {
+		t.Fatalf("sub/file.txt = %q, err=%v", got, err)
+	}
+
+	dstInfo, err := os.Lstat(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dstInfo.Mode().Perm() != 0o555 {
+		t.Fatalf("dst perm = %#o, want 0555", dstInfo.Mode().Perm())
+	}
+	if !dstInfo.ModTime().Equal(dirTime) {
+		t.Fatalf("dst mtime = %v, want %v", dstInfo.ModTime(), dirTime)
+	}
+
+	dstSubInfo, err := os.Lstat(dstSub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dstSubInfo.Mode().Perm() != 0o555 {
+		t.Fatalf("dst/sub perm = %#o, want 0555", dstSubInfo.Mode().Perm())
+	}
+	if !dstSubInfo.ModTime().Equal(subTime) {
+		t.Fatalf("dst/sub mtime = %v, want %v", dstSubInfo.ModTime(), subTime)
+	}
+
+	fileInfo, err := os.Lstat(filepath.Join(dstSub, "file.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fileInfo.Mode().Perm() != 0o444 {
+		t.Fatalf("dst/sub/file.txt perm = %#o, want 0444", fileInfo.Mode().Perm())
+	}
+}
+
+func TestCopyDir_ReplacesSymlinkSubdirAndHandles0555(t *testing.T) {
+	outside := t.TempDir()
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	srcNested := filepath.Join(src, "nested")
+	dest := filepath.Join(work, "dest")
+	destNested := filepath.Join(dest, "nested")
+
+	t.Cleanup(func() {
+		for _, p := range []string{src, srcNested, dest, destNested} {
+			_ = os.Chmod(p, 0o755)
+		}
+	})
+
+	if err := os.MkdirAll(srcNested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcNested, "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(srcNested, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(src, 0o555); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, destNested); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyDir(src, dest); err != nil {
+		t.Fatalf("CopyDir: %v", err)
+	}
+
+	if _, err := os.Lstat(filepath.Join(outside, "a.txt")); !os.IsNotExist(err) {
+		t.Fatalf("CopyDir followed destination subdir symlink: err=%v", err)
+	}
+	assertRealDir(t, destNested)
+	got, err := os.ReadFile(filepath.Join(destNested, "a.txt"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("dest/nested/a.txt = %q, err=%v", got, err)
+	}
+	if runtime.GOOS != "windows" {
+		info, err := os.Lstat(destNested)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o555 {
+			t.Fatalf("dest/nested perm = %#o, want 0555", info.Mode().Perm())
+		}
+	}
+}
+
+func TestCopyFile_MergeIntoExistingReadOnly0555Directory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix 0555 directory permissions are not enforced on Windows")
+	}
+
+	work := t.TempDir()
+	src := filepath.Join(work, "src")
+	dst := filepath.Join(work, "dst")
+	t.Cleanup(func() {
+		_ = os.Chmod(src, 0o755)
+		_ = os.Chmod(dst, 0o755)
+	})
+
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "new.txt"), []byte("fresh"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(src, 0o555); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, "existing.txt"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dst, 0o555); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dst); err != nil {
+		t.Fatalf("CopyFile into existing 0555 dir: %v", err)
+	}
+
+	if got, err := os.ReadFile(filepath.Join(dst, "new.txt")); err != nil || string(got) != "fresh" {
+		t.Fatalf("new.txt = %q, err=%v", got, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dst, "existing.txt")); err != nil || string(got) != "old" {
+		t.Fatalf("existing.txt = %q, err=%v", got, err)
+	}
+	info, err := os.Lstat(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o555 {
+		t.Fatalf("dst perm = %#o, want 0555", info.Mode().Perm())
+	}
+}
+
+func TestMoveFileCrossDevice_ReplacesSymlinkSubdirWithoutFollowingTarget(t *testing.T) {
+	outside := t.TempDir()
+	work := t.TempDir()
+
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "nested", "a.txt"), []byte("moved"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest")
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dest, "nested")); err != nil {
+		t.Fatal(err)
+	}
+
+	moveViaCrossDeviceFallback(t, src, dest)
+
+	if _, err := os.Lstat(filepath.Join(outside, "a.txt")); !os.IsNotExist(err) {
+		t.Fatalf("cross-device move followed destination subdir symlink: err=%v", err)
+	}
+	assertRealDir(t, filepath.Join(dest, "nested"))
+	got, err := os.ReadFile(filepath.Join(dest, "nested", "a.txt"))
+	if err != nil || string(got) != "moved" {
+		t.Fatalf("dest/nested/a.txt = %q, err=%v", got, err)
+	}
+	if _, err := os.Lstat(src); !os.IsNotExist(err) {
+		t.Fatalf("source should be removed after move: err=%v", err)
+	}
+}
+
+func TestCopyFile_DirectoryWithSetgidPermDir(t *testing.T) {
+	origFile, origDir := PermFile, PermDir
+	SetFsPermissions(0o644, 0o2770)
+	t.Cleanup(func() {
+		PermFile, PermDir = origFile, origDir
+	})
+
+	work := t.TempDir()
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "sub", "a.txt"), []byte("ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dst := filepath.Join(work, "dst")
+	if err := CopyFile(src, dst); err != nil {
+		t.Fatalf("CopyFile with setgid PermDir: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(dst, "sub", "a.txt"))
+	if err != nil || string(got) != "ok" {
+		t.Fatalf("dst/sub/a.txt = %q, err=%v", got, err)
 	}
 }

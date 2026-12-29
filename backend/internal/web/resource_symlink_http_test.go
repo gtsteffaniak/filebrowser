@@ -1,14 +1,18 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/preview"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
 )
 
 func TestResourcePostHandler_RejectsEscapingParentSymlinkMkdir(t *testing.T) {
@@ -78,5 +82,132 @@ func TestResourceDeleteHandler_RejectsEscapingIntermediate(t *testing.T) {
 	got, err := os.ReadFile(victim)
 	if err != nil || string(got) != "keep" {
 		t.Fatalf("delete escaped: err=%v content=%q", err, got)
+	}
+}
+
+func TestResourcePatchHandler_CopyDirectoryDoesNotFollowDestinationSubdirSymlink(t *testing.T) {
+	downloadsPath := setupPutHTTPTest(t)
+	if idx := indexing.GetIndex("Downloads"); idx != nil {
+		idx.Config.ResolvedRules.IndexingDisabled = true
+	}
+
+	outside := filepath.Join(filepath.Dir(downloadsPath), "outside-copy-target")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	srcNested := filepath.Join(downloadsPath, "src", "nested")
+	if err := os.MkdirAll(srcNested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcNested, "a.txt"), []byte("payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	destSrc := filepath.Join(downloadsPath, "dest", "src")
+	if err := os.MkdirAll(destSrc, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(destSrc, "nested")); err != nil {
+		t.Fatal(err)
+	}
+
+	adminUser, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"action":"copy","items":[{"fromSource":"Downloads","fromPath":"/src","toSource":"Downloads","toPath":"/dest/src"}]}`
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+
+	status, handlerErr := ResourcePatchHandler(rec, req, &requestContext{User: &adminUser})
+	if handlerErr != nil || status != http.StatusOK {
+		t.Fatalf("status=%d err=%v body=%s", status, handlerErr, rec.Body.String())
+	}
+
+	var resp MoveCopyResponse
+	if unmarshalErr := json.Unmarshal(rec.Body.Bytes(), &resp); unmarshalErr != nil {
+		t.Fatalf("unmarshal response: %v", unmarshalErr)
+	}
+	if len(resp.Succeeded) != 1 || len(resp.Failed) != 0 {
+		t.Fatalf("unexpected response: succeeded=%+v failed=%+v", resp.Succeeded, resp.Failed)
+	}
+
+	if _, lstatErr := os.Lstat(filepath.Join(outside, "a.txt")); !os.IsNotExist(lstatErr) {
+		t.Fatalf("PATCH copy followed destination subdirectory symlink into outside directory: err=%v", lstatErr)
+	}
+
+	destNested := filepath.Join(destSrc, "nested")
+	info, err := os.Lstat(destNested)
+	if err != nil {
+		t.Fatalf("Lstat(dest/src/nested): %v", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		t.Fatalf("dest/src/nested should be a real directory, mode=%v", info.Mode())
+	}
+	got, err := os.ReadFile(filepath.Join(destNested, "a.txt"))
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("dest/src/nested/a.txt = %q, err=%v", got, err)
+	}
+}
+
+func TestResourcePatchHandler_CopyReadOnly0555SourceDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix 0555 directory permissions are not enforced on Windows")
+	}
+
+	downloadsPath := setupPutHTTPTest(t)
+	if idx := indexing.GetIndex("Downloads"); idx != nil {
+		idx.Config.ResolvedRules.IndexingDisabled = true
+	}
+
+	srcDir := filepath.Join(downloadsPath, "ro-src")
+	srcNested := filepath.Join(srcDir, "nested")
+	dstDir := filepath.Join(downloadsPath, "ro-dst")
+	dstNested := filepath.Join(dstDir, "nested")
+
+	t.Cleanup(func() {
+		for _, p := range []string{srcDir, srcNested, dstDir, dstNested} {
+			_ = os.Chmod(p, 0o755)
+		}
+	})
+
+	if err := os.MkdirAll(srcNested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcNested, "a.txt"), []byte("readonly-payload"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(srcNested, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(srcDir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+
+	adminUser, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"action":"copy","items":[{"fromSource":"Downloads","fromPath":"/ro-src","toSource":"Downloads","toPath":"/ro-dst"}]}`
+	req := httptest.NewRequest(http.MethodPatch, "/api/resources", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+
+	status, handlerErr := ResourcePatchHandler(rec, req, &requestContext{User: &adminUser})
+	if handlerErr != nil || status != http.StatusOK {
+		t.Fatalf("status=%d err=%v body=%s", status, handlerErr, rec.Body.String())
+	}
+
+	got, err := os.ReadFile(filepath.Join(dstNested, "a.txt"))
+	if err != nil || string(got) != "readonly-payload" {
+		t.Fatalf("ro-dst/nested/a.txt = %q, err=%v", got, err)
+	}
+	if info, err := os.Lstat(dstDir); err != nil || info.Mode().Perm() != 0o555 {
+		t.Fatalf("ro-dst perm = %#o, err=%v", info.Mode().Perm(), err)
+	}
+	if info, err := os.Lstat(dstNested); err != nil || info.Mode().Perm() != 0o555 {
+		t.Fatalf("ro-dst/nested perm = %#o, err=%v", info.Mode().Perm(), err)
 	}
 }
