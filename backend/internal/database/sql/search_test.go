@@ -535,47 +535,155 @@ func TestSearchItemsWildcardPreservesGlobClasses(t *testing.T) {
 	}
 }
 
-func TestSearchItemsWildcardPreservesClassRanges(t *testing.T) {
+func TestSearchItemsWildcardExpandsClassRanges(t *testing.T) {
 	db := newSearchTestDBWithFTS(t, "search_glob_class_ranges", false)
 	// U+2127 INVERTED OHM SIGN is inside the U+2126..U+212B range and is
 	// unchanged by NFC normalization and case folding.
 	if nfc := norm.NFC.String("\u2127"); nfc != "\u2127" {
 		t.Fatalf("test fixture mismatch: NFC(U+2127) = %q, want U+2127", nfc)
 	}
+	// U+212A (Kelvin sign) and U+212B (Angstrom sign) are stored as K and
+	// U+00C5 in name_nfc, and k and U+00E5 in name_fold.
 	insertSearchItem(t, db, "s1", "/inverted-ohm", "\u2127")
+	insertSearchItem(t, db, "s1", "/kelvin", "\u212a")
+	insertSearchItem(t, db, "s1", "/angstrom", "\u212b")
 	insertSearchItem(t, db, "s1", "/upper-z", "Z")
 	insertSearchItem(t, db, "s1", "/lower-z", "z")
+	insertSearchItem(t, db, "s1", "/upper-a-grave", "\u00c0")
+	insertSearchItem(t, db, "s1", "/lower-a-grave", "\u00e0")
 
-	// case:exact keeps the written range, so U+2126..U+212B still matches its
-	// interior member U+2127 after normalization.
-	exactRange := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
-		Terms:      []string{"[\u2126-\u212b]"},
-		Conditions: map[string]bool{"exact": true},
-	}, true, false)
-	if got := runSearchItems(t, db, "s1", "/", exactRange); !sameSet(got, []string{"/inverted-ohm"}) {
-		t.Fatalf("case:exact range got %v, want [/inverted-ohm]", got)
+	search := func(term string, exact bool) []string {
+		opts := iteminfo.SearchOptions{Terms: []string{term}}
+		if exact {
+			opts.Conditions = map[string]bool{"exact": true}
+		}
+		filter := iteminfo.NameFilterForSearch(opts, true, false)
+		if filter == nil {
+			t.Fatalf("term %q: expected a filter", term)
+		}
+		return runSearchItems(t, db, "s1", "/", filter)
 	}
 
-	// case:exact must not rewrite U+212A..U+212B into the wider [K-Å] range
-	// that would match unrelated characters like 'Z'.
-	exactKelvin := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{
-		Terms:      []string{"[\u212a-\u212b]"},
-		Conditions: map[string]bool{"exact": true},
-	}, true, false)
-	if got := runSearchItems(t, db, "s1", "/", exactKelvin); len(got) != 0 {
-		t.Fatalf("case:exact kelvin range got %v, want no matches", got)
+	tests := []struct {
+		name  string
+		term  string
+		exact bool
+		want  []string
+	}{
+		// The written range is expanded to its normalized member set: U+2126
+		// normalizes to U+03A9, U+2127 stays itself, U+212A becomes K, and
+		// U+212B becomes U+00C5.
+		{"exact ohm range", "[\u2126-\u212b]", true, []string{"/inverted-ohm", "/kelvin", "/angstrom"}},
+		{"exact kelvin range", "[\u212a-\u212b]", true, []string{"/kelvin", "/angstrom"}},
+		{"folded kelvin range", "[\u212a-\u212b]", false, []string{"/kelvin", "/angstrom"}},
+		// The negated range excludes the stored NFC names K and U+00C5.
+		{"exact negated kelvin range", "[^\u212a-\u212b]", true, []string{"/inverted-ohm", "/upper-z", "/lower-z", "/upper-a-grave", "/lower-a-grave"}},
+		// Range members are folded per rune so the folded pattern matches
+		// name_fold: [U+00C0-U+00D6] folds to [U+00E0-U+00F6], which includes
+		// the folded Angstrom sign U+00E5 as well as U+00E0.
+		{"folded accented range", "[\u00c0-\u00d6]", false, []string{"/angstrom", "/upper-a-grave", "/lower-a-grave"}},
+		{"exact accented range", "[\u00c0-\u00d6]", true, []string{"/angstrom", "/upper-a-grave"}},
+		// ASCII letter ranges still fold so [A-Z] matches lowercase names.
+		{"folded ascii range", "[A-Z]", false, []string{"/kelvin", "/upper-z", "/lower-z"}},
+		// Reversed ranges follow SQLite GLOB and match only their lower endpoint.
+		{"exact reversed range", "[Z-A]", true, []string{"/upper-z"}},
+		{"folded reversed range", "[Z-A]", false, []string{"/upper-z", "/lower-z"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := search(tt.term, tt.exact); !sameSet(got, tt.want) {
+				t.Fatalf("BuildNameGlobPattern(%q, exact=%v) matched %v, want %v", tt.term, tt.exact, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSearchItemsWildcardClassSyntaxMembers(t *testing.T) {
+	db := newSearchTestDBWithFTS(t, "search_glob_class_syntax", false)
+	for _, item := range []struct{ path, name string }{
+		{"/caret", "^"},
+		{"/backslash", "\\"},
+		{"/underscore", "_"},
+		{"/rbracket", "]"},
+		{"/dash", "-"},
+		{"/letter-a", "a"},
+		{"/letter-b", "b"},
+		{"/digit-zero", "0"},
+	} {
+		insertSearchItem(t, db, "s1", item.path, item.name)
 	}
 
-	// Folded mode keeps the range membership as written as well.
-	foldedRange := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"[\u2126-\u212b]"}}, true, false)
-	if got := runSearchItems(t, db, "s1", "/", foldedRange); !sameSet(got, []string{"/inverted-ohm"}) {
-		t.Fatalf("folded range got %v, want [/inverted-ohm]", got)
+	search := func(term string, exact bool) []string {
+		opts := iteminfo.SearchOptions{Terms: []string{term}}
+		if exact {
+			opts.Conditions = map[string]bool{"exact": true}
+		}
+		filter := iteminfo.NameFilterForSearch(opts, true, false)
+		if filter == nil {
+			t.Fatalf("term %q: expected a filter", term)
+		}
+		return runSearchItems(t, db, "s1", "/", filter)
 	}
 
-	// ASCII letter ranges still fold so [A-Z] matches lowercase names.
-	foldedAscii := iteminfo.NameFilterForSearch(iteminfo.SearchOptions{Terms: []string{"[A-Z]"}}, true, false)
-	if got := runSearchItems(t, db, "s1", "/", foldedAscii); !sameSet(got, []string{"/upper-z", "/lower-z"}) {
-		t.Fatalf("folded [A-Z] got %v, want [/upper-z /lower-z]", got)
+	// [A-z] folds to a member set containing ']', '^', '[', and '\\' that is
+	// re-emitted with ']' first and '^' last so GLOB keeps them literal.
+	if got, want := search("[A-z]", false),
+		[]string{"/caret", "/backslash", "/underscore", "/rbracket", "/letter-a", "/letter-b"}; !sameSet(got, want) {
+		t.Fatalf("folded [A-z] matched %v, want %v", got, want)
+	}
+	// A literal '-' followed by a non-']' rune is a range separator in GLOB;
+	// re-emitting '-' first keeps it literal.
+	if got, want := search("[A-Z-0]", false),
+		[]string{"/dash", "/digit-zero", "/letter-a", "/letter-b"}; !sameSet(got, want) {
+		t.Fatalf("folded [A-Z-0] matched %v, want %v", got, want)
+	}
+	if got, want := search("[a^-]", true), []string{"/dash", "/letter-a", "/caret"}; !sameSet(got, want) {
+		t.Fatalf("exact [a^-] matched %v, want %v", got, want)
+	}
+	// A leading ']' is a literal member, and the following '-' stays literal
+	// because no member precedes it.
+	if got, want := search("[]-a]", false), []string{"/rbracket", "/dash", "/letter-a"}; !sameSet(got, want) {
+		t.Fatalf("folded []-a] matched %v, want %v", got, want)
+	}
+}
+
+func TestSearchItemsWildcardDecomposedNamesCountNFCRunes(t *testing.T) {
+	db := newSearchTestDBWithFTS(t, "search_glob_nfc_width", false)
+	nfd := "e\u0301.txt"
+	nfc := "\u00e9.txt"
+	insertSearchItem(t, db, "s1", "/nfd/"+nfd, nfd)
+	insertSearchItem(t, db, "s1", "/nfc/"+nfc, nfc)
+	both := []string{"/nfd/" + nfd, "/nfc/" + nfc}
+
+	search := func(term string, exact bool) []string {
+		opts := iteminfo.SearchOptions{Terms: []string{term}}
+		if exact {
+			opts.Conditions = map[string]bool{"exact": true}
+		}
+		filter := iteminfo.NameFilterForSearch(opts, true, false)
+		if filter == nil {
+			t.Fatalf("term %q: expected a filter", term)
+		}
+		return runSearchItems(t, db, "s1", "/", filter)
+	}
+
+	// Names are matched in NFC, so '?' counts one normalized character: both
+	// the decomposed and composed filenames match ?.txt, not ??.txt.
+	for _, exact := range []bool{true, false} {
+		if got := search("?.txt", exact); !sameSet(got, both) {
+			t.Fatalf("?.txt (exact=%v) matched %v, want %v", exact, got, both)
+		}
+		if got := search("??.txt", exact); len(got) != 0 {
+			t.Fatalf("??.txt (exact=%v) matched %v, want no matches", exact, got)
+		}
+	}
+	// A class member is one normalized rune: [é] matches, while the decomposed
+	// two-rune class [e + combining acute] matches neither stored name.
+	if got := search("[\u00e9].txt", true); !sameSet(got, both) {
+		t.Fatalf("[\u00e9].txt matched %v, want %v", got, both)
+	}
+	if got := search("[e\u0301].txt", true); len(got) != 0 {
+		t.Fatalf("decomposed class matched %v, want no matches", got)
 	}
 }
 

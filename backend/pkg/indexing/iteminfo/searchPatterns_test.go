@@ -158,10 +158,10 @@ func TestBuildNameGlobPatternPreservesClasses(t *testing.T) {
 		t.Errorf("case-insensitive singleton class = %q, want %q", got, want)
 	}
 	// Class syntax stays intact while members are normalized individually.
-	if got, want := BuildNameGlobPattern("x[\u212bA-Z]y", false, true, true), "x[\u00c5A-Z]y"; got != want {
+	if got, want := BuildNameGlobPattern("x[\u212bA-Z]y", false, true, true), "x[A-Z\u00c5]y"; got != want {
 		t.Errorf("case:exact mixed class = %q, want %q", got, want)
 	}
-	if got, want := BuildNameGlobPattern("x[\u212bA-Z]y", false, true, false), "x[\u00e5a-z]y"; got != want {
+	if got, want := BuildNameGlobPattern("x[\u212bA-Z]y", false, true, false), "x[a-z\u00e5]y"; got != want {
 		t.Errorf("case-insensitive mixed class = %q, want %q", got, want)
 	}
 	if got, want := BuildNameGlobPattern("[^\u212b]-", false, true, true), "[^\u00c5]-"; got != want {
@@ -179,41 +179,65 @@ func TestBuildNameGlobPatternPreservesClasses(t *testing.T) {
 	}
 }
 
-func TestBuildNameGlobPatternPreservesClassRanges(t *testing.T) {
+func TestBuildNameGlobPatternExpandsClassRanges(t *testing.T) {
 	tests := []struct {
 		name      string
 		term      string
 		exactCase bool
 		want      string
 	}{
-		// Rewriting range endpoints would widen or invert these ranges: U+2126
-		// normalizes to U+03A9 and U+212B to U+00C5, so [U+2126-U+212B] would
-		// become the reversed range [U+03A9-U+00C5], while [U+212A-U+212B]
-		// would become [K-Å] and match unrelated characters such as 'Z'.
-		{"exact kelvin-angstrom range", "[\u212a-\u212b]", true, "[\u212a-\u212b]"},
-		{"exact ohm-angstrom range", "[\u2126-\u212b]", true, "[\u2126-\u212b]"},
-		{"exact negated range", "[^\u212a-\u212b]", true, "[^\u212a-\u212b]"},
-		// Case folding those endpoints would likewise widen or invert the range
-		// (U+212A -> 'k', U+212B -> 'å', U+2126 -> 'ω'), so they stay unchanged.
-		{"folded kelvin-angstrom range", "[\u212a-\u212b]", false, "[\u212a-\u212b]"},
-		{"folded ohm-angstrom range", "[\u2126-\u212b]", false, "[\u2126-\u212b]"},
-		// Singleton members are still normalized alongside unchanged ranges.
-		{"exact range with trailing singleton", "[a-z\u212b]", true, "[a-z\u00c5]"},
-		{"exact range with leading singleton", "[\u212bA-Z]", true, "[\u00c5A-Z]"},
-		{"folded range with trailing singleton", "[A-Z\u212b]", false, "[a-z\u00e5]"},
-		// ASCII letters still fold uppercase ranges onto lowercase ranges to
-		// match the folded name column.
+		// Ranges are expanded to their normalized member set and re-emitted as
+		// sorted contiguous ranges and singletons, so rewriting endpoints never
+		// widens or inverts the range: U+212A normalizes to 'K' and U+212B to
+		// U+00C5, so [U+212A-U+212B] matches exactly those two names rather than
+		// the wider [K-U+00C5] range that would also match 'Z'.
+		{"exact kelvin-angstrom range", "[\u212a-\u212b]", true, "[K\u00c5]"},
+		{"exact ohm-angstrom range", "[\u2126-\u212b]", true, "[K\u00c5\u03a9\u2127-\u2129]"},
+		{"exact negated range", "[^\u212a-\u212b]", true, "[^K\u00c5]"},
+		// Folding expands ranges per rune to match the folded name column.
+		{"folded kelvin-angstrom range", "[\u212a-\u212b]", false, "[k\u00e5]"},
+		{"folded ohm-angstrom range", "[\u2126-\u212b]", false, "[k\u00e5\u03c9\u2127-\u2129]"},
+		{"folded accented range", "[\u00c0-\u00d6]", false, "[\u00e0-\u00f6]"},
+		{"exact accented range", "[\u00c0-\u00d6]", true, "[\u00c0-\u00d6]"},
+		{"folded negated accented range", "[^\u00c0-\u00d6]", false, "[^\u00e0-\u00f6]"},
+		// The multiplication sign inside this range folds to itself, splitting
+		// the lowercase run around it.
+		{"folded accented range across multiplication sign", "[\u00c9-\u00de]", false, "[\u00d7\u00e9-\u00f6\u00f8-\u00fe]"},
+		// ASCII, digit, and CJK ranges remain contiguous.
+		{"exact uppercase range", "[A-Z]", true, "[A-Z]"},
 		{"folded uppercase range", "[A-Z]", false, "[a-z]"},
 		{"folded lowercase range", "[a-z]", false, "[a-z]"},
 		{"folded uppercase subrange", "[A-M]", false, "[a-m]"},
+		{"folded digit range", "[0-9]", false, "[0-9]"},
+		{"exact cjk range", "[\u4e00-\u9fff]", true, "[\u4e00-\u9fff]"},
+		{"folded cjk range", "[\u4e00-\u9fff]", false, "[\u4e00-\u9fff]"},
+		// Mixed-case range folds upper and lower letters into one lowercase run
+		// while keeping the punctuation between them; ']' and '^' are emitted
+		// where GLOB treats them as literal members.
+		{"folded mixed-case range", "[A-z]", false, "[][\\_-z^]"},
+		// Singleton members are normalized alongside expanded ranges.
+		{"exact range with trailing singleton", "[a-z\u212b]", true, "[a-z\u00c5]"},
+		{"exact range with leading singleton", "[\u212bA-Z]", true, "[A-Z\u00c5]"},
+		{"folded range with trailing singleton", "[A-Z\u212b]", false, "[a-z\u00e5]"},
+		// Literal hyphens stay literal when re-emitted and are not parsed as
+		// range separators.
 		{"folded range with leading hyphen", "[-A-Z]", false, "[-a-z]"},
-		{"folded range with trailing hyphen", "[A-Z-]", false, "[a-z-]"},
-		{"folded range with following hyphen", "[A-Z-0]", false, "[a-z-0]"},
-		{"exact uppercase range", "[A-Z]", true, "[A-Z]"},
-		// Mixed-case and non-ASCII ranges are kept as written because folding
-		// their endpoints could reshape the range rather than just case-fold it.
-		{"folded mixed-case range", "[A-z]", false, "[A-z]"},
-		{"folded accented range", "[\u00c9-\u00de]", false, "[\u00c9-\u00de]"},
+		{"folded range with trailing hyphen", "[A-Z-]", false, "[-a-z]"},
+		{"folded range with following hyphen", "[A-Z-0]", false, "[-0a-z]"},
+		{"exact hyphen and caret members", "[a^-]", true, "[-a^]"},
+		// Overlapping and duplicate members collapse into one sorted set.
+		{"overlapping ranges", "[a-cb-d]", true, "[a-d]"},
+		{"duplicate singleton", "[aa]", true, "[a]"},
+		// Reversed ranges follow SQLite GLOB and match only their lower endpoint.
+		{"exact reversed range", "[Z-A]", true, "[Z]"},
+		{"folded reversed range", "[Z-A]", false, "[z]"},
+		// Special members are placed where GLOB keeps them literal.
+		{"leading bracket member", "[]]x", true, "[]]x"},
+		{"negated leading bracket member", "[^]]x", true, "[^]]x"},
+		{"folded bracket and dash members", "[]-a]", false, "[]-a]"},
+		// Ranges wider than the expansion limit keep their written endpoints.
+		{"exact huge range", "[a-\U0010ffff]", true, "[a-\U0010ffffa]"},
+		{"folded huge range", "[A-\U0010ffff]", false, "[A-\U0010ffffa]"},
 	}
 
 	for _, tt := range tests {
@@ -255,10 +279,10 @@ func TestBuildNameGlobPatternManyUnterminatedClasses(t *testing.T) {
 
 	// Mixed input: a terminated class still parses, and a later unterminated '[' is literal.
 	mixed := "[\u212bA-Z]\u212b" + runes + "E\u0301"
-	if got, want := BuildNameGlobPattern(mixed, false, true, true), "[\u00c5A-Z]"+nfc+runes+"\u00c9"; got != want {
+	if got, want := BuildNameGlobPattern(mixed, false, true, true), "[A-Z\u00c5]"+nfc+runes+"\u00c9"; got != want {
 		t.Errorf("case:exact mixed pattern: got %d bytes, want %d bytes", len(got), len(want))
 	}
-	if got, want := BuildNameGlobPattern(mixed, false, true, false), "[\u00e5a-z]"+fold+runes+"\u00e9"; got != want {
+	if got, want := BuildNameGlobPattern(mixed, false, true, false), "[a-z\u00e5]"+fold+runes+"\u00e9"; got != want {
 		t.Errorf("case-insensitive mixed pattern: got %d bytes, want %d bytes", len(got), len(want))
 	}
 

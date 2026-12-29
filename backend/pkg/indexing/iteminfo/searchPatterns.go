@@ -1,6 +1,7 @@
 package iteminfo
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -92,66 +93,137 @@ func normalizeClassMember(r rune, exactCase bool) rune {
 	return r
 }
 
-// normalizeClassRange returns the endpoints of a character-class range segment
-// ("lo-hi"). With exactCase the endpoints are kept exactly as written: rewriting
-// them can widen, shrink, or invert the range and change which names match (for
-// example [U+2126-U+212B] would become [U+03A9-U+00C5]). Without exactCase, endpoints are
-// folded only for ranges of uppercase ASCII letters, where folding maps the range
-// onto its contiguous lowercase counterpart ([A-Z] -> [a-z]) to match name_fold;
-// other endpoints are kept as written to preserve the written range membership.
-func normalizeClassRange(lo, hi rune, exactCase bool) (rune, rune) {
-	if exactCase {
-		return lo, hi
-	}
-	if lo >= 'A' && lo <= 'Z' && hi >= 'A' && hi <= 'Z' {
-		return lo + ('a' - 'A'), hi + ('a' - 'A')
-	}
-	return lo, hi
-}
+// maxClassRangeExpansion bounds how many runes a single character-class range
+// segment is expanded into when normalizing its member set. Wider ranges are
+// written back unchanged (with their written endpoints) to keep pattern
+// construction linear in the size of the written pattern.
+const maxClassRangeExpansion = 65536
 
 // writeNormalizedClassBody writes the body of a GLOB character class (the runes
 // between '[' and ']') with each member normalized without composing neighboring
 // members. An optional leading '^' negation is syntax and kept as written; the
-// first remaining rune is a member even when it is ']'. Range segments are
-// written via normalizeClassRange, and a '-' in the first member position or
-// immediately after a range is a literal member, following SQLite GLOB rules.
+// first remaining rune is a member even when it is ']'.
+//
+// Range segments follow SQLite's GLOB parser: a '-' joins the previous literal
+// member and the next rune into an inclusive range, and is literal at the start
+// of the class (after '[' or '[^') or immediately after a range closes. Ranges
+// are expanded into the set of runes they match and each rune is normalized (or
+// case-folded) individually, then the member set is written back as sorted,
+// contiguous ranges and singletons. That preserves the exact normalized member
+// set instead of widening, shrinking, or inverting a range by rewriting its
+// endpoints: [U+212A-U+212B] matches the normalized forms of those two runes
+// (K and U+00C5) rather than the wider [K-U+00C5] range, and [U+00C0-U+00D6]
+// folds to [U+00E0-U+00F6] to match name_fold values.
+//
+// Emission keeps GLOB syntax unambiguous: ']' is written first (it is only a
+// member in the first position), raw fallback ranges come next (before any
+// extracted '-' member, so a literal '-' followed by the range's '-' forms the
+// range), '-' is written before any other expanded member (it cannot act as a
+// range separator there), and a literal '^' member is written last so it is not
+// parsed as negation.
 func writeNormalizedClassBody(b *strings.Builder, body []rune, exactCase bool) {
-	i := 0
-	if i < len(body) && body[i] == '^' {
-		b.WriteRune('^')
-		i++
+	negated := false
+	if len(body) > 0 && body[0] == '^' {
+		negated = true
+		body = body[1:]
 	}
-	first := i
-	afterRange := false
-	for i < len(body) {
-		if body[i] == '-' && (i == first || afterRange) {
-			b.WriteRune('-')
-			i++
-			afterRange = false
+
+	members := make(map[rune]struct{}, len(body))
+	var rawRanges []string
+	addMember := func(r rune) {
+		members[normalizeClassMember(r, exactCase)] = struct{}{}
+	}
+	addRange := func(lo, hi rune) {
+		if lo > hi {
+			// SQLite GLOB matches the lower endpoint of a reversed range
+			// literally; it is already in the member set as a literal.
+			addMember(lo)
+			return
+		}
+		if hi-lo > maxClassRangeExpansion {
+			rawRanges = append(rawRanges, string(lo)+"-"+string(hi))
+			return
+		}
+		for r := lo; r <= hi; r++ {
+			addMember(r)
+		}
+	}
+
+	pos := 0
+	if pos < len(body) && body[pos] == ']' {
+		addMember(']')
+		pos++
+	}
+	var prior rune
+	for pos < len(body) {
+		r := body[pos]
+		if r == '-' && prior > 0 && pos+1 < len(body) {
+			addRange(prior, body[pos+1])
+			prior = 0
+			pos += 2
 			continue
 		}
-		if i+2 < len(body) && body[i+1] == '-' {
-			lo, hi := normalizeClassRange(body[i], body[i+2], exactCase)
-			b.WriteRune(lo)
+		addMember(r)
+		prior = r
+		pos++
+	}
+	if len(members) == 0 && len(rawRanges) == 0 {
+		return
+	}
+
+	if negated {
+		b.WriteRune('^')
+	}
+	if _, ok := members[']']; ok {
+		b.WriteRune(']')
+		delete(members, ']')
+	}
+	for _, raw := range rawRanges {
+		b.WriteString(raw)
+	}
+	if _, ok := members['-']; ok {
+		b.WriteRune('-')
+		delete(members, '-')
+	}
+	hasCaret := false
+	if _, ok := members['^']; ok {
+		hasCaret = true
+		delete(members, '^')
+	}
+
+	runes := make([]rune, 0, len(members))
+	for r := range members {
+		runes = append(runes, r)
+	}
+	slices.Sort(runes)
+	for i := 0; i < len(runes); {
+		j := i + 1
+		for j < len(runes) && runes[j] == runes[j-1]+1 {
+			j++
+		}
+		if j-i >= 3 {
+			b.WriteRune(runes[i])
 			b.WriteRune('-')
-			b.WriteRune(hi)
-			i += 3
-			afterRange = true
+			b.WriteRune(runes[j-1])
+			i = j
 			continue
 		}
-		b.WriteRune(normalizeClassMember(body[i], exactCase))
-		i++
-		afterRange = false
+		for ; i < j; i++ {
+			b.WriteRune(runes[i])
+		}
+	}
+	if hasCaret {
+		b.WriteRune('^')
 	}
 }
 
 // normalizeGlobPattern normalizes literal runs of a SQLite GLOB pattern while
 // preserving character-class syntax. Normalizing a whole class would compose
 // across class members (for example [e + combining acute] into [acute e]), so
-// each member rune is normalized individually instead and range segments keep
-// endpoints that normalizing would widen or invert. Unless exactCase is set,
-// literal runs are case-folded to match name_fold and singleton class members
-// (plus ASCII letter ranges) are folded per rune.
+// each member rune is normalized individually instead and class ranges are
+// expanded to their normalized member sets. Unless exactCase is set, literal
+// runs are case-folded to match name_fold and class members (including ranges)
+// are folded per rune.
 func normalizeGlobPattern(pattern string, exactCase bool) string {
 	runes := []rune(pattern)
 	var b strings.Builder
