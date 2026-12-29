@@ -19,8 +19,15 @@ const (
 	ownerWritePerm os.FileMode = 0o200
 )
 
-func writableDirPerm() os.FileMode {
-	return EffectiveDirPerm().Perm() | ownerDirPerm
+func tempDirMode(srcMode os.FileMode) os.FileMode {
+	return srcMode.Perm() | ownerDirPerm
+}
+
+func finalDirPerm(srcPerm os.FileMode, existed bool, origPerm os.FileMode, copyErr error) os.FileMode {
+	if copyErr != nil && existed {
+		return origPerm & srcPerm
+	}
+	return srcPerm
 }
 
 // SetFsPermissions sets create modes from Unix chmod(2)-style values (for example
@@ -202,38 +209,44 @@ func copyFileContents(dst io.Writer, src io.Reader) error {
 	return err
 }
 
-// ensureRealDir ensures dest exists as a real (non-symlink) owner-writable directory.
-// If dest is a symlink (including dangling or pointing to a file/directory), the link
-// entry is removed and replaced with a real directory so copies never follow it.
-func ensureRealDir(dest string) error {
+// ensureRealDir ensures dest exists as a real (non-symlink) owner-writable directory
+// without exceeding tempMode. If dest is a symlink (including dangling or pointing to
+// a file/directory), the link entry is removed and replaced with a real directory so
+// copies never follow it.
+func ensureRealDir(dest string, tempMode os.FileMode) (existed bool, origPerm os.FileMode, err error) {
 	dest = filepath.Clean(dest)
 	info, err := os.Lstat(dest)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			return err
+			return false, 0, err
 		}
 		if parent := filepath.Dir(dest); parent != "" && parent != dest {
 			if mkErr := os.MkdirAll(parent, EffectiveDirPerm()); mkErr != nil {
-				return mkErr
+				return false, 0, mkErr
 			}
 		}
-		return os.Mkdir(dest, writableDirPerm())
+		return false, 0, os.Mkdir(dest, tempMode)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
 		if rmErr := os.Remove(dest); rmErr != nil {
-			return rmErr
+			return false, 0, rmErr
 		}
-		return os.Mkdir(dest, writableDirPerm())
+		return false, 0, os.Mkdir(dest, tempMode)
 	}
 	if !info.IsDir() {
-		return &os.PathError{Op: "mkdir", Path: dest, Err: syscall.ENOTDIR}
+		return false, 0, &os.PathError{Op: "mkdir", Path: dest, Err: syscall.ENOTDIR}
 	}
-	if info.Mode().Perm()&ownerDirPerm != ownerDirPerm {
-		if chmodErr := os.Chmod(dest, info.Mode().Perm()|ownerDirPerm); chmodErr != nil {
-			logger.Debugf("Could not make directory writable for %s: %v", dest, chmodErr)
+	existingPerm := info.Mode().Perm()
+	// Ensure owner rwx so children can be created, while restricting any
+	// permission bits not allowed by tempMode (e.g. copying a 0700 source into
+	// an existing 0755 destination).
+	desiredPerm := (existingPerm & tempMode) | ownerDirPerm
+	if existingPerm != desiredPerm {
+		if chmodErr := os.Chmod(dest, desiredPerm); chmodErr != nil {
+			logger.Debugf("Could not adjust directory permissions for %s: %v", dest, chmodErr)
 		}
 	}
-	return nil
+	return true, existingPerm, nil
 }
 
 func removeRootSymlinkIfPresent(root *os.Root, name string) error {
@@ -250,64 +263,76 @@ func removeRootSymlinkIfPresent(root *os.Root, name string) error {
 	return nil
 }
 
-func ensureRootDir(parent *os.Root, name string) error {
+func ensureRootDir(parent *os.Root, name string, tempMode os.FileMode) (existed bool, origPerm os.FileMode, err error) {
 	info, err := parent.Lstat(name)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			return err
+			return false, 0, err
 		}
-		return parent.Mkdir(name, writableDirPerm())
+		return false, 0, parent.Mkdir(name, tempMode)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
 		if rmErr := parent.Remove(name); rmErr != nil {
-			return rmErr
+			return false, 0, rmErr
 		}
-		return parent.Mkdir(name, writableDirPerm())
+		return false, 0, parent.Mkdir(name, tempMode)
 	}
 	if !info.IsDir() {
-		return &os.PathError{Op: "mkdir", Path: filepath.Join(parent.Name(), name), Err: syscall.ENOTDIR}
+		return false, 0, &os.PathError{Op: "mkdir", Path: filepath.Join(parent.Name(), name), Err: syscall.ENOTDIR}
 	}
-	if info.Mode().Perm()&ownerDirPerm != ownerDirPerm {
-		if chmodErr := parent.Chmod(name, info.Mode().Perm()|ownerDirPerm); chmodErr != nil {
-			logger.Debugf("Could not make directory writable for %s: %v", filepath.Join(parent.Name(), name), chmodErr)
+	existingPerm := info.Mode().Perm()
+	desiredPerm := (existingPerm & tempMode) | ownerDirPerm
+	if existingPerm != desiredPerm {
+		if chmodErr := parent.Chmod(name, desiredPerm); chmodErr != nil {
+			logger.Debugf("Could not adjust directory permissions for %s: %v", filepath.Join(parent.Name(), name), chmodErr)
 		}
 	}
-	return nil
+	return true, existingPerm, nil
 }
 
 // copyDirectory handles copying directories recursively without following
 // symlinks at the destination root or any nested destination subdirectory.
-func copyDirectory(source, dest string) error {
+func copyDirectory(source, dest string) (err error) {
 	srcInfo, err := os.Lstat(source)
 	if err != nil {
 		return err
 	}
-	if err = ensureRealDir(dest); err != nil {
-		return err
-	}
-
-	destRoot, err := os.OpenRoot(dest)
+	srcPerm := srcInfo.Mode().Perm()
+	existed, origPerm, err := ensureRealDir(dest, tempDirMode(srcInfo.Mode()))
 	if err != nil {
 		return err
 	}
-	copyErr := copyDirectoryEntries(source, destRoot)
-	var chtimesErr error
-	if copyErr == nil {
-		chtimesErr = destRoot.Chtimes(".", srcInfo.ModTime(), srcInfo.ModTime())
-		if chtimesErr == nil {
-			if chmodErr := destRoot.Chmod(".", srcInfo.Mode().Perm()); chmodErr != nil {
+
+	var destRoot *os.Root
+	defer func() {
+		targetPerm := finalDirPerm(srcPerm, existed, origPerm, err)
+		if destRoot != nil {
+			if chmodErr := destRoot.Chmod(".", targetPerm); chmodErr != nil {
+				logger.Debugf("Could not set directory permissions for %s: %v", dest, chmodErr)
+			}
+			if closeErr := destRoot.Close(); err == nil && closeErr != nil {
+				err = closeErr
+			}
+			return
+		}
+		if info, lstatErr := os.Lstat(dest); lstatErr == nil && info.Mode()&os.ModeSymlink == 0 && info.IsDir() {
+			if chmodErr := preserveFileMode(dest, targetPerm); chmodErr != nil {
 				logger.Debugf("Could not set directory permissions for %s: %v", dest, chmodErr)
 			}
 		}
+	}()
+
+	destRoot, err = os.OpenRoot(dest)
+	if err != nil {
+		return err
 	}
-	closeErr := destRoot.Close()
-	if copyErr != nil {
-		return copyErr
+	if err = copyDirectoryEntries(source, destRoot); err != nil {
+		return err
 	}
-	if chtimesErr != nil {
-		return chtimesErr
+	if err = destRoot.Chtimes(".", srcInfo.ModTime(), srcInfo.ModTime()); err != nil {
+		return err
 	}
-	return closeErr
+	return nil
 }
 
 func copyDirectoryEntries(source string, destRoot *os.Root) error {
@@ -328,7 +353,7 @@ func copyDirectoryEntries(source string, destRoot *os.Root) error {
 			if rmErr := removeRootSymlinkIfPresent(destRoot, name); rmErr != nil {
 				return rmErr
 			}
-			if symErr := destRoot.Symlink(linkTarget, name); symErr != nil {
+			if symErr := createSymlinkInRoot(destRoot, name, linkTarget, srcPath); symErr != nil {
 				return symErr
 			}
 			continue
@@ -346,14 +371,22 @@ func copyDirectoryEntries(source string, destRoot *os.Root) error {
 	return nil
 }
 
-func copySubdirectoryInRoot(source string, parentRoot *os.Root, name string) error {
+func copySubdirectoryInRoot(source string, parentRoot *os.Root, name string) (err error) {
 	srcInfo, err := os.Lstat(source)
 	if err != nil {
 		return err
 	}
-	if err = ensureRootDir(parentRoot, name); err != nil {
+	srcPerm := srcInfo.Mode().Perm()
+	existed, origPerm, err := ensureRootDir(parentRoot, name, tempDirMode(srcInfo.Mode()))
+	if err != nil {
 		return err
 	}
+	defer func() {
+		targetPerm := finalDirPerm(srcPerm, existed, origPerm, err)
+		if chmodErr := parentRoot.Chmod(name, targetPerm); chmodErr != nil {
+			logger.Debugf("Could not set directory permissions for %s: %v", filepath.Join(parentRoot.Name(), name), chmodErr)
+		}
+	}()
 
 	childRoot, err := parentRoot.OpenRoot(name)
 	if err != nil {
@@ -370,9 +403,6 @@ func copySubdirectoryInRoot(source string, parentRoot *os.Root, name string) err
 
 	if err = parentRoot.Chtimes(name, srcInfo.ModTime(), srcInfo.ModTime()); err != nil {
 		return err
-	}
-	if err = parentRoot.Chmod(name, srcInfo.Mode().Perm()); err != nil {
-		logger.Debugf("Could not set directory permissions for %s: %v", filepath.Join(parentRoot.Name(), name), err)
 	}
 	return nil
 }

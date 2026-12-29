@@ -204,10 +204,18 @@ func TestResourcePatchHandler_CopyReadOnly0555SourceDirectory(t *testing.T) {
 	if err != nil || string(got) != "readonly-payload" {
 		t.Fatalf("ro-dst/nested/a.txt = %q, err=%v", got, err)
 	}
-	if info, err := os.Lstat(dstDir); err != nil || info.Mode().Perm() != 0o555 {
-		t.Fatalf("ro-dst perm = %#o, err=%v", info.Mode().Perm(), err)
+	info, err := os.Lstat(dstDir)
+	if err != nil {
+		t.Fatalf("Lstat(ro-dst): %v", err)
 	}
-	if info, err := os.Lstat(dstNested); err != nil || info.Mode().Perm() != 0o555 {
-		t.Fatalf("ro-dst/nested perm = %#o, err=%v", info.Mode().Perm(), err)
+	if info.Mode().Perm() != 0o555 {
+		t.Fatalf("ro-dst perm = %#o, want 0555", info.Mode().Perm())
+	}
+	nestedInfo, err := os.Lstat(dstNested)
+	if err != nil {
+		t.Fatalf("Lstat(ro-dst/nested): %v", err)
+	}
+	if nestedInfo.Mode().Perm() != 0o555 {
+		t.Fatalf("ro-dst/nested perm = %#o, want 0555", nestedInfo.Mode().Perm())
 	}
 }

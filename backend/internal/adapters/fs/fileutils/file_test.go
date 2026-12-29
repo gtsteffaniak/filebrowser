@@ -2,6 +2,7 @@ package fileutils
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -954,5 +955,521 @@ func TestCopyFile_DirectoryWithSetgidPermDir(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(dst, "sub", "a.txt"))
 	if err != nil || string(got) != "ok" {
 		t.Fatalf("dst/sub/a.txt = %q, err=%v", got, err)
+	}
+}
+
+func TestTempDirMode(t *testing.T) {
+	cases := []struct {
+		src  os.FileMode
+		want os.FileMode
+	}{
+		{0o700, 0o700},
+		{0o500, 0o700},
+		{0o555, 0o755},
+		{0o750, 0o750},
+		{0o755, 0o755},
+		{os.ModeSetgid | 0o770, 0o770},
+	}
+	for _, tc := range cases {
+		if got := tempDirMode(tc.src); got != tc.want {
+			t.Errorf("tempDirMode(%#o) = %#o, want %#o", tc.src, got, tc.want)
+		}
+	}
+}
+
+func TestCopyFile_Private0700DirRestrictedBeforeCopyingChildren(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix directory permission bits are not enforced on Windows")
+	}
+
+	t.Run("ensureRealDir creates new 0700 dir without widening", func(t *testing.T) {
+		work := t.TempDir()
+		newDst := filepath.Join(work, "private-new")
+		existed, origPerm, err := ensureRealDir(newDst, tempDirMode(0o700))
+		if err != nil {
+			t.Fatalf("ensureRealDir: %v", err)
+		}
+		if existed || origPerm != 0 {
+			t.Fatalf("existed=%v origPerm=%#o, want false, 0", existed, origPerm)
+		}
+		info, err := os.Lstat(newDst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o700 {
+			t.Fatalf("new private dir perm = %#o, want 0700", info.Mode().Perm())
+		}
+	})
+
+	t.Run("ensureRealDir tightens existing 0755 dir before copying children", func(t *testing.T) {
+		work := t.TempDir()
+		dst := filepath.Join(work, "existing")
+		if err := os.Mkdir(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		existed, origPerm, err := ensureRealDir(dst, tempDirMode(0o700))
+		if err != nil {
+			t.Fatalf("ensureRealDir: %v", err)
+		}
+		if !existed || origPerm != 0o755 {
+			t.Fatalf("existed=%v origPerm=%#o, want true, 0755", existed, origPerm)
+		}
+		info, err := os.Lstat(dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != 0o700 {
+			t.Fatalf("tightened dir perm = %#o, want 0700", info.Mode().Perm())
+		}
+	})
+
+	t.Run("CopyFile 0700 source into existing 0755 dest stays 0700 on mid-copy failure", func(t *testing.T) {
+		work := t.TempDir()
+		src := filepath.Join(work, "src")
+		dst := filepath.Join(work, "dst")
+		t.Cleanup(func() {
+			_ = os.Chmod(src, 0o755)
+			_ = os.Chmod(dst, 0o755)
+		})
+
+		if err := os.MkdirAll(filepath.Join(src, "zz-sub"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "00-secret.txt"), []byte("secret"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "zz-sub", "nested.txt"), []byte("nested"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(src, 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		// Blocking regular file triggers ENOTDIR mid-copy after 00-secret.txt is copied.
+		if err := os.WriteFile(filepath.Join(dst, "zz-sub"), []byte("blocker"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		err := CopyFile(src, dst)
+		if !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("CopyFile error = %v, want ENOTDIR", err)
+		}
+		info, statErr := os.Lstat(dst)
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		if info.Mode().Perm() != 0o700 {
+			t.Fatalf("dst perm after mid-copy failure = %#o, want 0700", info.Mode().Perm())
+		}
+	})
+
+	t.Run("CopyFile nested 0700 subdir into existing 0755 subdir stays 0700 on mid-copy failure", func(t *testing.T) {
+		work := t.TempDir()
+		src := filepath.Join(work, "src")
+		srcPriv := filepath.Join(src, "private")
+		dst := filepath.Join(work, "dst")
+		dstPriv := filepath.Join(dst, "private")
+		t.Cleanup(func() {
+			for _, p := range []string{src, srcPriv, dst, dstPriv} {
+				_ = os.Chmod(p, 0o755)
+			}
+		})
+
+		if err := os.MkdirAll(filepath.Join(srcPriv, "zz-leaf"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(srcPriv, "00-secret.txt"), []byte("secret"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(srcPriv, "zz-leaf", "a.txt"), []byte("a"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(srcPriv, 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.MkdirAll(dstPriv, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dstPriv, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dstPriv, "zz-leaf"), []byte("blocker"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		err := CopyFile(src, dst)
+		if !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("CopyFile error = %v, want ENOTDIR", err)
+		}
+		info, statErr := os.Lstat(dstPriv)
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		if info.Mode().Perm() != 0o700 {
+			t.Fatalf("dst/private perm after mid-copy failure = %#o, want 0700", info.Mode().Perm())
+		}
+	})
+
+	t.Run("CopyDir 0700 source into existing 0755 dest stays 0700 on mid-copy failure", func(t *testing.T) {
+		work := t.TempDir()
+		src := filepath.Join(work, "src")
+		dst := filepath.Join(work, "dst")
+		t.Cleanup(func() {
+			_ = os.Chmod(src, 0o755)
+			_ = os.Chmod(dst, 0o755)
+		})
+
+		if err := os.MkdirAll(filepath.Join(src, "zz-sub"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "00-secret.txt"), []byte("secret"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(src, 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, "zz-sub"), []byte("blocker"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := CopyDir(src, dst); err == nil {
+			t.Fatal("expected CopyDir error on blocking regular file")
+		}
+		info, statErr := os.Lstat(dst)
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		if info.Mode().Perm() != 0o700 {
+			t.Fatalf("CopyDir dst perm after failure = %#o, want 0700", info.Mode().Perm())
+		}
+	})
+}
+
+func TestCopyFile_RestoresReadOnly0555PermissionsOnMidCopyFailure(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix 0555 directory permissions are not enforced on Windows")
+	}
+
+	t.Run("root copyDirectory restores 0555 on ENOTDIR", func(t *testing.T) {
+		work := t.TempDir()
+		src := filepath.Join(work, "src")
+		dst := filepath.Join(work, "dst")
+		t.Cleanup(func() {
+			_ = os.Chmod(src, 0o755)
+			_ = os.Chmod(dst, 0o755)
+		})
+
+		if err := os.MkdirAll(filepath.Join(src, "sub"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "sub", "a.txt"), []byte("data"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(src, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, "sub"), []byte("blocker"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dst, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		err := CopyFile(src, dst)
+		if !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("CopyFile error = %v, want ENOTDIR", err)
+		}
+		info, statErr := os.Lstat(dst)
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		if info.Mode().Perm() != 0o555 {
+			t.Fatalf("dst perm after mid-copy failure = %#o, want 0555", info.Mode().Perm())
+		}
+	})
+
+	t.Run("nested copySubdirectoryInRoot restores 0555 on ENOTDIR", func(t *testing.T) {
+		work := t.TempDir()
+		src := filepath.Join(work, "src")
+		srcSub := filepath.Join(src, "ro-sub")
+		dst := filepath.Join(work, "dst")
+		dstSub := filepath.Join(dst, "ro-sub")
+		t.Cleanup(func() {
+			for _, p := range []string{src, srcSub, dst, dstSub} {
+				_ = os.Chmod(p, 0o755)
+			}
+		})
+
+		if err := os.MkdirAll(filepath.Join(srcSub, "leaf"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(srcSub, "leaf", "a.txt"), []byte("data"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(srcSub, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.MkdirAll(dstSub, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dstSub, "leaf"), []byte("blocker"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dstSub, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		err := CopyFile(src, dst)
+		if !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("CopyFile error = %v, want ENOTDIR", err)
+		}
+		info, statErr := os.Lstat(dstSub)
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		if info.Mode().Perm() != 0o555 {
+			t.Fatalf("dst/ro-sub perm after mid-copy failure = %#o, want 0555", info.Mode().Perm())
+		}
+	})
+
+	t.Run("CopyDir restores 0555 on mid-copy failure", func(t *testing.T) {
+		work := t.TempDir()
+		src := filepath.Join(work, "src")
+		dst := filepath.Join(work, "dst")
+		t.Cleanup(func() {
+			_ = os.Chmod(src, 0o755)
+			_ = os.Chmod(dst, 0o755)
+		})
+
+		if err := os.MkdirAll(filepath.Join(src, "sub"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "sub", "a.txt"), []byte("data"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(src, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, "sub"), []byte("blocker"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dst, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := CopyDir(src, dst); err == nil {
+			t.Fatal("expected CopyDir error on blocking regular file")
+		}
+		info, statErr := os.Lstat(dst)
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		if info.Mode().Perm() != 0o555 {
+			t.Fatalf("CopyDir dst perm after failure = %#o, want 0555", info.Mode().Perm())
+		}
+	})
+
+	t.Run("existing 0555 dest with 0755 source restores 0555 on failure", func(t *testing.T) {
+		work := t.TempDir()
+		src := filepath.Join(work, "src")
+		dst := filepath.Join(work, "dst")
+		t.Cleanup(func() {
+			_ = os.Chmod(dst, 0o755)
+		})
+
+		if err := os.MkdirAll(filepath.Join(src, "sub"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(src, "sub", "a.txt"), []byte("data"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dst, "sub"), []byte("blocker"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dst, 0o555); err != nil {
+			t.Fatal(err)
+		}
+
+		err := CopyFile(src, dst)
+		if !errors.Is(err, syscall.ENOTDIR) {
+			t.Fatalf("CopyFile error = %v, want ENOTDIR", err)
+		}
+		info, statErr := os.Lstat(dst)
+		if statErr != nil {
+			t.Fatal(statErr)
+		}
+		if info.Mode().Perm() != 0o555 {
+			t.Fatalf("dst perm after failure = %#o, want 0555", info.Mode().Perm())
+		}
+	})
+}
+
+func TestCopyFile_PreservesDirectorySymlinkChildAccess(t *testing.T) {
+	outsideDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outsideDir, "hello.txt"), []byte("from-outside-dir"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	work := t.TempDir()
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(filepath.Join(src, "z-subdir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "z-subdir", "inside.txt"), []byte("from-inroot-dir"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideDir, filepath.Join(src, "ext-dir-link")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlink creation requires privileges on Windows: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if err := os.Symlink("z-subdir", filepath.Join(src, "a-inroot-dir-link")); err != nil {
+		t.Fatal(err)
+	}
+
+	dst := filepath.Join(work, "dst")
+	if err := CopyFile(src, dst); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	for _, tc := range []struct {
+		linkName    string
+		wantTarget  string
+		childFile   string
+		wantContent string
+	}{
+		{
+			linkName:    "ext-dir-link",
+			wantTarget:  outsideDir,
+			childFile:   "hello.txt",
+			wantContent: "from-outside-dir",
+		},
+		{
+			linkName:    "a-inroot-dir-link",
+			wantTarget:  "z-subdir",
+			childFile:   "inside.txt",
+			wantContent: "from-inroot-dir",
+		},
+	} {
+		linkPath := filepath.Join(dst, tc.linkName)
+		info, err := os.Lstat(linkPath)
+		if err != nil {
+			t.Fatalf("Lstat(%s): %v", tc.linkName, err)
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("%s should remain a symlink", tc.linkName)
+		}
+		gotTarget, err := os.Readlink(linkPath)
+		if err != nil {
+			t.Fatalf("Readlink(%s): %v", tc.linkName, err)
+		}
+		if gotTarget != tc.wantTarget {
+			t.Fatalf("Readlink(%s) = %q, want %q", tc.linkName, gotTarget, tc.wantTarget)
+		}
+		// Open a child file through the copied directory symlink (fails on Windows
+		// if the symlink was mistakenly created as a file symlink).
+		gotBody, err := os.ReadFile(filepath.Join(linkPath, tc.childFile))
+		if err != nil {
+			t.Fatalf("ReadFile(%s/%s): %v", tc.linkName, tc.childFile, err)
+		}
+		if string(gotBody) != tc.wantContent {
+			t.Fatalf("ReadFile(%s/%s) = %q, want %q", tc.linkName, tc.childFile, gotBody, tc.wantContent)
+		}
+	}
+}
+
+func TestCopyFile_DirectoryReplacesChildFileSymlinksWithoutFollowingTarget(t *testing.T) {
+	outside := t.TempDir()
+	victim := filepath.Join(outside, "victim.txt")
+	if err := os.WriteFile(victim, []byte("keep-victim"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(outside, "missing.txt")
+
+	work := t.TempDir()
+	src := filepath.Join(work, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "existing.txt"), []byte("fresh-existing"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "dangling.txt"), []byte("fresh-dangling"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(work, "dest")
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(dest, "existing.txt")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlink creation requires privileges on Windows: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if err := os.Symlink(missing, filepath.Join(dest, "dangling.txt")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := CopyFile(src, dest); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	if got, err := os.ReadFile(victim); err != nil || string(got) != "keep-victim" {
+		t.Fatalf("victim file was modified: %q, err=%v", got, err)
+	}
+	if _, err := os.Lstat(missing); !os.IsNotExist(err) {
+		t.Fatalf("dangling target should remain absent: err=%v", err)
+	}
+
+	for name, want := range map[string]string{
+		"existing.txt": "fresh-existing",
+		"dangling.txt": "fresh-dangling",
+	} {
+		p := filepath.Join(dest, name)
+		info, err := os.Lstat(p)
+		if err != nil {
+			t.Fatalf("Lstat(%s): %v", name, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			t.Fatalf("%s should be a regular file replacing symlink, mode=%v", name, info.Mode())
+		}
+		got, err := os.ReadFile(p)
+		if err != nil || string(got) != want {
+			t.Fatalf("ReadFile(%s) = %q, want %q, err=%v", name, got, want, err)
+		}
 	}
 }
