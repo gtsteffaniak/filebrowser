@@ -12,7 +12,7 @@ import { adjustedData, fetchURL } from "./utils.ts"
 import { rememberViewToken } from "./viewToken.js"
 import { isMediaFile } from "@/utils/files/mimetype.ts"
 import { isDirectoryItem } from "@/utils/files/files.js"
-import { getObjectProperty } from "@/utils/browser/object.js"
+import { getObjectProperty } from "@/utils/browser/object.ts"
 import { getStreamURL } from "./media.ts"
 import {
   invalidateDirMetadataItem,
@@ -1406,7 +1406,7 @@ export async function getItemsPublic(hash, path, only = "") {
 
 // Generate a download URL
 /**
- * @param {{ path: string; hash: string; inline?: boolean }} share
+ * @param {{ path?: string; hash: string; inline?: boolean }} share
  * @param {string[]} files - Array of file paths (will be converted to repeated 'file' parameters)
  * @returns {string}
  */

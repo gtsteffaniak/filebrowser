@@ -142,7 +142,7 @@ import { mutations, state, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { removeLastDir } from "@/utils/files/url.js";
 import { popEnter, popLeave } from "@/utils/ui/transitions.ts";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { notify } from "@/notify/index.ts";
 
 interface AnchorRange {

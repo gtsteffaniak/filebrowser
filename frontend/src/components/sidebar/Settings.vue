@@ -89,7 +89,7 @@
 
 <script>
 import { state, getters, mutations } from "@/store/index.ts";
-import { getObjectProperty } from '@/utils/browser/object.js';
+import { getObjectProperty } from '@/utils/browser/object.ts';
 import { settings } from "@/utils/config/constants.ts";
 import { router } from "@/router/index.ts";
 import { collapseEnter, collapseLeave } from "@/utils/ui/transitions.ts";

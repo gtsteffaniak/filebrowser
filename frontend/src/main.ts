@@ -4,8 +4,8 @@ import App from "./App.vue";
 import { router } from "./router/index.ts";
 import i18n from "@/i18n/index.ts";
 import { getters, state } from "@/store/index.ts";
-import { initPwaInstall } from "@/utils/browser/pwaInstall.js";
-import { initViewportLayoutListener } from "@/utils/browser/viewport.js";
+import { initPwaInstall } from "@/utils/browser/pwaInstall.ts";
+import { initViewportLayoutListener } from "@/utils/browser/viewport.ts";
 import { defaultDarkMode, syncDocumentTheme, watchSystemTheme } from "@/utils/ui/theme.ts";
 
 import "./css/styles.css";

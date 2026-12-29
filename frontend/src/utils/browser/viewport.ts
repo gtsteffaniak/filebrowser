@@ -1,5 +1,12 @@
 import { shallowRef } from "vue";
 
+declare global {
+  interface Document {
+    /** Prefixed form used by older WebKit. */
+    readonly webkitFullscreenElement?: Element | null;
+  }
+}
+
 /** Layout breakpoint (matches CSS `max-width: 768px` conventions). */
 export const MOBILE_LAYOUT_MAX_PX = 768;
 
@@ -12,7 +19,7 @@ const mobileLayoutMediaQuery = `(max-width: ${MOBILE_LAYOUT_MAX_PX}px)`;
  */
 export const isMobileLayout = shallowRef(false);
 
-export function isMobileLayoutWidth(width) {
+export function isMobileLayoutWidth(width: number): boolean {
   return width <= MOBILE_LAYOUT_MAX_PX;
 }
 
@@ -20,17 +27,17 @@ export function isMobileLayoutWidth(width) {
 const FULLSCREEN_EXIT_SETTLE_MS = 400;
 
 let viewportListenerBound = false;
-let mobileLayoutMql = null;
-let onMobileLayoutChange = null;
-let onFullscreenChange = null;
-let settleTimer = null;
+let mobileLayoutMql: MediaQueryList | null = null;
+let onMobileLayoutChange: ((event: MediaQueryListEvent) => void) | null = null;
+let onFullscreenChange: (() => void) | null = null;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
-function isLayoutHeld() {
+function isLayoutHeld(): boolean {
   const fullscreenElement = document.fullscreenElement ?? document.webkitFullscreenElement;
   return Boolean(fullscreenElement) && window.matchMedia("(pointer: coarse)").matches;
 }
 
-export function initViewportLayoutListener() {
+export function initViewportLayoutListener(): void {
   if (viewportListenerBound || typeof window === "undefined") {
     return;
   }
@@ -62,7 +69,7 @@ export function initViewportLayoutListener() {
 }
 
 /** @internal resets listener state between unit tests */
-export function resetViewportLayoutForTests() {
+export function resetViewportLayoutForTests(): void {
   if (mobileLayoutMql && onMobileLayoutChange) {
     mobileLayoutMql.removeEventListener("change", onMobileLayoutChange);
   }

@@ -74,7 +74,7 @@
 <script>
 import { authApi } from "@/api/index.js";
 import { state, mutations, getters } from "@/store/index.ts";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue";

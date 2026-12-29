@@ -151,7 +151,7 @@ import MediaConversionFormats from "./viewers/MediaConversionFormats.vue";
 import MediaTranscodeSettings from "./viewers/MediaTranscodeSettings.vue";
 import { state, getters, mutations } from "@/store/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
-import { getObjectProperty, omitObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty, omitObjectProperty, setObjectProperty } from "@/utils/browser/object.ts";
 import { isEditableTarget } from "@/utils/browser/editableTarget.ts";
 
 export default {

@@ -1,4 +1,4 @@
-import { getObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty } from "@/utils/browser/object.ts";
 import { KIND_ORDER, getKindKey } from "@/utils/files/mimetype.ts";
 import type { FileListItem } from "@/types/files.ts";
 

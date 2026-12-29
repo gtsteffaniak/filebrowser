@@ -2,7 +2,7 @@
  * Maps flat runtime user objects ↔ nested user-defaults / profile sections (matches backend ProfileFromUser).
  */
 
-import { getNestedProperty, getObjectProperty } from "@/utils/browser/object.js";
+import { getNestedProperty, getObjectProperty } from "@/utils/browser/object.ts";
 import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 
 function boolPtr(val, defaultValue = true) {

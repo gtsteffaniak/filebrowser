@@ -1,6 +1,6 @@
 import { getters, state } from "@/store/index.ts";
 import { tools } from "@/utils/config/constants.ts";
-import { getObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty } from "@/utils/browser/object.ts";
 
 export function toolIdFromPath(path) {
   const tool = tools().find((entry) => entry.path === path);

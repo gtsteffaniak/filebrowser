@@ -8,10 +8,10 @@ import { hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
 import { getFileExtension } from '@/utils/files/files.js';
 import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/files/mimetype.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
-import { getNestedProperty } from '@/utils/browser/object.js';
+import { getNestedProperty } from '@/utils/browser/object.ts';
 import { buildItemUrl, removeLeadingSlash, removePrefix } from '@/utils/files/url.js';
 import { defaultDarkMode, normalizeDarkMode, resolveDarkMode } from "@/utils/ui/theme.ts";
-import { isMobileLayout } from '@/utils/browser/viewport.js';
+import { isMobileLayout } from '@/utils/browser/viewport.ts';
 import type { DisplayPreference } from "@/types/users.ts";
 import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
 

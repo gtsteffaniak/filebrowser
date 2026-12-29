@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const showErrorMock = vi.fn();
+const showErrorMock = vi.fn<(message: string) => void>();
 
 vi.mock("@/api", () => ({
   resourcesApi: {
@@ -11,7 +11,7 @@ vi.mock("@/api", () => ({
 
 vi.mock("@/notify", () => ({
   notify: {
-    showError: (...args) => showErrorMock(...args),
+    showError: (message: string) => showErrorMock(message),
   },
 }));
 
@@ -24,35 +24,51 @@ vi.mock("@/store", () => ({
   },
 }));
 
-import { canNativeShare, nativeShareFile } from "../nativeShare.js";
+import { canNativeShare, nativeShareFile } from "../nativeShare.ts";
 
-function mockShare(implementation) {
+type Share = (data?: ShareData) => Promise<void>;
+type CanShare = (data?: ShareData) => boolean;
+
+const shareMock = vi.fn<Share>();
+
+function setNavigator(name: "share" | "canShare", value: Share | CanShare): void {
+  Object.defineProperty(navigator, name, { configurable: true, value });
+}
+
+function mockShare(implementation: Share = () => Promise.resolve()): void {
   Object.defineProperty(window, "isSecureContext", {
     configurable: true,
     value: true,
   });
-  navigator.share = vi.fn(implementation ?? (() => Promise.resolve()));
+  shareMock.mockImplementation(implementation);
+  setNavigator("share", shareMock);
 }
 
-function stubFetch(blobType) {
-  global.fetch = vi.fn(() =>
-    Promise.resolve({
-      ok: true,
-      statusText: "OK",
-      status: 200,
-      blob: () =>
-        Promise.resolve({
-          type: blobType,
-        }),
-    })
+function stubFetch(blobType: string): void {
+  // jsdom's Blob loses its type inside a native Response, so only the used fields are faked.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        blob: () => Promise.resolve({ type: blobType }),
+      }),
+    ),
   );
 }
 
 beforeEach(() => {
   showErrorMock.mockClear();
-  delete navigator.canShare;
-  delete navigator.share;
-  global.fetch = undefined;
+  shareMock.mockReset();
+  Reflect.deleteProperty(navigator, "canShare");
+  Reflect.deleteProperty(navigator, "share");
+  vi.stubGlobal("fetch", undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe(canNativeShare, () => {
@@ -83,18 +99,15 @@ describe(nativeShareFile, () => {
       // Platform can share files in general, but rejects this specific
       // (non-safelisted) MIME type -- exactly what real browsers do for
       // office/archive formats.
-      navigator.canShare = vi.fn(({ files }) => {
-        const file = files?.[0];
-        return file ? file.type === "text/plain" : false;
-      });
+      setNavigator("canShare", (data) => data?.files?.[0]?.type === "text/plain");
 
       await nativeShareFile({ name: "report.xlsx", path: "/report.xlsx" });
 
-      expect(navigator.share).toHaveBeenCalledTimes(1);
-      const sharedPayload = navigator.share.mock.calls[0][0];
+      expect(shareMock).toHaveBeenCalledTimes(1);
+      const sharedPayload = shareMock.mock.calls[0]?.[0];
       // Must NOT have attempted to share the actual xlsx file bytes.
-      expect(sharedPayload.files).toBeUndefined();
-      expect(sharedPayload.url).toBe("https://example.com/api/raw/report.xlsx");
+      expect(sharedPayload?.files).toBeUndefined();
+      expect(sharedPayload?.url).toBe("https://example.com/api/raw/report.xlsx");
       expect(showErrorMock).not.toHaveBeenCalled();
     }
   );
@@ -102,15 +115,15 @@ describe(nativeShareFile, () => {
   it("shares the real file when the platform's canShare accepts its actual type", async () => {
     mockShare();
     stubFetch("application/pdf");
-    navigator.canShare = vi.fn(({ files }) => files?.[0]?.type === "application/pdf");
+    setNavigator("canShare", (data) => data?.files?.[0]?.type === "application/pdf");
 
     await nativeShareFile({ name: "doc.pdf", path: "/doc.pdf" });
 
-    expect(navigator.share).toHaveBeenCalledTimes(1);
-    const sharedPayload = navigator.share.mock.calls[0][0];
-    expect(sharedPayload.files).toHaveLength(1);
-    expect(sharedPayload.files[0].name).toBe("doc.pdf");
-    expect(sharedPayload.files[0].type).toBe("application/pdf");
+    expect(shareMock).toHaveBeenCalledTimes(1);
+    const sharedPayload = shareMock.mock.calls[0]?.[0];
+    expect(sharedPayload?.files).toHaveLength(1);
+    expect(sharedPayload?.files?.[0]?.name).toBe("doc.pdf");
+    expect(sharedPayload?.files?.[0]?.type).toBe("application/pdf");
   });
 
   it("shares a link directly when the platform has no canShare at all", async () => {
@@ -119,8 +132,8 @@ describe(nativeShareFile, () => {
 
     await nativeShareFile({ name: "report.xlsx", path: "/report.xlsx" });
 
-    expect(global.fetch).toBeUndefined();
-    expect(navigator.share).toHaveBeenCalledWith({
+    expect(globalThis.fetch).toBeUndefined();
+    expect(shareMock).toHaveBeenCalledWith({
       url: "https://example.com/api/raw/report.xlsx",
       title: "report.xlsx",
     });
@@ -128,14 +141,15 @@ describe(nativeShareFile, () => {
 
   it("surfaces a download failure instead of silently sharing nothing", async () => {
     mockShare();
-    navigator.canShare = vi.fn(() => true);
-    global.fetch = vi.fn(() =>
-      Promise.resolve({ ok: false, status: 403, statusText: "Forbidden" })
+    setNavigator("canShare", () => true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 403, statusText: "Forbidden" }))),
     );
 
     await nativeShareFile({ name: "report.xlsx", path: "/report.xlsx" });
 
-    expect(navigator.share).not.toHaveBeenCalled();
+    expect(shareMock).not.toHaveBeenCalled();
     expect(showErrorMock).toHaveBeenCalledWith("Download failed (403 (Forbidden))");
   });
 

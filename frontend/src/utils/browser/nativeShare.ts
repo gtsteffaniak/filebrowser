@@ -2,7 +2,14 @@ import { resourcesApi } from "@/api/index.js";
 import { notify } from "@/notify/index.ts";
 import { getters, state } from "@/store/index.ts";
 
-export function canNativeShare() {
+export interface ShareableItem {
+  path?: string;
+  name?: string;
+  source?: string;
+  type?: string;
+}
+
+export function canNativeShare(): boolean {
   return (
     typeof navigator !== "undefined" &&
     typeof navigator.share === "function" &&
@@ -16,7 +23,7 @@ export function canNativeShare() {
  * (name, MIME type, size) — many platforms only allow a safe subset
  * (images, audio, video, plain text, PDF) and reject everything else.
  */
-function canShareFile(file) {
+function canShareFile(file: File): boolean {
   if (typeof navigator.canShare !== "function") {
     return false;
   }
@@ -27,18 +34,18 @@ function canShareFile(file) {
   }
 }
 
-function buildDownloadUrl(item) {
+function buildDownloadUrl(item: ShareableItem): string {
   if (getters.isShare()) {
-    return resourcesApi.getDownloadURLPublic(state.shareInfo, [item.path], false);
+    return resourcesApi.getDownloadURLPublic(state.shareInfo, [item.path ?? ""], false);
   }
   const source = item.source || state.req?.source;
-  return resourcesApi.getDownloadURL(source, item.path, false, false);
+  return resourcesApi.getDownloadURL(source ?? "", item.path ?? "", false, false);
 }
 
 /**
  * Share a single file via the Web Share API (OS share sheet).
  */
-export async function nativeShareFile(item) {
+export async function nativeShareFile(item: ShareableItem): Promise<void> {
   if (!canNativeShare()) {
     notify.showError("Sharing is not supported on this device");
     return;
@@ -76,9 +83,10 @@ export async function nativeShareFile(item) {
     // actual bytes/type (or doesn't support file sharing at all).
     await navigator.share({ url, title: filename });
   } catch (e) {
-    if (e?.name === "AbortError") {
+    const error = e instanceof Error || e instanceof DOMException ? e : null;
+    if (error?.name === "AbortError") {
       return;
     }
-    notify.showError(e.message || "Failed to share file");
+    notify.showError(error?.message || "Failed to share file");
   }
 }

@@ -33,7 +33,7 @@ vi.mock('@/utils/files/mimetype', () => ({
   isRichTextPreviewMimeType: vi.fn(),
 }));
 vi.mock('@/utils/listing/moment', () => ({ fromNow: vi.fn() }));
-vi.mock('@/utils/browser/object.js', () => ({
+vi.mock('@/utils/browser/object.ts', () => ({
   getNestedProperty: vi.fn(),
   getObjectProperty: vi.fn(),
 }));

@@ -25,12 +25,12 @@ vi.mock('@/utils/files/mimetype', () => ({
   isRichTextPreviewMimeType: vi.fn(),
 }));
 vi.mock('@/utils/listing/moment', () => ({ fromNow: vi.fn() }));
-vi.mock('@/utils/browser/object.js', () => ({
+vi.mock('@/utils/browser/object.ts', () => ({
   getNestedProperty: vi.fn(),
   getObjectProperty: vi.fn(),
 }));
 vi.mock('@/utils/ui/theme', () => ({ defaultDarkMode: vi.fn() }));
-vi.mock('@/utils/browser/viewport.js', () => ({ isMobileLayout: vi.fn() }));
+vi.mock('@/utils/browser/viewport.ts', () => ({ isMobileLayout: vi.fn() }));
 vi.mock('@/utils/users/toolAccess', () => ({ hasToolAccess: vi.fn(), toolIdFromPath: vi.fn() }));
 
 import { getters } from '../getters.ts';

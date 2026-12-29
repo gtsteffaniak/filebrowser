@@ -1,4 +1,4 @@
-import { getObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty } from "@/utils/browser/object.ts";
 
 const AUTO_SCROLL_EDGE = 50;
 const AUTO_SCROLL_MAX_SPEED = 16;

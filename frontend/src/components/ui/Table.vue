@@ -103,7 +103,7 @@
 
 <script>
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
-import { getObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty } from "@/utils/browser/object.ts";
 
 function defaultCompare(av, bv) {
   if (av === bv) {

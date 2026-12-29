@@ -14,7 +14,7 @@ import { globalVars } from "@/utils/config/constants.ts";
 import url from "@/utils/files/url.js";
 import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 import { getTypeInfo } from "@/utils/files/mimetype.ts";
-import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/browser/object.js';
+import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/browser/object.ts';
 import { sortedItems } from "@/utils/listing/sort.ts";
 import { isSourceSidebarCategory } from "@/utils/users/sidebarCategory.ts";
 import { syncEventTheme } from "@/utils/ui/theme.ts";

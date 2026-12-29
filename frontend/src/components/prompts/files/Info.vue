@@ -154,7 +154,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.js";
 import { resourcesApi, quotasApi, mediaApi } from "@/api/index.js";
 import { getters, mutations, state } from "@/store/index.ts";

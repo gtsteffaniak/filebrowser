@@ -41,7 +41,7 @@ import { Marked } from "marked";
 import DOMPurify from 'dompurify';
 import { state, mutations, getters } from "@/store/index.ts";
 import { createScrollSyncGuard } from "@/utils/preview/markdownScrollSync.ts";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { isHtmlMimeType } from "@/utils/files/mimetype.ts";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";

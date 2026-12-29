@@ -348,7 +348,7 @@ import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import SharePickerButton from "@/components/tools/SharePickerButton.vue";
 import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
 import { globalVars } from "@/utils/config/constants.ts";
-import { getObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty } from "@/utils/browser/object.ts";
 import {
   filterEventTypesForScope,
   formatEventTypeQueryValue,

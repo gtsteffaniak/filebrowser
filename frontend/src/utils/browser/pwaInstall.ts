@@ -1,16 +1,35 @@
 import { ref } from "vue";
 
-let deferredPrompt = null;
+export interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  readonly userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+declare global {
+  interface Window {
+    /** Captured by the inline script in index.html. */
+    __pwaDeferredPrompt?: BeforeInstallPromptEvent | null;
+  }
+  interface WindowEventMap {
+    beforeinstallprompt: BeforeInstallPromptEvent;
+  }
+  interface Navigator {
+    /** iOS Safari only. */
+    readonly standalone?: boolean;
+  }
+}
+
+let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let initialized = false;
 
 /** Reactive flag for Vue components. */
 export const installAvailable = ref(false);
 
-function syncAvailability() {
+function syncAvailability(): void {
   installAvailable.value = deferredPrompt !== null && !isStandalone();
 }
 
-export function isStandalone() {
+export function isStandalone(): boolean {
   if (typeof window === "undefined") {
     return false;
   }
@@ -20,34 +39,31 @@ export function isStandalone() {
   );
 }
 
-function storeDeferredPrompt(event) {
-  if (!event) {
-    return;
-  }
+function storeDeferredPrompt(event: BeforeInstallPromptEvent): void {
   event.preventDefault();
   deferredPrompt = event;
   window.__pwaDeferredPrompt = event;
   syncAvailability();
 }
 
-export function initPwaInstall() {
+export function initPwaInstall(): void {
   if (initialized || typeof window === "undefined") {
     return;
   }
   initialized = true;
 
-  // Recover prompt captured by inline script in index.html before the bundle loaded.
-  if (window.__pwaDeferredPrompt) {
-    storeDeferredPrompt(window.__pwaDeferredPrompt);
-  }
-
-  window.addEventListener("beforeinstallprompt", storeDeferredPrompt);
-
-  window.addEventListener("pwa-install-available", () => {
+  const recoverCapturedPrompt = () => {
     if (window.__pwaDeferredPrompt) {
       storeDeferredPrompt(window.__pwaDeferredPrompt);
     }
-  });
+  };
+
+  // The prompt may have fired before the bundle loaded.
+  recoverCapturedPrompt();
+
+  window.addEventListener("beforeinstallprompt", storeDeferredPrompt);
+
+  window.addEventListener("pwa-install-available", recoverCapturedPrompt);
 
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
@@ -58,7 +74,7 @@ export function initPwaInstall() {
   syncAvailability();
 }
 
-export async function promptInstall() {
+export async function promptInstall(): Promise<boolean> {
   if (!deferredPrompt) {
     return false;
   }

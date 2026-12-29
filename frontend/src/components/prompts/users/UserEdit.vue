@@ -246,7 +246,7 @@ import { notify } from "@/notify/index.ts";
 import { validateLogin } from "@/utils/users/auth.js";
 import { globalVars } from "@/utils/config/constants.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.js";
+import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.ts";
 import {
   GB,
   bytesFromCustomAmount,

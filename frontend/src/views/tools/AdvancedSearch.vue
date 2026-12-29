@@ -208,7 +208,7 @@ import { useListingLayout } from "@/composables/listing/useListingLayout.ts";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import { useMouseSelection } from "@/composables/listing/useRectangleSelection.ts";
 import { useListingContextMenu } from "@/composables/listing/useListingContextMenu.ts";
-import { getObjectProperty, setObjectProperty } from '@/utils/browser/object.js';
+import { getObjectProperty, setObjectProperty } from '@/utils/browser/object.ts';
 
 type QueryRecord = LocationQuery;
 type NormalizedQuery = Record<string, string | string[]>;

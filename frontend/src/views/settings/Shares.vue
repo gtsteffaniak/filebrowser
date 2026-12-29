@@ -107,7 +107,7 @@ import ActivityViewerButton from "@/components/settings/ActivityViewerButton.vue
 import { activityViewerPresets } from "@/utils/activity/activityViewerLink.js";
 import { fromNowSeconds } from "@/utils/listing/moment.ts";
 import { eventBus } from "@/store/eventBus.ts";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 
 export default {
   name: "shares",

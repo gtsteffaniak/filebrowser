@@ -1,9 +1,12 @@
+/** Any value a wrapped function can take as an argument. */
+type Argument = object | string | number | bigint | boolean | symbol | null | undefined;
+
 /**
  * Trailing-edge debounce: `fn` runs once, `wait` ms after the last call, with the
  * arguments from that last call. The returned function exposes `cancel()` to drop
  * a pending invocation (e.g. when a search is closed before it fires).
  */
-export function debounce<A extends unknown[]>(fn: (...args: A) => void, wait: number) {
+export function debounce<A extends Argument[]>(fn: (...args: A) => void, wait: number) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const debounced = (...args: A) => {
     if (timer !== null) {
@@ -24,9 +27,9 @@ export function debounce<A extends unknown[]>(fn: (...args: A) => void, wait: nu
 }
 
 /** Leading-edge throttle: runs `func` at most once per `limit` ms. */
-export function throttle<A extends unknown[]>(func: (this: unknown, ...args: A) => void, limit: number) {
+export function throttle<A extends Argument[], T = void>(func: (this: T, ...args: A) => void, limit: number) {
   let inThrottle = false;
-  return function (this: unknown, ...args: A) {
+  return function (this: T, ...args: A) {
     if (!inThrottle) {
       func.apply(this, args);
       inThrottle = true;

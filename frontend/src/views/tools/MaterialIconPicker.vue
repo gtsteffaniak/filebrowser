@@ -71,7 +71,7 @@
 
 <script>
 import { materialSymbols, getIconClass } from "@/utils/ui/material-symbols.ts";
-import { copyToClipboard } from "@/utils/browser/clipboard.js";
+import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 
 export default {

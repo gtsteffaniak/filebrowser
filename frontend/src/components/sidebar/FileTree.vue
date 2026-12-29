@@ -93,7 +93,7 @@ import { buildItemUrl, goToItem, joinPath } from "@/utils/files/url.js";
 import { goToItemNotificationButton } from "@/notify/notificationActions.js";
 import { notify } from "@/notify/index.ts";
 import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
-import { getObjectProperty } from '@/utils/browser/object.js';
+import { getObjectProperty } from '@/utils/browser/object.ts';
 import { sortedItems } from '@/utils/listing/sort.ts';
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 
