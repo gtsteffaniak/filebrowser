@@ -916,10 +916,29 @@ func (ffs *filteredFileSystem) crossDeviceMove(oldPath, newPath string) error {
 		}
 		return err
 	}
+	srcInfo, statErr := os.Lstat(realSrc)
+	isSrcDir := statErr == nil && srcInfo.IsDir()
+	if isSrcDir {
+		rel, relErr := filepath.Rel(filepath.Clean(realSrc), filepath.Clean(realDst))
+		if relErr == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))) {
+			return fmt.Errorf("cannot move directory into itself")
+		}
+	}
 	if err := fileutils.CopyFile(realSrc, realDst); err != nil {
+		_ = os.RemoveAll(realDst)
 		return err
 	}
-	return os.RemoveAll(realSrc)
+	if err := os.RemoveAll(realSrc); err != nil {
+		// For a single file or symlink, RemoveAll is atomic so realSrc is still
+		// intact and removing realDst avoids leaving a duplicate behind. For a
+		// directory, RemoveAll may have partially deleted entries, so keep realDst
+		// to avoid data loss.
+		if !isSrcDir {
+			_ = os.RemoveAll(realDst)
+		}
+		return err
+	}
+	return nil
 }
 
 func (ffs *filteredFileSystem) Stat(ctx context.Context, requestPath string) (os.FileInfo, error) {

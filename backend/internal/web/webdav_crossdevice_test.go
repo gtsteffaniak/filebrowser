@@ -187,3 +187,36 @@ func TestWebDAV_MoveCrossDeviceOverwriteTightQuota(t *testing.T) {
 		t.Fatalf("quota after cross-device overwrite: used=%d reserved=%d want %d/0", used, reserved, size)
 	}
 }
+
+func TestWebDAV_CrossDeviceMoveRejectsDescendantDestination(t *testing.T) {
+	sourcePath := setupDeleteQuotaTest(t)
+	user, err := state.GetUserByUsername("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mkErr := os.MkdirAll(filepath.Join(sourcePath, "dir", "sub"), 0o755); mkErr != nil {
+		t.Fatal(mkErr)
+	}
+	if writeErr := os.WriteFile(filepath.Join(sourcePath, "dir", "a.txt"), []byte("a"), 0o644); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	if refreshErr := indexing.GetIndex("Downloads").RefreshDirectory("/", true); refreshErr != nil {
+		t.Fatal(refreshErr)
+	}
+	perms, err := effectiveFilePerms(&requestContext{User: &user}, "Downloads")
+	if err != nil {
+		t.Fatalf("effectiveFilePerms: %v", err)
+	}
+	ffs := &filteredFileSystem{
+		fs:        &exdevRenameFS{FileSystem: webdav.Dir(sourcePath)},
+		source:    "Downloads",
+		user:      &user,
+		filePerms: perms,
+	}
+	if err := ffs.crossDeviceMove("/dir", "/dir/sub/copy"); err == nil {
+		t.Fatal("expected error when moving directory into its own descendant, got nil")
+	}
+	if _, err := os.Stat(filepath.Join(sourcePath, "dir", "sub", "copy")); !os.IsNotExist(err) {
+		t.Fatalf("descendant destination should not have been created: %v", err)
+	}
+}
