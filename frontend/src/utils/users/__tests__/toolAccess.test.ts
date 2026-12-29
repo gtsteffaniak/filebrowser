@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { storeMock } = vi.hoisted(() => ({
   storeMock: {
     state: {
-      user: null,
-      toolAccessDefaultsPolicy: { items: [] },
+      user: null as { toolAccess?: Record<string, boolean>; effectiveToolAccess?: Record<string, boolean> } | null,
+      toolAccessDefaultsPolicy: { items: [] as { toolId: string; enabled: boolean; enforced: boolean }[] },
     },
     getters: {
       isAdmin: vi.fn(() => false),
@@ -25,7 +25,7 @@ import {
   hasToolAccess,
   normalizeUserToolAccess,
   resolveHasToolAccess,
-} from "../toolAccess.js";
+} from "../toolAccess.ts";
 
 describe("toolAccess", () => {
   beforeEach(() => {

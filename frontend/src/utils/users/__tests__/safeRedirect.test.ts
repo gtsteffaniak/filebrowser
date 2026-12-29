@@ -3,7 +3,7 @@ import {
   sanitizeLogoutDestination,
   postLoginRedirectForServer,
   sanitizePostLoginRedirect,
-} from '../safeRedirect.js';
+} from '../safeRedirect.ts';
 
 describe(sanitizePostLoginRedirect, () => {
   it('returns default for missing or unsafe values', () => {

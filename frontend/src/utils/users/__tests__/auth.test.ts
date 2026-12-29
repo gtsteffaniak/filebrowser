@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Hoisted mocks referenced by the vi.mock factories below.
 const { storeMock } = vi.hoisted(() => ({
   storeMock: {
-    state: { sessionId: 'sess', user: null },
+    state: { sessionId: 'sess', user: null as { loginMethod?: string } | null },
     getters: {
       isLoggedIn: vi.fn(() => true),
       isShare: vi.fn(() => false),
@@ -15,7 +14,7 @@ const { storeMock } = vi.hoisted(() => ({
 vi.mock('@/store', () => storeMock);
 vi.mock('@/utils/config/constants', () => ({ globalVars: { baseURL: '/', recaptcha: false } }));
 vi.mock('@/utils/files/url.ts', () => ({
-  getApiPath: (p, params = {}) =>
+  getApiPath: (p: string, params: { username?: string } = {}) =>
     `/api/${p}${params.username ? `?username=${params.username}` : ''}`,
 }));
 
@@ -31,9 +30,9 @@ import {
   stopSessionKeepAlive,
   validateLogin,
   VIEW_REFRESH_BEFORE_MS,
-} from '../auth.js';
+} from '../auth.ts';
 
-function respond(status, body = '') {
+function respond(status: number, body = '') {
   global.fetch = vi.fn().mockResolvedValue({
     status,
     text: async () => body,
@@ -41,7 +40,7 @@ function respond(status, body = '') {
   });
 }
 
-function makeJwt(expSeconds) {
+function makeJwt(expSeconds: number) {
   const header = btoa(JSON.stringify({ alg: 'none', typ: 'JWT' }))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
@@ -218,8 +217,8 @@ describe('session JWT keep-alive', () => {
       text: async () => makeJwt(exp),
     });
     await renew();
-    let release;
-    const barrier = new Promise((resolve) => {
+    let release: () => void = () => {};
+    const barrier = new Promise<void>((resolve) => {
       release = resolve;
     });
     global.fetch = vi.fn().mockImplementation(async () => {
@@ -237,8 +236,8 @@ describe('session JWT keep-alive', () => {
   });
 
   it('renew single-flights concurrent callers', async () => {
-    let release;
-    const barrier = new Promise((resolve) => {
+    let release: () => void = () => {};
+    const barrier = new Promise<void>((resolve) => {
       release = resolve;
     });
     global.fetch = vi.fn().mockImplementation(async () => {
@@ -262,7 +261,7 @@ describe('session JWT keep-alive', () => {
     startSessionKeepAlive();
     expect(global.fetch).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(global.fetch.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(vi.mocked(global.fetch).mock.calls.length).toBeGreaterThanOrEqual(2);
     stopSessionKeepAlive();
   });
 });

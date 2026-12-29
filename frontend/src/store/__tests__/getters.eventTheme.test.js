@@ -31,7 +31,7 @@ vi.mock('@/utils/browser/object.ts', () => ({
 }));
 vi.mock('@/utils/ui/theme', () => ({ defaultDarkMode: vi.fn() }));
 vi.mock('@/utils/browser/viewport.ts', () => ({ isMobileLayout: vi.fn() }));
-vi.mock('@/utils/users/toolAccess', () => ({ hasToolAccess: vi.fn(), toolIdFromPath: vi.fn() }));
+vi.mock('@/utils/users/toolAccess.ts', () => ({ hasToolAccess: vi.fn(), toolIdFromPath: vi.fn() }));
 
 import { getters } from '../getters.ts';
 

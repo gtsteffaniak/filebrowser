@@ -71,7 +71,7 @@
 </template>
 
 <script>
-import { logout } from "@/utils/users/auth.js";
+import { logout } from "@/utils/users/auth.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import {

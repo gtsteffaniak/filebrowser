@@ -4,17 +4,20 @@
 
 import { getNestedProperty, getObjectProperty } from "@/utils/browser/object.ts";
 import { normalizeDarkMode } from "@/utils/ui/theme.ts";
+import type { DeepPartial } from "@/types/media.ts";
+import type { UserDefaults, UserDefaultsDraft, UserDefaultsEnforcement } from "@/types/settings.ts";
+import type { UserObject } from "@/types/users.ts";
 
-function boolPtr(val, defaultValue = true) {
-  if (val === undefined || val === null) {
-    return defaultValue;
-  }
-  return !!val;
+type FlatUser = Partial<UserObject>;
+
+/** Unset flags default to on */
+function boolPtr(val: boolean | null | undefined): boolean {
+  return val === undefined || val === null ? true : !!val;
 }
 
-export function sectionsFromFlatUser(user) {
-  const u = user || {};
-  const preview = u.preview || {};
+export function sectionsFromFlatUser(user: FlatUser | null | undefined): UserDefaultsDraft {
+  const u: FlatUser = user || {};
+  const preview: Partial<UserObject["preview"]> = u.preview || {};
   return {
     sidebar: {
       disableQuickToggles: !!u.disableQuickToggles,
@@ -22,9 +25,7 @@ export function sectionsFromFlatUser(user) {
       disableHideOnPreview: !!preview.disableHideSidebar,
       sticky: !!u.stickySidebar,
       hideFiles: !!u.hideFilesInTree,
-      showTools: u.showToolsInSidebar === undefined || u.showToolsInSidebar === null
-        ? true
-        : !!u.showToolsInSidebar,
+      showTools: boolPtr(u.showToolsInSidebar),
     },
     listing: {
       deleteWithoutConfirming: !!u.deleteWithoutConfirming,
@@ -84,12 +85,15 @@ export function sectionsFromFlatUser(user) {
   };
 }
 
-export function applySectionsToFlatUser(user, sections) {
+export function applySectionsToFlatUser(
+  user: FlatUser | null | undefined,
+  sections: DeepPartial<UserDefaults> | null | undefined,
+): void {
   if (!user || !sections) {
     return;
   }
   if (!user.preview) {
-    user.preview = {};
+    user.preview = {} as UserObject["preview"];
   }
   const s = sections;
   const sidebar = s.sidebar || {};
@@ -105,9 +109,7 @@ export function applySectionsToFlatUser(user, sections) {
   user.preview.disableHideSidebar = !!sidebar.disableHideOnPreview;
   user.stickySidebar = !!sidebar.sticky;
   user.hideFilesInTree = !!sidebar.hideFiles;
-  user.showToolsInSidebar = sidebar.showTools === undefined || sidebar.showTools === null
-    ? true
-    : !!sidebar.showTools;
+  user.showToolsInSidebar = boolPtr(sidebar.showTools);
 
   user.deleteWithoutConfirming = !!listing.deleteWithoutConfirming;
   user.promptRightCloseButton = !!listing.promptRightCloseButton;
@@ -127,7 +129,9 @@ export function applySectionsToFlatUser(user, sections) {
   if (listing.gallerySize !== undefined) {
     user.gallerySize = listing.gallerySize;
   }
-  user.newFileTemplate = Array.isArray(listing.newFileTemplate) ? [...listing.newFileTemplate] : [];
+  user.newFileTemplate = Array.isArray(listing.newFileTemplate)
+    ? listing.newFileTemplate.filter((name): name is string => name !== undefined)
+    : [];
 
   user.preview.image = boolPtr(preview.image);
   user.preview.video = boolPtr(preview.video);
@@ -184,7 +188,7 @@ export function applySectionsToFlatUser(user, sections) {
 }
 
 /** Maps flat PATCH field names to nested enforced user-default paths. */
-const FLAT_PROFILE_FIELD_ENFORCED_PATHS = {
+const FLAT_PROFILE_FIELD_ENFORCED_PATHS: Record<string, [keyof UserDefaultsEnforcement, string]> = {
   locale: ["ui", "locale"],
   dateFormat: ["listing", "dateFormat"],
   themeColor: ["ui", "themeColor"],
@@ -220,24 +224,14 @@ const FLAT_PROFILE_FIELD_ENFORCED_PATHS = {
   disableUpdateNotifications: ["account", "disableUpdateNotifications"],
 };
 
-function enforcedFlagAt(enforced, section, field) {
-  if (!enforced || !section) {
-    return false;
-  }
-  return !!getNestedProperty(enforced, section, field);
-}
-
 /** True when global user-default enforcement locks a flat profile PATCH field. */
-export function isFlatProfileFieldEnforced(enforced, flatField) {
-  if (!enforced || !flatField) {
-    return false;
-  }
-  if (flatField === "preview" || flatField === "fileLoading") {
-    return false;
-  }
+export function isFlatProfileFieldEnforced(
+  enforced: UserDefaultsEnforcement | null | undefined,
+  flatField: string,
+): boolean {
   const path = getObjectProperty(FLAT_PROFILE_FIELD_ENFORCED_PATHS, flatField);
-  if (!Array.isArray(path)) {
+  if (!enforced || !path) {
     return false;
   }
-  return enforcedFlagAt(enforced, path[0], path[1]);
+  return !!getNestedProperty(enforced, path[0], path[1]);
 }

@@ -58,7 +58,7 @@
 import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
 import { tools as allTools } from "@/utils/config/constants.ts";
 import { getters, mutations } from "@/store/index.ts";
-import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
+import { availableTools, hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.ts";
 import Errors from "@/views/Errors.vue";
 
 export default {

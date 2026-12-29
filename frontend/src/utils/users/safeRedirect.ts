@@ -1,8 +1,9 @@
-/**
- * @param {string} str
- * @returns {boolean}
- */
-function hasUnsafeControlChars(str) {
+import type { LocationQueryValue } from "vue-router";
+
+/** A redirect target as it arrives, e.g. from a route query */
+type RedirectTarget = LocationQueryValue | LocationQueryValue[] | undefined;
+
+function hasUnsafeControlChars(str: string): boolean {
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i);
     if (code < 32 || code === 127) {
@@ -12,12 +13,7 @@ function hasUnsafeControlChars(str) {
   return false;
 }
 
-/**
- * @param {unknown} redirect
- * @param {string} defaultPath
- * @returns {string}
- */
-export function sanitizePostLoginRedirect(redirect, defaultPath = '/files/') {
+export function sanitizePostLoginRedirect(redirect: RedirectTarget, defaultPath = '/files/'): string {
   if (redirect === '' || redirect === undefined || redirect === null) {
     return defaultPath;
   }
@@ -37,12 +33,7 @@ export function sanitizePostLoginRedirect(redirect, defaultPath = '/files/') {
   return path;
 }
 
-/**
- * @param {unknown} destination
- * @param {string} fallback
- * @returns {string}
- */
-export function sanitizeLogoutDestination(destination, fallback) {
+export function sanitizeLogoutDestination(destination: RedirectTarget, fallback: string): string {
   if (destination === '' || destination === undefined || destination === null) {
     return fallback;
   }
@@ -63,13 +54,7 @@ export function sanitizeLogoutDestination(destination, fallback) {
   return fallback;
 }
 
-
-/**
- * @param {string} safePath
- * @param {string} baseNoTrail
- * @returns {boolean}
- */
-function safePathHasBasePrefix(safePath, baseNoTrail) {
+function safePathHasBasePrefix(safePath: string, baseNoTrail: string): boolean {
   if (safePath === baseNoTrail) {
     return true;
   }
@@ -80,13 +65,8 @@ function safePathHasBasePrefix(safePath, baseNoTrail) {
   return boundary === '/' || boundary === '?' || boundary === '#';
 }
 
-/**
- * Absolute path for server-driven redirects (e.g. OIDC), including Http baseURL.
- * @param {string} safePath
- * @param {string} baseURL
- * @returns {string}
- */
-export function postLoginRedirectForServer(safePath, baseURL = '/') {
+/** Absolute path for server-driven redirects (e.g. OIDC), including Http baseURL. */
+export function postLoginRedirectForServer(safePath: string, baseURL = '/'): string {
   const base = baseURL || '/';
   if (base === '/') {
     return safePath;

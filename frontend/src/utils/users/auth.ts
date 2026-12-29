@@ -1,7 +1,7 @@
 import { getters, mutations, state } from "@/store/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { getApiPath } from "@/utils/files/url.ts";
-import { sanitizeLogoutDestination, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.js";
+import { sanitizeLogoutDestination, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
 
 /** Session JWT: renew when within 30 minutes of expiry (former X-Renew-Token threshold). */
 export const SESSION_REFRESH_BEFORE_MS = 30 * 60 * 1000;
@@ -11,60 +11,53 @@ export const VIEW_REFRESH_BEFORE_MS = 10 * 60 * 1000;
 
 const KEEP_ALIVE_INTERVAL_MS = 60 * 1000;
 
-let keepAliveTimer = null;
-let renewInFlight = null;
-let sessionExpiresAt = null;
+/** An API error carrying the response status */
+type HttpError = Error & { status?: number };
 
-function decodeJwtExp(token) {
+let keepAliveTimer: ReturnType<typeof setInterval> | null = null;
+let renewInFlight: Promise<void> | null = null;
+let sessionExpiresAt: number | null = null;
+
+function decodeJwtExp(token: string): number | null {
   if (!token) {
     return null;
   }
-  const parts = token.split(".");
-  if (parts.length < 2) {
+  const encoded = token.split(".")[1];
+  if (encoded === undefined) {
     return null;
   }
   try {
-    const padded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = encoded.replace(/-/g, "+").replace(/_/g, "/");
     const padLength = (4 - (padded.length % 4)) % 4;
-    const payload = JSON.parse(atob(padded + "=".repeat(padLength)));
-    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
+    const payload = JSON.parse(atob(padded + "=".repeat(padLength))) as { exp?: number };
     return typeof payload.exp === "number" ? payload.exp : null;
   } catch {
     return null;
   }
 }
 
-function setSessionExpiresAtFromToken(token) {
-  sessionExpiresAt = decodeJwtExp(token);
-}
-
-/**
- * @param {number|null|undefined} expiresAtSeconds Unix expiry in seconds
- * @param {number} refreshBeforeMs Refresh this many ms before expiry
- * @returns {number} Milliseconds until a refresh should run (0 = refresh now)
- */
-export function msUntilRefresh(expiresAtSeconds, refreshBeforeMs) {
+/** Milliseconds until a refresh should run (0 = refresh now). `expiresAtSeconds` is a Unix time. */
+export function msUntilRefresh(expiresAtSeconds: number | null | undefined, refreshBeforeMs: number): number {
   if (expiresAtSeconds === null || expiresAtSeconds === undefined || !Number.isFinite(expiresAtSeconds)) {
     return 0;
   }
   return Math.max(0, expiresAtSeconds * 1000 - Date.now() - refreshBeforeMs);
 }
 
-/**
- * @param {number|null|undefined} expiresAtSeconds Unix expiry in seconds
- * @param {number} refreshBeforeMs Refresh this many ms before expiry
- * @returns {boolean} True when the token should be refreshed now
- */
-export function shouldRefreshBeforeExpiry(expiresAtSeconds, refreshBeforeMs) {
+/** True when the token should be refreshed now */
+export function shouldRefreshBeforeExpiry(
+  expiresAtSeconds: number | null | undefined,
+  refreshBeforeMs: number,
+): boolean {
   return msUntilRefresh(expiresAtSeconds, refreshBeforeMs) === 0;
 }
 
 /** Unix `exp` tracked from the last successful renew response, or null if unknown. */
-export function getSessionJwtExpiresAt() {
+export function getSessionJwtExpiresAt(): number | null {
   return sessionExpiresAt;
 }
 
-export async function validateLogin(isPublicRoute = false) {
+export async function validateLogin(isPublicRoute = false): Promise<void> {
   // Use direct fetch to avoid automatic logout on 401
   // Public routes (e.g. /public/share/...) use the public API base path
   const apiPath = getApiPath('users', { username: 'self' }, false, isPublicRoute);
@@ -92,7 +85,6 @@ export async function validateLogin(isPublicRoute = false) {
   await mutations.syncSidebarLinkDefaultsPolicy();
   await mutations.syncToolAccessDefaultsPolicy();
   await mutations.syncShareDefaultsPolicy();
-  getters.isLoggedIn()
   // Public share/static routes use the public API; proxy session cookie login is protected-only.
   if (state.user.loginMethod === "proxy" && !isPublicRoute) {
     const loginPath = getApiPath("auth/login")
@@ -108,14 +100,13 @@ export async function validateLogin(isPublicRoute = false) {
   if (!isPublicRoute) {
     startSessionKeepAlive();
   }
-  return
 }
 
 /**
  * Cookie-based session renewal. Concurrent callers share one in-flight request
  * so mid-upload 401 retries and keep-alive do not stampede /auth/renew.
  */
-export async function renew() {
+export function renew(): Promise<void> {
   if (renewInFlight !== null) {
     return renewInFlight;
   }
@@ -128,7 +119,7 @@ export async function renew() {
     });
     const body = await res.text();
     if (res.status === 200) {
-      setSessionExpiresAtFromToken(body);
+      sessionExpiresAt = decodeJwtExp(body);
       mutations.setSession(generateRandomCode(8));
       return;
     }
@@ -143,8 +134,8 @@ export async function renew() {
  * Renew the session JWT when it is missing or within the refresh window.
  * Concurrent callers share one in-flight renew; failures return false.
  */
-export async function ensureSessionFresh(withinMs = SESSION_REFRESH_BEFORE_MS) {
-  if (getters.isShare?.() && !getters.isLoggedIn?.()) {
+export async function ensureSessionFresh(withinMs = SESSION_REFRESH_BEFORE_MS): Promise<boolean> {
+  if (getters.isShare() && !getters.isLoggedIn()) {
     return false;
   }
   const exp = getSessionJwtExpiresAt();
@@ -160,7 +151,7 @@ export async function ensureSessionFresh(withinMs = SESSION_REFRESH_BEFORE_MS) {
   }
 }
 
-export function startSessionKeepAlive() {
+export function startSessionKeepAlive(): void {
   if (globalVars.noAuth) {
     return;
   }
@@ -173,14 +164,14 @@ export function startSessionKeepAlive() {
   }, KEEP_ALIVE_INTERVAL_MS);
 }
 
-export function stopSessionKeepAlive() {
+export function stopSessionKeepAlive(): void {
   if (keepAliveTimer !== null) {
     clearInterval(keepAliveTimer);
     keepAliveTimer = null;
   }
 }
 
-export function generateRandomCode(length) {
+export function generateRandomCode(length: number): string {
   const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let code = '';
   for (let i = 0; i < length; i++) {
@@ -191,7 +182,7 @@ export function generateRandomCode(length) {
   return code;
 }
 
-export async function logout(redirectUrl) {
+export async function logout(redirectUrl?: string): Promise<void> {
   stopSessionKeepAlive();
   try {
     const res = await fetch(getApiPath("auth/logout"), {
@@ -199,7 +190,7 @@ export async function logout(redirectUrl) {
       credentials: 'same-origin'
     });
     if (res.ok) {
-      const data = await res.json();
+      const data = (await res.json()) as { logoutUrl?: string };
       let destination = data.logoutUrl || `${globalVars.baseURL}login`;
       if (redirectUrl) {
         destination = sanitizeLogoutDestination(redirectUrl, destination);
@@ -225,7 +216,7 @@ export async function logout(redirectUrl) {
 // Handle an authenticated request that came back 401 because the session is no
 // longer valid — typically it expired while the tab was idle. Unlike logout(),
 // this does NOT call the server; it clears client state and redirects to login.
-export function sessionExpired() {
+export function sessionExpired(): void {
   stopSessionKeepAlive();
   sessionExpiresAt = null;
   void mutations.setCurrentUser(null);
@@ -243,7 +234,7 @@ export function sessionExpired() {
 // because the browser dropped the expired auth cookie while the tab was idle, so
 // redirect to login instead of showing the error. Public routes (shares) are left
 // alone: they answer 401 for a share password. Returns true when it redirected.
-export function handleUnauthorizedError(err, isPublicRoute = false) {
+export function handleUnauthorizedError(err: HttpError | null | undefined, isPublicRoute = false): boolean {
   if (err?.status !== 401 || isPublicRoute || !getters.isLoggedIn()) {
     return false;
   }
@@ -251,14 +242,14 @@ export function handleUnauthorizedError(err, isPublicRoute = false) {
   return true;
 }
 
-export async function initAuth() {
+export async function initAuth(): Promise<void> {
   if (!getters.isShare()) {
     await validateLogin();
   }
   if (globalVars.recaptcha) {
-      await new Promise((resolve) => {
+      await new Promise<void>((resolve) => {
           const check = () => {
-              if (typeof window.grecaptcha === "undefined") {
+              if (!("grecaptcha" in window)) {
                   setTimeout(check, 100);
               } else {
                   resolve();

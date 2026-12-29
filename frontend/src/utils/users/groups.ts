@@ -1,7 +1,3 @@
-/**
- * Client-side group name rules mirroring backend access.NormalizeGroupName.
- * They apply only to manually created groups; existing names are always valid.
- */
 import i18n from "@/i18n/index.ts";
 
 export const MAX_GROUP_NAME_LENGTH = 128;
@@ -13,12 +9,14 @@ const CONTROL_CHARS = /[\x00-\x1f\x7f-\x9f]/;
 // A single non-ASCII letter (e.g. a CJK ideograph) is a meaningful group name.
 const SINGLE_CHAR_OK = /^[\u0080-\u{10FFFF}]$/u;
 
-/**
- * Returns an i18n error key for a new group name, or null when valid.
- * @param {string} name
- * @returns {string|null} key under the "access.*" namespace
- */
-export function groupNameError(name) {
+export type GroupNameError =
+  | "groupNameRequired"
+  | "groupNameTooShort"
+  | "groupNameTooLong"
+  | "groupNameInvalid";
+
+/** An i18n key under the "access.*" namespace for a new group name, or null when valid. */
+export function groupNameError(name: string): GroupNameError | null {
   const trimmed = (name || "").trim();
   if (!trimmed) {
     return "groupNameRequired";
@@ -36,12 +34,8 @@ export function groupNameError(name) {
   return null;
 }
 
-/**
- * Translated validation message for a new group name, or null when valid.
- * @param {string} name
- * @returns {string|null}
- */
-export function groupNameErrorText(name) {
+/** Translated validation message for a new group name, or null when valid. */
+export function groupNameErrorText(name: string): string | null {
   // Literal keys for compile-time i18n validation.
   switch (groupNameError(name)) {
     case "groupNameRequired":

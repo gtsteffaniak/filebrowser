@@ -1,11 +1,9 @@
+import type { QuotaUnit } from "@/types/quota.ts";
+
 export const MB = 1024 * 1024;
 export const GB = 1024 * 1024 * 1024;
 
-/**
- * @param {number} amount
- * @param {'mb' | 'gb'} unit
- */
-export function bytesFromCustomAmount(amount, unit) {
+export function bytesFromCustomAmount(amount: number | string, unit: QuotaUnit): number {
   const n = Number(amount);
   if (!Number.isFinite(n) || n <= 0) {
     return 0;
@@ -14,12 +12,8 @@ export function bytesFromCustomAmount(amount, unit) {
   return Math.round(n * mult);
 }
 
-/**
- * Pick display amount and unit when loading a byte limit into custom mode.
- * @param {number} bytes
- * @returns {{ amount: number; unit: 'mb' | 'gb' }}
- */
-export function customAmountFromBytes(bytes) {
+/** Pick display amount and unit when loading a byte limit into custom mode. */
+export function customAmountFromBytes(bytes: number): { amount: number; unit: QuotaUnit } {
   const b = Number(bytes);
   if (!Number.isFinite(b) || b <= 0) {
     return { amount: 1, unit: "gb" };

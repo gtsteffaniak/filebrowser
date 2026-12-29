@@ -6,7 +6,7 @@ import {
   notifyDownloadComplete,
   notifyDownloadError,
 } from "@/notify/appNotifications.js"
-import { renew } from "@/utils/users/auth.js"
+import { renew } from "@/utils/users/auth.ts"
 import { getApiPath, getPublicApiPath } from '@/utils/files/url.ts'
 import { adjustedData, fetchURL } from "./utils.ts"
 import { rememberViewToken } from "./viewToken.js"

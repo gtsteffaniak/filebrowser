@@ -20,7 +20,7 @@ import Preview from "@/views/files/Preview.vue";
 import ListingView from "@/views/files/ListingView.vue";
 import { state, mutations, getters } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
-import { handleUnauthorizedError } from "@/utils/users/auth.js";
+import { handleUnauthorizedError } from "@/utils/users/auth.ts";
 import { extractSourceFromPath, removeLastDir, removeTrailingSlash, pathsMatch } from "@/utils/files/url.ts";
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";

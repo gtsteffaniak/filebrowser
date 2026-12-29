@@ -29,7 +29,7 @@ import { settings } from "@/utils/config/constants.ts";
 import {
   sectionsFromFlatUser,
   applySectionsToFlatUser,
-} from "@/utils/users/userProfileSections.js";
+} from "@/utils/users/userProfileSections.ts";
 
 function cloneUser(user) {
   return JSON.parse(

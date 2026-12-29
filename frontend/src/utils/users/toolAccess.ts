@@ -1,24 +1,35 @@
 import { getters, state } from "@/store/index.ts";
 import { tools } from "@/utils/config/constants.ts";
 import { getObjectProperty } from "@/utils/browser/object.ts";
+import type { ToolAccessDefaults } from "@/types/settings.ts";
+import type { UserObject } from "@/types/users.ts";
 
-export function toolIdFromPath(path) {
+type ToolPolicyItem = NonNullable<ToolAccessDefaults["items"]>[number];
+type ToolAccessMap = Record<string, boolean>;
+
+interface ToolAccessContext {
+  user?: Pick<UserObject, "toolAccess"> | null;
+  policyItems?: ToolPolicyItem[];
+  isAdmin?: boolean;
+}
+
+export function toolIdFromPath(path: string): string | null {
   const tool = tools().find((entry) => entry.path === path);
   return tool?.id || null;
 }
 
-function policyItemFor(toolId, policyItems) {
-  if (!Array.isArray(policyItems)) {
-    return null;
-  }
-  return policyItems.find((entry) => entry?.toolId === toolId) || null;
+function policyItemFor(toolId: string, policyItems: ToolPolicyItem[] | undefined): ToolPolicyItem | undefined {
+  return policyItems?.find((entry) => entry.toolId === toolId);
 }
 
-export function resolveHasToolAccess(toolId, {
-  user = state.user,
-  policyItems = state.toolAccessDefaultsPolicy?.items,
-  isAdmin = getters.isAdmin(),
-} = {}) {
+export function resolveHasToolAccess(
+  toolId: string,
+  {
+    user = state.user,
+    policyItems = state.toolAccessDefaultsPolicy?.items,
+    isAdmin = getters.isAdmin(),
+  }: ToolAccessContext = {},
+): boolean {
   if (!toolId) {
     return false;
   }
@@ -39,7 +50,7 @@ export function resolveHasToolAccess(toolId, {
   return true;
 }
 
-export function hasToolAccess(toolId) {
+export function hasToolAccess(toolId: string): boolean {
   return resolveHasToolAccess(toolId);
 }
 
@@ -47,11 +58,13 @@ export function availableTools() {
   return tools().filter((tool) => hasToolAccess(tool.id));
 }
 
-export function normalizeUserToolAccess(toolAccess = {}, policyItems = []) {
-  const normalized = {};
-  const items = Array.isArray(policyItems) ? policyItems : [];
+export function normalizeUserToolAccess(
+  toolAccess: ToolAccessMap | null | undefined = {},
+  policyItems: ToolPolicyItem[] = [],
+): ToolAccessMap {
+  const normalized: ToolAccessMap = {};
   for (const tool of tools()) {
-    const policyItem = policyItemFor(tool.id, items);
+    const policyItem = policyItemFor(tool.id, policyItems);
     if (policyItem?.enforced) {
       normalized[tool.id] = !!policyItem.enabled;
       continue;

@@ -12,7 +12,7 @@
 </template>
 
 <script>
-import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.js";
+import { evaluatePasswordPolicy } from "@/utils/users/passwordPolicy.ts";
 
 const requirementMetIcon = "check_circle";
 const requirementUnmetIcon = "cancel";

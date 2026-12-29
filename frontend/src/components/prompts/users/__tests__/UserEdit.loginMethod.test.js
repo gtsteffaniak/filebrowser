@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createUserEditSession, destroyUserEditSession } from "@/utils/users/userEditSession.js";
-import { applySectionsToFlatUser, sectionsFromFlatUser } from "@/utils/users/userProfileSections.js";
+import { createUserEditSession, destroyUserEditSession } from "@/utils/users/userEditSession.ts";
+import { applySectionsToFlatUser, sectionsFromFlatUser } from "@/utils/users/userProfileSections.ts";
 
 const { fetchURL, fetchJSON, state, mutations, notify } = vi.hoisted(() => ({
   fetchURL: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("@/store/mutations.ts", () => ({ mutations }));
 vi.mock("@/store/eventBus", () => ({ eventBus: { emit: vi.fn() } }));
 vi.mock("@/notify", () => ({ notify }));
 vi.mock("@/i18n/index.ts", () => ({ default: { global: { t: (key) => key } } }));
-vi.mock("@/utils/users/auth", () => ({ validateLogin: vi.fn() }));
+vi.mock("@/utils/users/auth.ts", () => ({ validateLogin: vi.fn() }));
 
 import UserEdit from "../UserEdit.vue";
 

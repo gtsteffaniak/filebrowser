@@ -234,7 +234,7 @@ import { eventBus } from "@/store/eventBus.ts";
 import {
   bytesFromCustomAmount,
   customAmountFromBytes,
-} from "@/utils/users/quotaUnits.js";
+} from "@/utils/users/quotaUnits.ts";
 import { applyShareDefaultsToForm } from "@/utils/users/shareDefaultsForm.ts";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 //import ViewMode from "@/components/settings/ViewMode.vue";

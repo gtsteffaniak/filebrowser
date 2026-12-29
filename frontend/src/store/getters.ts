@@ -4,7 +4,7 @@ import { mutations } from "./mutations.ts";
 import { state } from "./state.ts";
 import url from "@/utils/files/url.ts";
 import { globalVars, previewViews, tools } from "@/utils/config/constants.ts";
-import { hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.js";
+import { hasToolAccess, toolIdFromPath } from "@/utils/users/toolAccess.ts";
 import { getFileExtension } from '@/utils/files/files.ts';
 import { getTypeInfo, isHtmlMimeType, isRichTextPreviewMimeType } from "@/utils/files/mimetype.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";

@@ -41,7 +41,7 @@ vi.mock('@/components/ui/feedback/LoadingSpinner.vue', () => ({ default: {} }));
 vi.mock('qrcode.vue', () => ({ default: { render: () => null } }));
 
 import Login from '@/views/Login.vue';
-import { stopSessionKeepAlive } from '@/utils/users/auth.js';
+import { stopSessionKeepAlive } from '@/utils/users/auth.ts';
 import Totp from '../Totp.vue';
 
 const password = 'test password &+%';
