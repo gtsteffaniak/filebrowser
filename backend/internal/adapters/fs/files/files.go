@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,6 +44,7 @@ func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileO
 	if sharedFFmpegService == nil {
 		return
 	}
+	s, idx := svc(), indexing.GetIndex(opts.Source)
 	sem := make(chan struct{}, metadataExtractConcurrency)
 	for i := range response.Files {
 		fileItem := &response.Files[i]
@@ -59,6 +61,9 @@ func addMetadataToChildren(response *iteminfo.ExtendedFileInfo, opts utils.FileO
 			if isAudio {
 				if err := extractAudioMetadata(context.Background(), fileItem, fullPath, opts.AlbumArt, opts.Metadata, sharedFFmpegService); err != nil {
 					logger.Debugf("failed to extract metadata for file: %s, error: %v", fileItem.Name, err)
+				}
+				if fileItem.Metadata != nil && !fileItem.Metadata.HasLyrics {
+					fileItem.Metadata.HasLyrics = s.hasLyricsSidecar(idx, opts, fullPath)
 				}
 			} else {
 				if err := extractVideoMetadata(context.Background(), fileItem, fullPath, opts.AlbumArt, sharedFFmpegService); err != nil {
@@ -315,6 +320,7 @@ func fileInfoFasterImpl(opts utils.FileOptions, user *users.User, s *Service) (*
 		response.RealPath = utils.JoinUnderSourceRoot(idx.Path, indexPath)
 	}
 	response.Source = opts.Source
+	response.RequestedPath = utils.JoinUnderSourceRoot(idx.Path, indexPath)
 	if user.Permissions.Share && opts.ShowSharedAttr {
 		for i := range response.Files {
 			file := &response.Files[i]
@@ -357,6 +363,11 @@ func fileInfoFasterImpl(opts utils.FileOptions, user *users.User, s *Service) (*
 		}
 		return response, nil
 	}
+	sidecarDir := response.RequestedPath
+	if info.Type != "directory" {
+		sidecarDir = filepath.Dir(sidecarDir)
+	}
+	opts.SidecarDir, opts.Username = sidecarDir, user.Username
 	// Process directory metadata if requested
 	if info.Type == "directory" {
 		processDirectoryMetadata(response, idx, opts)
@@ -400,6 +411,10 @@ func processContent(info *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts u
 		parentInfo, exists := idx.GetMetadataInfo(parentPath, true, false)
 		if exists {
 			info.GetSubtitles(parentInfo)
+			dir := filepath.Dir(info.RealPath)
+			info.Subtitles = slices.DeleteFunc(info.Subtitles, func(track utils.SubtitleTrack) bool {
+				return !SidecarAllowed(idx, opts, filepath.Join(dir, track.Name))
+			})
 		}
 		subtitles, ok := gomedia.EmbeddedSubtitles(info.RealPath, info.ModTime, func() ([]utils.SubtitleTrack, bool) {
 			// Shadow run: bypass the shared cache so ffprobe is compared fresh.
@@ -423,6 +438,9 @@ func processContent(info *iteminfo.ExtendedFileInfo, idx *indexing.Index, opts u
 			logger.Debugf("failed to extract audio metadata for file: "+info.RealPath, info.Name, err)
 		} else {
 			info.Metadata = extItem.Metadata
+			if info.Metadata != nil && !info.Metadata.HasLyrics {
+				info.Metadata.HasLyrics = svc().hasLyricsSidecar(idx, opts, info.RealPath)
+			}
 			info.HasPreview = extItem.Metadata != nil && len(extItem.Metadata.AlbumArt) > 0
 		}
 		return
@@ -507,7 +525,7 @@ func extractAudioMetadata(ctx context.Context, item *iteminfo.ExtendedItemInfo, 
 	item.Metadata.Track = track
 
 	// Check if lyrics are available without extract them
-	item.Metadata.HasLyrics = hasLyricsSidecar(realPath) || m.Lyrics() != ""
+	item.Metadata.HasLyrics = m.Lyrics() != ""
 
 	// Extract duration ONLY if explicitly requested using the ffmpeg VideoService
 	// This respects concurrency limits and gracefully handles missing ffmpeg
@@ -557,82 +575,61 @@ func audioDuration(ctx context.Context, item *iteminfo.ExtendedItemInfo, realPat
 	}
 }
 
-var lyricsSidecarExts = []string{".elrc", ".lrc", ".srt", ".vtt"}
+// SidecarAllowed reports whether a sidecar is a regular file that access rules and source rules allow
+// where it was requested (opts.SidecarDir) and where it resolves to.
+// A non-empty opts.SharePath also requires it to be inside that share (the parent folder for a file share).
+func SidecarAllowed(idx *indexing.Index, opts utils.FileOptions, path string) bool {
+	return svc().sidecarAllowed(idx, opts, path)
+}
 
-func lyricsSidecar(dir, nameWithoutExt, ext string) (path string, ok bool) {
-	sidecarPath := filepath.Join(dir, nameWithoutExt+ext)
-	info, err := os.Lstat(sidecarPath)
+func (s *Service) sidecarAllowed(idx *indexing.Index, opts utils.FileOptions, path string) bool {
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
 	if err != nil {
-		return "", false
+		return false
 	}
-	if !info.Mode().IsRegular() {
-		return "", false
+	if opts.SharePath != "" {
+		root, err := filepath.EvalSymlinks(utils.JoinUnderSourceRoot(idx.Path, opts.SharePath))
+		if err != nil {
+			return false
+		}
+		if info, err := os.Stat(root); err != nil || !info.IsDir() {
+			root = filepath.Dir(root)
+		}
+		if rel, err := filepath.Rel(root, dir); err != nil || !filepath.IsLocal(rel) {
+			return false
+		}
 	}
-	if info.Size() > 15*1024*1024 { // 15MB
-		return "", false
+	name := filepath.Base(path)
+	candidates := []string{path, filepath.Join(dir, name)}
+	if resolved, err := filepath.EvalSymlinks(opts.SidecarDir); err == nil && resolved == dir {
+		candidates = append(candidates, filepath.Join(opts.SidecarDir, name))
 	}
-	return sidecarPath, true
+	for _, candidate := range candidates {
+		if !s.accessPermittedAtRealPath(idx, opts.Username, candidate) || !idx.IsRealPathViewable(candidate) {
+			return false
+		}
+	}
+	return true
 }
 
-func findLyricsSidecar(realPath string) (data []byte, ext string, ok bool) {
-	dir := filepath.Dir(realPath)
-	base := filepath.Base(realPath)
-	nameWithoutExt := strings.TrimSuffix(base, filepath.Ext(base))
-	for _, ext = range lyricsSidecarExts {
-		sidecarPath, candOk := lyricsSidecar(dir, nameWithoutExt, ext)
-		if !candOk {
-			continue
-		}
-		data, err := os.ReadFile(sidecarPath)
-		if err != nil {
-			continue
-		}
-		if strings.TrimSpace(string(data)) == "" {
-			continue
-		}
-		return data, strings.TrimPrefix(ext, "."), true
-	}
-	return nil, "", false
-}
-
-func hasLyricsSidecar(realPath string) bool {
-	dir := filepath.Dir(realPath)
-	base := filepath.Base(realPath)
-	nameWithoutExt := strings.TrimSuffix(base, filepath.Ext(base))
-	for _, ext := range lyricsSidecarExts {
-		sidecarPath, ok := lyricsSidecar(dir, nameWithoutExt, ext)
-		if !ok {
-			continue
-		}
-		f, err := os.Open(sidecarPath)
-		if err != nil {
-			continue
-		}
-		buf := make([]byte, 4096)
-		for {
-			n, readErr := f.Read(buf)
-			if n > 0 && strings.TrimSpace(string(buf[:n])) != "" {
-				f.Close()
-				return true
-			}
-			if readErr != nil {
-				break
-			}
-		}
-		f.Close()
-	}
-	return false
+func (s *Service) hasLyricsSidecar(idx *indexing.Index, opts utils.FileOptions, realPath string) bool {
+	return media.HasLyricsSidecar(realPath, func(path string) bool { return s.sidecarAllowed(idx, opts, path) })
 }
 
 // Returns raw lyrics from an audio file (from embedded tags or from sidecar files with the same name).
-func ExtractLyrics(realPath string) (string, string, error) {
-	// go-media fast path: sidecar first, then embedded tags. Falls through to the
+func ExtractLyrics(realPath string, idx *indexing.Index, opts utils.FileOptions) (string, string, error) {
+	s := svc()
+	allowed := func(path string) bool { return s.sidecarAllowed(idx, opts, path) }
+	if text, format, ok := media.LyricsSidecar(realPath, allowed); ok {
+		return text, format, nil
+	}
+	// go-media fast path for embedded tags. Falls through to the
 	// existing code below when unsupported or failed.
 	if text, format, ok := gomedia.Lyrics(realPath, func() (gomedia.LyricsResult, bool) { return legacyLyrics(realPath) }); ok {
 		return text, format, nil
-	}
-	if data, ext, ok := findLyricsSidecar(realPath); ok {
-		return string(data), ext, nil
 	}
 	file, err := os.Open(realPath)
 	if err != nil {
@@ -672,7 +669,7 @@ func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
 			Genre:  m.Genre(),
 			Track:  track,
 		},
-		HasLyrics: strings.TrimSpace(m.Lyrics()) != "" || hasLyricsSidecar(realPath),
+		HasLyrics: strings.TrimSpace(m.Lyrics()) != "",
 	}
 	if withArt {
 		if pic := m.Picture(); pic != nil {
@@ -682,12 +679,9 @@ func legacyAudioInfo(realPath string, withArt bool) (gomedia.AudioInfo, bool) {
 	return info, true
 }
 
-// legacyLyrics is the sidecar and dhowden lyrics read used as the shadow-mode
-// comparison for gomedia.Lyrics. Sidecar first, then embedded, as in go-media.
+// legacyLyrics is the dhowden lyrics read used as the shadow-mode comparison
+// for gomedia.Lyrics.
 func legacyLyrics(realPath string) (gomedia.LyricsResult, bool) {
-	if data, ext, ok := findLyricsSidecar(realPath); ok {
-		return gomedia.LyricsResult{Text: strings.TrimSpace(string(data)), Format: ext}, true
-	}
 	f, err := os.Open(realPath)
 	if err != nil {
 		return gomedia.LyricsResult{}, false

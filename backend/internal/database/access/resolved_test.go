@@ -138,3 +138,35 @@ func TestIsDirAtRealPath(t *testing.T) {
 		t.Fatal("missing path should not be treated as directory")
 	}
 }
+
+func TestPermittedAtRealPath_SiblingPrefixOfSymlinkedRoot(t *testing.T) {
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	link, real := filepath.Join(base, "data"), filepath.Join(base, "data-real")
+	if err := os.MkdirAll(filepath.Join(real, "private"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks required: %v", err)
+	}
+	settings.Config.Server.SourceMap = map[string]*settings.Source{link: {Path: link}}
+	store := NewStorage(nil)
+	if err := store.DenyUser(link, utils.IndexPathFromNormalized("/private", true), "user"); err != nil {
+		t.Fatal(err)
+	}
+	idx := &indexing.Index{Source: settings.Source{Path: link}}
+
+	for _, root := range []string{link, real} {
+		if store.PermittedAtRealPath(idx, "user", filepath.Join(root, "private", "test.yaml"), false) {
+			t.Fatalf("denied file under %s must not be permitted", root)
+		}
+		if !store.PermittedAtRealPath(idx, "user", filepath.Join(root, "test.yaml"), false) {
+			t.Fatalf("allowed file under %s must be permitted", root)
+		}
+	}
+	if store.PermittedAtRealPath(idx, "user", filepath.Join(base, "data-other", "test.yaml"), false) {
+		t.Fatal("prefix sibling outside the source must not be permitted")
+	}
+}

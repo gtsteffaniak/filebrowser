@@ -75,6 +75,10 @@ func (s *Store) AccessPermitted(sourcePath string, indexPath utils.IndexPath, us
 	return AccessPermitted(sourcePath, indexPath, username)
 }
 
+func (s *Store) AccessPermittedAtRealPath(idx *indexing.Index, username, realPath string, isDir bool) bool {
+	return AccessPermittedAtRealPath(idx, username, realPath, isDir)
+}
+
 func (s *Store) UpdateAccessRulesOnMove(sourcePath string, oldPath, newPath utils.IndexPath) (int, error) {
 	return UpdateAccessRulesOnMove(sourcePath, oldPath, newPath)
 }

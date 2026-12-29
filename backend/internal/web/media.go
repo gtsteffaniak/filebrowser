@@ -19,6 +19,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/transcoding"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -113,13 +114,21 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	var content string
 	if !embedded {
 		var subtitlePath string
+		idx := indexing.GetIndex(source)
+		if idx == nil {
+			return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
+		}
+		sidecarOpts := utils.FileOptions{
+			Username:   fileUser.Username,
+			SidecarDir: filepath.Dir(fileInfo.RequestedPath),
+			SharePath:  d.Share.Path,
+		}
+		if !files.SidecarAllowed(idx, sidecarOpts, filepath.Join(filepath.Dir(fileInfo.RealPath), filepath.Base(track.Name))) {
+			return http.StatusForbidden, fmt.Errorf("access denied")
+		}
 		if d.Share.Hash != "" {
 			if d.Share.Path == "" {
 				return http.StatusForbidden, fmt.Errorf("share has no path scope")
-			}
-			idx := indexing.GetIndex(source)
-			if idx == nil {
-				return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
 			}
 			bound, sidecarIndexPath, scopeErr := shareSubtitleSidecarIndexPaths(d, source, path, track.Name)
 			if scopeErr != nil {
@@ -129,7 +138,7 @@ func subtitlesHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			if err != nil {
 				return realPathErrStatus(err), err
 			}
-			if !state.AccessPermittedAtRealPath(idx, d.ShareUser.Username, subtitlePath, false) {
+			if !state.AccessPermittedAtRealPath(idx, d.ShareUser.Username, subtitlePath, false) || !idx.IsRealPathViewable(subtitlePath) {
 				return http.StatusForbidden, fmt.Errorf("access denied")
 			}
 		} else {
@@ -317,17 +326,33 @@ func publicMetadataHandler(w http.ResponseWriter, r *http.Request, d *Context) (
 		ShowHidden: d.Share.ShowHidden,
 		HideFileExt:              d.User.HideFileExt,
 		FollowSymlinks:           false,
+		SharePath:                d.Share.Path,
 	}, d.ShareUser)
 	if err != nil {
 		return ErrToStatus(err), err
 	}
 	fileInfo.Path = utils.AddTrailingSlashIfNotExists(path)
+	hideBlockedLyrics(d, fileInfo)
 	return RenderJSON(w, r, fileInfo)
+}
+
+func hideBlockedLyrics(d *Context, info *iteminfo.ExtendedFileInfo) {
+	if _, err := publicShareMediaContentPolicy(d); err == nil {
+		return
+	}
+	if info.Metadata != nil {
+		info.Metadata.HasLyrics = false
+	}
+	for _, item := range info.Files {
+		if item.Metadata != nil {
+			item.Metadata.HasLyrics = false
+		}
+	}
 }
 
 // lyricsHandler returns raw lyrics text for an audio file with its format.
 // @Summary Get lyrics for an audio file
-// @Description Returns raw lyrics text and its format (lrc, elrc, srt, vtt, embedded) from a sidecar file or embedded tags.
+// @Description Returns raw lyrics text and its format (yaml, yml, ttml, elrc, lrc, srt, vtt, embedded) from a sidecar file or embedded tags.
 // @Tags Media
 // @Accept json
 // @Produce json
@@ -374,6 +399,7 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 		ShowHidden:        showHidden,
 		HideFileExt:       hideFileExt,
 		SkipExtendedAttrs: false,
+		SharePath:         d.Share.Path,
 	}, fileUser)
 	if err != nil {
 		return ErrToStatus(err), err
@@ -381,8 +407,15 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, err
 	if !strings.HasPrefix(fileInfo.Type, "audio") {
 		return http.StatusNotFound, fmt.Errorf("file is not an audio file")
 	}
-
-	lyrics, format, err := files.ExtractLyrics(fileInfo.RealPath)
+	idx := indexing.GetIndex(source)
+	if idx == nil {
+		return http.StatusInternalServerError, fmt.Errorf("source %s is not available", source)
+	}
+	lyrics, format, err := files.ExtractLyrics(fileInfo.RealPath, idx, utils.FileOptions{
+		Username:   fileUser.Username,
+		SidecarDir: filepath.Dir(fileInfo.RequestedPath),
+		SharePath:  d.Share.Path,
+	})
 	if err != nil {
 		return http.StatusInternalServerError, fmt.Errorf("failed to extract lyrics: %v", err)
 	}

@@ -15,20 +15,9 @@ func (s *Storage) PermittedAtRealPath(index *indexing.Index, username, realPath 
 	if s == nil || index == nil || username == "" || realPath == "" {
 		return false
 	}
-	lexical := realPath
-	if !realPathHasSourceRoot(realPath, index.Path) {
-		root, err := filepath.EvalSymlinks(index.Path)
-		if err != nil {
-			return false
-		}
-		rel, err := filepath.Rel(root, realPath)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return false
-		}
-		lexical = index.Path
-		if rel != "." {
-			lexical = filepath.Join(index.Path, rel)
-		}
+	lexical, ok := index.LexicalPath(realPath)
+	if !ok {
+		return false
 	}
 	indexPath := index.MakeIndexPath(lexical, isDir).String()
 	return s.Permitted(index.Path, utils.IndexPathFromNormalized(indexPath, true), username)
