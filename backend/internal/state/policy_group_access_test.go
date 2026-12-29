@@ -428,37 +428,26 @@ func TestGrantedSourcePaths_FollowsConfigSourceOrder(t *testing.T) {
 	t.Cleanup(func() { _ = Close() })
 	InstallProductionPolicyAccessForTest(t)
 
-	firstRoot := t.TempDir()
-	secondRoot := t.TempDir()
-	first := &settings.Source{Path: firstRoot, Name: "playwright-files"}
-	second := &settings.Source{Path: secondRoot, Name: "docker"}
-	settings.Config.Server.Sources = []*settings.Source{first, second}
-	settings.Config.Server.SourceMap = map[string]*settings.Source{
-		firstRoot:  first,
-		secondRoot: second,
+	sources := settings.Config.Server.Sources
+	if len(sources) < 2 {
+		t.Fatal("fixture config must list two sources")
 	}
-	settings.Config.Server.NameToSource = map[string]*settings.Source{
-		"playwright-files": first,
-		"docker":           second,
-	}
-	if err := InitAccessPolicy(); err != nil {
-		t.Fatal(err)
-	}
+	first, second := sources[0], sources[1]
 
 	alice := &users.User{FrontendUser: users.FrontendUser{Username: "alice"}}
 	if err := CreateUser(alice, "password"); err != nil {
 		t.Fatal(err)
 	}
 	full := access.FileActions{Read: true, Download: true, Create: true, Modify: true, Delete: true}
-	if err := UpsertSourceBinding("docker", "staff", full, []string{"alice"}, false); err != nil {
+	if err := UpsertSourceBinding(second.Name, "staff", full, []string{"alice"}, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := UpsertSourceBinding("playwright-files", "staff", full, []string{"alice"}, false); err != nil {
+	if err := UpsertSourceBinding(first.Name, "staff", full, []string{"alice"}, false); err != nil {
 		t.Fatal(err)
 	}
 
 	got := grantedSourcePaths(alice.ID, alice.Username)
-	if len(got) != 2 || got[0] != firstRoot || got[1] != secondRoot {
-		t.Fatalf("source order want [%s %s], got %v", firstRoot, secondRoot, got)
+	if len(got) != 2 || got[0] != first.Path || got[1] != second.Path {
+		t.Fatalf("source order want [%s %s], got %v", first.Path, second.Path, got)
 	}
 }

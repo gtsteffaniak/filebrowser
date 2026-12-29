@@ -47,7 +47,6 @@ func InitAccessPolicy() error {
 	if err != nil {
 		return fmt.Errorf("reload access policy: %w", err)
 	}
-	settings.RefreshSourcePathOrder()
 	if err = ensureConfiguredSources(snap); err != nil {
 		return err
 	}
@@ -250,7 +249,7 @@ func grantedSourcePaths(userID uint64, username string) []string {
 
 // applyCachedSourcePathOrder filters BoundSources to YAML order captured at startup.
 func applyCachedSourcePathOrder(bound []string) []string {
-	order := settings.SourcePathOrder()
+	order := settings.Config.Server.SourcePathOrder
 	if len(bound) <= 1 || len(order) == 0 {
 		return bound
 	}

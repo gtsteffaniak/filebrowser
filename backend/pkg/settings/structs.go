@@ -85,7 +85,7 @@ type Server struct {
 	// not exposed to config
 	SourceMap       map[string]*Source `json:"-" validate:"omitempty"` // uses realpath as key
 	NameToSource    map[string]*Source `json:"-" validate:"omitempty"` // uses name as key
-	sourcePathOrder []string           `json:"-" validate:"omitempty"` // YAML server.sources order, filled once at startup
+	SourcePathOrder []string           `json:"-"`                       // server.sources order from config load
 	DatabaseV2      Database           `json:"database"`               // SQLite database configuration
 }
 
