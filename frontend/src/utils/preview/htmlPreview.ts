@@ -4,7 +4,7 @@ import { getCachedViewToken } from "@/api/viewToken.js";
 import { getViewURL } from "@/api/resources.js";
 import { buildItemUrl, getParentDir, resolveRelativePath } from "@/utils/files/url.ts";
 
-export const HTML_SANITIZE_CONFIG = {
+const HTML_SANITIZE_CONFIG = {
   USE_PROFILES: { html: true, svg: true, svgFilters: true },
   WHOLE_DOCUMENT: true,
   ADD_TAGS: ["link"],
@@ -110,7 +110,7 @@ function viewTokenForSibling(
 }
 
 export function isLocalResourceReference(href: string): boolean {
-  if (!href || typeof href !== "string") {
+  if (!href) {
     return false;
   }
   const trimmed = href.trim();
@@ -202,9 +202,9 @@ export function rewriteCssContent(
 ): string {
   let result = css.replace(CSS_URL_PATTERN, (_match, quote: string | undefined, quotedUrl: string | undefined, bareUrl: string | undefined) => {
     const url = quotedUrl ?? bareUrl ?? "";
-    quote = quote ?? "";
+    const mark = quote ?? "";
     const rewritten = buildPreviewResourceUrl(url.trim(), baseFilePath, source);
-    return `url(${quote}${rewritten}${quote})`;
+    return `url(${mark}${rewritten}${mark})`;
   });
   result = result.replace(CSS_IMPORT_URL_PATTERN, (_match, url: string) => {
     const rewritten = buildPreviewResourceUrl(url.trim(), baseFilePath, source);
@@ -356,6 +356,10 @@ function wrapPreviewDocument(htmlEl: HTMLElement): string {
   return `<!DOCTYPE html>\n${htmlEl.outerHTML}`;
 }
 
+export interface PreviewFrame {
+  location: Pick<Location, "replace">;
+}
+
 export interface HtmlPreview {
   srcdoc: string;
 }
@@ -388,7 +392,7 @@ export function buildHtmlPreview(
     const sanitized = DOMPurify.sanitize(serialized, {
       ...HTML_SANITIZE_CONFIG,
       RETURN_DOM: true,
-    }) as unknown as HTMLElement;
+    }) as HTMLElement;
 
     for (const anchor of sanitized.querySelectorAll("a")) {
       anchor.removeAttribute("data-filebrowser-html-link");
@@ -421,11 +425,11 @@ export function createHtmlPreviewLoader(
   revokeURL: (url: string) => void = (url) => URL.revokeObjectURL(url),
 ) {
   let currentURL: string | null = null;
-  let currentFrame: Window | null = null;
+  let currentFrame: PreviewFrame | null = null;
   let currentHTML: string | null = null;
 
   return {
-    load(frame: Window, html: string) {
+    load(frame: PreviewFrame, html: string) {
       if (frame === currentFrame && html === currentHTML) return;
       const nextURL = createURL(html);
       try {

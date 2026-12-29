@@ -1,16 +1,19 @@
-/**
- * Pure helpers for resolving external asset references (textures, .mtl files,
- * glTF buffers/images) emitted by 3D loaders into FileBrowser file paths.
- * Kept free of store/DOM imports so they can be unit tested directly.
- */
+import type { FileListItem } from "@/types/files.ts";
+
+type SiblingItem = Pick<FileListItem, "name" | "type">;
+
+interface AssetContext {
+  modelPath?: string;
+  parentDirItems?: SiblingItem[];
+}
 
 const EXTERNAL_URL_RE = /^https?:\/\//i;
 const WINDOWS_DRIVE_RE = /^[a-z]:/i;
 const API_FILE_URL_RE = /\/api\/(media\/stream|resources\/(view|download))\?/;
-// glTF external buffers (.bin) always sit beside the model file, never in a textures folder.
+// glTF external buffers (.bin) always sit beside the model file
 const GLTF_BUFFER_RE = /\.bin$/i;
 
-function safeDecode(value) {
+function safeDecode(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -18,7 +21,7 @@ function safeDecode(value) {
   }
 }
 
-function parentDirOf(filePath) {
+function parentDirOf(filePath: string): string {
   // Viewer paths can carry a trailing slash (e.g. "/models/ship.glb/"). Strip it first, or the
   // "parent" becomes the model file itself and every relative texture resolves under it.
   const clean = filePath.replace(/\/+$/, "");
@@ -26,12 +29,12 @@ function parentDirOf(filePath) {
   return index <= 0 ? "" : clean.slice(0, index);
 }
 
-function readFileParam(url) {
+function readFileParam(url: string): string | null {
   const queryIndex = url.indexOf("?");
   if (queryIndex === -1) {
     return null;
   }
-  const query = url.slice(queryIndex + 1).split("#")[0];
+  const query = url.slice(queryIndex + 1).split("#")[0] ?? "";
   return new URLSearchParams(query).get("file");
 }
 
@@ -39,12 +42,12 @@ function readFileParam(url) {
  * Resolve a bare filename (no directory part) against the model's directory.
  * Uses the sibling listing when known; otherwise falls back to `textures/`.
  */
-function resolveBareFilename(filename, modelDir, parentDirItems) {
+function resolveBareFilename(filename: string, modelDir: string, parentDirItems?: SiblingItem[]): string {
   if (GLTF_BUFFER_RE.test(filename)) {
     // Buffers resolve beside the model even when the sibling listing is unavailable.
     return `${modelDir}/${filename}`;
   }
-  if (!Array.isArray(parentDirItems)) {
+  if (!parentDirItems) {
     return `${modelDir}/textures/${filename}`;
   }
   if (parentDirItems.some((item) => item.name === filename && item.type !== "directory")) {
@@ -60,14 +63,10 @@ function resolveBareFilename(filename, modelDir, parentDirItems) {
 }
 
 /**
- * Map a loader-emitted URL to the FileBrowser file path it refers to.
- *
- * @param {string} url Reference as emitted by the loader (may be encoded).
- * @param {{ modelPath?: string, parentDirItems?: Array<{name: string, type?: string}> }} [context]
- * @returns {string|null} Absolute file path inside the source, or null when the
- *   URL must not be rewritten (blob:, data:, external http(s), or unresolvable).
+ * Map a loader-emitted URL (may be encoded) to the FileBrowser file path it refers to.
+ * Null when the URL must not be rewritten (blob:, data:, external http(s), or unresolvable).
  */
-export function resolveAssetFilePath(url, { modelPath = "", parentDirItems } = {}) {
+export function resolveAssetFilePath(url: string, { modelPath = "", parentDirItems }: AssetContext = {}): string | null {
   if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
     return null;
   }
@@ -80,8 +79,8 @@ export function resolveAssetFilePath(url, { modelPath = "", parentDirItems } = {
     return file.startsWith("/") ? file : `/${file}`;
   }
 
-  const cleanUrl = safeDecode(url.split(/[?#]/)[0]);
-  let ref;
+  const cleanUrl = safeDecode(url.split(/[?#]/)[0] ?? "");
+  let ref: string;
   if (cleanUrl.includes("/api/resources/")) {
     ref = cleanUrl.split("/api/resources/").pop() || "";
   } else if (EXTERNAL_URL_RE.test(cleanUrl)) {
@@ -120,9 +119,9 @@ export function resolveAssetFilePath(url, { modelPath = "", parentDirItems } = {
   return resolveRelativeTo(modelPath, ref);
 }
 
-function resolveRelativeTo(baseFilePath, relativeRef) {
+function resolveRelativeTo(baseFilePath: string, relativeRef: string): string {
   const parts = `${parentDirOf(baseFilePath)}/${relativeRef}`.split("/").filter(Boolean);
-  const resolved = [];
+  const resolved: string[] = [];
   for (const part of parts) {
     if (part === ".") {
       continue;
@@ -140,12 +139,12 @@ function resolveRelativeTo(baseFilePath, relativeRef) {
  * True when a sibling file with this name exists. When the listing is unknown,
  * returns true so the caller still attempts the request.
  */
-export function hasSiblingFile(parentDirItems, name) {
-  if (!Array.isArray(parentDirItems)) {
+export function hasSiblingFile(parentDirItems: SiblingItem[] | undefined, name: string): boolean {
+  if (!parentDirItems) {
     return true;
   }
   const lower = name.toLowerCase();
   return parentDirItems.some(
-    (item) => item.type !== "directory" && item.name?.toLowerCase() === lower,
+    (item) => item.type !== "directory" && item.name.toLowerCase() === lower,
   );
 }

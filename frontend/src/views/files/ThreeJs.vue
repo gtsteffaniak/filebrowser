@@ -69,7 +69,7 @@ import { state, mutations, getters } from "@/store/index.ts";
 import { resourcesApi } from "@/api/index.js";
 import { getCachedViewToken, ensureViewToken, requestViewIdentity } from "@/api/viewToken.js";
 import { getObjectProperty } from '@/utils/browser/object.ts';
-import { resolveAssetFilePath, hasSiblingFile } from "@/utils/preview/threeAssetUrl.js";
+import { resolveAssetFilePath, hasSiblingFile } from "@/utils/preview/threeAssetUrl.ts";
 
 // Texture slots on three.js materials that hold a Texture needing disposal.
 const TEXTURE_SLOTS = [

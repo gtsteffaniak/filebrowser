@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasSiblingFile, resolveAssetFilePath } from "../threeAssetUrl.js";
+import { hasSiblingFile, resolveAssetFilePath } from "../threeAssetUrl.ts";
 
 const MODEL = "/3D Prints/Snap/model.stl";
 const TEXTURES_DIR = { name: "textures", type: "directory" };

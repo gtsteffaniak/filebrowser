@@ -1,5 +1,3 @@
-// src/utils/markdownScrollSync.ts
-
 export interface ScrollSyncGuard {
   schedule(publish: () => void): void;
   suppress(ms?: number): void;

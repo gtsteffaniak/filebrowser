@@ -39,7 +39,7 @@ function loadThemeCss(variant: "light" | "dark"): Promise<string> {
 /** Injects the highlight.js theme for the current color mode, matching the file viewer. */
 export async function applyHighlightTheme(isDark: boolean = getters.isDarkMode()): Promise<void> {
   const css = await loadThemeCss(isDark ? "dark" : "light");
-  const nonce = typeof globalVars.cspNonce === "string" ? globalVars.cspNonce : "";
+  const nonce = globalVars.cspNonce ?? "";
   let style = document.querySelector<HTMLStyleElement>(`#${THEME_STYLE_ID}`);
   if (!style) {
     style = document.createElement("style");

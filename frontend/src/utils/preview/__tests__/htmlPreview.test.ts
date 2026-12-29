@@ -31,10 +31,16 @@ vi.mock("@/store", () => ({
 }));
 
 vi.mock("@/api/resources", () => ({
-  getDownloadURL: (_source, path) =>
+  getDownloadURL: (_source: string, path: string) =>
     `http://localhost/api/resources/download?file=${encodeURIComponent(path)}&inline=true`,
   getDownloadURLPublic: () => "http://localhost/public/download",
-  getViewURL: (_source, path, viewToken, _share, allowDownloadFallback) => {
+  getViewURL: (
+    _source: string,
+    path: string,
+    viewToken: string | undefined,
+    _share: null,
+    allowDownloadFallback: boolean,
+  ) => {
     if (viewToken) {
       return `http://localhost/api/resources/view?file=${encodeURIComponent(path)}&viewToken=${viewToken}`;
     }
@@ -208,25 +214,25 @@ describe(buildHtmlPreview, () => {
   it("keeps the fragment on cross-page viewer links", () => {
     const { srcdoc } = buildHtmlPreview('<a href="other.html#section-2">Next</a>', "/pages/index.html", "src");
     const anchor = new DOMParser().parseFromString(srcdoc, "text/html").querySelector("a");
-    expect(anchor.getAttribute("target")).toBe("_top");
-    expect(anchor.getAttribute("href")).toBe(`${window.location.origin}/files/src/pages/other.html#section-2`);
+    expect(anchor?.getAttribute("target")).toBe("_top");
+    expect(anchor?.getAttribute("href")).toBe(`${window.location.origin}/files/src/pages/other.html#section-2`);
   });
 
   it("routes same-source HTML links to the viewer with target=_top", () => {
     const { srcdoc } = buildHtmlPreview('<a href="other.html">Next</a>', "/pages/index.html", "src");
     const doc = new DOMParser().parseFromString(srcdoc, "text/html");
     const anchor = doc.querySelector("a");
-    expect(anchor.getAttribute("target")).toBe("_top");
-    expect(anchor.getAttribute("href")).toBe(`${window.location.origin}/files/src/pages/other.html`);
-    expect(anchor.getAttribute("href")).not.toContain("viewToken");
+    expect(anchor?.getAttribute("target")).toBe("_top");
+    expect(anchor?.getAttribute("href")).toBe(`${window.location.origin}/files/src/pages/other.html`);
+    expect(anchor?.getAttribute("href")).not.toContain("viewToken");
     expect(doc.querySelector("script")).toBeNull();
   });
 
   it("opens external http(s) links in a new tab", () => {
     const { srcdoc } = buildHtmlPreview('<a href="https://example.com/page">External</a>', "/index.html", "src");
     const anchor = new DOMParser().parseFromString(srcdoc, "text/html").querySelector("a");
-    expect(anchor.getAttribute("target")).toBe("_blank");
-    expect(anchor.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(anchor?.getAttribute("target")).toBe("_blank");
+    expect(anchor?.getAttribute("rel")).toBe("noopener noreferrer");
   });
 
   it("rewrites linked assets and strips user scripts from the preview document", () => {
@@ -246,7 +252,7 @@ describe(buildHtmlPreview, () => {
     expect(srcdoc).toContain(encodeURIComponent("/pages/theme.css"));
     expect(srcdoc).toContain(encodeURIComponent("/pages/photo.jpg"));
     const rendered = new DOMParser().parseFromString(srcdoc, "text/html");
-    expect(rendered.querySelector("a").getAttribute("href")).toBe(
+    expect(rendered.querySelector("a")?.getAttribute("href")).toBe(
       `${window.location.origin}/files/src/pages/other.html`,
     );
     expect(srcdoc).not.toContain("app.js");
@@ -266,15 +272,15 @@ describe(buildHtmlPreview, () => {
     const doc = new DOMParser().parseFromString(srcdoc, "text/html");
     expect(doc.head.firstElementChild?.getAttribute("charset")).toBe("utf-8");
     expect(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content")).toBe(HTML_PREVIEW_CSP);
-    expect(doc.querySelector("p").textContent).toBe(text);
+    expect(doc.querySelector("p")?.textContent).toBe(text);
     expect(doc.querySelector('meta[http-equiv="refresh"]')).toBeNull();
   });
 
   it("does not honor forged navigation markers from uploaded HTML", () => {
     const { srcdoc } = buildHtmlPreview('<a href="https://evil.test/page.html" data-filebrowser-html-link="true">External</a>', "/index.html", "src");
     const doc = new DOMParser().parseFromString(srcdoc, "text/html");
-    expect(doc.querySelector("a").hasAttribute("data-filebrowser-html-link")).toBe(false);
-    expect(doc.querySelector("a").getAttribute("target")).toBe("_blank");
+    expect(doc.querySelector("a")?.hasAttribute("data-filebrowser-html-link")).toBe(false);
+    expect(doc.querySelector("a")?.getAttribute("target")).toBe("_blank");
   });
 
   it("preserves inline SVG", () => {
@@ -309,13 +315,13 @@ function setup() {
 
 describe("HTML preview history", () => {
   it("marks the default blob as UTF-8", () => {
-    let blob;
-    const createObjectURL = vi.fn((value) => { blob = value; return "blob:utf8"; });
+    let blob: Blob | undefined;
+    const createObjectURL = vi.fn((value: Blob) => { blob = value; return "blob:utf8"; });
     vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
     try {
       const loader = createHtmlPreviewLoader();
       loader.load({ location: { replace: vi.fn() } }, "中文 — café € 🎥");
-      expect(blob.type).toBe("text/html;charset=utf-8");
+      expect(blob?.type).toBe("text/html;charset=utf-8");
       loader.dispose();
     } finally {
       vi.unstubAllGlobals();

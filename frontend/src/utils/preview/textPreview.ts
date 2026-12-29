@@ -33,7 +33,7 @@ let allowlistSource: string[] | undefined;
 let allowlistSet = new Set<string>();
 
 function textPreviewMimeTypes(): Set<string> {
-  const source = globalVars?.textPreviewMimeTypes as string[] | undefined;
+  const source: string[] | undefined = globalVars.textPreviewMimeTypes;
   if (source !== allowlistSource) {
     allowlistSource = source;
     allowlistSet = new Set(source ?? []);
@@ -53,7 +53,7 @@ export function isTextPreviewableType(mimetype: string | null | undefined): bool
 }
 
 // Text fetches are queued so a folder full of text files does not fire dozens of
-// requests at once. Mirrors previewRequests.ts, but returns parsed JSON.
+// requests at once.
 const MAX_CONCURRENT_LOADS = 8;
 let activeLoads = 0;
 const queue: Array<() => void> = [];
@@ -67,8 +67,7 @@ function runQueued<T>(task: () => Promise<T>, signal: AbortSignal | undefined): 
   return new Promise<T>((resolve, reject) => {
     const entry: QueueEntry = { start: () => {}, started: false };
     const onAbort = () => {
-      // Drop the still-queued entry so an unmounted tile cannot hold a slot. When the
-      // request has already started, the abort signal rejects the in-flight fetch instead.
+      // Drop the still-queued entry so an unmounted tile cannot hold a slot
       if (entry.started) {
         return;
       }
@@ -108,13 +107,7 @@ function abortError(): DOMException {
 }
 
 async function requestTextPreview(url: string, signal: AbortSignal | undefined): Promise<TextPreviewPayload> {
-  if (signal?.aborted) {
-    throw abortError();
-  }
   return runQueued(async () => {
-    if (signal?.aborted) {
-      throw abortError();
-    }
     const res = await fetch(url, {
       credentials: "same-origin",
       headers: { sessionId: state.sessionId },
@@ -133,7 +126,7 @@ interface TextPreviewCacheEntry {
   /** Number of mounted consumers (tile and/or popup) that still need this request. */
   refs: number;
   /** True once the request has resolved or rejected and is safe to keep without a consumer. */
-  settled?: boolean;
+  settled: boolean;
 }
 
 const cache = new Map<string, TextPreviewCacheEntry>();
@@ -153,16 +146,13 @@ export function fetchTextPreview(url: string, modified: string | null): Promise<
   }
   const controller = new AbortController();
   const entry: TextPreviewCacheEntry = {
-    promise: new Promise<TextPreviewPayload>(() => {}),
+    promise: requestTextPreview(url, controller.signal).finally(() => {
+      entry.settled = true;
+    }),
     controller,
     refs: 1,
     settled: false,
   };
-  // Mark settled as soon as the request finishes so a later release never aborts a
-  // result that is already available (the popup reopen / scroll-back case).
-  entry.promise = requestTextPreview(url, controller.signal).finally(() => {
-    entry.settled = true;
-  });
   cache.set(key, entry);
   if (cache.size > MAX_CACHE_ENTRIES) {
     const oldestKey = cache.keys().next().value;
@@ -192,17 +182,14 @@ export function releaseTextPreview(url: string, modified: string | null): void {
     return;
   }
   entry.refs--;
-  // Only abort a request that has not finished. A settled result stays cached so the
-  // popup can reopen (and virtualization can scroll back) without re-fetching.
+  // Only abort a request that has not finished. A settled result stays cached so the popup can reopen
   if (entry.refs <= 0 && !entry.settled) {
     entry.controller.abort();
     cache.delete(key);
   }
 }
 
-// Final sanitized/rendered HTML is the expensive part of a text preview. Virtualization
-// unmounts off-window tiles and the popup unmounts on mouse-out, so without this every
-// scroll-back and hover would re-run markdown parsing + DOMPurify.
+// Final sanitized/rendered HTML is the expensive part of a text preview.
 const MAX_RENDERED_ENTRIES = 200;
 const renderedCache = new Map<string, string>();
 
