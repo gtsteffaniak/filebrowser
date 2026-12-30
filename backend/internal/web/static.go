@@ -17,6 +17,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/version"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -144,6 +145,39 @@ func userThemeCSS(name string) string {
 	return theme.CssRaw
 }
 
+// explicitShareTheme is the share's forced system theme. Empty and the legacy
+// form sentinel "default" mean inherit: logged-in viewers keep their theme.
+func explicitShareTheme(d *requestContext) (string, bool) {
+	if d == nil || !d.ShareValid || d.Share.Hash == "" {
+		return "", false
+	}
+	ref := strings.TrimSpace(d.Share.ShareTheme)
+	if ref == "" || ref == themes.LegacyNameDefault {
+		return "", false
+	}
+	return ref, true
+}
+
+// bootstrapSelectedTheme is the CSS inlined into index.html before Vue mounts.
+// A share with an explicit theme uses that system theme. If the share has none
+// and the viewer is logged in, their personal theme is used. Anonymous shares
+// with no theme fall back to the bundled default.
+func bootstrapSelectedTheme(d *requestContext) (id string, css string) {
+	if d == nil {
+		return "", ""
+	}
+	if shareTheme, ok := explicitShareTheme(d); ok {
+		return state.ResolvedThemeCSS("", nil, shareTheme, true)
+	}
+	if d.User != nil && d.User.Username != "anonymous" {
+		return state.ResolvedThemeCSS(d.User.CustomTheme, d.User, "", false)
+	}
+	if d.ShareValid && d.Share.Hash != "" {
+		return state.ResolvedThemeCSS("", nil, "", true)
+	}
+	return "", ""
+}
+
 func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestContext, file, contentType string) (int, error) {
 	w.Header().Set("Content-Type", contentType)
 	userSelectedTheme := ""
@@ -156,9 +190,6 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		commitSHAString = version.CommitSHA
 	}
 	if d.User != nil && d.User.Username != "anonymous" {
-		id, css := state.ResolvedThemeCSS(d.User.CustomTheme, d.User, "", false)
-		userSelectedTheme = css
-		userSelectedThemeID = id
 		versionString = version.Version
 		commitSHAString = version.CommitSHA
 	} else if !settings.Env.IsPlaywright {
@@ -210,11 +241,6 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		if d.Share.Title != "" {
 			title = d.Share.Title
 		}
-		if d.Share.ShareTheme != "" {
-			id, css := state.ResolvedThemeCSS("", d.User, d.Share.ShareTheme, true)
-			userSelectedTheme = css
-			userSelectedThemeID = id
-		}
 		if d.Share.DisableSidebar {
 			disableSidebar = true
 		}
@@ -225,6 +251,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		}
 		shareHash = d.Share.Hash
 	}
+	userSelectedThemeID, userSelectedTheme = bootstrapSelectedTheme(d)
 	recaptchaEnabled, recaptchaHost, recaptchaKey := recaptchaSettings(settings.Config.Auth.Methods.PasswordAuth)
 
 	// Set login icon URL

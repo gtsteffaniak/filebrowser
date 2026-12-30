@@ -46,7 +46,6 @@
             :key="resolvedKey(item)"
             :class="{ 'settings-table__row--clickable': rowClickable }"
             :tabindex="rowClickable ? 0 : undefined"
-            :role="rowClickable ? 'button' : undefined"
             @click="onRowClick(item)"
             @keydown.enter.prevent="onRowClick(item)"
             @keydown.space.prevent="onRowClick(item)"

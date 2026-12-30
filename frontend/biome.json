@@ -336,6 +336,7 @@
 		{
 			"includes": [
 				"scripts/postcss-strip-legacy.ts",
+				"scripts/build-class-inventory.ts",
 				"playwright.config.ts",
 				"playwright.performance.config.ts",
 				"**/*.test.js",

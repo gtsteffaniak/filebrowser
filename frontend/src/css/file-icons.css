@@ -106,23 +106,23 @@
 }
 
 .yellow-icons {
-  color: var(--icon-yellow)
+  color: var(--icon-yellow);
 }
 
 .orange-icons {
-  color: var(--icon-orange)
+  color: var(--icon-orange);
 }
 
 .red-icons {
-  color: var(--red)
+  color: var(--red);
 }
 
 .deep-orange-icons {
-  color: var(--icon-deep-orange)
+  color: var(--icon-deep-orange);
 }
 
 .brown-icons {
-  color: var(--icon-brown)
+  color: var(--icon-brown);
 }
 
 .coral-icons {
@@ -135,7 +135,7 @@
 
 /* green variations */
 .green-icons {
-  color: var(--icon-green)
+  color: var(--icon-green);
 }
 
 /* white variations */
@@ -148,7 +148,7 @@
 }
 
 .lightgray-icons {
-  color: var(--light-gray)
+  color: var(--light-gray);
 }
 
 #listingView.gallery .listing-item i.white-icons,

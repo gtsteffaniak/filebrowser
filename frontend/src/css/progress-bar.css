@@ -29,12 +29,13 @@
 
 .tooltip-info-icon:hover,
 .tooltip-info-icon:hover .material-symbols-outlined {
-  font-variation-settings: 'FILL' 1;
+  font-variation-settings: "FILL" 1;
   opacity: 1;
 }
 
 @keyframes progress-pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {

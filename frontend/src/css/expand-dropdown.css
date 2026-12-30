@@ -95,17 +95,23 @@
   opacity: 0.6;
 }
 
-.expand-dropdown--transparent:not(.expand-dropdown--open) .expand-dropdown-trigger {
+.expand-dropdown--transparent:not(.expand-dropdown--open)
+  .expand-dropdown-trigger {
   padding-left: 0;
   color: inherit;
 }
 
-.expand-dropdown-overlay--anchored .expand-dropdown-trigger:hover:not(:disabled) {
+.expand-dropdown-overlay--anchored
+  .expand-dropdown-trigger:hover:not(:disabled) {
   width: 100% !important;
   margin-left: 0 !important;
 }
 
-.expand-dropdown-trigger:hover:not(:disabled, .expand-dropdown--transparent:not(.expand-dropdown--open) .expand-dropdown-trigger) {
+.expand-dropdown-trigger:hover:not(
+  :disabled,
+  .expand-dropdown--transparent:not(.expand-dropdown--open)
+    .expand-dropdown-trigger
+) {
   width: 98% !important;
   margin-left: 1% !important;
   padding-left: 0.5em !important;
@@ -116,7 +122,9 @@
   background: transparent;
   overflow: visible;
   z-index: 1000;
-  font: 1rem/1.15 Roboto, sans-serif;
+  font:
+    1rem / 1.15 Roboto,
+    sans-serif;
 }
 
 .expand-dropdown-overlay.expand-upward {
@@ -184,7 +192,8 @@
 }
 
 /* Transparent anchor only when closed; full surface styling while open */
-.expand-dropdown--transparent:not(.expand-dropdown--open) .expand-dropdown-anchor {
+.expand-dropdown--transparent:not(.expand-dropdown--open)
+  .expand-dropdown-anchor {
   border: none;
   box-shadow: none;
   background-color: transparent;
@@ -192,11 +201,14 @@
   padding: 0;
 }
 
-.expand-dropdown--transparent:not(.expand-dropdown--open) .expand-dropdown-trigger.action:not(:disabled):hover {
+.expand-dropdown--transparent:not(.expand-dropdown--open)
+  .expand-dropdown-trigger.action:not(:disabled):hover {
   background-color: transparent;
 }
 
-.expand-dropdown--transparent:not(.expand-dropdown--open) .expand-dropdown-trigger-label,
-.expand-dropdown--transparent:not(.expand-dropdown--open) .expand-dropdown-chevron {
+.expand-dropdown--transparent:not(.expand-dropdown--open)
+  .expand-dropdown-trigger-label,
+.expand-dropdown--transparent:not(.expand-dropdown--open)
+  .expand-dropdown-chevron {
   color: inherit;
 }

@@ -116,7 +116,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await expect(save).toBeDisabled();
   await toolbar.getByRole("button", { name: "Redo" }).click();
   await expect(studio.locator(".ace_content")).toContainText(".sizeInputWrapper {");
-  await page.route(url => url.includes("/api/themes") && url.includes("id=test-ocean"), async route => {
+  await page.route(url => url.href.includes("/api/themes") && url.href.includes("id=test-ocean"), async route => {
     const body = route.request().postDataJSON();
     await route.fulfill({ json: { ...ocean, source: body.source, revision: 2 } });
   });

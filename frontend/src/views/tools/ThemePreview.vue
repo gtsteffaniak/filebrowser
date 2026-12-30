@@ -57,9 +57,9 @@ function applyListingPreview(doc: Document) {
 function bindListingControls(doc: Document) {
   if (listingControlsBound) return;
   listingControlsBound = true;
-  doc.querySelectorAll("#breadcrumbs a[href]").forEach(link => {
+  for (const link of doc.querySelectorAll("#breadcrumbs a[href]")) {
     link.addEventListener("click", e => e.preventDefault());
-  });
+  }
   const switchBtn = doc.getElementById("preview-switch-view");
   switchBtn?.addEventListener("click", () => {
     previewViewMode = cycleViewMode(previewViewMode, previewGallerySize);
@@ -83,7 +83,9 @@ function initialize() {
   const style = doc?.getElementById("preview-base");
   if (!element || !doc || !style) return;
   listingControlsBound = false;
-  document.fonts.forEach((font) => doc.fonts.add(font));
+  for (const font of document.fonts) {
+    doc.fonts.add(font);
+  }
   style.textContent = base;
   update();
   selectGroup();
@@ -107,9 +109,9 @@ function update() {
 
 function selectGroup() {
   const doc = frame.value?.contentDocument;
-  doc?.querySelectorAll<HTMLElement>("[data-sample]").forEach(section => {
+  for (const section of doc?.querySelectorAll<HTMLElement>("[data-sample]") ?? []) {
     section.hidden = props.group !== "all" && section.dataset.sample !== props.group;
-  });
+  }
 }
 
 watch(() => props.group, selectGroup);

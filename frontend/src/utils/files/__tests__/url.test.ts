@@ -39,7 +39,7 @@ vi.mock('@/utils/config/constants', () => {
   };
 });
 
-import { buildWebDavUrl, extractSourceFromPath, getApiPath, getPublicApiPath, pathsMatch, removePrefix } from '../url.ts';
+import { buildWebDavUrl, extractSourceFromPath, getApiPath, getPublicApiPath, pathsMatch, removePrefix, shareHashFromPath } from '../url.ts';
 
 describe('testurl', () => {
 
@@ -188,6 +188,15 @@ describe(pathsMatch, () => {
     expect(pathsMatch(undefined, '/trip/b.jpg')).toBe(false);
     expect(pathsMatch('/trip/b.jpg', undefined)).toBe(false);
     expect(pathsMatch(undefined, undefined)).toBe(false);
+  });
+});
+
+describe(shareHashFromPath, () => {
+  it('reads the hash from a public share path', () => {
+    expect(shareHashFromPath('/public/share/abc123/testdata/')).toBe('abc123');
+    expect(shareHashFromPath('/public/share/abc123')).toBe('abc123');
+    expect(shareHashFromPath('/files/src/docs')).toBe('');
+    expect(shareHashFromPath('')).toBe('');
   });
 });
 

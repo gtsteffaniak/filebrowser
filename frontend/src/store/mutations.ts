@@ -851,7 +851,11 @@ export const mutations = {
     }
   },
   syncThemeCatalog: async () => {
-    if (!getters.isLoggedIn() || state.user?.username === "anonymous") {
+    if (
+      !getters.isLoggedIn() ||
+      getters.isShare() ||
+      state.user?.username === "anonymous"
+    ) {
       state.themeCatalog = { system: [], mine: [], quota: { limit: 0, used: 0, disabled: true, canCreate: false } };
       return;
     }
@@ -867,12 +871,9 @@ export const mutations = {
     }
   },
   syncAppliedTheme: async () => {
-    if (getters.isShare()) {
-      return;
-    }
     const generation = ++appliedThemeGeneration;
     try {
-      const payload = await getCurrentTheme();
+      const payload = await getCurrentTheme(getters.shareHash());
       if (generation !== appliedThemeGeneration) {
         return;
       }

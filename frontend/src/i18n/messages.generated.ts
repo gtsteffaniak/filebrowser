@@ -333,6 +333,7 @@ export interface MessageParams {
   "share.downloadsLimitDescription": never;
   "share.maxBandwidthDescription": never;
   "share.shareThemeDescription": never;
+  "share.themeInherit": never;
   "share.keepAfterExpiration": never;
   "share.keepAfterExpirationDescription": never;
   "share.shareDurationDescription": never;
@@ -551,7 +552,6 @@ export interface MessageParams {
   "profileSettings.showSelectMultiple": never;
   "profileSettings.showSelectMultipleDescription": never;
   "profileSettings.customTheme": never;
-  "profileSettings.defaultThemeDescription": never;
   "profileSettings.setDateFormat": never;
   "profileSettings.singleClick": never;
   "profileSettings.stickySidebar": never;
@@ -1154,19 +1154,15 @@ export interface MessageParams {
   "tools.themeStudio.name": never;
   "tools.themeStudio.description": never;
   "tools.themeStudio.splashLead": never;
-  "tools.themeStudio.quota": "used" | "limit";
   "tools.themeStudio.systemThemes": never;
   "tools.themeStudio.myThemes": never;
   "tools.themeStudio.newTheme": never;
   "tools.themeStudio.system": never;
-  "tools.themeStudio.selectTheme": "name";
   "tools.themeStudio.copyTheme": "name";
   "tools.themeStudio.removeTheme": "name";
-  "tools.themeStudio.openHelp": "name";
   "tools.themeStudio.copyHelp": "name";
   "tools.themeStudio.discard": never;
   "tools.themeStudio.deleteTheme": "name";
-  "tools.themeStudio.updateSystem": never;
   "tools.themeStudio.options": never;
   "tools.themeStudio.changeTheme": never;
   "tools.themeStudio.editTheme": "name";
@@ -1178,8 +1174,6 @@ export interface MessageParams {
   "tools.themeStudio.classes": never;
   "tools.themeStudio.ids": never;
   "tools.themeStudio.elements": never;
-  "tools.themeStudio.supportedOnly": never;
-  "tools.themeStudio.unsupported": never;
   "tools.themeStudio.usageCount": "count";
   "tools.themeStudio.readOnlyPicker": never;
   "tools.themeStudio.apply": never;

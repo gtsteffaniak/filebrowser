@@ -109,7 +109,7 @@
             {{ shareThemeLabel() }}
             <HelpTooltipIcon :text="$t('share.shareThemeDescription')" />
           </p>
-          <div v-if="shareThemeOptions.length > 0" class="form-flex-group">
+          <div class="form-flex-group">
             <ExpandDropdown
               :model-value="modelValue.shareTheme"
               :options="shareThemeOptions"
@@ -763,10 +763,11 @@ export default {
       ];
     },
     shareThemeOptions() {
-      return (state.themeCatalog.system || []).map((theme) => ({
+      const system = (state.themeCatalog.system || []).map((theme) => ({
         value: theme.id,
         label: theme.name,
       }));
+      return [{ value: "", label: this.$t("share.themeInherit") }, ...system];
     },
     viewModeOptions() {
       return [
@@ -784,7 +785,9 @@ export default {
     },
   },
   mounted() {
-    void mutations.syncThemeCatalog();
+    if (getters.isLoggedIn() && !getters.isShare() && state.user?.username !== "anonymous") {
+      void mutations.syncThemeCatalog();
+    }
   },
   methods: {
     setField(field, value) {

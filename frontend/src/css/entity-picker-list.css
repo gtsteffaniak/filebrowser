@@ -51,11 +51,19 @@
 
 .entity-picker-row:hover,
 .entity-picker-row:focus-visible {
-  background: color-mix(in srgb, var(--primaryColor) 10%, var(--surfacePrimary));
+  background: color-mix(
+    in srgb,
+    var(--primaryColor) 10%,
+    var(--surfacePrimary)
+  );
 }
 
 .entity-picker-row--picked {
-  background: color-mix(in srgb, var(--primaryColor) 15%, var(--surfacePrimary));
+  background: color-mix(
+    in srgb,
+    var(--primaryColor) 15%,
+    var(--surfacePrimary)
+  );
 }
 
 .entity-picker-row--locked {

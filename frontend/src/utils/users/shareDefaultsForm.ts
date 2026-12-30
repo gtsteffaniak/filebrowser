@@ -41,7 +41,7 @@ export function emptyShareDefaultsEnforced(): ShareDefaultsEnforcement {
 
 export function emptyShareDefaultsValues(): ShareDefaultsForm {
   return {
-    shareTheme: "default",
+    shareTheme: "",
     disableAnonymous: false,
     disableDownload: false,
     allowModify: false,
@@ -94,7 +94,7 @@ export function shareDefaultsFromApi(values: ShareDefaults = {}): ShareDefaultsF
   out.downloadsLimit = values.downloadsLimit || 0;
   out.maxBandwidth = values.maxBandwidth || 0;
   out.shareType ||= "normal";
-  out.shareTheme ||= "default";
+  out.shareTheme = values.shareTheme === "default" ? "" : (values.shareTheme || "");
   out.enforceDarkLightMode ||= "default";
   out.viewMode ||= "normal";
   if (!Array.isArray(out.sidebarLinks)) {

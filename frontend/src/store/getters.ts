@@ -397,15 +397,12 @@ export const getters = {
     return removePrefix(state.route.path, trimModifier)
   },
   shareHash: () => {
-    if (!(state.route.path ?? '').startsWith('/public/share')) {
-      return ""
+    const raw = state.route.path ?? "";
+    if (!raw.startsWith("/public/share")) {
+      return "";
     }
-    const urlPath = getters.routePath('/public/share')
-    const urlPathParts = urlPath.split('/')
-    if (urlPathParts.length < 1) {
-      return ""
-    }
-    return urlPathParts[1] ?? ""
+    const parts = raw.slice("/public/share".length).split("/").filter(Boolean);
+    return parts[0] ?? "";
   },
   sharePathBase: () => {
     return `/public/share/${getters.shareHash()}/`

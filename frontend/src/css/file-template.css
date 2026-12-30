@@ -9,7 +9,9 @@
 .new-file-template-row {
   border-top: 2px solid transparent;
   border-bottom: 2px solid transparent;
-  transition: opacity 0.15s, border-color 0.15s;
+  transition:
+    opacity 0.15s,
+    border-color 0.15s;
 }
 
 .new-file-template-row.is-dragging {
@@ -36,5 +38,5 @@
 }
 
 .new-file-template-row button:hover .material-symbols-outlined {
-  font-variation-settings: 'FILL' 1;
+  font-variation-settings: "FILL" 1;
 }

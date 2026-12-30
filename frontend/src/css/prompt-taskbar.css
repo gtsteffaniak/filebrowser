@@ -12,7 +12,9 @@
   background: #c62828;
   color: #fff;
   cursor: pointer;
-  transition: background 0.15s, filter 0.15s;
+  transition:
+    background 0.15s,
+    filter 0.15s;
 }
 
 .prompt-close:disabled {
@@ -42,12 +44,20 @@
 }
 
 .prompt-taskbar:hover {
-  background: color-mix(in srgb, var(--primaryColor) 12%, var(--surfaceSecondary, #f5f5f5));
+  background: color-mix(
+    in srgb,
+    var(--primaryColor) 12%,
+    var(--surfaceSecondary, #f5f5f5)
+  );
 }
 
 .prompt-taskbar.is-dragging {
   cursor: grabbing;
-  background: color-mix(in srgb, var(--primaryColor) 18%, var(--surfaceSecondary, #f5f5f5));
+  background: color-mix(
+    in srgb,
+    var(--primaryColor) 18%,
+    var(--surfaceSecondary, #f5f5f5)
+  );
 }
 
 .prompt-close-right .prompt-close {

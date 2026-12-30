@@ -19,9 +19,14 @@
 }
 
 #context-menu:not(.centered, .overflow-menu) {
-  translate:
-    max(calc(8px - var(--menu-x, 0px)), min(0px, calc(100dvw - 8px - var(--menu-x, 0px) - 100%)))
-    max(calc(8px - var(--menu-y, 0px)), min(0px, calc(100dvh - 8px - var(--menu-y, 0px) - 100%)));
+  translate: max(
+      calc(8px - var(--menu-x, 0px)),
+      min(0px, calc(100dvw - 8px - var(--menu-x, 0px) - 100%))
+    )
+    max(
+      calc(8px - var(--menu-y, 0px)),
+      min(0px, calc(100dvh - 8px - var(--menu-y, 0px) - 100%))
+    );
 }
 
 #context-menu > :first-child {

@@ -395,7 +395,7 @@ func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, er
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
-	if _, err := themecss.Compile(in.Source); err != nil {
+	if _, err = themecss.Compile(in.Source); err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, err.Error())
 	}
 	blob, err := themes.GzipSource([]byte(in.Source))

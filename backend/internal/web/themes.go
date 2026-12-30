@@ -174,9 +174,10 @@ func themeCopyPrivateHandler(w http.ResponseWriter, r *http.Request, d *Context)
 func themeCurrentHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	noStore(w)
 	shareTheme := ""
-	forShare := d.ShareValid && d.Share.Hash != ""
-	if forShare {
-		shareTheme = d.Share.ShareTheme
+	forShare := false
+	if theme, ok := explicitShareTheme(d); ok {
+		shareTheme = theme
+		forShare = true
 	}
 	payload := state.CurrentThemePayload(d.User, shareTheme, forShare)
 	return RenderJSON(w, r, payload)

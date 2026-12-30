@@ -78,6 +78,16 @@ export function removePrefix(path: string | undefined, prefix = ""): string {
   return rest.startsWith("/") ? rest : `/${rest}`;
 }
 
+/** Share hash from a Vue route path like `/public/share/<hash>/...`. */
+export function shareHashFromPath(path: string | null | undefined): string {
+  const raw = path ?? "";
+  if (!raw.startsWith("/public/share")) {
+    return "";
+  }
+  const parts = raw.slice("/public/share".length).split("/").filter(Boolean);
+  return parts[0] ?? "";
+}
+
 /** Builds an API path, skipping empty parameters */
 export function getApiPath(path: string, params: QueryParams = {}, skipEncode = false, isPublic = false): string {
   const prefix = isPublic ? "public/api/" : "api/";

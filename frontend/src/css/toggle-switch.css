@@ -112,7 +112,9 @@
   color: var(--textSecondary);
   opacity: 0.55;
   user-select: none;
-  transition: color 0.2s ease, opacity 0.2s ease;
+  transition:
+    color 0.2s ease,
+    opacity 0.2s ease;
 }
 
 .switch--icon-mode .slider-icon--active {
@@ -210,6 +212,9 @@ input:checked + .slider::before {
   background-color: #999;
 }
 
-.toggle-container--neutral .toggle-row--disabled input:disabled:checked + .slider {
+.toggle-container--neutral
+  .toggle-row--disabled
+  input:disabled:checked
+  + .slider {
   background-color: #999;
 }

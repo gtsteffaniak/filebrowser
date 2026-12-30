@@ -34,13 +34,13 @@
         <div class="preview-controls">
           <ExpandDropdown v-model="group" :options="groups" :aria-label="t('tools.themeStudio.components')" />
           <div class="preview-actions">
-            <button class="action" :aria-label="t('profileSettings.darkMode')" :title="t('profileSettings.darkMode')" :aria-pressed="dark" @click="dark = !dark">
+            <button type="button" class="action" :aria-label="t('profileSettings.darkMode')" :title="t('profileSettings.darkMode')" :aria-pressed="dark" @click="dark = !dark">
               <i class="material-symbols">{{ dark ? 'dark_mode' : 'light_mode' }}</i>
             </button>
-            <button class="action" :aria-label="t('tools.themeStudio.narrow')" :title="t('tools.themeStudio.narrow')" :aria-pressed="narrow" @click="narrow = !narrow">
+            <button type="button" class="action" :aria-label="t('tools.themeStudio.narrow')" :title="t('tools.themeStudio.narrow')" :aria-pressed="narrow" @click="narrow = !narrow">
               <i class="material-symbols">dock_to_right</i>
             </button>
-            <button class="action" :aria-label="t('tools.themeStudio.applyPreview')" :title="t('tools.themeStudio.applyPreview')" :aria-pressed="enabled" @click="enabled = !enabled">
+            <button type="button" class="action" :aria-label="t('tools.themeStudio.applyPreview')" :title="t('tools.themeStudio.applyPreview')" :aria-pressed="enabled" @click="enabled = !enabled">
               <i class="material-symbols">{{ enabled ? 'visibility' : 'visibility_off' }}</i>
             </button>
           </div>

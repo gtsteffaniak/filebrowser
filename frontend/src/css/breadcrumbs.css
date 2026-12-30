@@ -33,14 +33,19 @@
   padding: 0.85em;
   padding-right: 1.6em;
   padding-left: 1.7em;
-  position: relative;
   text-decoration: none;
   color: var(--textPrimary);
   border-radius: 0;
   align-content: center;
   align-items: center;
-  transition: background-color 0.2s ease, color 0.2s ease, padding-left 0.2s ease,
-    padding-right 0.2s ease, margin-right 0.2s ease, border-radius 0.2s ease, clip-path 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    padding-left 0.2s ease,
+    padding-right 0.2s ease,
+    margin-right 0.2s ease,
+    border-radius 0.2s ease,
+    clip-path 0.2s ease;
   user-select: none;
   white-space: nowrap;
   max-width: 90vw;
@@ -53,7 +58,8 @@
     100% 50%,
     calc(100% - var(--has-right-point) * var(--chevron-depth)) 100%,
     0 100%,
-    calc(var(--has-left-notch) * var(--chevron-depth)) 50%);
+    calc(var(--has-left-notch) * var(--chevron-depth)) 50%
+  );
   margin-right: -1em;
 }
 
@@ -97,20 +103,41 @@
   position: absolute;
   z-index: -1;
   inset: calc(var(--highlight-border) - 1px);
-  background: color-mix(in srgb, var(--primaryColor) 50%, var(--surfacePrimary));
+  background: color-mix(
+    in srgb,
+    var(--primaryColor) 50%,
+    var(--surfacePrimary)
+  );
   clip-path: polygon(
     calc(var(--has-left-notch) * 1.414 * var(--highlight-border)) 0,
-    calc(100% - var(--has-right-point) * (var(--chevron-depth) - 0.586 * var(--highlight-border))) 0,
+    calc(
+        100% -
+        var(--has-right-point) *
+        (var(--chevron-depth) - 0.586 * var(--highlight-border))
+      )
+      0,
     calc(100% - var(--has-right-point) * 0.414 * var(--highlight-border)) 50%,
-    calc(100% - var(--has-right-point) * (var(--chevron-depth) - 0.586 * var(--highlight-border))) 100%,
+    calc(
+        100% -
+        var(--has-right-point) *
+        (var(--chevron-depth) - 0.586 * var(--highlight-border))
+      )
+      100%,
     calc(var(--has-left-notch) * 1.414 * var(--highlight-border)) 100%,
-    calc(var(--has-left-notch) * (var(--chevron-depth) + 0.414 * var(--highlight-border))) 50%);
+    calc(
+        var(--has-left-notch) *
+        (var(--chevron-depth) + 0.414 * var(--highlight-border))
+      )
+      50%
+  );
 }
 
 #breadcrumbs ul li:first-child a.context-item::before {
-  border-radius: calc(var(--borderRadius) - var(--highlight-border)) 0 0 calc(var(--borderRadius) - var(--highlight-border));
+  border-radius: calc(var(--borderRadius) - var(--highlight-border)) 0 0
+    calc(var(--borderRadius) - var(--highlight-border));
 }
 
 #breadcrumbs ul li:last-child a.context-item::before {
-  border-radius: 0 calc(var(--borderRadius) - var(--highlight-border)) calc(var(--borderRadius) - var(--highlight-border)) 0;
+  border-radius: 0 calc(var(--borderRadius) - var(--highlight-border))
+    calc(var(--borderRadius) - var(--highlight-border)) 0;
 }

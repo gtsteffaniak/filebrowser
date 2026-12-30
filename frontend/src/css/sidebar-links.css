@@ -141,28 +141,28 @@ a.sidebar-link-button {
   background: var(--alt-background);
 }
 
-.realtime-pulse>.pulse {
+.realtime-pulse > .pulse {
   display: none;
   fill-opacity: 0;
   transform-origin: 50% 50%;
   animation: pulse 10s infinite backwards;
 }
 
-.realtime-pulse.active>.pulse {
+.realtime-pulse.active > .pulse {
   display: block;
 }
 
-.realtime-pulse.ready>.pulse {
+.realtime-pulse.ready > .pulse {
   fill: #21d721;
   stroke: #21d721;
 }
 
-.realtime-pulse.danger>.pulse {
+.realtime-pulse.danger > .pulse {
   fill: rgb(190 147 147);
   stroke: rgb(235 55 55);
 }
 
-.realtime-pulse.warning>.pulse {
+.realtime-pulse.warning > .pulse {
   fill: rgb(255 157 0);
   stroke: rgb(255 157 0);
 }
@@ -203,14 +203,14 @@ a.sidebar-link-button {
   margin: 0.25em;
 }
 
-.realtime-pulse.ready>.center {
+.realtime-pulse.ready > .center {
   fill: #21d721;
 }
 
-.realtime-pulse.danger>.center {
+.realtime-pulse.danger > .center {
   fill: rgb(235 55 55);
 }
 
-.realtime-pulse.warning>.center {
+.realtime-pulse.warning > .center {
   fill: rgb(255 157 0);
 }

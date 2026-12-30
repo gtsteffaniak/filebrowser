@@ -595,19 +595,30 @@ export async function openAdvancedProfileSettings(
   page: Page,
   section = "listingOptions",
 ): Promise<void> {
+  const wait = { timeout: 15_000 };
   await page.goto(`/files/settings/#profile-${section}`);
+  await expect(page).toHaveTitle(/Settings/, wait);
+  await expect(
+    page.locator(".user-profile-preferences-basic, .user-profile-preferences"),
+  ).toBeVisible(wait);
+
   const sectionLocator = page.locator(`div[aria-label="${section}"]`);
   if (await sectionLocator.isVisible().catch(() => false)) {
     return;
   }
 
-  const toggle = page
-    .locator(".toggle-name", { hasText: /Show advanced profile settings/i })
-    .locator("xpath=ancestor::div[contains(@class, 'toggle-row')]//input[@type='checkbox']");
-  await toggle.click();
-  await expect(page).toHaveURL(/#profile-accountOptions/);
-  await page.goto(`/files/settings/#profile-${section}`);
-  await expect(sectionLocator).toBeVisible();
+  const advancedToggle = page.getByRole("checkbox", {
+    name: /Show advanced profile settings/i,
+  });
+  await expect(advancedToggle).toBeVisible(wait);
+  await advancedToggle.scrollIntoViewIfNeeded();
+  if (!(await advancedToggle.isChecked())) {
+    await advancedToggle.click(wait);
+  }
+  if (!(await sectionLocator.isVisible().catch(() => false))) {
+    await page.goto(`/files/settings/#profile-${section}`);
+  }
+  await expect(sectionLocator).toBeVisible(wait);
 }
 
 /**

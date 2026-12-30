@@ -44,8 +44,12 @@ export function copyThemeToSystem(id: string, name: string, expectedSourceRevisi
   });
 }
 
-export function getCurrentTheme(signal?: AbortSignal) {
-  return fetchJSON<CurrentThemePayload>(getApiPath("themes/current"), { signal });
+export function getCurrentTheme(hash = "", signal?: AbortSignal) {
+  const isPublic = Boolean(hash);
+  return fetchJSON<CurrentThemePayload>(
+    getApiPath("themes/current", hash ? { hash } : {}, false, isPublic),
+    { signal },
+  );
 }
 
 export function resetTheme() {

@@ -7,6 +7,7 @@ import { getters, mutations, state } from "@/store/index.ts";
 import { validateLogin } from "@/utils/users/auth.ts";
 import { sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
 import { globalVars } from "@/utils/config/constants.ts";
+import { shareHashFromPath } from "@/utils/files/url.ts";
 import {
   evaluateUploadNavigationGuard,
   isDifferentAppRoute,
@@ -203,7 +204,11 @@ router.beforeResolve(async (to, from) => {
 
   const title = titles()[to.name as string] || String(to.name || '');
   document.title = `${globalVars.name} - ${title}`;
+  const previousShareHash = shareHashFromPath(from.path);
   mutations.setRoute(to);
+  if (previousShareHash !== getters.shareHash()) {
+    void mutations.syncAppliedTheme();
+  }
 
   if (
     to.matched.some((record) => record.meta.requiresAuth) ||

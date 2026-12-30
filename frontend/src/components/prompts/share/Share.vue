@@ -291,7 +291,7 @@ export default {
       allowReplacements: false,
       downloadsLimit: "",
       perUserDownloadLimit: false,
-      shareTheme: "default",
+      shareTheme: "",
       disableAnonymous: false,
       maxBandwidth: "",
       disableFileViewer: false,
@@ -586,7 +586,7 @@ export default {
           this.downloadsLimit = this.link.downloadsLimit ? String(this.link.downloadsLimit) : "";
           this.perUserDownloadLimit = this.link.perUserDownloadLimit || false;
           this.maxBandwidth = this.link.maxBandwidth ? String(this.link.maxBandwidth) : "";
-          this.shareTheme = this.link.shareTheme || "default";
+          this.shareTheme = this.link.shareTheme === "default" ? "" : (this.link.shareTheme || "");
           this.disableAnonymous = this.link.disableAnonymous || false;
           this.disableThumbnails = this.link.disableThumbnails || false;
           this.disableFileViewer = this.link.disableFileViewer || false;
@@ -865,7 +865,7 @@ export default {
       this.downloadsLimit = link.downloadsLimit ? String(link.downloadsLimit) : "";
       this.perUserDownloadLimit = link.perUserDownloadLimit || false;
       this.maxBandwidth = link.maxBandwidth ? String(link.maxBandwidth) : "";
-      this.shareTheme = link.shareTheme || "default";
+      this.shareTheme = link.shareTheme === "default" ? "" : (link.shareTheme || "");
       this.disableAnonymous = link.disableAnonymous || false;
       this.disableThumbnails = link.disableThumbnails || false;
       this.disableFileViewer = link.disableFileViewer || false;

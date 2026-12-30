@@ -37,7 +37,11 @@ body {
   gap: 1.25em;
   padding-bottom: var(--fab-safe-inset);
 }
-.header, .card-actions, .file-actions-row, .transfer-row, .new-dir-input-row {
+.header,
+.card-actions,
+.file-actions-row,
+.transfer-row,
+.new-dir-input-row {
   display: flex;
   align-items: center;
   gap: 0.5em;
@@ -61,11 +65,13 @@ body {
 .listing-items {
   padding-bottom: 0.5em;
 }
-.name, .input {
+.name,
+.input {
   min-width: 0;
   text-overflow: ellipsis;
 }
-.item h4, .card-title h3 {
+.item h4,
+.card-title h3 {
   margin: 0 0 0.75em;
 }
 .dialog {
@@ -86,7 +92,8 @@ body {
 [data-sample][hidden] {
   display: none !important;
 }
-.card:last-child, .dialog:last-child {
+.card:last-child,
+.dialog:last-child {
   margin-bottom: 0;
 }
 #sidebar {
@@ -120,21 +127,26 @@ body {
 .button-group {
   margin: 0;
 }
-.file-actions-row, .toggle-row, .setting-row {
+.file-actions-row,
+.toggle-row,
+.setting-row {
   flex-wrap: wrap;
 }
 progress {
   width: 100%;
   accent-color: var(--primaryColor);
 }
-.transfer-row span.small { margin-left: auto; }
+.transfer-row span.small {
+  margin-left: auto;
+}
 @media (max-width: 26em) {
   .header .action {
     display: none;
   }
 }
 @media (max-width: 20em) {
-  #breadcrumbs ul li:nth-child(2), .size {
+  #breadcrumbs ul li:nth-child(2),
+  .size {
     display: none;
   }
 }
@@ -150,5 +162,5 @@ progress {
   margin: auto;
 }
 #context-menu .action:hover .material-symbols-outlined {
-  font-variation-settings: 'FILL' 1;
+  font-variation-settings: "FILL" 1;
 }
