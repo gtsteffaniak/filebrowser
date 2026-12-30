@@ -90,12 +90,12 @@ export function setThemeVar(
 
 export function removeThemeVar(source: string, scope: ThemeScope, name: string): string {
   let next = source;
-  for (const declaration of findDeclarations(source, scope, name).reverse()) {
+  for (const declaration of findDeclarations(source, scope, name).toReversed()) {
     const after = next.slice(declaration.end).replace(/^[ \t]*;?[ \t]*\n?/, "");
     next = next.slice(0, declaration.start).replace(/[ \t]+$/, "") + after;
   }
   if (next === source) return source;
-  for (const rule of findRules(next, scope).reverse()) {
+  for (const rule of findRules(next, scope).toReversed()) {
     if (next.slice(rule.bodyStart, rule.bodyEnd).trim()) continue;
     next = next.slice(0, rule.start) + next.slice(rule.bodyEnd + 1).replace(/^\n{1,2}/, "");
   }

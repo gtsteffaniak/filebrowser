@@ -67,12 +67,12 @@ function scanFile(relativeFromFrontend: string) {
   let script = read(path);
   if (relativeFromFrontend.endsWith(".vue")) {
     const { descriptor, errors } = parse(script, { filename: relativeFromFrontend });
-    if (errors.length) throw new Error(relativeFromFrontend + " " + errors.join("\n"));
+    if (errors.length) throw new Error(`${relativeFromFrontend} ${errors.join("\n")}`);
     scan(descriptor.template?.ast?.children ?? []);
     script = [descriptor.script?.content, descriptor.scriptSetup?.content].join("\n");
   }
   for (const match of script.matchAll(/\.classList\.(?:toggle|add)\(\s*["']([\w-]+)["']/g)) {
-    count("." + match[1]);
+    count(`.${match[1]}`);
   }
 }
 
@@ -83,7 +83,7 @@ function scanStylesheet(relativePath: string) {
   for (const match of text.matchAll(/\.(-?[a-z_][\w-]*)/gi)) {
     const token = match[1];
     if (!token || token.toLowerCase() === "root") continue;
-    count("." + token.toLowerCase());
+    count(`.${token.toLowerCase()}`);
   }
 }
 
@@ -101,7 +101,7 @@ count(":root");
 
 const rows = [...counts].sort(([a, x], [b, y]) => y - x || (a < b ? -1 : a > b ? 1 : 0))
   .map(([selector, uses]) => ({ selector, uses }));
-const json = "[\n  " + rows.map(row => JSON.stringify(row)).join(",\n  ") + "\n]\n";
+const json = `[\n  ${rows.map(row => JSON.stringify(row)).join(",\n  ")}\n]\n`;
 
 if (process.argv.includes("--check")) {
   if (!existsSync(jsonOutput) || readFileSync(jsonOutput, "utf8") !== json) {
@@ -111,4 +111,4 @@ if (process.argv.includes("--check")) {
 } else {
   writeFileSync(jsonOutput, json);
 }
-console.log(rows.length + " selectors.");
+console.log(`${rows.length} selectors.`);

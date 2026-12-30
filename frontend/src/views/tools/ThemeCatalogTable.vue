@@ -47,13 +47,6 @@ import {
 } from "@/utils/ui/tooltipHelp.ts";
 import type { ThemeDraft } from "@/views/tools/useThemeDraft.ts";
 
-function tipEnter(event: MouseEvent, content: string): void {
-  onTooltipHelpMouseEnter(event, content);
-}
-function tipLeave(): void {
-  onTooltipHelpMouseLeave();
-}
-
 const props = defineProps<{
   draft: ThemeDraft;
   selectedId?: string;
@@ -63,8 +56,15 @@ const props = defineProps<{
 const emit = defineEmits<{
   add: [];
   open: [row: ThemeListItem];
-  select: [id: string];
+  choose: [id: string];
 }>();
+function tipEnter(event: MouseEvent, content: string): void {
+  onTooltipHelpMouseEnter(event, content);
+}
+function tipLeave(): void {
+  onTooltipHelpMouseLeave();
+}
+
 const { t } = useI18n();
 const rowAction = computed(() => props.rowAction ?? "select");
 const columns = computed(() => [
@@ -84,7 +84,7 @@ const modified = (row: ThemeListItem) => new Date(row.updatedAt * 1000).toLocale
 
 function onRowClick(row: ThemeListItem) {
   if (rowAction.value === "open") emit("open", row);
-  else emit("select", row.id);
+  else emit("choose", row.id);
 }
 
 function openEdit(theme: ThemeListItem) {

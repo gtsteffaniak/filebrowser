@@ -87,7 +87,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations } from "@/store/index.ts";
 import type { ThemeListItem } from "@/types/themes.ts";
@@ -99,6 +99,12 @@ import {
 } from "@/utils/ui/tooltipHelp.ts";
 import type { ThemeAction, ThemeDraft } from "@/views/tools/useThemeDraft.ts";
 
+const { draft, theme, optionsId, promptId } = defineProps<{
+  draft: ThemeDraft;
+  theme: ThemeListItem;
+  optionsId?: number;
+  promptId: number;
+}>();
 function tipEnter(event: MouseEvent, content: string): void {
   onTooltipHelpMouseEnter(event, content);
 }
@@ -106,17 +112,11 @@ function tipLeave(): void {
   onTooltipHelpMouseLeave();
 }
 
-const { draft, theme, optionsId, promptId } = defineProps<{
-  draft: ThemeDraft;
-  theme: ThemeListItem;
-  optionsId?: number;
-  promptId: number;
-}>();
 const { t } = useI18n();
 const name = ref(theme.name);
 const savedName = ref(theme.name);
 const editingName = ref(false);
-const nameInput = ref<HTMLInputElement>();
+const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
 const readOnly = computed(() => theme.bundled || (theme.scope === "system" && !getters.isAdmin()));
 const scopeLabel = computed(() => theme.scope === "system" ? t("tools.themeStudio.system") : t("general.user"));
 const scopeBadgeClass = computed(() => [

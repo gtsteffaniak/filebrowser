@@ -6,7 +6,7 @@
       :selected-id="selectedId"
       :prompt-id="promptId"
       row-action="select"
-      @select="selectedId = $event"
+      @choose="selectedId = $event"
       @add="showAction('new')"
     />
     <div v-if="isCurrent && draft.dirty && draft.invalid" class="warning-banner" role="alert">

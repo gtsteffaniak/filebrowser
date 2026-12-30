@@ -34,11 +34,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch, useTemplateRef } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations } from "@/store/index.ts";
 import ButtonGroup from "@/components/ui/controls/ButtonGroup.vue";
-import inventory from "@/utils/ui/class-inventory.json";
+import inventory from "@/utils/ui/class-inventory.json" with { type: "json" };
 
 const { readOnly, insert, promptId } = defineProps<{
   readOnly: boolean;
@@ -47,8 +47,8 @@ const { readOnly, insert, promptId } = defineProps<{
 }>();
 const { t } = useI18n();
 const limit = 200;
-const search = ref<HTMLInputElement>();
-const list = ref<HTMLUListElement>();
+const search = useTemplateRef<HTMLInputElement>("search");
+const list = useTemplateRef<HTMLUListElement>("list");
 const query = ref("");
 const category = ref("all");
 const selected = ref("");

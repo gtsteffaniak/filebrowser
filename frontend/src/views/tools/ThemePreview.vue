@@ -13,7 +13,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "@/i18n/index.ts";
-import { onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, watch, useTemplateRef } from "vue";
 import { previewDocumentUrl } from "@/api/themes.ts";
 import base from "@/css/theme-preview.css?inline";
 import { listingPreviewStyles } from "@/utils/listing/listingPreviewStyles.ts";
@@ -24,9 +24,9 @@ import {
   type ViewMode,
 } from "@/utils/listing/viewModeCycle.ts";
 
-const { t } = useI18n();
 const props = defineProps<{ css: string; dark: boolean; narrow: boolean; group: string }>();
-const frame = ref<HTMLIFrameElement>();
+const { t } = useI18n();
+const frame = useTemplateRef<HTMLIFrameElement>("frame");
 const url = previewDocumentUrl();
 let observer: ResizeObserver | undefined;
 let previewViewMode: ViewMode = "list";
@@ -42,13 +42,13 @@ function applyListingPreview(doc: Document) {
   if (!listing) return;
   const modes = ["list", "compact", "normal", "icons", "gallery"] as const;
   for (const mode of modes) listing.classList.toggle(mode, mode === previewViewMode);
-  const main = doc.getElementById("main");
+  const main = doc.querySelector<HTMLElement>("#main");
   const width = main?.clientWidth || doc.documentElement.clientWidth;
   const styles = listingPreviewStyles(previewViewMode, previewGallerySize, width);
-  for (const key of Object.keys(styles)) {
-    listing.style.setProperty(key, styles[key]!);
+  for (const [key, value] of Object.entries(styles)) {
+    listing.style.setProperty(key, value);
   }
-  const switchBtn = doc.getElementById("preview-switch-view");
+  const switchBtn = doc.querySelector<HTMLElement>("#preview-switch-view");
   const icon = switchBtn?.querySelector("i");
   if (icon) icon.textContent = viewModeIcon(previewViewMode);
   if (switchBtn) switchBtn.setAttribute("aria-label", t("buttons.switchView"));
@@ -60,12 +60,12 @@ function bindListingControls(doc: Document) {
   for (const link of doc.querySelectorAll("#breadcrumbs a[href]")) {
     link.addEventListener("click", e => e.preventDefault());
   }
-  const switchBtn = doc.getElementById("preview-switch-view");
+  const switchBtn = doc.querySelector<HTMLElement>("#preview-switch-view");
   switchBtn?.addEventListener("click", () => {
     previewViewMode = cycleViewMode(previewViewMode, previewGallerySize);
     applyListingPreview(doc);
   });
-  const slider = doc.getElementById("preview-gallery-size") as HTMLInputElement | null;
+  const slider = doc.querySelector<HTMLInputElement>("#preview-gallery-size");
   if (slider) {
     slider.value = String(previewGallerySize);
     slider.addEventListener("input", () => {
@@ -77,7 +77,7 @@ function bindListingControls(doc: Document) {
 }
 
 function bindPasswordToggle(doc: Document) {
-  const input = doc.getElementById("share-password") as HTMLInputElement | null;
+  const input = doc.querySelector<HTMLInputElement>("#share-password");
   const button = input?.nextElementSibling;
   button?.addEventListener("click", () => {
     if (!input) return;
@@ -106,7 +106,7 @@ function initialize() {
   applyListingPreview(doc);
   observer = new ResizeObserver(() => {
     applyListingPreview(doc);
-    element.style.height = Math.ceil(doc.body.getBoundingClientRect().height) + "px";
+    element.style.height = `${Math.ceil(doc.body.getBoundingClientRect().height)}px`;
   });
   observer.observe(doc.body);
 }

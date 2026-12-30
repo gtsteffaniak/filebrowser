@@ -83,7 +83,7 @@ export function useThemeDraft() {
           error.value = "";
           break;
         case "rename": {
-          let detail = current?.id === id ? current : await getTheme(id);
+          const detail = current?.id === id ? current : await getTheme(id);
           if (!detail || detail.readOnly || !name.trim()) return false;
           const source = current?.id === id ? draftSource.value : detail.source;
           const updated = await updateTheme(detail.id, name.trim(), source, detail.revision);
@@ -91,7 +91,7 @@ export function useThemeDraft() {
           break;
         }
         case "publish": {
-          let detail = current?.id === id ? current : await getTheme(id);
+          const detail = current?.id === id ? current : await getTheme(id);
           if (!detail || !canCopyToSystem.value || (current?.id === id && dirty.value)) return false;
           await copyThemeToSystem(detail.id, name, detail.revision);
           break;

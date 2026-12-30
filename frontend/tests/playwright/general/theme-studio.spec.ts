@@ -72,7 +72,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
       } });
     }
     creates++;
-    await route.fulfill({ status: 201, json: {
+    return route.fulfill({ status: 201, json: {
       ...ocean, ...route.request().postDataJSON(),
     } });
   });
@@ -181,7 +181,7 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   await expect(source).toContainText("42.0 GB / 100.0 GB (42%)");
   await choose("Context menu");
   await expect(preview.locator("#context-menu .selected-count-header")).toHaveText("2");
-  await expect(preview.locator("#context-menu > button")).toHaveText(["Information", "Download", "Share", "Copy", "Delete"].map(label => new RegExp(label + "$")));
+  await expect(preview.locator("#context-menu > button")).toHaveText(["Information", "Download", "Share", "Copy", "Delete"].map(label => new RegExp(`${label}$`)));
   await expect(source).toBeHidden();
   const mode = studio.getByRole("button", { name: "Dark mode" });
   const wasDark = await mode.getAttribute("aria-pressed") === "true";

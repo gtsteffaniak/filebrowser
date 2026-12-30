@@ -1,16 +1,6 @@
 <template>
   <div ref="panes" class="theme-studio">
-    <div v-if="!editing" class="theme-studio-splash">
-      <p class="splash-lead">{{ t("tools.themeStudio.splashLead") }}</p>
-      <ThemeCatalogTable
-        class="theme-catalog"
-        :draft="draft"
-        row-action="open"
-        @open="openTheme"
-        @add="startNewTheme"
-      />
-    </div>
-    <template v-else>
+    <template v-if="editing">
     <div v-show="showEdit" class="editor-pane" :class="{ single: !showSplit }">
       <EditorToolbar
         :key="draft.bufferVersion"
@@ -20,7 +10,7 @@
         :save-disabled="draft.readOnly || draft.busy || !draft.dirty || draft.invalid"
         :actions="editorActions"
       />
-      <SlidingTabs class="edit-mode" :model-value="editMode" :tabs="editModes" @update:model-value="editMode = $event" />
+      <SlidingTabs class="edit-mode" v-model="editMode" :tabs="editModes" />
       <ThemeBasicPanel
         v-if="editMode === 'basic'"
         v-model:dark="dark"
@@ -72,11 +62,21 @@
       @press="view = nextView.mode"
     />
     </template>
+    <div v-else class="theme-studio-splash">
+      <p class="splash-lead">{{ t("tools.themeStudio.splashLead") }}</p>
+      <ThemeCatalogTable
+        class="theme-catalog"
+        :draft="draft"
+        row-action="open"
+        @open="openTheme"
+        @add="startNewTheme"
+      />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, useTemplateRef } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import ace, { type Ace } from "ace-builds";
 import "ace-builds/src-min-noconflict/mode-css";
@@ -97,11 +97,11 @@ import type { ThemeListItem } from "@/types/themes.ts";
 
 const { t } = useI18n();
 const draft = useThemeDraft();
-const panes = ref<HTMLElement | null>(null);
-const preview = ref<InstanceType<typeof SplitPreview>>();
-const editorEl = ref<HTMLElement>();
+const panes = useTemplateRef<HTMLElement>("panes");
+const preview = useTemplateRef<InstanceType<typeof SplitPreview>>("preview");
+const editorEl = useTemplateRef<HTMLElement>("editorEl");
 const editor = shallowRef<Ace.Editor>();
-const toolbar = ref<InstanceType<typeof EditorToolbar>>();
+const toolbar = useTemplateRef<InstanceType<typeof EditorToolbar>>("toolbar");
 let observer: ResizeObserver | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const previewCSS = ref("");
@@ -186,7 +186,7 @@ function insertRule(selector: string) {
   const column = session.getLine(row).length;
   const gap = column ? "\n\n" : row ? "\n" : "";
   session.markUndoGroup();
-  const end = session.insert({ row, column }, gap + selector + " {\n}\n");
+  const end = session.insert({ row, column }, `${gap}${selector} {\n}\n`);
   session.markUndoGroup();
   const openRow = end.row - 1;
   const openCol = session.getLine(openRow).indexOf("{") + 1;

@@ -38,7 +38,7 @@ describe('theme utils', () => {
   it('applyUserThemeCSS writes textContent instead of interpolating HTML', () => {
     document.body.innerHTML = '<style id="user-selected-theme"></style>';
     applyUserThemeCSS('body { color: red; } </style><script>');
-    expect(document.getElementById('user-selected-theme')?.textContent).toBe('body { color: red; } </style><script>');
+    expect(document.querySelector('#user-selected-theme')?.textContent).toBe('body { color: red; } </style><script>');
   });
 
   it('syncDocumentTheme toggles html class and updates theme-color from --background', () => {

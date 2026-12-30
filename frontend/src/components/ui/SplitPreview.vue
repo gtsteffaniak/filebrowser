@@ -16,7 +16,7 @@
     @keydown.left.prevent="update(previewPercent + 2)"
     @keydown.right.prevent="update(previewPercent - 2)"
   ></div>
-  <div v-show="visible" class="split-preview-pane" :style="{ flexBasis: active ? previewPercent + '%' : '100%' }">
+  <div v-show="visible" class="split-preview-pane" :style="{ flexBasis: active ? `${previewPercent}%` : '100%' }">
     <slot name="toolbar" />
     <Scrollbar ref="scrollbar" force-enabled class="split-preview-scrollbar">
       <slot />
@@ -26,10 +26,10 @@
 
 <script setup lang="ts">
 import { useI18n } from "@/i18n/index.ts";
-import { ref } from "vue";
+import { ref, useTemplateRef } from "vue";
+import type { VNode } from "vue";
 import Scrollbar from "@/components/ui/Scrollbar.vue";
 
-const { t } = useI18n();
 const props = defineProps<{
   active: boolean;
   visible: boolean;
@@ -37,7 +37,9 @@ const props = defineProps<{
   previewPercent: number;
 }>();
 const emit = defineEmits<{ resize: [percent: number] }>();
-const scrollbar = ref<InstanceType<typeof Scrollbar>>();
+defineSlots<{ default?: () => VNode[]; toolbar?: () => VNode[] }>();
+const { t } = useI18n();
+const scrollbar = useTemplateRef<InstanceType<typeof Scrollbar>>("scrollbar");
 const resizing = ref(false);
 defineExpose({ scrollElement: () => scrollbar.value?.$el as HTMLElement | undefined });
 
