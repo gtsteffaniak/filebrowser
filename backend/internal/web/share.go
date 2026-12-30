@@ -35,6 +35,11 @@ func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCr
 	}
 	defaults := state.GetShareDefaults()
 	enforced := state.GetEnforcedShareDefaults()
+	if defaults.ShareTheme != "" {
+		if id, themeErr := state.ValidateThemeSelection(u, defaults.ShareTheme, true); themeErr == nil {
+			defaults.ShareTheme = id
+		}
+	}
 	if isCreate {
 		sharedefaults.ApplyDefaultsToEditable(editable, defaults)
 	}

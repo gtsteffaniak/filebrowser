@@ -7,7 +7,7 @@ export function listSelectableThemes(signal?: AbortSignal) {
 }
 
 export function getTheme(id: string, signal?: AbortSignal) {
-  return fetchJSON<ThemeDetail>(getApiPath(`themes/${encodeURIComponent(id)}`), { signal });
+  return fetchJSON<ThemeDetail>(getApiPath("themes", { id }), { signal });
 }
 
 export function createTheme(name: string, source: string) {
@@ -18,27 +18,27 @@ export function createTheme(name: string, source: string) {
 }
 
 export function updateTheme(id: string, name: string, source: string, expectedRevision: number) {
-  return fetchJSON<ThemeDetail>(getApiPath(`themes/${encodeURIComponent(id)}`), {
+  return fetchJSON<ThemeDetail>(getApiPath("themes", { id }), {
     method: "PATCH",
     body: JSON.stringify({ name, source, expectedRevision }),
   });
 }
 
 export function deleteTheme(id: string, revision: number) {
-  return fetchURL(getApiPath(`themes/${encodeURIComponent(id)}`, { revision: String(revision) }), {
+  return fetchURL(getApiPath("themes", { id, revision: String(revision) }), {
     method: "DELETE",
   });
 }
 
 export function copyThemeToPrivate(id: string, name: string) {
-  return fetchJSON<ThemeDetail>(getApiPath(`themes/${encodeURIComponent(id)}/copy`), {
+  return fetchJSON<ThemeDetail>(getApiPath("themes/copy", { id }), {
     method: "POST",
     body: JSON.stringify({ name }),
   });
 }
 
 export function copyThemeToSystem(id: string, name: string, expectedSourceRevision: number) {
-  return fetchJSON<ThemeDetail>(getApiPath(`themes/${encodeURIComponent(id)}/copy-to-system`), {
+  return fetchJSON<ThemeDetail>(getApiPath("themes/copy/system", { id }), {
     method: "POST",
     body: JSON.stringify({ name, expectedSourceRevision }),
   });

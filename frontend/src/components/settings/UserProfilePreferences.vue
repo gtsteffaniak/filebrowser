@@ -908,11 +908,11 @@ export default {
     halloweenActive() {
       return getters.eventTheme() === "halloween";
     },
+    editingOwnProfile() {
+      return this.enforceable || !this.respectEnforcedPolicy;
+    },
     onlyOfficeAvailable() {
       return globalVars.onlyOfficeUrl !== "";
-    },
-    availableThemes() {
-      return globalVars.userSelectableThemes || {};
     },
     showThemePicker() {
       if (state.themeCatalog.quota.disabled && !this.enforceable) {
@@ -942,7 +942,7 @@ export default {
           label: `${this.$t("tools.themeStudio.systemThemes")}: ${theme.name}`,
         });
       }
-      if (!this.enforceable) {
+      if (this.editingOwnProfile) {
         for (const theme of catalog.mine || []) {
           options.push({
             value: theme.id,

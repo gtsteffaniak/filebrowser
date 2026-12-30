@@ -25,7 +25,7 @@
                 class="input form-form flat-right form-grow"
                 :disabled="draft.busy"
                 @keydown.enter.prevent="rename"
-                @keydown.escape.prevent="cancelRename"
+                @keydown.escape.stop.prevent="cancelRename"
               />
               <button
                 type="button" class="button form-button flat-left name-save"
@@ -114,6 +114,7 @@ const { draft, theme, optionsId, promptId } = defineProps<{
 }>();
 const { t } = useI18n();
 const name = ref(theme.name);
+const savedName = ref(theme.name);
 const editingName = ref(false);
 const nameInput = ref<HTMLInputElement>();
 const readOnly = computed(() => theme.bundled || (theme.scope === "system" && !getters.isAdmin()));
@@ -125,7 +126,7 @@ const scopeBadgeClass = computed(() => [
 ]);
 const modified = computed(() => new Date(theme.updatedAt * 1000).toLocaleDateString());
 const trimName = computed(() => name.value.trim());
-const nameChanged = computed(() => trimName.value && trimName.value !== theme.name);
+const nameChanged = computed(() => trimName.value && trimName.value !== savedName.value);
 const canRename = computed(() => !readOnly.value && !draft.busy && nameChanged.value);
 const canDelete = computed(() => !readOnly.value);
 const canPublish = computed(() => getters.isAdmin() && theme.scope === "private");
@@ -139,7 +140,7 @@ async function startRename() {
 }
 
 function cancelRename() {
-  name.value = theme.name;
+  name.value = savedName.value;
   editingName.value = false;
 }
 
@@ -178,6 +179,8 @@ async function rename() {
   if (!canRename.value) return;
   hideInteractiveTooltip(true);
   if (await draft.apply("rename", theme.id, trimName.value)) {
+    savedName.value = trimName.value;
+    name.value = trimName.value;
     editingName.value = false;
   }
 }

@@ -92,7 +92,7 @@ const toolbar = ref<InstanceType<typeof EditorToolbar>>();
 let observer: ResizeObserver | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const previewCSS = ref("");
-const view = ref<"split" | "editor" | "preview">("split");
+const view = ref<"split" | "editor" | "preview">(getters.isMobile() ? "editor" : "split");
 const dark = ref(getters.isDarkMode());
 const narrow = ref(false);
 const enabled = ref(true);
@@ -135,7 +135,9 @@ const editorActions = computed(() => [
 async function saveTheme() {
   const theme = draft.openTheme;
   if (!theme) return;
-  await draft.apply("save", theme.id, theme.name);
+  if (!await draft.apply("save", theme.id, theme.name)) {
+    throw new Error("theme save failed");
+  }
 }
 
 function openPicker() {

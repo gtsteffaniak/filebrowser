@@ -11,6 +11,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { resetTheme } from "@/api/themes.ts";
+import { mutations } from "@/store/index.ts";
 import { applyUserThemeCSS } from "@/utils/ui/theme.ts";
 
 const { t } = useI18n();
@@ -22,6 +23,7 @@ onMounted(() => {
 
 async function reset() {
   const payload = await resetTheme();
+  await mutations.updateCurrentUser({ customTheme: payload.id || "" });
   applyUserThemeCSS(payload.css || "");
   message.value = t("settings.settingsUpdated");
 }

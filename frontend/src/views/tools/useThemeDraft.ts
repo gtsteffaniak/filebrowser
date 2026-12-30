@@ -100,10 +100,12 @@ export function useThemeDraft() {
           if (current?.id === id) openTheme.value = updated;
           break;
         }
-        case "publish":
-          if (!current || !canCopyToSystem.value || dirty.value) return false;
-          await copyThemeToSystem(current.id, name, current.revision);
+        case "publish": {
+          let detail = current?.id === id ? current : await getTheme(id);
+          if (!detail || !canCopyToSystem.value || (current?.id === id && dirty.value)) return false;
+          await copyThemeToSystem(detail.id, name, detail.revision);
           break;
+        }
         case "delete": {
           const target = catalog.value.find(theme => theme.id === id);
           if (!target || target.bundled || (target.scope === "system" && !getters.isAdmin())) return false;
@@ -113,7 +115,7 @@ export function useThemeDraft() {
         }
       }
       await mutations.syncThemeCatalog();
-      if ((action === "save" || action === "delete") && id === state.user.customTheme) {
+      if ((action === "save" || action === "rename" || action === "delete") && id === state.user.customTheme) {
         await mutations.syncAppliedTheme();
       }
       if (deletingCurrent) {

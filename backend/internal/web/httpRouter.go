@@ -176,16 +176,15 @@ func configureHTTPRouter(router, api, publicRoutes, publicApi *http.ServeMux) {
 	// ========================================
 	// Theme Studio - /api/themes/
 	// ========================================
-	api.HandleFunc("GET /themes", withUser(themesListHandler))
+	api.HandleFunc("GET /themes", withUser(themesGetHandler))
 	api.HandleFunc("GET /themes/current", withOrWithoutUser(themeCurrentHandler))
 	api.HandleFunc("GET /themes/preview-document", withUser(themePreviewDocumentHandler))
 	api.HandleFunc("POST /themes/reset", withUser(themeResetHandler))
 	api.HandleFunc("POST /themes", withUser(themeCreateHandler))
-	api.HandleFunc("GET /themes/{id}", withUser(themeGetHandler))
-	api.HandleFunc("PATCH /themes/{id}", withUser(themePatchHandler))
-	api.HandleFunc("DELETE /themes/{id}", withUser(themeDeleteHandler))
-	api.HandleFunc("POST /themes/{id}/copy", withUser(themeCopyPrivateHandler))
-	api.HandleFunc("POST /themes/{id}/copy-to-system", withAdmin(themeCopyToSystemHandler))
+	api.HandleFunc("PATCH /themes", withUser(themePatchHandler))
+	api.HandleFunc("DELETE /themes", withUser(themeDeleteHandler))
+	api.HandleFunc("POST /themes/copy", withUser(themeCopyPrivateHandler))
+	api.HandleFunc("POST /themes/copy/system", withAdmin(themeCopyToSystemHandler))
 	publicApi.HandleFunc("GET /themes/current", withOrWithoutUser(themeCurrentHandler))
 
 	// ========================================

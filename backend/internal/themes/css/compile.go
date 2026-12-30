@@ -580,12 +580,16 @@ func (p *parser) parseDeclaration() (string, error) {
 	if errImp != nil {
 		return "", p.err(errImp.Error())
 	}
-	canonName := strings.ToLower(name)
-	canonVal, err2 := compileValue(canonName, val)
+	lookupName := strings.ToLower(name)
+	canonVal, err2 := compileValue(lookupName, val)
 	if err2 != nil {
 		return "", p.err(err2.Error())
 	}
-	decl := canonName + ": " + canonVal
+	outName := lookupName
+	if strings.HasPrefix(name, "--") {
+		outName = name
+	}
+	decl := outName + ": " + canonVal
 	if important {
 		decl += " !important"
 	}
@@ -693,6 +697,9 @@ func compileColorish(raw string) (string, error) {
 		if len(raw) > 80 {
 			return "", fmt.Errorf("color function is too long")
 		}
+		if strings.ContainsAny(raw, `"'\\`) {
+			return "", fmt.Errorf("invalid character in color")
+		}
 		for _, r := range raw {
 			if r < 32 || r == unicode.MaxRune {
 				return "", fmt.Errorf("invalid character in color")
@@ -704,11 +711,12 @@ func compileColorish(raw string) (string, error) {
 }
 
 func compileVar(raw string) (string, error) {
-	low := strings.ToLower(strings.TrimSpace(raw))
+	trimmed := strings.TrimSpace(raw)
+	low := strings.ToLower(trimmed)
 	if !strings.HasPrefix(low, "var(") || !strings.HasSuffix(low, ")") {
 		return "", fmt.Errorf("invalid var() reference")
 	}
-	inner := strings.TrimSpace(low[4 : len(low)-1])
+	inner := strings.TrimSpace(trimmed[4 : len(trimmed)-1])
 	if strings.Contains(inner, ",") {
 		return "", fmt.Errorf("var() fallback values are not allowed")
 	}
@@ -809,8 +817,35 @@ func compileKeyword(raw string, allowed ...string) (string, error) {
 	return "", fmt.Errorf("value is not allowed: %s", raw)
 }
 
+func splitValueTokens(raw string) []string {
+	var parts []string
+	start := 0
+	depth := 0
+	for i := 0; i < len(raw); i++ {
+		switch raw[i] {
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		case ' ', '\t', '\n', '\r', '\f':
+			if depth == 0 {
+				if i > start {
+					parts = append(parts, raw[start:i])
+				}
+				start = i + 1
+			}
+		}
+	}
+	if start < len(raw) {
+		parts = append(parts, raw[start:])
+	}
+	return parts
+}
+
 func compileBorderShorthand(raw string) (string, error) {
-	parts := strings.Fields(raw)
+	parts := splitValueTokens(raw)
 	if len(parts) == 0 || len(parts) > 3 {
 		return "", fmt.Errorf("invalid border shorthand")
 	}
@@ -844,7 +879,7 @@ func compileShadow(raw string) (string, error) {
 	if strings.Contains(low, "inset") {
 		return "", fmt.Errorf("inset box-shadow is not allowed")
 	}
-	parts := strings.Fields(raw)
+	parts := splitValueTokens(raw)
 	if len(parts) < 2 || len(parts) > 6 {
 		return "", fmt.Errorf("invalid box-shadow")
 	}

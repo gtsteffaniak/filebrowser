@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
@@ -52,18 +53,20 @@ func noStore(w http.ResponseWriter) {
 	w.Header().Set("Pragma", "no-cache")
 }
 
-func themesListHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	noStore(w)
-	out, err := state.ListSelectableThemes(d.User)
-	if err != nil {
-		return http.StatusInternalServerError, err
-	}
-	return RenderJSON(w, r, out)
+func themeQueryID(r *http.Request) string {
+	return strings.TrimSpace(r.URL.Query().Get("id"))
 }
 
-func themeGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
+func themesGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	noStore(w)
-	id := r.PathValue("id")
+	id := themeQueryID(r)
+	if id == "" {
+		out, err := state.ListSelectableThemes(d.User)
+		if err != nil {
+			return http.StatusInternalServerError, err
+		}
+		return RenderJSON(w, r, out)
+	}
 	if !hasThemeStudioAccess(d.User) && !d.User.Permissions.Admin {
 		return http.StatusForbidden, nil
 	}
@@ -99,7 +102,11 @@ func themePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if err != nil {
 		return status, err
 	}
-	detail, err := state.UpdateTheme(d.User, r.PathValue("id"), state.ThemeWriteInput{
+	id := themeQueryID(r)
+	if id == "" {
+		return http.StatusBadRequest, nil
+	}
+	detail, err := state.UpdateTheme(d.User, id, state.ThemeWriteInput{
 		Name: body.Name, Source: body.Source, ExpectedRevision: body.ExpectedRevision,
 	})
 	if err != nil {
@@ -110,8 +117,12 @@ func themePatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 
 func themeDeleteHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	noStore(w)
+	id := themeQueryID(r)
+	if id == "" {
+		return http.StatusBadRequest, nil
+	}
 	rev, _ := strconv.ParseInt(r.URL.Query().Get("revision"), 10, 64)
-	err := state.DeleteTheme(d.User, r.PathValue("id"), rev)
+	err := state.DeleteTheme(d.User, id, rev)
 	if err != nil {
 		return themeErrStatus(err), err
 	}
@@ -129,7 +140,11 @@ func themeCopyToSystemHandler(w http.ResponseWriter, r *http.Request, d *Context
 	if err = json.Unmarshal(raw, &body); err != nil {
 		return http.StatusBadRequest, err
 	}
-	detail, err := state.CopyThemeToSystem(d.User, r.PathValue("id"), body.Name, body.ExpectedSourceRevision)
+	id := themeQueryID(r)
+	if id == "" {
+		return http.StatusBadRequest, nil
+	}
+	detail, err := state.CopyThemeToSystem(d.User, id, body.Name, body.ExpectedSourceRevision)
 	if err != nil {
 		return themeErrStatus(err), err
 	}
@@ -145,7 +160,11 @@ func themeCopyPrivateHandler(w http.ResponseWriter, r *http.Request, d *Context)
 	if err != nil {
 		return status, err
 	}
-	detail, err := state.CopyThemeToPrivate(d.User, r.PathValue("id"), body.Name)
+	id := themeQueryID(r)
+	if id == "" {
+		return http.StatusBadRequest, nil
+	}
+	detail, err := state.CopyThemeToPrivate(d.User, id, body.Name)
 	if err != nil {
 		return themeErrStatus(err), err
 	}

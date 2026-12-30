@@ -178,6 +178,15 @@ func (s *SQLStore) GetThemeTx(tx *sql.Tx, id string) (*ThemeRow, error) {
 	return scanThemeRow(row)
 }
 
+func (s *SQLStore) GetSystemThemeIDByNameKey(nameKey string) (string, error) {
+	var id string
+	err := s.db.QueryRow(`SELECT id FROM themes WHERE scope = 'system' AND name_key = ? LIMIT 1`, nameKey).Scan(&id)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return id, err
+}
+
 func (s *SQLStore) ThemeExistsByNameKey(scope, nameKey, ownerID, excludeID string) (bool, error) {
 	var n int
 	var err error

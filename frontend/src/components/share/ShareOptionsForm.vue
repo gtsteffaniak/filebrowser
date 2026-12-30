@@ -109,7 +109,7 @@
             {{ shareThemeLabel() }}
             <HelpTooltipIcon :text="$t('share.shareThemeDescription')" />
           </p>
-          <div v-if="Object.keys(availableThemes).length > 0" class="form-flex-group">
+          <div v-if="shareThemeOptions.length > 0" class="form-flex-group">
             <ExpandDropdown
               :model-value="modelValue.shareTheme"
               :options="shareThemeOptions"
@@ -751,9 +751,6 @@ export default {
     },
     onlyOfficeAvailable() {
       return globalVars.onlyOfficeUrl !== "";
-    },
-    availableThemes() {
-      return globalVars.userSelectableThemes || {};
     },
     shareTypeOptions() {
       return [

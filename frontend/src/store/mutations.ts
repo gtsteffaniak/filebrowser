@@ -29,6 +29,8 @@ import { state } from "./state.ts";
 
 /** Monotonic id so stale syncMediaSettings responses cannot overwrite newer state. */
 let mediaSettingsSyncGeneration = 0;
+/** Monotonic id so stale syncAppliedTheme responses cannot overwrite a newer selection. */
+let appliedThemeGeneration = 0;
 import type { SourceInfo, SourceInfoUpdate } from "@/types/sources.ts";
 import type { Prompt, RouteObject, StoreState } from "./types.ts";
 import type { DisplayPreference, DisplayPreferences, UserObject, UserScope } from "@/types/users.ts";
@@ -865,8 +867,15 @@ export const mutations = {
     }
   },
   syncAppliedTheme: async () => {
+    if (getters.isShare()) {
+      return;
+    }
+    const generation = ++appliedThemeGeneration;
     try {
       const payload = await getCurrentTheme();
+      if (generation !== appliedThemeGeneration) {
+        return;
+      }
       applyUserThemeCSS(payload?.css || "");
     } catch {
       // Keep bootstrap CSS already on the page.

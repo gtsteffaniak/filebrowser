@@ -24,8 +24,11 @@ func TestCompilePalette(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compile: %v", err)
 	}
-	if !strings.Contains(res.CSS, "--primarycolor: #2196f3") {
+	if !strings.Contains(res.CSS, "--primaryColor: #2196f3") {
 		t.Fatalf("canonical CSS missing token:\n%s", res.CSS)
+	}
+	if !strings.Contains(res.CSS, "color: var(--primaryColor)") {
+		t.Fatalf("canonical CSS lost var() casing:\n%s", res.CSS)
 	}
 }
 
@@ -145,5 +148,22 @@ func TestCompileBundledThemeClass(t *testing.T) {
 	_, err := Compile(".icon { border-radius: 0.1em; }")
 	if err != nil {
 		t.Fatalf("expected bundled theme class to compile: %v", err)
+	}
+}
+
+func TestCompileBorderShorthandWithSpacedColor(t *testing.T) {
+	res, err := Compile(".button { border: 1px solid rgb(20, 30, 40); }")
+	if err != nil {
+		t.Fatalf("expected spaced rgb() in border shorthand: %v", err)
+	}
+	if !strings.Contains(res.CSS, "border: 1px solid rgb(20, 30, 40)") {
+		t.Fatalf("unexpected border output:\n%s", res.CSS)
+	}
+}
+
+func TestCompileRejectsQuotedColorFunction(t *testing.T) {
+	_, err := Compile(`:root { color: rgb("0,0,0"); }`)
+	if err == nil {
+		t.Fatal("expected quoted color function rejection")
 	}
 }

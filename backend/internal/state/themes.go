@@ -667,6 +667,13 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 		return resolveSystemSelection("")
 	}
 	if EffectiveThemeLimit(viewer.ID) == 0 {
+		id := NormalizeThemeRef(selection)
+		if id != "" {
+			css, meta, err := compiledCSS(id)
+			if err == nil && meta != nil && meta.Scope == themes.ScopeSystem {
+				return meta.ID, css
+			}
+		}
 		return resolveSystemSelection(settings.Config.UserDefaults.UI.CustomTheme)
 	}
 	return resolveSelectionForUser(viewer, selection)

@@ -164,16 +164,11 @@ func loadNameMap() map[string]string {
 }
 
 func existingSystemIDByKey(nameKey string) string {
-	rows, err := sqlDb.ListThemeMeta(themes.ScopeSystem, "", "", 200, 0)
+	id, err := sqlDb.GetSystemThemeIDByNameKey(nameKey)
 	if err != nil {
 		return ""
 	}
-	for _, r := range rows {
-		if r.NameKey == nameKey {
-			return r.ID
-		}
-	}
-	return ""
+	return id
 }
 
 func migrateStoredThemeRefs(nameMap map[string]string) error {
@@ -234,5 +229,5 @@ func mapRef(ref string, nameMap map[string]string) string {
 	if id, ok := nameMap[themes.NameKey(ref)]; ok {
 		return id
 	}
-	return ""
+	return ref
 }
