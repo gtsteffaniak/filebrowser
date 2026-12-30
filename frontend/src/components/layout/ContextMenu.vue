@@ -685,7 +685,7 @@ async function togglePin() {
     }
     mutations.setReload(true);
   } catch (e) {
-    notify.showError(e);
+    notify.showError(e as Error);
   }
 }
 

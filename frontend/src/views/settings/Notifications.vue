@@ -91,8 +91,8 @@ import {
   isNotificationSupported,
   requestNotificationPermission,
   setAppNotificationsEnabled,
-} from "@/notify/appNotifications.js";
-import { restoreNotificationButtonAction } from "@/notify/notificationActions.js";
+} from "@/notify/appNotifications.ts";
+import { restoreNotificationButtonAction } from "@/notify/notificationActions.ts";
 
 export default {
   name: "Notifications",

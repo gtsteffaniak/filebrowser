@@ -53,7 +53,7 @@ vi.mock("@/api", () => ({
 }));
 vi.mock("@/router", () => ({ router: {} }));
 vi.mock("@/utils/transfer/upload.ts", () => ({ checkConflict: vi.fn(() => false) }));
-vi.mock("@/notify/appNotifications.js", () => ({ notifyMoveCopyFailure: vi.fn() }));
+vi.mock("@/notify/appNotifications.ts", () => ({ notifyMoveCopyFailure: vi.fn() }));
 
 import { useListingClipboard } from "../useListingClipboard.ts";
 

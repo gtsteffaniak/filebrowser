@@ -91,8 +91,8 @@ import {
   notifyOperationError,
   notifyMoveCopyFailure,
   extractMoveCopyErrorMessage,
-} from "@/notify/appNotifications.js";
-import { goToItemNotificationButton } from "@/notify/notificationActions.js";
+} from "@/notify/appNotifications.ts";
+import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
 import ListingFilter from "@/components/files/listing/ListingFilter.vue";

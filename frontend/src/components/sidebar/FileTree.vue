@@ -90,9 +90,10 @@ import { eventBus } from "@/store/eventBus.ts";
 import type { FileListItem } from '@/types/files.ts';
 import type { MoveCopyPromptProps, MoveItem, SelectionCandidate } from '@/types/prompts.ts';
 import { buildItemUrl, goToItem, joinPath } from "@/utils/files/url.ts";
-import { goToItemNotificationButton } from "@/notify/notificationActions.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
 import { notify } from "@/notify/index.ts";
-import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
+import { notifyMoveCopyFailure } from "@/notify/appNotifications.ts";
+import type { MoveCopyError } from "@/notify/appNotifications.ts";
 import { getObjectProperty } from '@/utils/browser/object.ts';
 import { sortedItems } from '@/utils/listing/sort.ts';
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
@@ -699,7 +700,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
       mutations.setReload(true);
     } catch (err) {
       mutations.closeTopPrompt();
-      notifyMoveCopyFailure(err);
+      notifyMoveCopyFailure(err as MoveCopyError);
     }
   };
   if (conflict) {
@@ -714,7 +715,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
         try {
           await performAction(overwrite, rename);
         } catch (err) {
-          notifyMoveCopyFailure(err);
+          notifyMoveCopyFailure(err as MoveCopyError);
         }
       },
     });
@@ -723,7 +724,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
   try {
     await performAction(false, false);
   } catch (err) {
-    notifyMoveCopyFailure(err);
+    notifyMoveCopyFailure(err as MoveCopyError);
   }
 }
 

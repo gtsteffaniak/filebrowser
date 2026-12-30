@@ -103,12 +103,12 @@ import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.ts
 import { getObjectProperty } from '@/utils/browser/object.ts';
 import { resourcesApi } from "@/api/index.js";
 import { checkConflict } from "@/utils/transfer/upload.ts";
-import { state, getters, mutations } from "@/store/index.ts"; // Import your custom store
+import { state, getters, mutations } from "@/store/index.ts";
 import url from "@/utils/files/url.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
-import { goToItemNotificationButton } from "@/notify/notificationActions.js";
-import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
+import { notifyMoveCopyFailure } from "@/notify/appNotifications.ts";
 import Icon from "@/components/files/listing/Icon.vue";
 
 const selectedIndexSet = computed(() => {

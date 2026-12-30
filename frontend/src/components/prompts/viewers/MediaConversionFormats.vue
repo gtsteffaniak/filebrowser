@@ -120,8 +120,7 @@ async function save(): Promise<void> {
     eventBus.emit(MEDIA_SETTINGS_CHANGED_EVENT);
     close();
   } catch (e) {
-    notify.showError(e);
-    console.error(e);
+    notify.showError(e as Error);
   } finally {
     saving.value = false;
   }
@@ -131,8 +130,7 @@ onMounted(async () => {
   try {
     media.value = mergeMediaSettings(await getMediaSettings());
   } catch (e) {
-    notify.showError(e);
-    console.error(e);
+    notify.showError(e as Error);
   } finally {
     loading.value = false;
   }
