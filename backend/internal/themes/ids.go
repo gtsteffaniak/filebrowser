@@ -16,7 +16,6 @@ const (
 
 	SettingPrivateLimitDefault = "themes.privateLimitDefault"
 	SettingAggregateBudget     = "themes.aggregateBudgetBytes"
-	SettingAggregateUsed       = "themes.aggregateUsedBytes"
 	SettingNameMap             = "themes.legacyNameMap"
 	SettingImportMarker        = "themes.importCompleted"
 

@@ -581,4 +581,4 @@ onBeforeUnmount(() => {
 });
 </script>
 
-<style src="../../../css/file-icons.css"></style>
+<style src="@/css/file-icons.css"></style>

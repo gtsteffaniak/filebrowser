@@ -431,9 +431,6 @@ func (p *parser) parseCompound() (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if !isAllowedClass(name) {
-				return "", p.err("class selector is not in the allowlist: ." + name)
-			}
 			b.WriteByte('.')
 			b.WriteString(name) // Class names are case-sensitive in HTML.
 			got = true
@@ -442,9 +439,6 @@ func (p *parser) parseCompound() (string, error) {
 			name, err := p.parseIdent()
 			if err != nil {
 				return "", err
-			}
-			if !isAllowedID(name) {
-				return "", p.err("id selector is not in the allowlist: #" + name)
 			}
 			b.WriteByte('#')
 			b.WriteString(strings.ToLower(name))
@@ -458,8 +452,8 @@ func (p *parser) parseCompound() (string, error) {
 			if err != nil {
 				return "", err
 			}
-			if !isAllowedType(name) {
-				return "", p.err("element selector is not in the allowlist: " + name)
+			if isBlockedType(name) {
+				return "", p.err("element selector is not allowed: " + name)
 			}
 			b.WriteString(strings.ToLower(name))
 			got = true

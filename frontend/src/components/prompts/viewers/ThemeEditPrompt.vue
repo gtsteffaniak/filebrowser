@@ -183,17 +183,13 @@ async function rename() {
 }
 </script>
 
-<style scoped src="@/css/group-edit.css"></style>
+<style scoped src="@/css/info-grid.css"></style>
 <style scoped>
 .info-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 0.5em;
   margin-bottom: 0.5em;
 }
 .info-section {
-  display: flex;
-  flex-direction: column;
   gap: 0.25em;
 }
 .info-item--name {

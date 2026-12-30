@@ -99,10 +99,21 @@ func TestCompileCommentsStripped(t *testing.T) {
 	}
 }
 
-func TestCompileUnknownClass(t *testing.T) {
-	_, err := Compile(`.not-a-real-class { color: red; }`)
-	if err == nil {
-		t.Fatal("expected unknown class rejection")
+func TestCompileArbitraryClass(t *testing.T) {
+	res, err := Compile(`.custom-user-class { color: red; }`)
+	if err != nil {
+		t.Fatalf("expected valid class selector to compile: %v", err)
+	}
+	if !strings.Contains(res.CSS, ".custom-user-class {") {
+		t.Fatalf("missing selector in output: %s", res.CSS)
+	}
+}
+
+func TestCompileBlockedTypeSelector(t *testing.T) {
+	for _, sel := range []string{"script", "style", "iframe", "meta", "link", "object", "embed", "template"} {
+		if _, err := Compile(sel + ` { color: red; }`); err == nil {
+			t.Fatalf("expected blocked element selector %q to be rejected", sel)
+		}
 	}
 }
 

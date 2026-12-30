@@ -2,69 +2,10 @@ package sqldb
 
 import (
 	"database/sql"
-	"fmt"
 	"strings"
-	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 )
-
-const themesSchema = `
-	CREATE TABLE IF NOT EXISTS themes (
-		id TEXT PRIMARY KEY NOT NULL,
-		scope TEXT NOT NULL CHECK (scope IN ('private', 'system')),
-		owner_id TEXT,
-		bundled INTEGER NOT NULL DEFAULT 0 CHECK (bundled IN (0, 1)),
-		name TEXT NOT NULL,
-		name_key TEXT NOT NULL,
-		revision INTEGER NOT NULL DEFAULT 1,
-		codec TEXT NOT NULL DEFAULT 'gzip',
-		raw_bytes INTEGER NOT NULL,
-		css_blob BLOB NOT NULL,
-		policy_version INTEGER NOT NULL,
-		created_at INTEGER NOT NULL,
-		updated_at INTEGER NOT NULL,
-		CHECK (
-			(scope = 'private' AND owner_id IS NOT NULL AND bundled = 0)
-			OR (scope = 'system' AND owner_id IS NULL)
-		),
-		CHECK (raw_bytes >= 0 AND raw_bytes <= 122880),
-		CHECK (length(css_blob) > 0 AND length(css_blob) <= 131072),
-		FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE
-	);
-	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_private_name ON themes(owner_id, name_key) WHERE scope = 'private';
-	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_system_name ON themes(name_key) WHERE scope = 'system';
-	CREATE INDEX IF NOT EXISTS idx_themes_owner ON themes(owner_id);
-	CREATE INDEX IF NOT EXISTS idx_themes_scope ON themes(scope);
-
-	CREATE TABLE IF NOT EXISTS theme_limits (
-		user_id TEXT PRIMARY KEY NOT NULL,
-		max_private INTEGER,
-		FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-	);
-
-	CREATE TABLE IF NOT EXISTS theme_audit (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		created_at INTEGER NOT NULL,
-		actor_user_id TEXT,
-		action TEXT NOT NULL,
-		source_id TEXT,
-		dest_id TEXT,
-		revision INTEGER,
-		details TEXT NOT NULL DEFAULT ''
-	);
-`
-
-func ensureThemesSchema(db *sql.DB) error {
-	if _, err := db.Exec(themesSchema); err != nil {
-		return fmt.Errorf("themes schema: %w", err)
-	}
-	return nil
-}
-
-func migrateV7(db *sql.DB) error {
-	return ensureThemesSchema(db)
-}
 
 type ThemeRow struct {
 	ID             string
@@ -267,17 +208,16 @@ func (s *SQLStore) SetThemeLimit(userID string, max sql.NullInt64) error {
 	return err
 }
 
-func (s *SQLStore) InsertThemeAudit(actorID, action, sourceID, destID string, revision int64) error {
-	_, err := s.db.Exec(`INSERT INTO theme_audit (created_at, actor_user_id, action, source_id, dest_id, revision) VALUES (?, ?, ?, ?, ?, ?)`,
-		time.Now().Unix(), nullIfEmpty(actorID), action, nullIfEmpty(sourceID), nullIfEmpty(destID), revision)
-	return err
+func (s *SQLStore) TotalThemeBlobBytes() (int64, error) {
+	var n int64
+	err := s.db.QueryRow(`SELECT COALESCE(SUM(length(css_blob)), 0) FROM themes`).Scan(&n)
+	return n, err
 }
 
-func nullIfEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
+func (s *SQLStore) TotalThemeBlobBytesTx(tx *sql.Tx) (int64, error) {
+	var n int64
+	err := tx.QueryRow(`SELECT COALESCE(SUM(length(css_blob)), 0) FROM themes`).Scan(&n)
+	return n, err
 }
 
 func isUniqueConstraint(err error) bool {
@@ -285,5 +225,5 @@ func isUniqueConstraint(err error) bool {
 		return false
 	}
 	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "unique") || strings.Contains(msg, "constraint")
+	return strings.Contains(msg, "unique")
 }

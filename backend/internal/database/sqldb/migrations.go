@@ -209,7 +209,40 @@ func createSchema(db *sql.DB) error {
 		action TEXT NOT NULL,
 		details TEXT NOT NULL
 	);
-	` + themesSchema + `
+
+	-- User-authored themes (Theme Studio) stored as gzip-compressed CSS blobs
+	CREATE TABLE IF NOT EXISTS themes (
+		id TEXT PRIMARY KEY NOT NULL,
+		scope TEXT NOT NULL CHECK (scope IN ('private', 'system')),
+		owner_id TEXT,
+		bundled INTEGER NOT NULL DEFAULT 0 CHECK (bundled IN (0, 1)),
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		revision INTEGER NOT NULL DEFAULT 1,
+		codec TEXT NOT NULL DEFAULT 'gzip',
+		raw_bytes INTEGER NOT NULL,
+		css_blob BLOB NOT NULL,
+		policy_version INTEGER NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		CHECK (
+			(scope = 'private' AND owner_id IS NOT NULL AND bundled = 0)
+			OR (scope = 'system' AND owner_id IS NULL)
+		),
+		CHECK (raw_bytes >= 0 AND raw_bytes <= 122880),
+		CHECK (length(css_blob) > 0 AND length(css_blob) <= 131072),
+		FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_private_name ON themes(owner_id, name_key) WHERE scope = 'private';
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_system_name ON themes(name_key) WHERE scope = 'system';
+	CREATE INDEX IF NOT EXISTS idx_themes_owner ON themes(owner_id);
+	CREATE INDEX IF NOT EXISTS idx_themes_scope ON themes(scope);
+
+	CREATE TABLE IF NOT EXISTS theme_limits (
+		user_id TEXT PRIMARY KEY NOT NULL,
+		max_private INTEGER,
+		FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
 	`
 
 	_, err := db.Exec(schema)
@@ -309,6 +342,47 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 		return fmt.Errorf("failed to update schema version: %w", err)
 	}
 
+	return nil
+}
+
+func migrateV7(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS themes (
+		id TEXT PRIMARY KEY NOT NULL,
+		scope TEXT NOT NULL CHECK (scope IN ('private', 'system')),
+		owner_id TEXT,
+		bundled INTEGER NOT NULL DEFAULT 0 CHECK (bundled IN (0, 1)),
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		revision INTEGER NOT NULL DEFAULT 1,
+		codec TEXT NOT NULL DEFAULT 'gzip',
+		raw_bytes INTEGER NOT NULL,
+		css_blob BLOB NOT NULL,
+		policy_version INTEGER NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		CHECK (
+			(scope = 'private' AND owner_id IS NOT NULL AND bundled = 0)
+			OR (scope = 'system' AND owner_id IS NULL)
+		),
+		CHECK (raw_bytes >= 0 AND raw_bytes <= 122880),
+		CHECK (length(css_blob) > 0 AND length(css_blob) <= 131072),
+		FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_private_name ON themes(owner_id, name_key) WHERE scope = 'private';
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_system_name ON themes(name_key) WHERE scope = 'system';
+	CREATE INDEX IF NOT EXISTS idx_themes_owner ON themes(owner_id);
+	CREATE INDEX IF NOT EXISTS idx_themes_scope ON themes(scope);
+
+	CREATE TABLE IF NOT EXISTS theme_limits (
+		user_id TEXT PRIMARY KEY NOT NULL,
+		max_private INTEGER,
+		FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("migrate v7: %w", err)
+	}
 	return nil
 }
 

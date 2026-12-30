@@ -68,11 +68,6 @@ func seedThemeSettings() error {
 			return saveErr
 		}
 	}
-	if _, err := sqlDb.GetSetting(themes.SettingAggregateUsed); err != nil {
-		if saveErr := sqlDb.SaveSetting(themes.SettingAggregateUsed, int64(0)); saveErr != nil {
-			return saveErr
-		}
-	}
 	if _, err := sqlDb.GetSetting(themes.SettingNameMap); err != nil {
 		if saveErr := sqlDb.SaveSetting(themes.SettingNameMap, map[string]string{
 			themes.LegacyNameDefault:     themes.BundledDefaultID,
@@ -400,11 +395,9 @@ func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, er
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
-	compiled, err := themecss.Compile(in.Source)
-	if err != nil {
+	if _, err := themecss.Compile(in.Source); err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, err.Error())
 	}
-	_ = compiled
 	blob, err := themes.GzipSource([]byte(in.Source))
 	if err != nil {
 		return nil, themes.ErrTooLarge
@@ -418,9 +411,6 @@ func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, er
 	}
 	if limit > 0 && used >= limit {
 		return nil, themes.ErrQuota
-	}
-	if chargeErr := chargeBudget(int64(len(blob))); chargeErr != nil {
-		return nil, chargeErr
 	}
 	now := time.Now().Unix()
 	row := &sqldb.ThemeRow{
@@ -439,19 +429,18 @@ func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, er
 	}
 	tx, err := sqlDb.BeginTx()
 	if err != nil {
-		_ = addBudget(-int64(len(blob)))
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if chargeErr := checkBudgetTx(tx, int64(len(blob))); chargeErr != nil {
+		return nil, chargeErr
+	}
 	if err := sqlDb.InsertThemeTx(tx, row); err != nil {
-		_ = addBudget(-int64(len(blob)))
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		_ = addBudget(-int64(len(blob)))
 		return nil, err
 	}
-	_ = sqlDb.InsertThemeAudit(owner, "create", "", row.ID, 1)
 	return GetThemeDetail(actor, row.ID)
 }
 
@@ -491,11 +480,9 @@ func UpdateTheme(actor *users.User, id string, in ThemeWriteInput) (*ThemeDetail
 	}
 	delta := int64(len(blob)) - int64(len(row.CSSBlob))
 	if delta > 0 {
-		if err := chargeBudget(delta); err != nil {
+		if err := checkBudgetTx(tx, delta); err != nil {
 			return nil, err
 		}
-	} else if delta < 0 {
-		_ = addBudget(delta)
 	}
 	row.Name = name
 	row.NameKey = key
@@ -505,20 +492,12 @@ func UpdateTheme(actor *users.User, id string, in ThemeWriteInput) (*ThemeDetail
 	row.PolicyVersion = themecss.PolicyVersion
 	row.UpdatedAt = time.Now().Unix()
 	if err := sqlDb.UpdateThemeTx(tx, row, in.ExpectedRevision); err != nil {
-		if delta != 0 {
-			_ = addBudget(-delta)
-		}
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		if delta != 0 {
-			_ = addBudget(-delta)
-		}
 		return nil, err
 	}
 	themeRuntimeCache.invalidate(id)
-	actorID := strconv.FormatUint(actor.ID, 10)
-	_ = sqlDb.InsertThemeAudit(actorID, "update", id, "", row.Revision)
 	return GetThemeDetail(actor, id)
 }
 
@@ -556,9 +535,7 @@ func DeleteTheme(actor *users.User, id string, expectedRevision int64) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	_ = addBudget(-int64(len(row.CSSBlob)))
 	themeRuntimeCache.invalidate(id)
-	_ = sqlDb.InsertThemeAudit(strconv.FormatUint(actor.ID, 10), "delete", id, "", expectedRevision)
 	return nil
 }
 
@@ -616,8 +593,8 @@ func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSou
 	if err != nil {
 		return nil, themes.ErrTooLarge
 	}
-	if chargeErr := chargeBudget(int64(len(blob))); chargeErr != nil {
-		return nil, chargeErr
+	if err := checkBudgetTx(tx, int64(len(blob))); err != nil {
+		return nil, err
 	}
 	now := time.Now().Unix()
 	row := &sqldb.ThemeRow{
@@ -634,14 +611,11 @@ func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSou
 		UpdatedAt:     now,
 	}
 	if err := sqlDb.InsertThemeTx(tx, row); err != nil {
-		_ = addBudget(-int64(len(blob)))
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		_ = addBudget(-int64(len(blob)))
 		return nil, err
 	}
-	_ = sqlDb.InsertThemeAudit(strconv.FormatUint(actor.ID, 10), "copy-to-system", sourceID, row.ID, 1)
 	return GetThemeDetail(actor, row.ID)
 }
 
@@ -663,24 +637,19 @@ func stripPrivateComments(src string) string {
 	return strings.TrimSpace(out) + "\n"
 }
 
-func chargeBudget(delta int64) error {
+func checkBudgetTx(tx *sql.Tx, delta int64) error {
 	if delta <= 0 {
-		return addBudget(delta)
+		return nil
 	}
-	used := loadInt64Setting(themes.SettingAggregateUsed, 0)
+	used, err := sqlDb.TotalThemeBlobBytesTx(tx)
+	if err != nil {
+		return err
+	}
 	budget := loadInt64Setting(themes.SettingAggregateBudget, int64(themes.DefaultAggregateBudget))
 	if used+delta > budget {
 		return themes.ErrBudget
 	}
-	return addBudget(delta)
-}
-
-func addBudget(delta int64) error {
-	used := loadInt64Setting(themes.SettingAggregateUsed, 0) + delta
-	if used < 0 {
-		used = 0
-	}
-	return sqlDb.SaveSetting(themes.SettingAggregateUsed, used)
+	return nil
 }
 
 func newThemeID() string {
@@ -899,26 +868,4 @@ func CountStoredThemes() int {
 		return 0
 	}
 	return n
-}
-
-func ThemeBudgetUsage() (used, budget int64) {
-	return loadInt64Setting(themes.SettingAggregateUsed, 0), loadInt64Setting(themes.SettingAggregateBudget, int64(themes.DefaultAggregateBudget))
-}
-
-func SetInstanceThemeLimit(n int) error {
-	if n < 0 {
-		n = 0
-	}
-	return sqlDb.SaveSetting(themes.SettingPrivateLimitDefault, n)
-}
-
-func SetUserThemeLimit(userID uint64, max *int) error {
-	if userID == 0 {
-		return themes.ErrForbidden
-	}
-	var v sql.NullInt64
-	if max != nil {
-		v = sql.NullInt64{Int64: int64(*max), Valid: true}
-	}
-	return sqlDb.SetThemeLimit(strconv.FormatUint(userID, 10), v)
 }

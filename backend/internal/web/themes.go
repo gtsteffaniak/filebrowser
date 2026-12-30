@@ -61,24 +61,6 @@ func themesListHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	return RenderJSON(w, r, out)
 }
 
-func adminThemesListHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	noStore(w)
-	q := r.URL.Query().Get("q")
-	scope := r.URL.Query().Get("scope")
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	items, err := state.AdminListThemes(q, scope, limit, offset)
-	if err != nil {
-		return http.StatusInternalServerError, err
-	}
-	used, budget := state.ThemeBudgetUsage()
-	return RenderJSON(w, r, map[string]interface{}{
-		"items":  items,
-		"used":   used,
-		"budget": budget,
-	})
-}
-
 func themeGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
 	noStore(w)
 	id := r.PathValue("id")
@@ -179,23 +161,6 @@ func themeCurrentHandler(w http.ResponseWriter, r *http.Request, d *Context) (in
 	}
 	payload := state.CurrentThemePayload(d.User, shareTheme, forShare)
 	return RenderJSON(w, r, payload)
-}
-
-func themeValidateHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	noStore(w)
-	if !hasThemeStudioAccess(d.User) && !d.User.Permissions.Admin {
-		return http.StatusForbidden, nil
-	}
-	body, status, err := readThemeBody(w, r)
-	if err != nil {
-		return status, err
-	}
-	res, cerr := themecss.Compile(body.Source)
-	if cerr != nil {
-		msg := cerr.Error()
-		return RenderJSON(w, r, map[string]interface{}{"ok": false, "error": msg}, http.StatusBadRequest)
-	}
-	return RenderJSON(w, r, map[string]interface{}{"ok": true, "css": res.CSS, "bytes": res.OutputBytes})
 }
 
 func themeResetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {

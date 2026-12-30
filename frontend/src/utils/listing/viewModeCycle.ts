@@ -15,7 +15,7 @@ export function resolveViewModeForFamily(baseMode: (typeof cycleBases)[number], 
 }
 
 export function cycleViewMode(current: ViewMode, gallerySize: number): ViewMode {
-  const nextBase = cycleBases[(viewModeCycleIndex(current) + 1) % cycleBases.length];
+  const nextBase = cycleBases[(viewModeCycleIndex(current) + 1) % cycleBases.length] ?? "list";
   return resolveViewModeForFamily(nextBase, gallerySize);
 }
 

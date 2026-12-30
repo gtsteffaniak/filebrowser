@@ -38,7 +38,7 @@ export function copyThemeToPrivate(id: string, name: string) {
 }
 
 export function copyThemeToSystem(id: string, name: string, expectedSourceRevision: number) {
-  return fetchJSON<ThemeDetail>(getApiPath(`admin/themes/${encodeURIComponent(id)}/copy-to-system`), {
+  return fetchJSON<ThemeDetail>(getApiPath(`themes/${encodeURIComponent(id)}/copy-to-system`), {
     method: "POST",
     body: JSON.stringify({ name, expectedSourceRevision }),
   });
@@ -50,13 +50,6 @@ export function getCurrentTheme(signal?: AbortSignal) {
 
 export function resetTheme() {
   return fetchJSON<CurrentThemePayload>(getApiPath("themes/reset"), { method: "POST" });
-}
-
-export function validateThemeSource(source: string, signal?: AbortSignal) {
-  return fetchJSON<{ ok: boolean; css?: string; error?: string; bytes?: number }>(
-    getApiPath("themes/validate"),
-    { method: "POST", body: JSON.stringify({ source }), signal },
-  );
 }
 
 export function previewDocumentUrl() {

@@ -108,8 +108,22 @@ const (
 	propCustom
 )
 
-// allowedTypeSelectors, allowedIDs, and allowedClasses are generated from the UI scan
-// (see allowed_selectors_gen.go). Regenerate with: make sync-classes
+// blockedTypeSelectors rejects element selectors that should never be styled by
+// user-authored themes. Class, ID, and other valid identifier selectors are
+// allowed; safety is enforced by the parser, construct blocklist, escape checks,
+// and property/value validation in compile.go.
+var blockedTypeSelectors = map[string]struct{}{
+	"script":   {},
+	"style":    {},
+	"head":     {},
+	"meta":     {},
+	"link":     {},
+	"title":    {},
+	"iframe":   {},
+	"object":   {},
+	"embed":    {},
+	"template": {},
+}
 
 var allowedPseudos = map[string]struct{}{
 	":hover": {}, ":focus": {}, ":focus-visible": {}, ":disabled": {},
@@ -121,19 +135,9 @@ func isAllowedCustomProperty(name string) bool {
 	return ok
 }
 
-func isAllowedClass(name string) bool {
-	_, ok := allowedClasses[strings.ToLower(name)]
-	return ok
-}
-
-func isAllowedID(name string) bool {
-	_, ok := allowedIDs[strings.ToLower(name)]
-	return ok
-}
-
-func isAllowedType(name string) bool {
-	_, ok := allowedTypeSelectors[strings.ToLower(name)]
-	return ok
+func isBlockedType(name string) bool {
+	_, blocked := blockedTypeSelectors[strings.ToLower(name)]
+	return blocked
 }
 
 func isAllowedPseudo(name string) bool {

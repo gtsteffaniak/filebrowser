@@ -103,16 +103,16 @@ func ImportConfiguredThemes(dryRun bool) (ThemeImportReport, error) {
 			report.Imported = append(report.Imported, fmt.Sprintf("%s -> new system theme %q (%d bytes)", name, display, len(content)))
 			continue
 		}
-		if chargeErr := chargeBudget(int64(len(blob))); chargeErr != nil {
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: budget: %v", name, chargeErr))
-			continue
-		}
 		now := time.Now().Unix()
 		id := newThemeID()
 		tx, err := sqlDb.BeginTx()
 		if err != nil {
-			_ = addBudget(-int64(len(blob)))
 			report.Errors = append(report.Errors, err.Error())
+			continue
+		}
+		if chargeErr := checkBudgetTx(tx, int64(len(blob))); chargeErr != nil {
+			_ = tx.Rollback()
+			report.Errors = append(report.Errors, fmt.Sprintf("%s: budget: %v", name, chargeErr))
 			continue
 		}
 		row := &sqldb.ThemeRow{
@@ -122,12 +122,10 @@ func ImportConfiguredThemes(dryRun bool) (ThemeImportReport, error) {
 		}
 		if err := sqlDb.InsertThemeTx(tx, row); err != nil {
 			_ = tx.Rollback()
-			_ = addBudget(-int64(len(blob)))
 			report.Errors = append(report.Errors, fmt.Sprintf("%s: %v", name, err))
 			continue
 		}
 		if err := tx.Commit(); err != nil {
-			_ = addBudget(-int64(len(blob)))
 			report.Errors = append(report.Errors, err.Error())
 			continue
 		}
