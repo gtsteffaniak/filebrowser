@@ -4,7 +4,7 @@
       <span class="speed-value">{{ t("player.playbackSpeed.speedValue", { value: speed.toFixed(2) }) }}</span>
       <div class="slider-row">
         <button type="button" class="button button--flat" :aria-label="t('general.decrease')" :title="t('general.decrease')" @click="stepPlaybackSpeed(-1)">−</button>
-        <input type="range" :min="SPEED_MIN" :max="SPEED_MAX" :step="SPEED_STEP" :value="speed" :aria-label="t('player.playbackSpeed.speed')" @input="onSpeedInput" @wheel.prevent="onSpeedWheel" />
+        <input type="range" :min="SPEED_MIN" :max="SPEED_MAX" :step="SPEED_STEP" :value="speed" :aria-label="t('player.playbackSpeed.speed')" @input="onSpeedInput" @wheel="onRangeWheel" />
         <button type="button" class="button button--flat" :aria-label="t('general.increase')" :title="t('general.increase')" @click="stepPlaybackSpeed(1)">+</button>
       </div>
     </div>
@@ -31,7 +31,7 @@
       </span>
       <div class="slider-row">
         <button type="button" class="button button--flat" :aria-label="t('general.decrease')" :title="t('general.decrease')" @click="stepPitch(-1)">−</button>
-        <input type="range" :min="PITCH_MIN" :max="PITCH_MAX" :step="PITCH_STEP" :value="pitchPercent" :aria-label="t('player.playbackSpeed.pitch')" @input="onPitchInput" @wheel.prevent="onPitchWheel" />
+        <input type="range" :min="PITCH_MIN" :max="PITCH_MAX" :step="PITCH_STEP" :value="pitchPercent" :aria-label="t('player.playbackSpeed.pitch')" @input="onPitchInput" @wheel="onRangeWheel" />
         <button type="button" class="button button--flat" :aria-label="t('general.increase')" :title="t('general.increase')" @click="stepPitch(1)">+</button>
       </div>
     </div>
@@ -62,6 +62,7 @@ import {
   setPlaybackSpeedState,
   stepPlaybackSpeed,
 } from "@/composables/player/usePlaybackSpeed.ts";
+import { useRangeWheel } from "@/composables/ui/useRangeWheel.ts";
 import { useI18n } from "@/i18n/index.ts";
 import { unshiftedElement } from "@/player/audio/mediaAudioGraph.ts";
 import { isPitchShiftSupported } from "@/player/audio/pitchShifter.ts";
@@ -72,6 +73,7 @@ const props = withDefaults(defineProps<{ promptId?: string | number | null }>(),
 defineOptions({ name: "PlaybackSpeed" });
 
 const { t } = useI18n();
+const { onRangeWheel } = useRangeWheel();
 const { speed, changePitch, manualPitch, pitchPercent } = toRefs(playbackSpeed);
 
 const pitchShiftSupported = isPitchShiftSupported();
@@ -86,17 +88,8 @@ function onSpeedInput(event: Event): void {
   setPlaybackSpeedState({ speed: Number((event.target as HTMLInputElement).value) });
 }
 
-function onSpeedWheel(event: WheelEvent): void {
-  const next = speed.value - Math.sign(event.deltaY) * SPEED_STEP;
-  setPlaybackSpeedState({ speed: Math.round(clamp(next, SPEED_MIN, SPEED_MAX) * 100) / 100 });
-}
-
 function onPitchInput(event: Event): void {
   setPlaybackSpeedState({ pitchPercent: Number((event.target as HTMLInputElement).value) });
-}
-
-function onPitchWheel(event: WheelEvent): void {
-  setPlaybackSpeedState({ pitchPercent: clamp(pitchPercent.value - Math.sign(event.deltaY) * PITCH_STEP, PITCH_MIN, PITCH_MAX) });
 }
 
 function stepPitch(direction: number): void {

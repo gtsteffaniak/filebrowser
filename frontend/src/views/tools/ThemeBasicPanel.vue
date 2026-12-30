@@ -30,6 +30,7 @@
           :disabled="disabled"
           @input="emit('preview', withSize(slider, $event))"
           @change="emit('commit', withSize(slider, $event))"
+          @wheel="onRangeWheel"
         />
         <output>{{ sizeOf(slider) }}{{ slider.unit }}</output>
       </div>
@@ -59,6 +60,7 @@
 import { computed } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
+import { useRangeWheel } from "@/composables/ui/useRangeWheel.ts";
 import { getThemeVar, removeThemeVar, setThemeVar, type ThemeScope } from "@/utils/ui/themeVars.ts";
 
 interface ColorVar {
@@ -85,6 +87,7 @@ const emit = defineEmits<{
   "update:dark": [dark: boolean];
 }>();
 const { t } = useI18n();
+const { onRangeWheel } = useRangeWheel();
 // Defaults from css/_variables.css and public/css/variables.css
 const accent: ColorVar = { name: "--primaryColor", label: t("tools.themeStudio.accentColor"), light: "#2196f3" };
 const colors: ColorVar[] = [
@@ -98,9 +101,9 @@ const colors: ColorVar[] = [
   { name: "--hoverOverlay", label: t("tools.themeStudio.hoverColor"), light: "#0000001a", dark: "#ffffff1f" },
 ];
 const sliders: SizeVar[] = [
-  { name: "--borderRadius", label: t("tools.themeStudio.cornerRadius"), fallback: 0.85, min: 0, max: 2, step: 0.05, unit: "rem" },
-  { name: "--borderWidth", label: t("tools.themeStudio.borderWidth"), fallback: 2, min: 0, max: 6, step: 1, unit: "px" },
-  { name: "--panel-opacity", label: t("tools.themeStudio.panelOpacity"), fallback: 85, min: 20, max: 100, step: 5, unit: "%" },
+  { name: "--borderRadius", label: t("tools.themeStudio.cornerRadius"), fallback: 0.85, min: 0, max: 3, step: 0.05, unit: "rem" },
+  { name: "--borderWidth", label: t("tools.themeStudio.borderWidth"), fallback: 2, min: 0, max: 12, step: 1, unit: "px" },
+  { name: "--panel-opacity", label: t("tools.themeStudio.panelOpacity"), fallback: 85, min: 20, max: 100, step: 1, unit: "%" },
   { name: "--panel-blur-radius", label: t("tools.themeStudio.panelBlur"), fallback: 8, min: 0, max: 32, step: 1, unit: "px" },
 ];
 

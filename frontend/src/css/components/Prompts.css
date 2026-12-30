@@ -37,18 +37,16 @@
   cursor: grab;
   user-select: none;
   touch-action: none;
-  transition: background 0.15s;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
   background: var(--surfaceSecondary);
   height: 3em;
   z-index: 10;
 }
 
 .prompt-taskbar:hover {
-  background: color-mix(
-    in srgb,
-    var(--primaryColor) 12%,
-    var(--surfaceSecondary, #f5f5f5)
-  );
+  box-shadow: inset 0 0 0 3em var(--hoverOverlay);
 }
 
 .prompt-taskbar.is-dragging {
