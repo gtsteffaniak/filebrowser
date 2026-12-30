@@ -22,6 +22,7 @@
 @import url("./Access.css");
 @import url("./EntityPickerButton.css");
 @import url("./Notifications.css");
+@import url("./Toast.css");
 
 html {
   background: var(--background);
@@ -94,6 +95,12 @@ body {
 }
 #notifications-container {
   position: static;
+  margin: 0 0 1em;
+}
+.toast-container {
+  position: static;
+  align-items: center;
+  transform: none;
   margin: 0 0 1em;
 }
 .card:last-child,

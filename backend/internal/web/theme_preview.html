@@ -196,10 +196,21 @@
               <button class="button form-button flat-left">Save</button>
             </div>
           </div>
+          <div class="setting-row item">
+            <div class="label"><span>Default view mode</span></div>
+            <div class="expand-dropdown">
+              <div class="expand-dropdown-anchor menu-panel no-select border-radius">
+                <button type="button" class="action expand-dropdown-trigger" aria-label="Default view mode">
+                  <span class="expand-dropdown-trigger-label">Normal View</span>
+                  <i class="material-symbols expand-dropdown-chevron">expand_more</i>
+                </button>
+              </div>
+            </div>
+          </div>
           <div class="item">
-            <h4>Default view</h4>
+            <h4>Theme color</h4>
             <div class="button-group border-radius">
-              <button class="clickable active">List</button><button class="clickable">Grid</button><button class="clickable">Gallery</button>
+              <button type="button" class="clickable active">Blue</button><button type="button" class="clickable">Red</button><button type="button" class="clickable">Green</button>
             </div>
           </div>
           <div class="item toggle-container">
@@ -317,12 +328,15 @@
 
       <div class="card">
         <div class="card-content settings-items">
-          <div class="item">
-            <h4>Default view</h4>
-            <div class="button-group border-radius">
-              <button type="button" class="clickable active">List</button>
-              <button type="button" class="clickable">Grid</button>
-              <button type="button" class="clickable">Gallery</button>
+          <div class="setting-row item">
+            <div class="label"><span>Default view mode</span></div>
+            <div class="expand-dropdown">
+              <div class="expand-dropdown-anchor menu-panel no-select border-radius">
+                <button type="button" class="action expand-dropdown-trigger" aria-label="Default view mode">
+                  <span class="expand-dropdown-trigger-label">Normal View</span>
+                  <i class="material-symbols expand-dropdown-chevron">expand_more</i>
+                </button>
+              </div>
             </div>
           </div>
           <div class="setting-row slider-row item">
@@ -392,6 +406,24 @@
       </div>
     </section>
     <section data-sample="notifications">
+      <div class="toast-container">
+        <div class="toast toast--success">
+          <i class="material-symbols">check_circle</i>
+          <span class="toast-message">Settings saved</span>
+        </div>
+        <div class="toast toast--error">
+          <i class="material-symbols">error</i>
+          <span class="toast-message">Something went wrong</span>
+        </div>
+        <div class="toast toast--info">
+          <i class="material-symbols">info</i>
+          <span class="toast-message">Link copied</span>
+        </div>
+        <div class="toast toast--warning">
+          <i class="material-symbols">warning</i>
+          <span class="toast-message">Storage almost full</span>
+        </div>
+      </div>
       <div id="notifications-container">
         <div class="notifications-list">
           <div class="notification-item border-radius success">

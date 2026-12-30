@@ -127,11 +127,14 @@ func (p *parser) block(depth int) error {
 			if p.rules > MaxRules {
 				return p.err(at, fmt.Sprintf("too many rules (max %d)", MaxRules))
 			}
-			p.out.WriteString(indent);p.out.WriteString(text);p.out.WriteString(" {\n")
+			p.out.WriteString(indent)
+			p.out.WriteString(text)
+			p.out.WriteString(" {\n")
 			if err := p.block(depth + 1); err != nil {
 				return err
 			}
-			p.out.WriteString(indent);p.out.WriteString("}\n")
+			p.out.WriteString(indent)
+			p.out.WriteString("}\n")
 			continue
 		}
 		if text != "" {
@@ -139,7 +142,9 @@ func (p *parser) block(depth int) error {
 			if msg != "" {
 				return p.err(at, msg)
 			}
-			p.out.WriteString(indent);p.out.WriteString(decl);p.out.WriteString(";\n")
+			p.out.WriteString(indent)
+			p.out.WriteString(decl)
+			p.out.WriteString(";\n")
 		}
 		if end != ';' {
 			return nil

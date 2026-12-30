@@ -70,7 +70,9 @@ func scan(src string, opts Options) (string, error) {
 				if err != "" {
 					return fail(err)
 				}
-				out.WriteString(`("`);out.WriteString(url);out.WriteString(`")`)
+				out.WriteString(`("`)
+				out.WriteString(url)
+				out.WriteString(`")`)
 				i = end
 				continue
 			}
@@ -91,6 +93,32 @@ func scan(src string, opts Options) (string, error) {
 		return fail("missing '" + string(brackets[len(brackets)-1]) + "'")
 	}
 	return out.String(), nil
+}
+
+// StripComments removes comments, leaving strings untouched.
+func StripComments(src string) string {
+	var out strings.Builder
+	for i := 0; i < len(src); i++ {
+		switch src[i] {
+		case '"', '\'':
+			if end, err := stringEnd(src, i); err == "" {
+				out.WriteString(src[i : end+1])
+				i = end
+				continue
+			}
+		case '/':
+			if strings.HasPrefix(src[i:], "/*") {
+				end := strings.Index(src[i+2:], "*/")
+				if end < 0 {
+					return out.String()
+				}
+				i += end + 3
+				continue
+			}
+		}
+		out.WriteByte(src[i])
+	}
+	return out.String()
 }
 
 // stringEnd returns the index of the quote closing the string opened at start.

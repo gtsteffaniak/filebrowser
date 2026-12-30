@@ -566,7 +566,19 @@ func CopyThemeToPrivate(actor *users.User, sourceID, newName string) (*ThemeDeta
 			src = bundled.ReduceCornersCompatible
 		}
 	}
+	if actor != nil && !actor.Permissions.Admin && needsAdminURLs(src) {
+		return nil, fmt.Errorf("%w: this theme uses url(), so only admins can copy it", themes.ErrInvalidCSS)
+	}
 	return CreatePrivateTheme(actor, ThemeWriteInput{Name: newName, Source: src})
+}
+
+// needsAdminURLs reports whether source is valid only for an admin author
+func needsAdminURLs(source string) bool {
+	if _, err := themecss.Compile(source, themecss.Options{}); err == nil {
+		return false
+	}
+	_, err := themecss.Compile(source, themecss.Options{AllowURLs: true})
+	return err == nil
 }
 
 func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSourceRevision int64) (*ThemeDetail, error) {
@@ -634,20 +646,7 @@ func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSou
 
 func stripPrivateComments(src string) string {
 	// Compile already strips comments; keep a source without comment blocks for the copy.
-	out := src
-	for {
-		start := strings.Index(out, "/*")
-		if start < 0 {
-			break
-		}
-		end := strings.Index(out[start+2:], "*/")
-		if end < 0 {
-			out = out[:start]
-			break
-		}
-		out = out[:start] + out[start+2+end+2:]
-	}
-	return strings.TrimSpace(out) + "\n"
+	return strings.TrimSpace(themecss.StripComments(src)) + "\n"
 }
 
 func checkBudgetTx(tx *sql.Tx, delta int64) error {

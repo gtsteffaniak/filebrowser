@@ -112,8 +112,10 @@
   background: var(--primaryColor);
 }
 
-canvas.notification-spinner {
-  color: #fff;
+.notification-item.action:not(:disabled):hover {
+  background: var(--primaryColor);
+  box-shadow: none !important;
+  transform: none;
 }
 
 /* Slide-in animation */
