@@ -117,9 +117,6 @@ body {
 #sidebar .sidebar-links {
   height: auto;
 }
-#sidebar .credits {
-  text-align: center;
-}
 .dialog .prompt-taskbar {
   position: relative;
   background: var(--panel-bg);

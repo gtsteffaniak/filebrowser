@@ -1,19 +1,38 @@
 <template>
-  <iframe
-    ref="frame"
-    class="preview-frame"
-    :class="{ narrow }"
-    sandbox="allow-same-origin"
-    referrerpolicy="no-referrer"
-    :src="url"
-    :title="t('general.preview')"
-    @load="initialize"
-  ></iframe>
+  <div ref="viewport" class="preview-viewport">
+    <button
+      v-if="fullscreen"
+      type="button"
+      class="action preview-exit"
+      :aria-label="t('player.exitFullscreen')"
+      :title="t('player.exitFullscreen')"
+      @click="toggleFullscreen"
+    >
+      <i class="material-symbols">fullscreen_exit</i>
+    </button>
+    <div
+      class="preview-device"
+      :class="{ narrow }"
+      :style="{ width: `${device.width * device.scale}px`, height: `${device.height * device.scale}px` }"
+    >
+      <iframe
+        ref="frame"
+        class="preview-frame"
+        :style="{ width: `${device.width}px`, height: `${device.height}px`, transform: `scale(${device.scale})` }"
+        sandbox="allow-same-origin"
+        referrerpolicy="no-referrer"
+        :src="url"
+        :title="t('general.preview')"
+        @load="initialize"
+      ></iframe>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from "@/i18n/index.ts";
-import { onBeforeUnmount, watch, useTemplateRef } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch, useTemplateRef } from "vue";
+import { getters } from "@/store/index.ts";
 import { previewDocumentUrl } from "@/api/themes.ts";
 import base from "@/css/components/ThemePreview.css?inline";
 import { listingPreviewStyles } from "@/utils/listing/listingPreviewStyles.ts";
@@ -32,6 +51,41 @@ let observer: ResizeObserver | undefined;
 let previewViewMode: ViewMode = "list";
 let previewGallerySize = 3;
 let listingControlsBound = false;
+const viewport = useTemplateRef<HTMLElement>("viewport");
+const device = ref({ width: 1280, height: 800, scale: 1 });
+let viewportObserver: ResizeObserver | undefined;
+
+const fullscreen = ref(false);
+
+function measure() {
+  const pane = viewport.value;
+  if (!pane?.clientWidth || !pane.clientHeight) return;
+  if (!props.narrow) {
+    // Fills the pane, but never goes to mobile view.
+    const width = Math.max(pane.clientWidth, 769);
+    const scale = pane.clientWidth / width;
+    device.value = { width, height: pane.clientHeight / scale, scale };
+    return;
+  }
+  const mobile = getters.isMobile();
+  const width = mobile ? window.innerWidth : 390;
+  const height = mobile ? window.innerHeight : 844;
+  const gap = fullscreen.value ? 0 : 24;
+  const scale = Math.min(1, (pane.clientWidth - gap) / width, (pane.clientHeight - gap) / height);
+  device.value = { width, height, scale };
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void viewport.value?.requestFullscreen();
+}
+
+function syncFullscreen() {
+  fullscreen.value = !!viewport.value && document.fullscreenElement === viewport.value;
+  measure();
+}
+
+defineExpose({ toggleFullscreen });
 
 function listingEl(doc: Document) {
   return doc.querySelector<HTMLElement>('[data-sample="files"] .listing-items');
@@ -106,7 +160,6 @@ function initialize() {
   applyListingPreview(doc);
   observer = new ResizeObserver(() => {
     applyListingPreview(doc);
-    element.style.height = `${Math.ceil(doc.body.getBoundingClientRect().height)}px`;
   });
   observer.observe(doc.body);
 }
@@ -125,25 +178,51 @@ function selectGroup() {
   for (const section of doc?.querySelectorAll<HTMLElement>("[data-sample]") ?? []) {
     section.hidden = props.group !== "all" && section.dataset.sample !== props.group;
   }
+  doc?.defaultView?.scrollTo(0, 0);
 }
 
 watch(() => props.group, selectGroup);
 watch(() => [props.css, props.dark], update);
-onBeforeUnmount(() => observer?.disconnect());
+watch(() => props.narrow, measure);
+onMounted(() => {
+  document.addEventListener("fullscreenchange", syncFullscreen);
+  viewportObserver = new ResizeObserver(measure);
+  if (viewport.value) viewportObserver.observe(viewport.value);
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  viewportObserver?.disconnect();
+  document.removeEventListener("fullscreenchange", syncFullscreen);
+});
 </script>
 
 <style scoped>
+.preview-viewport {
+  display: flex;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--background);
+}
+.preview-exit {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 1;
+  background: var(--surfaceSecondary);
+  border-radius: var(--borderRadius);
+}
+.preview-device {
+  flex: none;
+  margin: auto;
+  overflow: hidden;
+}
 .preview-frame {
   display: block;
-  width: 100%;
-  min-height: 100%;
   border: 0;
-  margin: auto;
+  transform-origin: top left;
 }
 .narrow {
-  width: min(22.5rem, 94%);
-  min-height: calc(100% - 1.5rem);
-  margin-block: 0.75rem;
   outline: 1px solid var(--divider);
   border-radius: var(--borderRadius);
 }

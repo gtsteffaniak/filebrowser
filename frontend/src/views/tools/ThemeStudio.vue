@@ -24,7 +24,6 @@
       <div v-show="editMode === 'css'" ref="editorEl" class="ace-host"></div>
     </div>
     <SplitPreview
-      ref="preview"
       :visible="showPreview"
       :active="showSplit"
       :resize-container="panes"
@@ -35,11 +34,14 @@
         <div class="preview-controls">
           <ExpandDropdown v-model="group" :options="groups" :aria-label="t('tools.themeStudio.components')" />
           <div class="preview-actions">
+            <button v-if="canFullscreen" type="button" class="action" :aria-label="t('player.fullscreen')" :title="t('player.fullscreen')" @click="themePreview?.toggleFullscreen()">
+              <i class="material-symbols">fullscreen</i>
+            </button>
             <button type="button" class="action" :aria-label="t('profileSettings.darkMode')" :title="t('profileSettings.darkMode')" :aria-pressed="dark" @click="dark = !dark">
               <i class="material-symbols">{{ dark ? 'dark_mode' : 'light_mode' }}</i>
             </button>
             <button type="button" class="action" :aria-label="t('tools.themeStudio.narrow')" :title="t('tools.themeStudio.narrow')" :aria-pressed="narrow" @click="narrow = !narrow">
-              <i class="material-symbols">dock_to_right</i>
+              <i class="material-symbols">mobile</i>
             </button>
             <button type="button" class="action" :aria-label="t('tools.themeStudio.applyPreview')" :title="t('tools.themeStudio.applyPreview')" :aria-pressed="enabled" @click="enabled = !enabled">
               <i class="material-symbols">{{ enabled ? 'visibility' : 'visibility_off' }}</i>
@@ -47,7 +49,7 @@
           </div>
         </div>
       </template>
-      <ThemePreview :css="enabled ? previewCSS : ''" :dark="dark" :narrow="narrow" :group="group" />
+      <ThemePreview ref="themePreview" :css="enabled ? previewCSS : ''" :dark="dark" :narrow="narrow" :group="group" />
     </SplitPreview>
     <div v-if="!optionsOpen && draft.invalid" class="warning-banner" role="alert">
       {{ t("tools.themeStudio.invalidPreview") }}
@@ -98,8 +100,9 @@ import type { ThemeListItem } from "@/types/themes.ts";
 const { t } = useI18n();
 const draft = useThemeDraft();
 const panes = useTemplateRef<HTMLElement>("panes");
-const preview = useTemplateRef<InstanceType<typeof SplitPreview>>("preview");
 const editorEl = useTemplateRef<HTMLElement>("editorEl");
+const themePreview = useTemplateRef<InstanceType<typeof ThemePreview>>("themePreview");
+const canFullscreen = document.fullscreenEnabled;
 const editor = shallowRef<Ace.Editor>();
 const toolbar = useTemplateRef<InstanceType<typeof EditorToolbar>>("toolbar");
 let observer: ResizeObserver | undefined;
@@ -107,7 +110,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const previewCSS = ref("");
 const view = ref<"split" | "editor" | "preview">(getters.isMobile() ? "editor" : "split");
 const dark = ref(getters.isDarkMode());
-const narrow = ref(false);
+const narrow = ref(getters.isMobile());
 const enabled = ref(true);
 const group = ref("all");
 const editMode = ref("basic");
@@ -245,7 +248,6 @@ function flushPreview() {
   if (showPreview.value && !draft.invalid) previewCSS.value = draft.draftSource;
 }
 
-watch(group, () => preview.value?.scrollElement()?.scrollTo(0, 0));
 watch(showPreview, flushPreview);
 watch(() => draft.draftSource, () => {
   if (showPreview.value && !timer) timer = setTimeout(flushPreview, 185);
