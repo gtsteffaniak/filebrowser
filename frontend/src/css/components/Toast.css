@@ -16,7 +16,9 @@
   align-items: center;
   gap: 0.5em;
   border-radius: var(--borderRadius);
-  box-shadow: 0 0 5px rgb(0 0 0 / 5%), 0 4px 12px rgb(0 0 0 / 20%);
+  box-shadow:
+    0 0 5px rgb(0 0 0 / 5%),
+    0 4px 12px rgb(0 0 0 / 20%);
   font-weight: 500;
   color: white;
   min-width: 250px;

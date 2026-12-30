@@ -34,6 +34,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { onBeforeUnmount, onMounted, ref, watch, useTemplateRef } from "vue";
 import { getters } from "@/store/index.ts";
 import { previewDocumentUrl } from "@/api/themes.ts";
+import { loadFullIcons } from "@/utils/ui/loadFullIcons.ts";
 import base from "@/css/components/ThemePreview.css?inline";
 import { listingPreviewStyles } from "@/utils/listing/listingPreviewStyles.ts";
 import {
@@ -153,6 +154,9 @@ function initialize() {
     doc.fonts.add(font);
   }
   style.textContent = base;
+  void loadFullIcons().then(() => {
+    doc.documentElement.classList.toggle("icons-full", document.documentElement.classList.contains("icons-full"));
+  });
   update();
   selectGroup();
   bindListingControls(doc);
