@@ -37,10 +37,9 @@ export interface NotificationButton extends Omit<NotificationHistoryButton, "_ac
 export interface NotificationOptions {
   /** If true, the notification won't auto-close */
   persistent?: boolean;
-  /** @deprecated use persistent */
-  autoclose?: boolean;
   icon?: string;
   buttons?: NotificationButton[];
+  isMultipleSelection?: boolean;
 }
 
 export interface ActiveNotification {
@@ -49,7 +48,7 @@ export interface ActiveNotification {
   message: string;
   icon?: string;
   buttons?: NotificationButton[];
-  autoclose: boolean;
+  hasCountdown: boolean;
   isMultipleSelection: boolean;
   timeoutId: ReturnType<typeof setTimeout> | null;
   timeoutStartTime: number | null;
@@ -89,7 +88,7 @@ const TOAST_ICONS: Record<ToastType, string> = {
   warning: "warning",
 };
 
-let notifications: ActiveNotification[] = []
+const notifications: ActiveNotification[] = []
 const toasts: Toast[] = []
 
 let updateCallback: ((notifications: ActiveNotification[]) => void) | null = null
@@ -170,9 +169,8 @@ function saveHistory(): void {
 }
 
 export function showPopup(type: NotificationType, message: NotificationMessage, options: NotificationOptions = {}): void {
-  const { persistent = false, autoclose, icon, buttons } = options
-  // Action notifications stay open unless told otherwise.
-  const shouldAutoClose = !persistent && (autoclose ?? type !== "action")
+  const { persistent = false, icon, buttons, isMultipleSelection = false } = options
+  const hasCountdown = !persistent && type !== "action"
   const parsedMessage = parseMessage(message)
 
   const notification: ActiveNotification = {
@@ -181,8 +179,8 @@ export function showPopup(type: NotificationType, message: NotificationMessage, 
     message: parsedMessage,
     icon,
     buttons,
-    autoclose: !persistent,
-    isMultipleSelection: true,
+    hasCountdown,
+    isMultipleSelection,
     timeoutId: null,
     timeoutStartTime: null,
     timeoutRemaining: null,
@@ -210,7 +208,7 @@ export function showPopup(type: NotificationType, message: NotificationMessage, 
   })
   saveHistory()
 
-  if (shouldAutoClose) {
+  if (hasCountdown) {
     startCountdown(notification, AUTO_CLOSE_MS)
   }
 }
@@ -230,17 +228,6 @@ export function closeNotification(notificationId: string): void {
   notifyUpdate()
 }
 
-export function closePopUp(): void {
-  for (const notification of notifications) {
-    clearTimers(notification)
-  }
-  if (state.multiple && notifications.some((n) => n.isMultipleSelection)) {
-    mutations.setMultiple(false)
-  }
-  notifications = []
-  notifyUpdate()
-}
-
 export function getNotifications(): ActiveNotification[] {
   return [...notifications]
 }
@@ -255,7 +242,7 @@ export function showError(message: NotificationMessage, options: NotificationOpt
 }
 
 export function showMultipleSelection(): void {
-  showPopup("success", i18n.global.t("files.multipleSelectionEnabled"), { persistent: true })
+  showPopup("success", i18n.global.t("files.multipleSelectionEnabled"), { persistent: true, isMultipleSelection: true })
 }
 
 export function hideMultipleSelection(): void {
@@ -280,14 +267,10 @@ export function pauseAutoClose(notificationId: string): void {
 
 export function resumeAutoClose(notificationId: string): void {
   const notification = notifications.find((n) => n.id === notificationId)
-  if (notification?.autoclose && !notification.timeoutId && notification.timeoutRemaining) {
+  if (notification?.timeoutRemaining && !notification.timeoutId) {
     startCountdown(notification, notification.timeoutRemaining)
     notifyUpdate()
   }
-}
-
-export function getNotificationProgress(notificationId: string): number {
-  return notifications.find((n) => n.id === notificationId)?.progress || 100
 }
 
 // ============================================================================

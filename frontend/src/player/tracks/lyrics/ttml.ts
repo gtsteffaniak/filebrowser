@@ -35,8 +35,8 @@ function parseTime(value: string | null, timing: Timing): number | null {
   if (parts.length !== 4) return parts.length > 4 ? null : parseTimestamp(value);
   const [frame = 0, subFrame = 0] = (parts.pop() ?? "").split(".").map(Number);
   const clock = parseTimestamp(parts.join(":"));
-  const frames = frame + subFrame / timing.subFrameRate;
   if (clock === null) return null;
+  const frames = frame + subFrame / timing.subFrameRate;
   const time = clock + Math.round((frames * 1000) / timing.frameRate);
   return Number.isFinite(time) ? time : null;
 }

@@ -150,7 +150,7 @@ export function notifyDownloadError(name?: string, errorDetails?: string): void 
 
 export function notifyMoveCopyComplete(operation: "move" | "copy", itemCount: number): void {
   const t = i18n.global.t;
-  const title = t(operation === "move" ? "notifications.moveTitle" : "notifications.copyTitle");
+  const title = operation === "move" ? t("notifications.moveTitle") : t("notifications.copyTitle");
   showNotification(title, `${itemCount} ${title.toLowerCase()}`, `${operation}-done`);
 }
 
