@@ -110,4 +110,4 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/button-group.css"></style>
+<style scoped src="@/css/components/ButtonGroup.css"></style>

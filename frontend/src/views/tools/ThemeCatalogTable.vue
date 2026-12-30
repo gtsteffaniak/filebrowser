@@ -45,7 +45,7 @@ import {
   onTooltipHelpMouseEnter,
   onTooltipHelpMouseLeave,
 } from "@/utils/ui/tooltipHelp.ts";
-import type { ThemeDraft } from "@/views/tools/useThemeDraft.ts";
+import type { ThemeDraft } from "@/composables/tools/theme/useThemeDraft.ts";
 
 const props = defineProps<{
   draft: ThemeDraft;

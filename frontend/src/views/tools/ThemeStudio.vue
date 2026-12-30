@@ -92,7 +92,7 @@ import SplitPreview from "@/components/ui/SplitPreview.vue";
 import ThemeBasicPanel from "./ThemeBasicPanel.vue";
 import ThemeCatalogTable from "./ThemeCatalogTable.vue";
 import ThemePreview from "./ThemePreview.vue";
-import { useThemeDraft, type ThemeAction } from "./useThemeDraft.ts";
+import { useThemeDraft, type ThemeAction } from "@/composables/tools/theme/useThemeDraft.ts";
 import type { ThemeListItem } from "@/types/themes.ts";
 
 const { t } = useI18n();

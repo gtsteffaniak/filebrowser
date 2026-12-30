@@ -25,7 +25,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations } from "@/store/index.ts";
 import type { ThemeListItem } from "@/types/themes.ts";
-import type { ThemeAction, ThemeDraft } from "@/views/tools/useThemeDraft.ts";
+import type { ThemeAction, ThemeDraft } from "@/composables/tools/theme/useThemeDraft.ts";
 
 const { draft, action, theme, optionsId, editId, promptId } = defineProps<{
   draft: ThemeDraft;

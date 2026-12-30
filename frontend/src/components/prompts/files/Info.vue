@@ -405,7 +405,7 @@ async function copyHash() {
 }
 </script>
 
-<style scoped src="@/css/info-grid.css"></style>
+<style scoped src="@/css/components/InfoGrid.css"></style>
 <style scoped>
 .info-content {
   gap: 0.5em;

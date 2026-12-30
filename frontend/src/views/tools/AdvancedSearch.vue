@@ -201,8 +201,8 @@ import { removeTrailingSlash, removeLeadingSlash, isSameItem, goToItem } from "@
 import { selectAndScrollToIndex } from "@/utils/listing/selectAndScroll.ts";
 import ListingHeader from "@/components/files/listing/ListingHeader.vue";
 import SearchFilters from "@/components/tools/SearchFilters.vue";
-import { useSearchFilters } from "@/composables/search/useSearchFilters.ts";
-import { useSearchRequest } from "@/composables/search/useSearchRequest.ts";
+import { useSearchFilters } from "@/composables/tools/search/useSearchFilters.ts";
+import { useSearchRequest } from "@/composables/tools/search/useSearchRequest.ts";
 import { useListingKeyboard } from "@/composables/listing/useListingKeyboard.ts";
 import { useListingLayout } from "@/composables/listing/useListingLayout.ts";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";

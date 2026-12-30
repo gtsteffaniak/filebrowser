@@ -15,7 +15,7 @@
 import { useI18n } from "@/i18n/index.ts";
 import { onBeforeUnmount, watch, useTemplateRef } from "vue";
 import { previewDocumentUrl } from "@/api/themes.ts";
-import base from "@/css/theme-preview.css?inline";
+import base from "@/css/components/ThemePreview.css?inline";
 import { listingPreviewStyles } from "@/utils/listing/listingPreviewStyles.ts";
 import {
   adjustViewModeForSize,

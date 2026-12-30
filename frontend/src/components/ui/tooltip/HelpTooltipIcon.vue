@@ -77,4 +77,4 @@ function onMouseLeave(): void {
 }
 </script>
 
-<style src="@/css/help-tooltip-icon.css"></style>
+<style src="@/css/components/HelpTooltipIcon.css"></style>

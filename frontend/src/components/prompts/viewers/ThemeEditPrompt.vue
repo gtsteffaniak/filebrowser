@@ -97,7 +97,7 @@ import {
   onTooltipHelpMouseEnter,
   onTooltipHelpMouseLeave,
 } from "@/utils/ui/tooltipHelp.ts";
-import type { ThemeAction, ThemeDraft } from "@/views/tools/useThemeDraft.ts";
+import type { ThemeAction, ThemeDraft } from "@/composables/tools/theme/useThemeDraft.ts";
 
 const { draft, theme, optionsId, promptId } = defineProps<{
   draft: ThemeDraft;
@@ -186,7 +186,7 @@ async function rename() {
 }
 </script>
 
-<style scoped src="@/css/info-grid.css"></style>
+<style scoped src="@/css/components/InfoGrid.css"></style>
 <style scoped>
 .info-grid {
   gap: 0.5em;
