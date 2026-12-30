@@ -5,6 +5,7 @@ import { notify } from "@/notify/index.ts";
 import { formatHttpError } from "@/api/utils.ts";
 import { copyThemeToPrivate, copyThemeToSystem, createTheme, deleteTheme, getTheme, updateTheme } from "@/api/themes.ts";
 import type { ThemeDetail } from "@/types/themes.ts";
+import { hasBlockedThemeCss } from "@/utils/ui/theme.ts";
 
 const EXAMPLE = `:root {
   --primaryColor: #00796b;
@@ -28,7 +29,7 @@ export function useThemeDraft() {
   const dirty = computed(() => !!openTheme.value && draftSource.value !== openTheme.value.source);
   const sourceBytes = computed(() => new TextEncoder().encode(draftSource.value).length);
   const canCopyToSystem = computed(() => getters.isAdmin() && openTheme.value?.scope === "private");
-  const invalid = computed(() => /@import|url\s*\(|expression\s*\(|javascript:|<\/style|<script|attr\s*\(/i.test(draftSource.value));
+  const invalid = computed(() => hasBlockedThemeCss(draftSource.value, getters.isAdmin() || openTheme.value?.scope === "system"));
 
   // A reload replaces the Ace buffer, while saving preserves its undo stack.
   const bufferVersion = ref(0);
