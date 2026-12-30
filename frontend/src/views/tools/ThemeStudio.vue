@@ -124,6 +124,7 @@ const groups = computed(() => [
   { value: "settings", label: t("general.settings") },
   { value: "controls", label: t("tools.themeStudio.controls") },
   { value: "activity", label: t("tools.themeStudio.activity") },
+  { value: "notifications", label: t("notifications.title") },
 ]);
 const showSplit = computed(() => !getters.isMobile() && view.value === "split");
 const showEdit = computed(() => (getters.isMobile() ? view.value === "editor" : view.value !== "preview"));

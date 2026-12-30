@@ -1,0 +1,160 @@
+package css
+
+import (
+	"strings"
+)
+
+// scan removes comments and rejects anything that a browser could read differently or that is on the blocklist.
+func scan(src string, opts Options) (string, error) {
+	var out strings.Builder
+	var brackets []byte
+	line := 1
+	fail := func(msg string) (string, error) {
+		return "", Diagnostic{Line: line, Column: 1, Message: msg}
+	}
+	if i := strings.Index(src, "</"); i >= 0 {
+		line += strings.Count(src[:i], "\n")
+		return fail(`"</" is not allowed`)
+	}
+	if strings.Contains(src, "<!") {
+		return fail(`"<!" is not allowed`)
+	}
+	for i := 0; i < len(src); i++ {
+		c := src[i]
+		switch c {
+		case 0:
+			return fail("NUL bytes are not allowed")
+		case '\\':
+			return fail("escapes are only allowed inside strings")
+		case '\n':
+			line++
+		case '/':
+			if i+1 < len(src) && src[i+1] == '*' {
+				end := strings.Index(src[i+2:], "*/")
+				if end < 0 {
+					return fail("unclosed comment")
+				}
+				comment := src[i : i+end+4]
+				newlines := strings.Count(comment, "\n")
+				line += newlines
+				out.WriteByte(' ')
+				out.WriteString(strings.Repeat("\n", newlines))
+				i += len(comment) - 1
+				continue
+			}
+		case '"', '\'':
+			end, err := stringEnd(src, i)
+			if err != "" {
+				return fail(err)
+			}
+			out.WriteString(src[i : end+1])
+			i = end
+			continue
+		case '@':
+			name := strings.ToLower(src[i+1 : identEnd(src, i+1)])
+			if _, blocked := blockedAtRules[name]; blocked {
+				return fail("at-rule is not allowed: @" + name)
+			}
+		case '(':
+			start := len(out.String())
+			written := out.String()
+			for start > 0 && isIdentByte(written[start-1]) {
+				start--
+			}
+			name := strings.ToLower(written[start:])
+			if _, blocked := blockedFunctions[name]; blocked {
+				return fail("function is not allowed: " + name + "()")
+			}
+			if name == "url" {
+				url, end, err := urlArgument(src, i+1, opts)
+				if err != "" {
+					return fail(err)
+				}
+				out.WriteString(`("`);out.WriteString(url);out.WriteString(`")`)
+				i = end
+				continue
+			}
+			brackets = append(brackets, ')')
+		case '[':
+			brackets = append(brackets, ']')
+		case '{':
+			brackets = append(brackets, '}')
+		case ')', ']', '}':
+			if len(brackets) == 0 || brackets[len(brackets)-1] != c {
+				return fail("unbalanced '" + string(c) + "'")
+			}
+			brackets = brackets[:len(brackets)-1]
+		}
+		out.WriteByte(c)
+	}
+	if len(brackets) > 0 {
+		return fail("missing '" + string(brackets[len(brackets)-1]) + "'")
+	}
+	return out.String(), nil
+}
+
+// stringEnd returns the index of the quote closing the string opened at start.
+func stringEnd(src string, start int) (int, string) {
+	quote := src[start]
+	for i := start + 1; i < len(src); i++ {
+		switch src[i] {
+		case quote:
+			return i, ""
+		case '\n', '\r', '\f':
+			// Browsers end the string here and read what follows as CSS.
+			return 0, "strings cannot contain line breaks"
+		case 0:
+			return 0, "NUL bytes are not allowed"
+		case '\\':
+			i++
+			if i < len(src) && (src[i] == '\n' || src[i] == '\r' || src[i] == '\f') {
+				return 0, "escaped line breaks are not allowed"
+			}
+		}
+	}
+	return 0, "unclosed string"
+}
+
+// urlArgument reads `"https://…")` starting just after "url(". It returns the
+// URL and the index of the closing parenthesis.
+func urlArgument(src string, i int, opts Options) (string, int, string) {
+	const invalid = `url() must contain a quoted https URL, as in url("https://example.com/a.jpg")`
+	if !opts.AllowURLs {
+		return "", 0, "url() is only allowed in themes written by admins"
+	}
+	skipSpace := func() {
+		for i < len(src) && strings.IndexByte(" \t\r\n", src[i]) >= 0 {
+			i++
+		}
+	}
+	skipSpace()
+	if i >= len(src) || (src[i] != '"' && src[i] != '\'') {
+		return "", 0, invalid
+	}
+	end, err := stringEnd(src, i)
+	if err != "" {
+		return "", 0, err
+	}
+	url := src[i+1 : end]
+	if !strings.HasPrefix(strings.ToLower(url), "https://") || strings.ContainsAny(url, "\"'\\ \t<>") {
+		return "", 0, invalid
+	}
+	i = end + 1
+	skipSpace()
+	if i >= len(src) || src[i] != ')' {
+		return "", 0, invalid
+	}
+	return url, i, ""
+}
+
+func identEnd(src string, i int) int {
+	for i < len(src) && isIdentByte(src[i]) {
+		i++
+	}
+	return i
+}
+
+func isIdentByte(c byte) bool {
+	return c == '-' || c == '_' || c >= 0x80 ||
+		(c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}

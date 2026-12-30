@@ -20,11 +20,17 @@ function maskComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, (comment) => " ".repeat(comment.length));
 }
 
+function isNested(source: string, index: number): boolean {
+  const before = source.slice(0, index);
+  return before.split("{").length > before.split("}").length;
+}
+
 function findRules(source: string, scope: ThemeScope): Rule[] {
   const rules: Rule[] = [];
-  for (const match of maskComments(source).matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+  const masked = maskComments(source);
+  for (const match of masked.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const [text, selector = "", body = ""] = match;
-    if (selector.trim() !== scope) continue;
+    if (selector.trim() !== scope || isNested(masked, match.index)) continue;
     const bodyStart = match.index + selector.length + 1;
     const declarations: Declaration[] = [];
     let offset = bodyStart;

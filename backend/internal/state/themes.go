@@ -383,6 +383,19 @@ type ThemeWriteInput struct {
 	ExpectedRevision int64
 }
 
+// themeCompileOptions trusts system themes, which only admins can write
+func themeCompileOptions(row *sqldb.ThemeRow) themecss.Options {
+	if row.Scope == themes.ScopeSystem {
+		return themecss.Options{AllowURLs: true}
+	}
+	ownerID, err := strconv.ParseUint(row.OwnerID.String, 10, 64)
+	if err != nil {
+		return themecss.Options{}
+	}
+	owner, err := GetUserByID(ownerID)
+	return themecss.Options{AllowURLs: err == nil && owner.Permissions.Admin}
+}
+
 func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, error) {
 	if actor == nil || actor.ID == 0 || actor.Username == "anonymous" {
 		return nil, themes.ErrForbidden
@@ -395,7 +408,7 @@ func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, er
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
-	if _, err = themecss.Compile(in.Source); err != nil {
+	if _, err = themecss.Compile(in.Source, themecss.Options{AllowURLs: actor.Permissions.Admin}); err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, err.Error())
 	}
 	blob, err := themes.GzipSource([]byte(in.Source))
@@ -470,7 +483,7 @@ func UpdateTheme(actor *users.User, id string, in ThemeWriteInput) (*ThemeDetail
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
 	if row.Scope != themes.ScopeSystem || !row.Bundled {
-		if _, compileErr := themecss.Compile(in.Source); compileErr != nil {
+		if _, compileErr := themecss.Compile(in.Source, themeCompileOptions(row)); compileErr != nil {
 			return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, compileErr.Error())
 		}
 	}
@@ -586,7 +599,7 @@ func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSou
 	if src.Bundled && sourceID == themes.BundledReduceCornersID {
 		stripped = bundled.ReduceCornersCompatible
 	}
-	if _, compileErr := themecss.Compile(stripped); compileErr != nil {
+	if _, compileErr := themecss.Compile(stripped, themecss.Options{AllowURLs: true}); compileErr != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, compileErr.Error())
 	}
 	blob, err := themes.GzipSource([]byte(stripped))
@@ -782,7 +795,7 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 			cssText = ""
 		}
 	} else {
-		res, err := themecss.Compile(string(src))
+		res, err := themecss.Compile(string(src), themeCompileOptions(row))
 		if err != nil {
 			logger.Warningf("theme %s failed policy: %v", id, err)
 			return "", nil, themes.ErrInvalidCSS

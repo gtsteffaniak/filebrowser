@@ -43,4 +43,9 @@ describe("themeVars", () => {
     const added = setThemeVar(source, ".dark-mode", "--background", "#000000");
     expect(removeThemeVar(added, ".dark-mode", "--background").trim()).toBe(source.trim());
   });
+
+  it("leaves rules inside at-rules alone", () => {
+    const nested = "@media print { :root { --red: blue; } }\n";
+    expect(removeThemeVar(nested, ":root", "--red")).toBe(nested);
+  });
 });
