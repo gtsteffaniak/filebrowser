@@ -16,6 +16,8 @@ var allowedCustomProperties = map[string]struct{}{
 	"--primarycolor":            {},
 	"--borderradius":            {},
 	"--borderwidth":             {},
+	"--panel-opacity":           {},
+	"--panel-blur-radius":       {},
 	"--blue":                    {},
 	"--dark-blue":               {},
 	"--red":                     {},
@@ -149,7 +151,7 @@ func customPropertyKind(name string) propKind {
 	switch strings.ToLower(name) {
 	case "--borderradius":
 		return propRadius
-	case "--borderwidth", "--button-padding-x", "--button-padding-y",
+	case "--borderwidth", "--panel-opacity", "--panel-blur-radius", "--button-padding-x", "--button-padding-y",
 		"--button-min-width", "--button-min-height", "--button-width":
 		return propLength
 	case "--hover-transform":

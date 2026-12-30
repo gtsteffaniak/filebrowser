@@ -8,16 +8,6 @@ import type { ThemeDetail } from "@/types/themes.ts";
 
 const EXAMPLE = `:root {
   --primaryColor: #00796b;
-  --borderRadius: 1em;
-}
-
-.dark-mode {
-  --background: #14252a;
-}
-
-.listing-item:hover {
-  background-color: #b2dfdb;
-  color: #123830;
 }
 `;
 
@@ -131,7 +121,6 @@ export function useThemeDraft() {
       busy.value = false;
     }
   }
-
   return reactive({
     openTheme, catalog, quota, draftSource, sourceBytes, busy, dirty, invalid, error,
     canCopyToSystem, readOnly, bufferVersion, initialize, apply, confirmDiscard,

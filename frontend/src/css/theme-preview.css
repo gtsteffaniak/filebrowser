@@ -22,7 +22,6 @@
 @import url("./access-controls.css");
 @import url("./entity-picker-button.css");
 
-/* The outer SplitPreview owns scrolling. Let the sample size to its contents. */
 html {
   background: var(--background);
 }
@@ -131,13 +130,6 @@ body {
 .toggle-row,
 .setting-row {
   flex-wrap: wrap;
-}
-progress {
-  width: 100%;
-  accent-color: var(--primaryColor);
-}
-.transfer-row span.small {
-  margin-left: auto;
 }
 @media (max-width: 26em) {
   .header .action {

@@ -959,7 +959,7 @@ export default {
 }
 
 .floating-window :deep(.card-actions) {
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(calc(var(--panel-blur-radius) * 1.5));
   background-color: transparent;
 }
 

@@ -76,6 +76,18 @@ function bindListingControls(doc: Document) {
   }
 }
 
+function bindPasswordToggle(doc: Document) {
+  const input = doc.getElementById("share-password") as HTMLInputElement | null;
+  const button = input?.nextElementSibling;
+  button?.addEventListener("click", () => {
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    const icon = button.querySelector("i");
+    if (icon) icon.textContent = show ? "visibility_off" : "visibility";
+  });
+}
+
 function initialize() {
   observer?.disconnect();
   const element = frame.value;
@@ -90,6 +102,7 @@ function initialize() {
   update();
   selectGroup();
   bindListingControls(doc);
+  bindPasswordToggle(doc);
   applyListingPreview(doc);
   observer = new ResizeObserver(() => {
     applyListingPreview(doc);

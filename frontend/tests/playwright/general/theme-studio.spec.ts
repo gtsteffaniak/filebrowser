@@ -24,6 +24,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await view.click();
   await expect(divider).toHaveAttribute("aria-valuenow", "48");
   await expect(studio.locator("iframe")).toBeVisible();
+  await studio.getByRole("tab", { name: "CSS" }).click();
   await expect(studio.locator(".ace-host")).toBeVisible();
   const toolbar = studio.locator(".editor-toolbar");
   await expect(toolbar.getByRole("button")).toHaveCount(5);
@@ -200,8 +201,17 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   await expect(controls.locator(".flat-right + .flat-left").first()).toBeVisible();
   await expect(controls.locator(".expand-dropdown.flat-left.form-dropdown .expand-dropdown-trigger")).toBeVisible();
   await choose("Transfers and notices");
-  await expect(preview.locator("progress")).toBeVisible();
+  await expect(preview.locator('[data-sample="activity"] .vue-simple-progress-bar')).toBeVisible();
   await choose("All components");
   await expect(preview.locator("[data-sample]:visible")).toHaveCount(7);
+  checkForErrors();
+});
+
+test("Basic mode inputs are disabled for read-only themes", async ({ page, checkForErrors }) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.goto("/tools/themeStudio");
+  const studio = page.locator(".theme-studio");
+  await studio.getByRole("row", { name: /Reduce rounded corners/ }).click();
+  await expect(studio.getByRole("slider", { name: "Corner radius" })).toBeDisabled();
   checkForErrors();
 });

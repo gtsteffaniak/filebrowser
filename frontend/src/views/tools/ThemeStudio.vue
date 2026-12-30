@@ -20,7 +20,18 @@
         :save-disabled="draft.readOnly || draft.busy || !draft.dirty || draft.invalid"
         :actions="editorActions"
       />
-      <div ref="editorEl" class="ace-host"></div>
+      <SlidingTabs class="edit-mode" :model-value="editMode" :tabs="editModes" @update:model-value="editMode = $event" />
+      <ThemeBasicPanel
+        v-if="editMode === 'basic'"
+        v-model:dark="dark"
+        :source="draft.draftSource"
+        :disabled="draft.readOnly || draft.busy"
+        @preview="draft.draftSource = $event"
+        @commit="commitSource"
+        @keydown.ctrl.s.prevent="toolbar?.save()"
+        @keydown.meta.s.prevent="toolbar?.save()"
+      />
+      <div v-show="editMode === 'css'" ref="editorEl" class="ace-host"></div>
     </div>
     <SplitPreview
       ref="preview"
@@ -76,7 +87,9 @@ import { getters, mutations, state } from "@/store/index.ts";
 import EditorToolbar from "@/components/files/editor/EditorToolbar.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
+import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import SplitPreview from "@/components/ui/SplitPreview.vue";
+import ThemeBasicPanel from "./ThemeBasicPanel.vue";
 import ThemeCatalogTable from "./ThemeCatalogTable.vue";
 import ThemePreview from "./ThemePreview.vue";
 import { useThemeDraft, type ThemeAction } from "./useThemeDraft.ts";
@@ -97,6 +110,11 @@ const dark = ref(getters.isDarkMode());
 const narrow = ref(false);
 const enabled = ref(true);
 const group = ref("all");
+const editMode = ref("basic");
+const editModes = computed(() => [
+  { id: "basic", label: t("tools.themeStudio.basicMode"), icon: "tune" },
+  { id: "css", label: "CSS", icon: "code" },
+]);
 const groups = computed(() => [
   { value: "all", label: t("tools.themeStudio.allComponents") },
   { value: "files", label: t("tools.themeStudio.files") },
@@ -129,7 +147,9 @@ const editing = computed(() => !!draft.openTheme);
 
 const editorActions = computed(() => [
   { id: "theme", icon: "palette", title: t("tools.themeStudio.changeTheme"), action: openOptions, disabled: draft.busy },
-  { id: "component", icon: "add", title: t("tools.themeStudio.addComponent"), action: openPicker, disabled: draft.busy },
+  ...(editMode.value === "css"
+    ? [{ id: "component", icon: "add", title: t("tools.themeStudio.addComponent"), action: openPicker, disabled: draft.busy }]
+    : []),
 ]);
 
 async function saveTheme() {
@@ -138,6 +158,17 @@ async function saveTheme() {
   if (!await draft.apply("save", theme.id, theme.name)) {
     throw new Error("theme save failed");
   }
+}
+
+function commitSource(source: string) {
+  const aceEditor = editor.value;
+  if (!aceEditor || draft.readOnly || draft.busy) return;
+  if (aceEditor.getValue() !== source) {
+    aceEditor.session.markUndoGroup();
+    aceEditor.setValue(source, -1);
+    aceEditor.session.markUndoGroup();
+  }
+  draft.draftSource = source;
 }
 
 function openPicker() {
@@ -150,7 +181,6 @@ function openPicker() {
 function insertRule(selector: string) {
   const aceEditor = editor.value;
   if (!aceEditor || draft.readOnly || draft.busy) return;
-  // Append a complete rule outside the current block as a single undo step.
   const session = aceEditor.session;
   const row = session.getLength() - 1;
   const column = session.getLine(row).length;
@@ -274,6 +304,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   color: var(--textPrimary);
 }
+
 .theme-studio-splash {
   flex: 1;
   min-height: 0;
@@ -284,12 +315,14 @@ onBeforeUnmount(() => {
   width: 100%;
   box-sizing: border-box;
 }
+
 .splash-lead {
   margin: 0 0 1.25em;
   color: var(--textSecondary);
   font-size: 1.05em;
   line-height: 1.45;
 }
+
 .editor-pane {
   display: flex;
   flex-direction: column;
@@ -298,19 +331,26 @@ onBeforeUnmount(() => {
 }
 
 .editor-pane.single :deep(.editor-toolbar) { margin-right: 4.5rem; }
+.edit-mode {
+  margin: 0.5em 1em;
+}
+
 .ace-host {
   min-height: 0;
   min-width: 0;
   flex: 1;
 }
+
 .theme-studio :deep(.split-preview-pane) {
   container-type: inline-size;
 }
+
 .preview-controls, .preview-actions {
   display: flex;
   align-items: center;
   gap: 0.35em;
 }
+
 .preview-controls {
   padding: 0.5rem 4.5rem 0.5rem 0.75rem;
   flex-wrap: wrap;
@@ -318,18 +358,22 @@ onBeforeUnmount(() => {
   background: var(--surfacePrimary);
   border-bottom: 1px solid var(--divider);
 }
+
 .expand-dropdown {
   flex: 1 1 11em;
   max-width: 22em;
 }
+
 .preview-actions i {
   padding: 0.35em;
 }
+
 .action[aria-pressed="true"] {
   color: var(--primaryColor);
   background: var(--surfaceSecondary);
   border-radius: var(--borderRadius);
 }
+
 .warning-banner {
   position: absolute;
   bottom: 0;
@@ -337,6 +381,7 @@ onBeforeUnmount(() => {
   right: 1em;
   z-index: 10;
 }
+
 @container (max-width: 23em) {
   .preview-actions {
     gap: 0;

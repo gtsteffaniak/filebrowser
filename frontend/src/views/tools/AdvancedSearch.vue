@@ -1284,7 +1284,7 @@ onBeforeUnmount(() => {
   top: 0;
   z-index: 999;
   padding: 0.5em 0.75em 0;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(var(--panel-blur-radius));
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
