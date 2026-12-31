@@ -89,6 +89,10 @@ export interface StoreState {
   };
   themeCatalog: import("@/types/themes.ts").SelectableThemes;
   themeStudioSplitPercent: number;
+  themeStudio: {
+    activeThemeId: string | null;
+    dirty: boolean;
+  };
   editor: {
     dirty: boolean;
     saveHandler: (() => Promise<void>) | null;

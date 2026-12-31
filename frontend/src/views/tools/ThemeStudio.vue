@@ -211,6 +211,14 @@ function openOptions() {
 }
 
 async function openTheme(row: ThemeListItem) {
+  if (!state.previousHistoryItem?.returnTo) {
+    mutations.setPreviousHistoryItem({
+      name: row.name,
+      source: "",
+      path: "",
+      returnTo: state.route.fullPath,
+    });
+  }
   await draft.apply("open", row.id, row.name);
 }
 
@@ -254,6 +262,11 @@ watch(() => draft.bufferVersion, () => {
 });
 watch(editing, ready => {
   if (!ready) editor.value = undefined;
+});
+watch(() => state.themeStudio.activeThemeId, (id, previous) => {
+  if (previous && !id && draft.openTheme) {
+    draft.load();
+  }
 });
 
 function beforeUnload(event: BeforeUnloadEvent) {
