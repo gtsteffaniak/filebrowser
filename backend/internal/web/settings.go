@@ -249,6 +249,9 @@ func settingsUserDefaultsPatchHandler(w http.ResponseWriter, r *http.Request, d 
 			return http.StatusBadRequest, err
 		}
 		if err := state.PatchUserDefaults(valuesPatch); err != nil {
+			if status := themeErrStatus(err); status != http.StatusInternalServerError {
+				return status, fmt.Errorf("invalid theme selection")
+			}
 			logger.Errorf("failed to patch user defaults: %v", err)
 			return http.StatusInternalServerError, fmt.Errorf("failed to update user defaults")
 		}

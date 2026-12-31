@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
@@ -148,6 +148,16 @@ func ShareHashExists(identifier string) bool {
 
 // CreateShare creates a new share with write-through to SQL
 func CreateShare(link *share.Share) error {
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
+	if strings.TrimSpace(link.ShareTheme) != "" {
+		normalized, themeErr := validateThemeSelectionLocked(nil, link.ShareTheme, true)
+		if themeErr != nil {
+			return themeErr
+		}
+		link.ShareTheme = normalized
+	}
+
 	sharesMux.Lock()
 	defer sharesMux.Unlock()
 
@@ -226,15 +236,15 @@ func UpdateShare(identifier string, updateFn func(*share.Share) error) error {
 	}
 
 	if NormalizeThemeRef(link.ShareTheme) != NormalizeThemeRef(updated.ShareTheme) {
-		owner, ownerErr := UserForShareOwner(updated)
-		if ownerErr != nil {
-			return fmt.Errorf("share owner: %w", ownerErr)
+		if strings.TrimSpace(updated.ShareTheme) == "" {
+			updated.ShareTheme = ""
+		} else {
+			normalized, themeErr := validateThemeSelectionLocked(nil, updated.ShareTheme, true)
+			if themeErr != nil {
+				return themeErr
+			}
+			updated.ShareTheme = normalized
 		}
-		normalized, themeErr := validateThemeSelectionLocked(&owner, updated.ShareTheme, true)
-		if themeErr != nil {
-			return themeErr
-		}
-		updated.ShareTheme = normalized
 	}
 
 	newAlias := updated.Alias

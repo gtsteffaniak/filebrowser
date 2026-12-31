@@ -309,6 +309,8 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 		user.SidebarLinks = links
 	}
 
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	usersMux.Lock()
 	defer usersMux.Unlock()
 
@@ -319,6 +321,15 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 		}
 		user.ID = nid
 	}
+
+	if mapped := NormalizeThemeRef(user.CustomTheme); mapped != "" {
+		user.CustomTheme = mapped
+	}
+	normalized, themeErr := validateThemeSelectionLocked(user, user.CustomTheme, false)
+	if themeErr != nil {
+		return themeErr
+	}
+	user.CustomTheme = normalized
 
 	if err := sqlDb.CreateUser(user); err != nil {
 		return err
@@ -454,6 +465,9 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 		}
 	}
 
+	if mapped := NormalizeThemeRef(existingUser.CustomTheme); mapped != "" {
+		existingUser.CustomTheme = mapped
+	}
 	if patchingTheme {
 		normalized, themeErr := validateThemeSelectionLocked(existingUser, existingUser.CustomTheme, false)
 		if themeErr != nil {
@@ -462,12 +476,16 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 		existingUser.CustomTheme = normalized
 	}
 
-	if FieldListIncludes(fields, "permissions") && storedSnapshot.Permissions.Admin != existingUser.Permissions.Admin {
-		themeRuntimeCache.invalidateByOwner(strconv.FormatUint(existingUser.ID, 10))
-	}
-
+	adminChanged := FieldListIncludes(fields, "permissions") && storedSnapshot.Permissions.Admin != existingUser.Permissions.Admin
+	ownerID := strconv.FormatUint(existingUser.ID, 10)
 	revokeApiTokens := FieldListIncludes(fields, "permissions") && !existingUser.Permissions.Api
-	return commitUserUpdate(existingUser, storedSnapshot, revokeApiTokens)
+	if err := commitUserUpdate(existingUser, storedSnapshot, revokeApiTokens); err != nil {
+		return err
+	}
+	if adminChanged {
+		themeRuntimeCache.invalidateByOwner(ownerID)
+	}
+	return nil
 }
 
 type ErrUserAPIKeyRevocation struct {
@@ -801,6 +819,7 @@ func DeleteUser(id uint64) error {
 	}
 
 	deleteUserFromCache(user)
+	clearThemeLimitForDeletedUser(id)
 
 	if accessDb != nil {
 		_ = accessDb.RemoveHashedTokensForUser(id)
@@ -828,6 +847,7 @@ func DeleteUserByUsername(username string) error {
 	}
 
 	deleteUserFromCache(user)
+	clearThemeLimitForDeletedUser(uid)
 
 	if accessDb != nil && uid != 0 {
 		_ = accessDb.RemoveHashedTokensForUser(uid)

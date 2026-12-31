@@ -2,7 +2,7 @@ package state
 
 import (
 	"database/sql"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -15,7 +15,6 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes/bundled"
 	themecss "github.com/gtsteffaniak/filebrowser/backend/internal/themes/css"
-	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
@@ -35,51 +34,103 @@ type compiledTheme struct {
 
 type themeCache struct {
 	mu      sync.Mutex
+	gen     uint64
 	entries map[string]*compiledTheme
 	bytes   int
 }
 
 var (
 	themeRuntimeCache = &themeCache{entries: map[string]*compiledTheme{}}
-	themeWriteMu      sync.Mutex
+	// themeWriteMu serializes theme mutations and reference-changing operations
+	// (create/update/delete themes, quota writes, user/share/default theme
+	// selections). Acquire it before usersMux, sharesMux, userDefaultsMu, or
+	// shareDefaultsMu. Go mutexes are not reentrant: public methods that take
+	// this lock must not call other public lock-taking methods.
+	themeWriteMu sync.Mutex
+
+	// compiledCSSTestHookAfterOwnerLookup is a test hook run after owner
+	// permission lookup and before compile/publish.
+	compiledCSSTestHookAfterOwnerLookup func()
 )
 
 func InitThemes() error {
 	if sqlDb == nil {
 		return fmt.Errorf("sqlDb not initialized")
 	}
-	if err := seedThemeSettings(); err != nil {
+	defaultLimit, budget, nameMap, err := seedThemeSettings()
+	if err != nil {
 		return err
 	}
-	if err := seedBundledThemes(); err != nil {
+	if err = seedBundledThemes(); err != nil {
 		return err
 	}
+	var overrides map[uint64]int
+	overrides, err = loadUserThemeLimitOverrides()
+	if err != nil {
+		return err
+	}
+	publishThemeSettings(defaultLimit, budget, nameMap, overrides)
 	themeRuntimeCache.clear()
-	invalidateThemeLimitCache()
 	return nil
 }
 
-func seedThemeSettings() error {
-	if _, err := sqlDb.GetSetting(themes.SettingPrivateLimitDefault); err != nil {
-		if saveErr := sqlDb.SaveSetting(themes.SettingPrivateLimitDefault, themes.DefaultPrivateLimit); saveErr != nil {
-			return saveErr
-		}
-		invalidateThemeLimitCache()
+func seedThemeSettings() (int, int64, map[string]string, error) {
+	defaultLimit, err := seedIntSetting(themes.SettingPrivateLimitDefault, themes.DefaultPrivateLimit)
+	if err != nil {
+		return 0, 0, nil, err
 	}
-	if _, err := sqlDb.GetSetting(themes.SettingAggregateBudget); err != nil {
-		if saveErr := sqlDb.SaveSetting(themes.SettingAggregateBudget, int64(themes.DefaultAggregateBudget)); saveErr != nil {
-			return saveErr
-		}
+	budget, err := seedInt64Setting(themes.SettingAggregateBudget, int64(themes.DefaultAggregateBudget))
+	if err != nil {
+		return 0, 0, nil, err
 	}
-	if _, err := sqlDb.GetSetting(themes.SettingNameMap); err != nil {
-		if saveErr := sqlDb.SaveSetting(themes.SettingNameMap, map[string]string{
-			themes.LegacyNameDefault:     themes.BundledDefaultID,
-			themes.LegacyNameAlternative: themes.BundledReduceCornersID,
-		}); saveErr != nil {
-			return saveErr
-		}
+	nameMap, err := seedNameMapSetting()
+	if err != nil {
+		return 0, 0, nil, err
 	}
-	return nil
+	return defaultLimit, budget, nameMap, nil
+}
+
+func seedIntSetting(key string, seed int) (int, error) {
+	raw, err := sqlDb.GetSetting(key)
+	if errors.Is(err, sqldb.ErrSettingNotFound) {
+		if saveErr := sqlDb.SaveSetting(key, seed); saveErr != nil {
+			return 0, saveErr
+		}
+		return seed, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return unmarshalIntSetting(raw, key)
+}
+
+func seedInt64Setting(key string, seed int64) (int64, error) {
+	raw, err := sqlDb.GetSetting(key)
+	if errors.Is(err, sqldb.ErrSettingNotFound) {
+		if saveErr := sqlDb.SaveSetting(key, seed); saveErr != nil {
+			return 0, saveErr
+		}
+		return seed, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return unmarshalInt64Setting(raw, key)
+}
+
+func seedNameMapSetting() (map[string]string, error) {
+	raw, err := sqlDb.GetSetting(themes.SettingNameMap)
+	if errors.Is(err, sqldb.ErrSettingNotFound) {
+		seed := defaultNameMap()
+		if saveErr := sqlDb.SaveSetting(themes.SettingNameMap, seed); saveErr != nil {
+			return nil, saveErr
+		}
+		return copyStringMap(seed), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return unmarshalNameMapSetting(raw)
 }
 
 func seedBundledThemes() error {
@@ -149,6 +200,7 @@ func upsertBundled(id, name, source string, now int64) error {
 func (c *themeCache) clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gen++
 	c.entries = map[string]*compiledTheme{}
 	c.bytes = 0
 }
@@ -169,9 +221,18 @@ func (c *themeCache) get(id string) *compiledTheme {
 	return e
 }
 
-func (c *themeCache) put(e *compiledTheme) {
+func (c *themeCache) generation() uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.gen
+}
+
+func (c *themeCache) putIfGeneration(gen uint64, e *compiledTheme) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.gen != gen {
+		return false
+	}
 	if old, ok := c.entries[e.ID]; ok {
 		c.bytes -= old.bytes
 	}
@@ -193,11 +254,13 @@ func (c *themeCache) put(e *compiledTheme) {
 	e.loadedAt = time.Now()
 	c.entries[e.ID] = e
 	c.bytes += e.bytes
+	return true
 }
 
 func (c *themeCache) invalidate(id string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gen++
 	if e, ok := c.entries[id]; ok {
 		c.bytes -= e.bytes
 		delete(c.entries, id)
@@ -205,11 +268,12 @@ func (c *themeCache) invalidate(id string) {
 }
 
 func (c *themeCache) invalidateByOwner(ownerID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gen++
 	if ownerID == "" {
 		return
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	for id, ent := range c.entries {
 		if ent.Scope == themes.ScopePrivate && ent.OwnerID == ownerID {
 			c.bytes -= ent.bytes
@@ -295,65 +359,6 @@ func listMeta(scope, owner, q string, limit, offset int) ([]ThemeListItem, error
 		})
 	}
 	return out, nil
-}
-
-func EffectiveThemeLimit(userID uint64) int {
-	if userID != 0 {
-		if limit, ok := cachedUserThemeLimit(userID); ok {
-			return limit
-		}
-	} else if def, ok := cachedDefaultThemeLimit(); ok {
-		return def
-	}
-	if userID == 0 {
-		def := loadDefaultThemeLimitFromDB()
-		storeThemeLimits(def, 0, def)
-		return def
-	}
-	def, ok := cachedDefaultThemeLimit()
-	if !ok {
-		def = loadDefaultThemeLimitFromDB()
-	}
-	ov, err := sqlDb.GetThemeLimit(strconv.FormatUint(userID, 10))
-	if err != nil {
-		logger.Errorf("theme limit for user %d: %v", userID, err)
-		storeThemeLimits(def, userID, def)
-		return def
-	}
-	effective := def
-	if ov.Valid {
-		if ov.Int64 < 0 {
-			effective = 0
-		} else {
-			effective = int(ov.Int64)
-		}
-	}
-	storeThemeLimits(def, userID, effective)
-	return effective
-}
-
-func loadIntSetting(key string, fallback int) int {
-	raw, err := sqlDb.GetSetting(key)
-	if err != nil {
-		return fallback
-	}
-	var v int
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return fallback
-	}
-	return v
-}
-
-func loadInt64Setting(key string, fallback int64) int64 {
-	raw, err := sqlDb.GetSetting(key)
-	if err != nil {
-		return fallback
-	}
-	var v int64
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return fallback
-	}
-	return v
 }
 
 func GetThemeDetail(actor *users.User, id string) (*ThemeDetail, error) {
@@ -467,6 +472,10 @@ func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, er
 	}
 	themeWriteMu.Lock()
 	defer themeWriteMu.Unlock()
+	limit = EffectiveThemeLimit(actor.ID)
+	if limit == 0 {
+		return nil, themes.ErrDisabled
+	}
 	owner := strconv.FormatUint(actor.ID, 10)
 	used, err := sqlDb.CountPrivateThemes(owner)
 	if err != nil {
@@ -584,7 +593,7 @@ func DeleteTheme(actor *users.User, id string, expectedRevision int64) error {
 		return themes.ErrForbidden
 	}
 	if row.Scope == themes.ScopeSystem {
-		if used, uerr := themeIDInUse(id); uerr != nil {
+		if used, uerr := themeIDInUse(id, tx); uerr != nil {
 			return uerr
 		} else if used {
 			return themes.ErrSystemInUse
@@ -705,7 +714,7 @@ func checkBudgetTx(tx *sql.Tx, delta int64) error {
 	if err != nil {
 		return err
 	}
-	budget := loadInt64Setting(themes.SettingAggregateBudget, int64(themes.DefaultAggregateBudget))
+	budget := residentAggregateBudget()
 	if used+delta > budget {
 		return themes.ErrBudget
 	}
@@ -734,7 +743,7 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 				return meta.ID, css
 			}
 		}
-		return resolveSystemSelection(settings.Config.UserDefaults.UI.CustomTheme)
+		return resolveSystemSelection(GetUserDefaults().UI.CustomTheme)
 	}
 	return resolveSelectionForUser(viewer, selection)
 }
@@ -742,7 +751,7 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 func resolveSelectionForUser(user *users.User, selection string) (string, string) {
 	id := NormalizeThemeRef(selection)
 	if id == "" {
-		id = NormalizeThemeRef(settings.Config.UserDefaults.UI.CustomTheme)
+		id = NormalizeThemeRef(GetUserDefaults().UI.CustomTheme)
 	}
 	if id == "" {
 		id = themes.BundledDefaultID
@@ -789,20 +798,17 @@ func NormalizeThemeRef(ref string) string {
 	if themes.IsThemeID(ref) {
 		return ref
 	}
-	raw, err := sqlDb.GetSetting(themes.SettingNameMap)
-	if err != nil {
-		return mapLegacyName(ref)
-	}
-	var m map[string]string
-	if json.Unmarshal(raw, &m) != nil {
-		return mapLegacyName(ref)
-	}
+	themeSettingsState.mu.RLock()
+	m := themeSettingsState.nameMap
 	if id, ok := m[ref]; ok {
+		themeSettingsState.mu.RUnlock()
 		return id
 	}
 	if id, ok := m[themes.NameKey(ref)]; ok {
+		themeSettingsState.mu.RUnlock()
 		return id
 	}
+	themeSettingsState.mu.RUnlock()
 	return mapLegacyName(ref)
 }
 
@@ -826,42 +832,51 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 			return cached.CSS, cached, nil
 		}
 	}
-	row, err := sqlDb.GetTheme(id)
-	if err != nil {
-		return "", nil, err
-	}
-	src, err := themes.GunzipSource(row.CSSBlob)
-	if err != nil {
-		logger.Warningf("theme %s corrupt: %v", id, err)
-		return "", nil, themes.ErrCorrupt
-	}
-	cssText := ""
-	ownerAdmin := ownerAdminForThemeRow(row)
-	opts := themeCompileOptions(row.Scope, ownerAdmin)
-	if row.Bundled {
-		cssText = string(src)
-		if id == themes.BundledDefaultID {
-			cssText = ""
-		}
-	} else {
-		res, err := themecss.Compile(string(src), opts)
+	const maxAttempts = 8
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		gen := themeRuntimeCache.generation()
+		row, err := sqlDb.GetTheme(id)
 		if err != nil {
-			logger.Warningf("theme %s failed policy: %v", id, err)
-			return "", nil, themes.ErrInvalidCSS
+			return "", nil, err
 		}
-		cssText = res.CSS
+		src, err := themes.GunzipSource(row.CSSBlob)
+		if err != nil {
+			logger.Warningf("theme %s corrupt: %v", id, err)
+			return "", nil, themes.ErrCorrupt
+		}
+		ownerAdmin := ownerAdminForThemeRow(row)
+		if compiledCSSTestHookAfterOwnerLookup != nil {
+			compiledCSSTestHookAfterOwnerLookup()
+		}
+		opts := themeCompileOptions(row.Scope, ownerAdmin)
+		cssText := ""
+		if row.Bundled {
+			cssText = string(src)
+			if id == themes.BundledDefaultID {
+				cssText = ""
+			}
+		} else {
+			res, compileErr := themecss.Compile(string(src), opts)
+			if compileErr != nil {
+				logger.Warningf("theme %s failed policy: %v", id, compileErr)
+				return "", nil, themes.ErrInvalidCSS
+			}
+			cssText = res.CSS
+		}
+		owner := ""
+		if row.OwnerID.Valid {
+			owner = row.OwnerID.String
+		}
+		ent := &compiledTheme{
+			ID: row.ID, Revision: row.Revision, PolicyVersion: themecss.PolicyVersion,
+			Scope: row.Scope, OwnerID: owner, Bundled: row.Bundled, Name: row.Name,
+			CSS: cssText, AllowURLs: opts.AllowURLs, bytes: len(cssText),
+		}
+		if themeRuntimeCache.putIfGeneration(gen, ent) {
+			return cssText, ent, nil
+		}
 	}
-	owner := ""
-	if row.OwnerID.Valid {
-		owner = row.OwnerID.String
-	}
-	ent := &compiledTheme{
-		ID: row.ID, Revision: row.Revision, PolicyVersion: themecss.PolicyVersion,
-		Scope: row.Scope, OwnerID: owner, Bundled: row.Bundled, Name: row.Name,
-		CSS: cssText, AllowURLs: opts.AllowURLs, bytes: len(cssText),
-	}
-	themeRuntimeCache.put(ent)
-	return cssText, ent, nil
+	return "", nil, themes.ErrNotFound
 }
 
 func ValidateThemeSelection(target *users.User, ref string, share bool) (string, error) {
@@ -901,21 +916,21 @@ func validateThemeSelectionLocked(target *users.User, ref string, share bool) (s
 	return "", themes.ErrForbidden
 }
 
-func themeIDInUse(id string) (bool, error) {
-	if settings.Config.UserDefaults.UI.CustomTheme != "" {
-		if NormalizeThemeRef(settings.Config.UserDefaults.UI.CustomTheme) == id {
+func themeIDInUse(id string, tx *sql.Tx) (bool, error) {
+	if GetUserDefaults().UI.CustomTheme != "" {
+		if NormalizeThemeRef(GetUserDefaults().UI.CustomTheme) == id {
 			return true, nil
 		}
 	}
 	if NormalizeThemeRef(GetShareDefaults().ShareTheme) == id {
 		return true, nil
 	}
-	usersList, err := sqlDb.ListUsers()
+	refs, err := sqlDb.ListUserCustomThemesTx(tx)
 	if err != nil {
 		return false, fmt.Errorf("list users for theme in-use: %w", err)
 	}
-	for _, user := range usersList {
-		if user != nil && NormalizeThemeRef(user.CustomTheme) == id {
+	for _, ref := range refs {
+		if NormalizeThemeRef(ref) == id {
 			return true, nil
 		}
 	}

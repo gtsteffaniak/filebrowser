@@ -203,6 +203,9 @@ func usersPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	plaintextPassword := req.User.Password
 	err = state.CreateUserKeepingProfile(&req.User, plaintextPassword)
 	if err != nil {
+		if status := themeErrStatus(err); status != http.StatusInternalServerError {
+			return status, fmt.Errorf("invalid theme selection")
+		}
 		return http.StatusInternalServerError, err
 	}
 	if dirErr := files.MakeUserDirs(&req.User, true); dirErr != nil {
@@ -472,6 +475,9 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		}
 		if stderrors.As(err, &locked) || stderrors.As(err, &mismatch) || stderrors.As(err, &enforcedLink) || stderrors.As(err, &enforcedTool) {
 			return http.StatusForbidden, err
+		}
+		if status := themeErrStatus(err); status != http.StatusInternalServerError {
+			return status, fmt.Errorf("invalid theme selection")
 		}
 		return http.StatusBadRequest, err
 	}

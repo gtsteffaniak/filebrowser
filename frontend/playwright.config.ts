@@ -13,6 +13,7 @@ import type { PlaywrightFixtureOptions } from "./tests/playwright/test-setup.ts"
 export default defineConfig<PlaywrightFixtureOptions>({
   globalSetup: "./tests/playwright/global-setup",
   timeout: 5000,
+  globalTimeout: 480_000,
   testDir: "./tests/playwright/settings",
   /* Run tests in files in parallel */
   fullyParallel: false,

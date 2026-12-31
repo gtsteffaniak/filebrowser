@@ -73,7 +73,7 @@ async function ensureListing(
 
 async function openMockListing(page: Page, scale: number): Promise<void> {
   const count = expectedItemCount(scale);
-  const timeout = Math.min(600_000, 120_000 + count * 30);
+  const timeout = Math.min(480_000, 120_000 + count * 30);
   await page.goto(mockListingUrl(scale, seedForScale(scale)));
   await page.waitForResponse((r) => r.url().includes("mock-data") && r.ok(), {
     timeout,
@@ -245,7 +245,7 @@ export async function runLoadScenario(
         const startedAt = Date.now();
         if (!options?.reuseListing) {
           const count = expectedItemCount(scale);
-          const timeout = Math.min(600_000, 120_000 + count * 30);
+          const timeout = Math.min(480_000, 120_000 + count * 30);
           const waitMock = page.waitForResponse(
             (r) => r.url().includes("mock-data") && r.ok(),
             { timeout },

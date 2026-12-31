@@ -225,20 +225,26 @@ func PatchUserDefaults(patchJSON []byte) error {
 	if err := settings.ValidateUserDefaultsPatchNotConfigLocked(patchJSON); err != nil {
 		return err
 	}
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	userDefaultsMu.Lock()
+	defer userDefaultsMu.Unlock()
 	merged, mergeErr := settings.MergeUserDefaultsPatchJSON(userDefaultsDefault, patchJSON)
 	if mergeErr != nil {
-		userDefaultsMu.Unlock()
 		return mergeErr
 	}
+	if strings.TrimSpace(merged.UI.CustomTheme) != "" {
+		normalized, themeErr := validateThemeSelectionLocked(nil, merged.UI.CustomTheme, true)
+		if themeErr != nil {
+			return themeErr
+		}
+		merged.UI.CustomTheme = normalized
+	}
 	if saveErr := sqlDb.SaveSetting(userDefaultsDefaultSettingKey, merged); saveErr != nil {
-		userDefaultsMu.Unlock()
 		return fmt.Errorf("save user defaults: %w", saveErr)
 	}
 	userDefaultsDefault = merged
 	settings.Config.UserDefaults = merged
-	userDefaultsMu.Unlock()
-
 	return nil
 }
 

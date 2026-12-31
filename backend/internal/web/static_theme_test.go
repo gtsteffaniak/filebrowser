@@ -8,14 +8,12 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
-	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/stretchr/testify/assert"
 )
 
 func openStaticThemeTestDB(t *testing.T) {
 	t.Helper()
-	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
-	settings.Env.IsPlaywright = true
+	lockWebGlobals(t)
 	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
 	if _, err := state.Initialize(dbPath); err != nil {
 		t.Fatal(err)

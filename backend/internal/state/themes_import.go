@@ -28,9 +28,35 @@ func ImportConfiguredThemes(dryRun bool) (ThemeImportReport, error) {
 		report.Skipped = append(report.Skipped, "no frontend.styling.customThemes entries")
 		return report, nil
 	}
-	nameMap := loadNameMap()
+	if dryRun {
+		nameMap := copyNameMap()
+		return importConfiguredThemes(configured, nameMap, true)
+	}
 	themeWriteMu.Lock()
-	defer themeWriteMu.Unlock()
+	nameMap := copyNameMap()
+	report, err := importConfiguredThemes(configured, nameMap, false)
+	if err != nil {
+		themeWriteMu.Unlock()
+		return report, err
+	}
+	if err := sqlDb.SaveSetting(themes.SettingNameMap, nameMap); err != nil {
+		themeWriteMu.Unlock()
+		return report, err
+	}
+	publishNameMap(nameMap)
+	themeWriteMu.Unlock()
+	if err := migrateStoredThemeRefs(copyNameMap()); err != nil {
+		return report, err
+	}
+	_ = sqlDb.SaveSetting(themes.SettingImportMarker, true)
+	return report, nil
+}
+
+func importConfiguredThemes(configured map[string]settings.CustomTheme, nameMap map[string]string, dryRun bool) (ThemeImportReport, error) {
+	report := ThemeImportReport{DryRun: dryRun}
+	if nameMap == nil {
+		nameMap = map[string]string{}
+	}
 	for name, theme := range configured {
 		key := themes.NameKey(name)
 		if name == themes.LegacyNameDefault && theme.CSS == "" {
@@ -68,12 +94,8 @@ func ImportConfiguredThemes(dryRun bool) (ThemeImportReport, error) {
 			continue
 		}
 		display := name
-		if theme.Description != "" {
-			display = name
-		}
 		_, nameKey, err := themes.ValidateName(display)
 		if err != nil {
-			// configured names like "default" are reserved; use "Imported {name}"
 			display = "Imported " + name
 			_, nameKey, err = themes.ValidateName(display)
 			if err != nil {
@@ -133,34 +155,7 @@ func ImportConfiguredThemes(dryRun bool) (ThemeImportReport, error) {
 		nameMap[key] = id
 		report.Imported = append(report.Imported, fmt.Sprintf("%s -> %s", name, id))
 	}
-	if !dryRun {
-		if err := sqlDb.SaveSetting(themes.SettingNameMap, nameMap); err != nil {
-			return report, err
-		}
-		if err := migrateStoredThemeRefs(nameMap); err != nil {
-			return report, err
-		}
-		_ = sqlDb.SaveSetting(themes.SettingImportMarker, true)
-	}
 	return report, nil
-}
-
-func loadNameMap() map[string]string {
-	out := map[string]string{
-		themes.LegacyNameDefault:     themes.BundledDefaultID,
-		themes.LegacyNameAlternative: themes.BundledReduceCornersID,
-	}
-	raw, err := sqlDb.GetSetting(themes.SettingNameMap)
-	if err != nil {
-		return out
-	}
-	var m map[string]string
-	if json.Unmarshal(raw, &m) == nil {
-		for k, v := range m {
-			out[k] = v
-		}
-	}
-	return out
 }
 
 func existingSystemIDByKey(nameKey string) string {

@@ -28,6 +28,7 @@ async function reset() {
     const payload = await resetTheme();
     // payload.css is not applied here: this page stays unstyled, and leaving it syncs the theme
     mutations.setSavedCustomTheme(payload.selection);
+    await mutations.syncAppliedTheme();
     message.value = t("settings.settingsUpdated");
   } catch (e) {
     message.value = formatHttpError(e);

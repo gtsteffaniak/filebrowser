@@ -127,10 +127,13 @@ func IsShareDefaultsPersistenceError(err error) bool {
 }
 
 func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
-	shareDefaultsMu.RLock()
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
+	shareDefaultsMu.Lock()
+	defer shareDefaultsMu.Unlock()
+
 	curValues := shareDefaultsDefault
 	curEnforced := shareDefaultsEnforcedDefault
-	shareDefaultsMu.RUnlock()
 
 	newValues := curValues
 	newEnforced := curEnforced
@@ -157,35 +160,31 @@ func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
 		return nil
 	}
 
-	if saveValues {
-		themeWriteMu.Lock()
-		defer themeWriteMu.Unlock()
-		if strings.TrimSpace(newValues.ShareTheme) != "" {
-			normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareTheme, true)
-			if themeErr != nil {
-				return themeErr
-			}
-			newValues.ShareTheme = normalized
+	if saveValues && strings.TrimSpace(newValues.ShareTheme) != "" {
+		normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareTheme, true)
+		if themeErr != nil {
+			return themeErr
 		}
-		shareDefaultsMu.Lock()
-		defer shareDefaultsMu.Unlock()
-		if saveEnforced {
-			if saveErr := saveShareDefaultsCombined(newValues, newEnforced); saveErr != nil {
-				return saveErr
-			}
-		} else if saveErr := sqlDb.SaveSetting(shareDefaultsDefaultSettingKey, newValues); saveErr != nil {
-			return fmt.Errorf("save share defaults: %w", saveErr)
+		newValues.ShareTheme = normalized
+	}
+
+	if saveValues && saveEnforced {
+		if saveErr := saveShareDefaultsCombined(newValues, newEnforced); saveErr != nil {
+			return saveErr
 		}
 		shareDefaultsDefault = newValues
-		if saveEnforced {
-			shareDefaultsEnforcedDefault = newEnforced
-		}
+		shareDefaultsEnforcedDefault = newEnforced
 		settings.Config.ShareDefaults = newValues
 		return nil
 	}
-
-	shareDefaultsMu.Lock()
-	defer shareDefaultsMu.Unlock()
+	if saveValues {
+		if saveErr := sqlDb.SaveSetting(shareDefaultsDefaultSettingKey, newValues); saveErr != nil {
+			return fmt.Errorf("save share defaults: %w", saveErr)
+		}
+		shareDefaultsDefault = newValues
+		settings.Config.ShareDefaults = newValues
+		return nil
+	}
 	if saveErr := sqlDb.SaveSetting(shareDefaultsEnforcedDefaultKey, newEnforced); saveErr != nil {
 		return fmt.Errorf("save enforced share defaults: %w", saveErr)
 	}

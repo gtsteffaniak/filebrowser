@@ -2,25 +2,26 @@ package sqldb
 
 import (
 	"database/sql"
+	"encoding/json"
 	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 )
 
 type ThemeRow struct {
-	ID             string
-	Scope          string
-	OwnerID        sql.NullString
-	Bundled        bool
-	Name           string
-	NameKey        string
-	Revision       int64
-	Codec          string
-	RawBytes       int64
-	CSSBlob        []byte
-	PolicyVersion  int
-	CreatedAt      int64
-	UpdatedAt      int64
+	ID            string
+	Scope         string
+	OwnerID       sql.NullString
+	Bundled       bool
+	Name          string
+	NameKey       string
+	Revision      int64
+	Codec         string
+	RawBytes      int64
+	CSSBlob       []byte
+	PolicyVersion int
+	CreatedAt     int64
+	UpdatedAt     int64
 }
 
 type ThemeMeta struct {
@@ -215,6 +216,63 @@ func (s *SQLStore) SetThemeLimit(userID string, max sql.NullInt64) error {
 	_, err := s.db.Exec(`INSERT INTO theme_limits (user_id, max_private) VALUES (?, ?)
 		ON CONFLICT(user_id) DO UPDATE SET max_private = excluded.max_private`, userID, max.Int64)
 	return err
+}
+
+func (s *SQLStore) ListThemeLimits() (map[string]int64, error) {
+	rows, err := s.db.Query(`SELECT user_id, max_private FROM theme_limits`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var userID string
+		var max int64
+		if err := rows.Scan(&userID, &max); err != nil {
+			return nil, err
+		}
+		out[userID] = max
+	}
+	return out, rows.Err()
+}
+
+func (s *SQLStore) ListUserCustomThemes() ([]string, error) {
+	rows, err := s.db.Query(`SELECT user_data FROM users`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanUserCustomThemes(rows)
+}
+
+func (s *SQLStore) ListUserCustomThemesTx(tx *sql.Tx) ([]string, error) {
+	if tx == nil {
+		return s.ListUserCustomThemes()
+	}
+	rows, err := tx.Query(`SELECT user_data FROM users`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanUserCustomThemes(rows)
+}
+
+func scanUserCustomThemes(rows *sql.Rows) ([]string, error) {
+	var out []string
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		var data struct {
+			CustomTheme string `json:"customTheme"`
+		}
+		if json.Unmarshal(raw, &data) != nil || data.CustomTheme == "" {
+			continue
+		}
+		out = append(out, data.CustomTheme)
+	}
+	return out, rows.Err()
 }
 
 func (s *SQLStore) TotalThemeBlobBytes() (int64, error) {

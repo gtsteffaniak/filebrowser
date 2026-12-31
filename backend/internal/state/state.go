@@ -258,6 +258,7 @@ func Close() error {
 	users.SetUsernameToID(nil)
 	clearUserRecordCache()
 	themeRuntimeCache.clear()
+	clearThemeSettings()
 	StopActivityRecorder()
 	StopQuotaFlusher()
 

@@ -387,6 +387,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			if strings.Contains(err.Error(), "already exists") {
 				return http.StatusConflict, fmt.Errorf("a share with this URL already exists")
 			}
+			if status := themeErrStatus(err); status != http.StatusInternalServerError {
+				return status, fmt.Errorf("invalid share theme")
+			}
 			return http.StatusInternalServerError, err
 		}
 
@@ -516,6 +519,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	if err = state.CreateShare(s); err != nil {
 		if req.CustomHash != "" && strings.Contains(err.Error(), "already exists") {
 			return http.StatusConflict, fmt.Errorf("a share with this URL already exists")
+		}
+		if status := themeErrStatus(err); status != http.StatusInternalServerError {
+			return status, fmt.Errorf("invalid share theme")
 		}
 		return http.StatusInternalServerError, err
 	}
