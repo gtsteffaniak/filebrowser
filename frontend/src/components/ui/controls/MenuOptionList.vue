@@ -25,7 +25,7 @@
             'menu-option--disabled': option.disabled,
           }"
           :aria-selected="isSelected(option.value) ? 'true' : 'false'"
-          :aria-label="option.group ? option.group + ' · ' + option.label : undefined"
+          :aria-label="option.group ? `${option.group} · ${option.label}` : undefined"
           :disabled="option.disabled"
           @click="$emit('option-select', option)"
         >

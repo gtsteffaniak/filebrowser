@@ -10,27 +10,32 @@
   .list .listing-item .name {
     width: 50%;
   }
+
   .compact .listing-item .name {
     width: 42%;
     padding-left: 0.5em;
   }
+
   .listing-item-header .duration,
   .listing-item-header .kind,
   .listing-item-header .created {
     display: none !important;
   }
+
   .list .listing-item .text .name,
   .list .listing-item .text .modified,
   .list .listing-item .text .size,
   .list .listing-item .text .duration {
     width: 100% !important;
   }
+
   .list .listing-item .text .modified,
   .list .listing-item .text .size,
   .list .listing-item .text .duration {
     padding-left: 0;
     padding-right: 1em;
   }
+
   #listingView .header .name {
     width: 50%;
   }
@@ -39,12 +44,14 @@
   .compact .listing-item div:first-of-type {
     width: unset !important;
   }
+
   .list .listing-item .text {
     flex-direction: column;
     align-items: flex-start !important;
     padding-left: 0.5em;
     width: 100%;
   }
+
   .list .listing-item .text .created,
   .list .listing-item .text .kind,
   .compact .listing-item .text .created,
@@ -52,17 +59,21 @@
   .compact .listing-item .text .duration {
     display: none !important;
   }
+
   body {
     padding-bottom: 5em;
   }
+
   #more {
     display: inherit;
   }
+
   body.rtl #dropdown {
     right: unset;
     left: 1em;
     transform-origin: top left;
   }
+
   #listingView {
     margin-bottom: 5em;
     margin-left: 0.5em;
@@ -74,16 +85,20 @@
   #listingView.normal .listing-item {
     width: 100%;
   }
+
   .listing-items.list .pinned-indicator,
   .listing-items.compact .pinned-indicator {
     margin-right: 0.5em;
   }
+
   body.rtl #listingView {
     margin-right: unset;
   }
+
   body.rtl #nav .wrapper {
     margin-right: unset;
   }
+
   body.rtl .dashboard .row {
     margin-right: unset;
   }

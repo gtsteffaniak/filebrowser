@@ -219,4 +219,4 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/toggle-switch.css"></style>
+<style scoped src="@/css/components/ToggleSwitch.css"></style>

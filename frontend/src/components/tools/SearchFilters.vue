@@ -71,7 +71,7 @@ import { useI18n } from "@/i18n/index.ts";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
-import type { SearchFilters } from "@/composables/search/useSearchFilters.ts";
+import type { SearchFilters } from "@/composables/tools/search/useSearchFilters.ts";
 
 // Whether the options are open
 const expanded = defineModel<boolean>("expanded", { required: true });
@@ -123,4 +123,4 @@ const mediaTypeOptions = computed(() => [
   min-width: 0;
 }
 </style>
-<style scoped src="@/css/search-constraints.css"></style>
+<style scoped src="@/css/components/SearchFilters.css"></style>

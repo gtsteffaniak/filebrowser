@@ -63,7 +63,7 @@ func ImportConfiguredThemes(dryRun bool) (ThemeImportReport, error) {
 			report.Errors = append(report.Errors, fmt.Sprintf("%s: %d bytes is between 120 KiB subset cap and 128 KiB legacy cap; convert manually", name, len(content)))
 			continue
 		}
-		if _, compileErr := themecss.Compile(string(content)); compileErr != nil {
+		if _, compileErr := themecss.Compile(string(content), themecss.Options{AllowURLs: true}); compileErr != nil {
 			report.Errors = append(report.Errors, fmt.Sprintf("%s: unsupported CSS: %v (file left intact)", name, compileErr))
 			continue
 		}

@@ -1,11 +1,6 @@
 .vue-simple-progress {
   margin: 0.5em;
   background: var(--primaryColor);
-  /* Theming hooks: set on this element, an ancestor, or via :root in
-     custom CSS. Defaults live in the var() fallbacks (not on the element)
-     so inherited values win. --progress-bar-inner-radius defaults to the
-     outer radius minus --progress-border-width, keeping a bordered track
-     concentric; unbordered bars (width unset/0) get flush corners. */
   border-radius: var(--progress-bar-radius, 8px);
 }
 

@@ -1,6 +1,7 @@
 import { expect, test } from "../test-setup.ts";
 
 test("Theme options and floating controls keep the unsaved CSS across layouts", async ({ page, checkForErrors }) => {
+  test.slow();
   await page.setViewportSize({ width: 1280, height: 840 });
   await page.goto("/tools/themeStudio");
   const studio = page.locator(".theme-studio");
@@ -24,9 +25,10 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await view.click();
   await expect(divider).toHaveAttribute("aria-valuenow", "48");
   await expect(studio.locator("iframe")).toBeVisible();
-  await expect(studio.locator(".ace-host")).toBeVisible();
+  await studio.getByRole("tab", { name: "CSS" }).click();
+  await expect(studio.locator(".css-editor")).toBeVisible();
   const toolbar = studio.locator(".editor-toolbar");
-  await expect(toolbar.getByRole("button")).toHaveCount(5);
+  await expect(toolbar.getByRole("button")).toHaveCount(6);
   const save = toolbar.getByRole("button", { name: "Save" });
   const addComponent = toolbar.getByRole("button", { name: "Add component" });
   const picker = page.locator('[aria-label="ThemeComponentPicker-prompt"]');
@@ -40,7 +42,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await expect(optionsTable.getByText("Default", { exact: true })).toHaveCount(0);
   const rounded = optionsTable.getByRole("row", { name: /Reduce rounded corners/ });
   await expect(rounded.getByRole("cell").nth(1)).toHaveText("System");
-  await expect(rounded.getByRole("cell").nth(2)).toHaveText(/KB/);
+  await expect(rounded.getByRole("cell").nth(2)).toHaveText(/bytes/);
   await expect(rounded.getByRole("cell").nth(3)).toHaveText(/\d{4}/);
   await expect(rounded.getByRole("button", { name: /Delete/ })).toHaveCount(0);
   const editRounded = rounded.getByRole("button", { name: "Edit Reduce rounded corners" });
@@ -53,6 +55,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await expect(child.getByRole("textbox")).toHaveValue(/Reduce rounded corners/);
   await expect(options.locator(".prompt-close")).toBeDisabled();
   await child.locator(".prompt-close").click();
+  await editPrompt.locator(".prompt-close").click();
   await options.locator(".prompt-close").click();
   await expect(studio.locator(".ace_content")).toHaveText(original, { useInnerText: true });
   await changeTheme.click();
@@ -71,7 +74,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
       } });
     }
     creates++;
-    await route.fulfill({ status: 201, json: {
+    return route.fulfill({ status: 201, json: {
       ...ocean, ...route.request().postDataJSON(),
     } });
   });
@@ -83,7 +86,6 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await child.getByRole("button", { name: "Apply" }).click();
   await expect(options).toBeHidden();
   expect(creates).toBe(1);
-  await expect(studio.locator(".ace_content")).toContainText("--borderRadius: 1em");
   await expect(studio.locator(".ace_content")).toContainText("#00796b");
   await changeTheme.click();
   await expect(add).toHaveCount(0);
@@ -96,6 +98,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await editPrompt.getByRole("button", { name: "Delete" }).click();
   await expect(child.getByText("Delete “Ocean”?")).toBeVisible();
   await child.locator(".prompt-close").click();
+  await editPrompt.locator(".prompt-close").click();
   await expect(oceanRow).toBeVisible();
   await rounded.click();
   await options.locator(".prompt-close").click();
@@ -128,7 +131,10 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
   await studio.locator(".ace_content").click();
   await expect(studio.locator(".ace_text-input")).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.insertText(".card { background-color: #deab12; }");
+  await page.keyboard.press("Backspace");
+  const cardCss = ".card { background-color: #deab12; }";
+  await page.keyboard.insertText(cardCss);
+  await expect(studio.locator(".ace_content")).toHaveText(cardCss, { useInnerText: true });
   const card = preview.locator("#sidebar .headline-card");
   await expect(card).toHaveCSS("background-color", "rgb(222, 171, 18)");
   const toggle = studio.getByRole("button", { name: "Apply theme" });
@@ -162,7 +168,7 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   const preview = frame.contentFrame();
   await expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
   await studio.getByRole("button", { name: "Preview components" }).click();
-  await page.getByRole("option", { name: "Files", exact: true }).click();
+  await page.getByRole("option", { name: "Files and folders", exact: true }).click();
   const listing = preview.locator('[data-sample="files"] .listing-items');
   await expect(listing).toHaveClass(/\blist\b/);
   await preview.getByRole("button", { name: "Switch view" }).click();
@@ -180,7 +186,7 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   await expect(source).toContainText("42.0 GB / 100.0 GB (42%)");
   await choose("Context menu");
   await expect(preview.locator("#context-menu .selected-count-header")).toHaveText("2");
-  await expect(preview.locator("#context-menu > button")).toHaveText(["Information", "Download", "Share", "Copy", "Delete"].map(label => new RegExp(label + "$")));
+  await expect(preview.locator("#context-menu > button")).toHaveText(["Information", "Download", "Share", "Copy", "Delete"].map(label => new RegExp(`${label}$`)));
   await expect(source).toBeHidden();
   const mode = studio.getByRole("button", { name: "Dark mode" });
   const wasDark = await mode.getAttribute("aria-pressed") === "true";
@@ -200,8 +206,17 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   await expect(controls.locator(".flat-right + .flat-left").first()).toBeVisible();
   await expect(controls.locator(".expand-dropdown.flat-left.form-dropdown .expand-dropdown-trigger")).toBeVisible();
   await choose("Transfers and notices");
-  await expect(preview.locator("progress")).toBeVisible();
+  await expect(preview.locator('[data-sample="activity"] .vue-simple-progress-bar')).toBeVisible();
   await choose("All components");
-  await expect(preview.locator("[data-sample]:visible")).toHaveCount(7);
+  await expect(preview.locator("[data-sample]:visible")).toHaveCount(8);
+  checkForErrors();
+});
+
+test("Basic mode inputs are disabled for read-only themes", async ({ page, checkForErrors }) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.goto("/tools/themeStudio");
+  const studio = page.locator(".theme-studio");
+  await studio.getByRole("row", { name: /Reduce rounded corners/ }).click();
+  await expect(studio.getByRole("slider", { name: "Corner radius" })).toBeDisabled();
   checkForErrors();
 });

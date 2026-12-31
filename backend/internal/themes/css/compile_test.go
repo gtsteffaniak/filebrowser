@@ -1,169 +1,123 @@
 package css
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
 
-func TestCompilePalette(t *testing.T) {
-	src := `:root {
-  --primaryColor: #2196f3;
-  --borderRadius: 0.25em;
-  --background: rgb(20, 30, 40);
-}
-.dark-mode {
-  --background: #141d24;
-  --textPrimary: white;
-}
-.button, button:hover {
-  color: var(--primaryColor);
-  border-radius: var(--borderRadius);
-}
-`
-	res, err := Compile(src)
+var admin = Options{AllowURLs: true}
+
+func compiled(t *testing.T, source string, opts Options) string {
+	t.Helper()
+	res, err := Compile(source, opts)
 	if err != nil {
-		t.Fatalf("compile: %v", err)
+		t.Fatalf("%q: %v", source, err)
 	}
-	if !strings.Contains(res.CSS, "--primaryColor: #2196f3") {
-		t.Fatalf("canonical CSS missing token:\n%s", res.CSS)
-	}
-	if !strings.Contains(res.CSS, "color: var(--primaryColor)") {
-		t.Fatalf("canonical CSS lost var() casing:\n%s", res.CSS)
-	}
+	return res.CSS
 }
 
-func TestCompileImportantPreserved(t *testing.T) {
-	res, err := Compile(".listing-item { border-radius: 0.25em !important; }")
-	if err != nil {
-		t.Fatalf("compile: %v", err)
-	}
-	if !strings.Contains(res.CSS, "border-radius: 0.25em !important") {
-		t.Fatalf("expected !important in output:\n%s", res.CSS)
-	}
-}
-
-func TestCompileRejectsURL(t *testing.T) {
-	_, err := Compile(`:root { background: url(https://evil.example/x.png); }`)
-	if err == nil {
-		t.Fatal("expected url rejection")
-	}
-}
-
-func TestCompileRejectsImport(t *testing.T) {
-	_, err := Compile(`@import "https://evil.example/x.css"; :root { color: red; }`)
-	if err == nil {
-		t.Fatal("expected import rejection")
-	}
-}
-
-func TestCompileRejectsAttributeSelector(t *testing.T) {
-	_, err := Compile(`a[href] { color: red; }`)
-	if err == nil {
-		t.Fatal("expected attribute selector rejection")
-	}
-}
-
-func TestCompileRejectsEscapedURL(t *testing.T) {
-	_, err := Compile(`:root { color: \75 rl(https://evil.example); }`)
-	if err == nil {
-		t.Fatal("expected escaped url rejection")
-	}
-}
-
-func TestCompileRejectsUnknownProperty(t *testing.T) {
-	_, err := Compile(`:root { position: fixed; }`)
-	if err == nil {
-		t.Fatal("expected position rejection")
-	}
-}
-
-func TestCompileRejectsEmpty(t *testing.T) {
-	_, err := Compile(`   `)
-	if err == nil {
-		t.Fatal("expected empty rejection")
-	}
-}
-
-func TestCompileRejectsStyleTag(t *testing.T) {
-	_, err := Compile(`:root { color: red; } </style><script>`)
-	if err == nil {
-		t.Fatal("expected style tag rejection")
-	}
-}
-
-func TestCompileCommentsStripped(t *testing.T) {
-	src := `:root { /* secret */ color: blue; }`
-	res, err := Compile(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(res.CSS, "secret") {
-		t.Fatalf("comment leaked: %s", res.CSS)
-	}
-}
-
-func TestCompileArbitraryClass(t *testing.T) {
-	res, err := Compile(`.custom-user-class { color: red; }`)
-	if err != nil {
-		t.Fatalf("expected valid class selector to compile: %v", err)
-	}
-	if !strings.Contains(res.CSS, ".custom-user-class {") {
-		t.Fatalf("missing selector in output: %s", res.CSS)
-	}
-}
-
-func TestCompileBlockedTypeSelector(t *testing.T) {
-	for _, sel := range []string{"script", "style", "iframe", "meta", "link", "object", "embed", "template"} {
-		if _, err := Compile(sel + ` { color: red; }`); err == nil {
-			t.Fatalf("expected blocked element selector %q to be rejected", sel)
+func TestCompileAllowsOrdinaryCSS(t *testing.T) {
+	for _, source := range []string{
+		":root { --primaryColor: #2196f3; --panel-bg: color-mix(in srgb, var(--a, red) 75%, transparent) }",
+		"@media (max-width: 768px) { #login, #main { margin-right: -1.23em !important } }",
+		"@supports (backdrop-filter: blur(1px)) { .a { backdrop-filter: blur(12px) invert(0.15) } }",
+		"@keyframes spin { from { opacity: 0 } 50% { opacity: .5 } to { opacity: 1 } }",
+		"@layer base, theme;",
+		"#main::before { content: ''; position: fixed; box-shadow: inset 0 -3em 3em red }",
+		`.a[data-v-1]:not([aria-selected="true"]) ~ * + p { max-width: 60em }`,
+		".a { color: red; .b & { color: blue } }",
+		`.a { content: "\e5cd; { } url(" }`,
+		"",
+	} {
+		if source == "" {
+			continue
+		}
+		if _, err := Compile(source+" .z { color: red }", Options{}); err != nil {
+			t.Errorf("%q: %v", source, err)
 		}
 	}
 }
 
-func TestCompileVarAllowlist(t *testing.T) {
-	_, err := Compile(`:root { color: var(--not-real); }`)
-	if err == nil {
-		t.Fatal("expected unknown var rejection")
+func TestCompileKeepsNesting(t *testing.T) {
+	got := compiled(t, "/* c */ @media print{.A{COLOR:red;--Mixed:1}}", Options{})
+	want := "@media print {\n  .A {\n    color: red;\n    --Mixed: 1;\n  }\n}"
+	if got != want {
+		t.Fatalf("got %q", got)
 	}
 }
 
-func TestCompileComponentSelector(t *testing.T) {
-	result, err := Compile(".sizeInput { color: currentColor; }")
-	if err != nil {
-		t.Fatal(err)
+func TestCompileURLNeedsAdmin(t *testing.T) {
+	source := `#main { background: url('https://example.com/a.jpg?x=1;y=2&z=%2F/*') center/cover fixed !important }`
+	if _, err := Compile(source, Options{}); err == nil {
+		t.Fatal("expected url rejection")
 	}
-	if !strings.Contains(result.CSS, ".sizeInput {") {
-		t.Fatalf("class name changed in %q", result.CSS)
-	}
-}
-
-func TestCompileScannedClass(t *testing.T) {
-	_, err := Compile(".settings-table__row--clickable { color: red; }")
-	if err != nil {
-		t.Fatalf("expected scanned UI class to compile: %v", err)
+	got := compiled(t, source, admin)
+	if !strings.Contains(got, `url("https://example.com/a.jpg?x=1;y=2&z=%2F/*") center/cover`) {
+		t.Fatalf("got %s", got)
 	}
 }
 
-func TestCompileBundledThemeClass(t *testing.T) {
-	_, err := Compile(".icon { border-radius: 0.1em; }")
-	if err != nil {
-		t.Fatalf("expected bundled theme class to compile: %v", err)
+func TestCompileRejectsUnicodeSpaceURL(t *testing.T) {
+	const source = ".a{background:\u00a0url(https://example.com/a.png)}"
+	if _, err := Compile(source, Options{}); err == nil {
+		t.Errorf("expected rejection of %q", source)
 	}
 }
 
-func TestCompileBorderShorthandWithSpacedColor(t *testing.T) {
-	res, err := Compile(".button { border: 1px solid rgb(20, 30, 40); }")
-	if err != nil {
-		t.Fatalf("expected spaced rgb() in border shorthand: %v", err)
-	}
-	if !strings.Contains(res.CSS, "border: 1px solid rgb(20, 30, 40)") {
-		t.Fatalf("unexpected border output:\n%s", res.CSS)
+func TestCompileErrorPosition(t *testing.T) {
+	for source, want := range map[string][2]int{
+		".a { color: red; background: url(x) }": {1, 30},
+		".a {\n  content: \"<!\" }":             {2, 13},
+		"/* a\nb */ .a { behavior: x; c: \\ }":  {2, 27},
+	} {
+		var got Diagnostic
+		if _, err := Compile(source, Options{}); !errors.As(err, &got) || got.Line != want[0] || got.Column != want[1] {
+			t.Errorf("%q: got %d:%d, want %d:%d", source, got.Line, got.Column, want[0], want[1])
+		}
 	}
 }
 
-func TestCompileRejectsQuotedColorFunction(t *testing.T) {
-	_, err := Compile(`:root { color: rgb("0,0,0"); }`)
-	if err == nil {
-		t.Fatal("expected quoted color function rejection")
+func TestCompileRejects(t *testing.T) {
+	for _, source := range []string{
+		`.a { background: url(https://example.com/a.png) }`,
+		`.a { background: url("http://example.com/a.png") }`,
+		`.a { background: url("/api/auth/logout") }`,
+		`.a { background: url("data:image/png;base64,AA==") }`,
+		`.a { background: URL("//example.com/a.png") }`,
+		`.a { background: u\72l("https://example.com/a.png") }`,
+		`.a { background: image-set("https://example.com/a.png" 1x) }`,
+		`.a { background: -webkit-image-set("https://example.com/a.png" 1x) }`,
+		`.a { background: src("https://example.com/a.png") }`,
+		`@import "https://example.com/a.css"; .a { color: red }`,
+		`@\69mport "https://example.com/a.css";`,
+		`@font-face { font-family: x }`,
+		`.a { behavior: x }`,
+		`.a { width: expression(1) }`,
+		`.a::after { content: "</style><script>" }`,
+		".a { content: \"x\n} .b { color: red } \" }",
+		`.a { color: red`,
+		`.a { color: red } }`,
+		`.a { x: (} }`,
+		`color: red`,
+		`.a { color: red; !important; }`,
+		`.a { color: red } /* open`,
+		``,
+		".a{background:\u00a0url(http://e/x)}",
+		".a{background:\u2003image-set(\"https://example.com/a.png\" 1x)}",
+	} {
+		if _, err := Compile(source, admin); err == nil {
+			t.Errorf("expected rejection of %q", source)
+		}
+	}
+}
+
+func TestCompileLimits(t *testing.T) {
+	if _, err := Compile(strings.Repeat("a{}", MaxRules+1), Options{}); err == nil {
+		t.Fatal("expected rule limit")
+	}
+	deep := strings.Repeat("a{", MaxDepth+2) + strings.Repeat("}", MaxDepth+2)
+	if _, err := Compile(deep, Options{}); err == nil {
+		t.Fatal("expected depth limit")
 	}
 }

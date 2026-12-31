@@ -12,7 +12,7 @@
 </template>
 
 <script>
-import ActivityTableValueInfo from "@/components/tools/ActivityTableValueInfo.vue";
+import ActivityTableValueInfo from "@/components/tools/activity/ActivityTableValueInfo.vue";
 import {
   hideInteractiveTooltip,
   onComponentTooltipClick,

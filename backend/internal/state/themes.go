@@ -28,6 +28,7 @@ type compiledTheme struct {
 	Bundled       bool
 	Name          string
 	CSS           string
+	AllowURLs     bool
 	loadedAt      time.Time
 	bytes         int
 }
@@ -383,6 +384,19 @@ type ThemeWriteInput struct {
 	ExpectedRevision int64
 }
 
+// themeCompileOptions trusts system themes, which only admins can write
+func themeCompileOptions(scope, ownerKey string) themecss.Options {
+	if scope == themes.ScopeSystem {
+		return themecss.Options{AllowURLs: true}
+	}
+	ownerID, err := strconv.ParseUint(ownerKey, 10, 64)
+	if err != nil {
+		return themecss.Options{}
+	}
+	owner, err := GetUserByID(ownerID)
+	return themecss.Options{AllowURLs: err == nil && owner.Permissions.Admin}
+}
+
 func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, error) {
 	if actor == nil || actor.ID == 0 || actor.Username == "anonymous" {
 		return nil, themes.ErrForbidden
@@ -395,7 +409,7 @@ func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, er
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
-	if _, err = themecss.Compile(in.Source); err != nil {
+	if _, err = themecss.Compile(in.Source, themecss.Options{AllowURLs: actor.Permissions.Admin}); err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, err.Error())
 	}
 	blob, err := themes.GzipSource([]byte(in.Source))
@@ -470,7 +484,7 @@ func UpdateTheme(actor *users.User, id string, in ThemeWriteInput) (*ThemeDetail
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
 	if row.Scope != themes.ScopeSystem || !row.Bundled {
-		if _, compileErr := themecss.Compile(in.Source); compileErr != nil {
+		if _, compileErr := themecss.Compile(in.Source, themeCompileOptions(row.Scope, row.OwnerID.String)); compileErr != nil {
 			return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, compileErr.Error())
 		}
 	}
@@ -553,7 +567,19 @@ func CopyThemeToPrivate(actor *users.User, sourceID, newName string) (*ThemeDeta
 			src = bundled.ReduceCornersCompatible
 		}
 	}
+	if actor != nil && !actor.Permissions.Admin && needsAdminURLs(src) {
+		return nil, fmt.Errorf("%w: this theme uses url(), so only admins can copy it", themes.ErrInvalidCSS)
+	}
 	return CreatePrivateTheme(actor, ThemeWriteInput{Name: newName, Source: src})
+}
+
+// needsAdminURLs reports whether source is valid only for an admin author
+func needsAdminURLs(source string) bool {
+	if _, err := themecss.Compile(source, themecss.Options{}); err == nil {
+		return false
+	}
+	_, err := themecss.Compile(source, themecss.Options{AllowURLs: true})
+	return err == nil
 }
 
 func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSourceRevision int64) (*ThemeDetail, error) {
@@ -586,7 +612,7 @@ func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSou
 	if src.Bundled && sourceID == themes.BundledReduceCornersID {
 		stripped = bundled.ReduceCornersCompatible
 	}
-	if _, compileErr := themecss.Compile(stripped); compileErr != nil {
+	if _, compileErr := themecss.Compile(stripped, themecss.Options{AllowURLs: true}); compileErr != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, compileErr.Error())
 	}
 	blob, err := themes.GzipSource([]byte(stripped))
@@ -621,20 +647,7 @@ func CopyThemeToSystem(actor *users.User, sourceID, destName string, expectedSou
 
 func stripPrivateComments(src string) string {
 	// Compile already strips comments; keep a source without comment blocks for the copy.
-	out := src
-	for {
-		start := strings.Index(out, "/*")
-		if start < 0 {
-			break
-		}
-		end := strings.Index(out[start+2:], "*/")
-		if end < 0 {
-			out = out[:start]
-			break
-		}
-		out = out[:start] + out[start+2+end+2:]
-	}
-	return strings.TrimSpace(out) + "\n"
+	return strings.TrimSpace(themecss.StripComments(src)) + "\n"
 }
 
 func checkBudgetTx(tx *sql.Tx, delta int64) error {
@@ -762,7 +775,9 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 		return "", nil, themes.ErrNotFound
 	}
 	if cached := themeRuntimeCache.get(id); cached != nil {
-		if cached.PolicyVersion == themecss.PolicyVersion || cached.Bundled {
+		current := cached.PolicyVersion == themecss.PolicyVersion &&
+			cached.AllowURLs == themeCompileOptions(cached.Scope, cached.OwnerID).AllowURLs
+		if current || cached.Bundled {
 			return cached.CSS, cached, nil
 		}
 	}
@@ -776,13 +791,14 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 		return "", nil, themes.ErrCorrupt
 	}
 	cssText := ""
+	opts := themeCompileOptions(row.Scope, row.OwnerID.String)
 	if row.Bundled {
 		cssText = string(src)
 		if id == themes.BundledDefaultID {
 			cssText = ""
 		}
 	} else {
-		res, err := themecss.Compile(string(src))
+		res, err := themecss.Compile(string(src), opts)
 		if err != nil {
 			logger.Warningf("theme %s failed policy: %v", id, err)
 			return "", nil, themes.ErrInvalidCSS
@@ -796,7 +812,7 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 	ent := &compiledTheme{
 		ID: row.ID, Revision: row.Revision, PolicyVersion: themecss.PolicyVersion,
 		Scope: row.Scope, OwnerID: owner, Bundled: row.Bundled, Name: row.Name,
-		CSS: cssText, bytes: len(cssText),
+		CSS: cssText, AllowURLs: opts.AllowURLs, bytes: len(cssText),
 	}
 	themeRuntimeCache.put(ent)
 	return cssText, ent, nil

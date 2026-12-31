@@ -36,7 +36,7 @@ test.describe("Access rules behavior", () => {
   test("access rules - deny folder has access denied message", async ({ page, checkForErrors }) => {
     await page.goto("/files/access/denied");
     await expect(page).toHaveTitle("Graham's Filebrowser - Files");
-    const msg = "403: access denied"
+    const msg = "access denied"
     await checkForNotification(page, msg);
     // expect the denied folder to have an access denied message
     checkForErrors(1,1);

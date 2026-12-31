@@ -1,23 +1,14 @@
-import { computed, reactive, ref } from "vue";
+import { computed, onScopeDispose, reactive, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { formatHttpError } from "@/api/utils.ts";
 import { copyThemeToPrivate, copyThemeToSystem, createTheme, deleteTheme, getTheme, updateTheme } from "@/api/themes.ts";
 import type { ThemeDetail } from "@/types/themes.ts";
+import { hasBlockedThemeCss } from "@/utils/ui/theme.ts";
 
 const EXAMPLE = `:root {
   --primaryColor: #00796b;
-  --borderRadius: 1em;
-}
-
-.dark-mode {
-  --background: #14252a;
-}
-
-.listing-item:hover {
-  background-color: #b2dfdb;
-  color: #123830;
 }
 `;
 
@@ -38,21 +29,32 @@ export function useThemeDraft() {
   const dirty = computed(() => !!openTheme.value && draftSource.value !== openTheme.value.source);
   const sourceBytes = computed(() => new TextEncoder().encode(draftSource.value).length);
   const canCopyToSystem = computed(() => getters.isAdmin() && openTheme.value?.scope === "private");
-  const invalid = computed(() => /@import|url\s*\(|expression\s*\(|javascript:|<\/style|<script|attr\s*\(/i.test(draftSource.value));
+  const invalid = computed(() => hasBlockedThemeCss(draftSource.value, getters.isAdmin() || openTheme.value?.scope === "system"));
 
   // A reload replaces the Ace buffer, while saving preserves its undo stack.
   const bufferVersion = ref(0);
+  let disposed = false;
 
   function confirmDiscard() {
     return !dirty.value || window.confirm(t("tools.themeStudio.discard"));
   }
 
   function load(theme?: ThemeDetail) {
+    if (disposed) return;
     openTheme.value = theme;
     draftSource.value = theme?.source || "";
     bufferVersion.value++;
     error.value = "";
+    mutations.setThemeStudioActiveThemeId(theme?.id ?? null);
+    mutations.setThemeStudioDirty(false);
   }
+
+  watch(dirty, value => mutations.setThemeStudioDirty(value), { immediate: true });
+  onScopeDispose(() => {
+    disposed = true;
+    mutations.setThemeStudioActiveThemeId(null);
+    mutations.setThemeStudioDirty(false);
+  });
 
   async function initialize() {
     busy.value = true;
@@ -86,22 +88,23 @@ export function useThemeDraft() {
         case "copy":
           load(await copyThemeToPrivate(id, name));
           break;
-        case "save":
+        case "save": {
           if (!current || current.readOnly || invalid.value) return false;
-          // Preserve cursor and undo history on save.
-          openTheme.value = await updateTheme(current.id, name, draftSource.value, current.revision);
+          const saved = await updateTheme(current.id, name, draftSource.value, current.revision);
+          if (openTheme.value === current) openTheme.value = saved;
           error.value = "";
           break;
+        }
         case "rename": {
-          let detail = current?.id === id ? current : await getTheme(id);
+          const detail = current?.id === id ? current : await getTheme(id);
           if (!detail || detail.readOnly || !name.trim()) return false;
           const source = current?.id === id ? draftSource.value : detail.source;
           const updated = await updateTheme(detail.id, name.trim(), source, detail.revision);
-          if (current?.id === id) openTheme.value = updated;
+          if (current?.id === id && openTheme.value === current) openTheme.value = updated;
           break;
         }
         case "publish": {
-          let detail = current?.id === id ? current : await getTheme(id);
+          const detail = current?.id === id ? current : await getTheme(id);
           if (!detail || !canCopyToSystem.value || (current?.id === id && dirty.value)) return false;
           await copyThemeToSystem(detail.id, name, detail.revision);
           break;
@@ -131,10 +134,9 @@ export function useThemeDraft() {
       busy.value = false;
     }
   }
-
   return reactive({
     openTheme, catalog, quota, draftSource, sourceBytes, busy, dirty, invalid, error,
-    canCopyToSystem, readOnly, bufferVersion, initialize, apply, confirmDiscard,
+    canCopyToSystem, readOnly, bufferVersion, initialize, apply, confirmDiscard, load,
   });
 }
 

@@ -337,4 +337,4 @@ export default {
 };
 </script>
 
-<style src="@/css/progress-bar.css"></style>
+<style src="@/css/components/ProgressBar.css"></style>

@@ -34,11 +34,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch, useTemplateRef } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations } from "@/store/index.ts";
 import ButtonGroup from "@/components/ui/controls/ButtonGroup.vue";
-import inventory from "@/utils/ui/class-inventory.json";
+import inventory from "@/utils/ui/class-inventory.json" with { type: "json" };
 
 const { readOnly, insert, promptId } = defineProps<{
   readOnly: boolean;
@@ -47,8 +47,8 @@ const { readOnly, insert, promptId } = defineProps<{
 }>();
 const { t } = useI18n();
 const limit = 200;
-const search = ref<HTMLInputElement>();
-const list = ref<HTMLUListElement>();
+const search = useTemplateRef<HTMLInputElement>("search");
+const list = useTemplateRef<HTMLUListElement>("list");
 const query = ref("");
 const category = ref("all");
 const selected = ref("");
@@ -78,20 +78,22 @@ function add() {
 }
 </script>
 
-<style scoped src="@/css/entity-picker-list.css"></style>
+<style scoped src="@/css/components/EntityPickerList.css"></style>
 <style scoped>
 .picker-controls {
   display: grid;
   gap: 0.75em;
   margin-bottom: 0.75em;
 }
+
 .picker-controls .button-group { margin: 0; }
 .picker-controls p { margin: 0; }
+.entity-picker-list {
+  padding: 2px 1%;
+}
+
 :where(.entity-picker-row) {
   width: 100%;
-  font: inherit;
-  color: inherit;
-  border: none;
-  background-color: transparent;
 }
+
 </style>

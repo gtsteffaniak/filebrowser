@@ -309,8 +309,8 @@ import {
   Filler,
 } from "chart.js";
 import { toolsApi, usersApi } from "@/api/index.js";
-import ActivityDetailsInfo from "@/components/tools/ActivityDetailsInfo.vue";
-import ActivityTableValueCell from "@/components/tools/ActivityTableValueCell.vue";
+import ActivityDetailsInfo from "@/components/tools/activity/ActivityDetailsInfo.vue";
+import ActivityTableValueCell from "@/components/tools/activity/ActivityTableValueCell.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import Errors from "@/views/Errors.vue";
 import {

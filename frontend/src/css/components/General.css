@@ -86,7 +86,6 @@ button.action {
   padding: 1em;
 }
 
-/* Icon spacing comes from .action i — these buttons stay zero-padded */
 .person-button,
 .logout-button {
   --button-padding-x: 0;

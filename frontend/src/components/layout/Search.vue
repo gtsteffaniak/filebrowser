@@ -115,8 +115,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, useTemplateRef, watch, type Ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { useListingContextMenu } from "@/composables/listing/useListingContextMenu.ts";
-import { useSearchFilters } from "@/composables/search/useSearchFilters.ts";
-import { useSearchRequest } from "@/composables/search/useSearchRequest.ts";
+import { useSearchFilters } from "@/composables/tools/search/useSearchFilters.ts";
+import { useSearchRequest } from "@/composables/tools/search/useSearchRequest.ts";
 import { resourcesApi, toolsApi } from "@/api/index.js";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import Icon from "@/components/files/listing/Icon.vue";

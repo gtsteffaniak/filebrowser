@@ -31,15 +31,15 @@
       </div>
       <div class="file-items">
         <div class="listing-item clickable no-select" data-type="text">
-          <div><span class="image-preview"><i class="material-symbols blue-icons">description</i></span></div>
+          <div><span class="image-preview"><i class="material-symbols-outlined blue-icons">description</i></span></div>
           <div class="text"><p class="name"><span>Notes.md</span></p><p class="size">4 KB</p></div>
         </div>
         <div class="listing-item clickable no-select" data-type="image">
-          <div><span class="image-preview"><i class="material-symbols green-icons">image</i></span></div>
+          <div><span class="image-preview"><i class="material-symbols-outlined green-icons">image</i></span></div>
           <div class="text"><p class="name"><span>Sunrise.jpg</span></p><p class="size">2.4 MB</p></div>
         </div>
         <div class="listing-item clickable no-select" data-type="pdf">
-          <div><span class="image-preview"><i class="material-symbols red-icons">picture_as_pdf</i></span></div>
+          <div><span class="image-preview"><i class="material-symbols-outlined red-icons">picture_as_pdf</i></span></div>
           <div class="text"><p class="name"><span>Proposal.pdf</span></p><p class="size">860 KB</p></div>
         </div>
       </div>
@@ -196,10 +196,21 @@
               <button class="button form-button flat-left">Save</button>
             </div>
           </div>
+          <div class="setting-row item">
+            <div class="label"><span>Default view mode</span></div>
+            <div class="expand-dropdown">
+              <div class="expand-dropdown-anchor menu-panel no-select border-radius">
+                <button type="button" class="action expand-dropdown-trigger" aria-label="Default view mode">
+                  <span class="expand-dropdown-trigger-label">Normal View</span>
+                  <i class="material-symbols expand-dropdown-chevron">expand_more</i>
+                </button>
+              </div>
+            </div>
+          </div>
           <div class="item">
-            <h4>Default view</h4>
+            <h4>Theme color</h4>
             <div class="button-group border-radius">
-              <button class="clickable active">List</button><button class="clickable">Grid</button><button class="clickable">Gallery</button>
+              <button type="button" class="clickable active">Blue</button><button type="button" class="clickable">Red</button><button type="button" class="clickable">Green</button>
             </div>
           </div>
           <div class="item toggle-container">
@@ -317,12 +328,15 @@
 
       <div class="card">
         <div class="card-content settings-items">
-          <div class="item">
-            <h4>Default view</h4>
-            <div class="button-group border-radius">
-              <button type="button" class="clickable active">List</button>
-              <button type="button" class="clickable">Grid</button>
-              <button type="button" class="clickable">Gallery</button>
+          <div class="setting-row item">
+            <div class="label"><span>Default view mode</span></div>
+            <div class="expand-dropdown">
+              <div class="expand-dropdown-anchor menu-panel no-select border-radius">
+                <button type="button" class="action expand-dropdown-trigger" aria-label="Default view mode">
+                  <span class="expand-dropdown-trigger-label">Normal View</span>
+                  <i class="material-symbols expand-dropdown-chevron">expand_more</i>
+                </button>
+              </div>
             </div>
           </div>
           <div class="setting-row slider-row item">
@@ -391,16 +405,75 @@
         </div>
       </div>
     </section>
-
+    <section data-sample="notifications">
+      <div class="toast-container">
+        <div class="toast toast--success">
+          <i class="material-symbols">check_circle</i>
+          <span class="toast-message">Settings saved</span>
+        </div>
+        <div class="toast toast--error">
+          <i class="material-symbols">error</i>
+          <span class="toast-message">Something went wrong</span>
+        </div>
+        <div class="toast toast--info">
+          <i class="material-symbols">info</i>
+          <span class="toast-message">Link copied</span>
+        </div>
+        <div class="toast toast--warning">
+          <i class="material-symbols">warning</i>
+          <span class="toast-message">Storage almost full</span>
+        </div>
+      </div>
+      <div id="notifications-container">
+        <div class="notifications-list">
+          <div class="notification-item border-radius success">
+            <i class="material-symbols">close</i>
+            <div class="notification-content-wrapper">
+              <div class="notification-header">
+                <i class="material-symbols notification-icon">check_circle</i>
+                <div class="notification-message">File uploaded</div>
+              </div>
+            </div>
+            <div class="notification-progress-bar"><div class="notification-progress-fill" style="width:60%"></div></div>
+          </div>
+          <div class="notification-item border-radius error">
+            <i class="material-symbols">close</i>
+            <div class="notification-content-wrapper">
+              <div class="notification-header">
+                <i class="material-symbols notification-icon">error</i>
+                <div class="notification-message">Upload failed</div>
+              </div>
+            </div>
+            <div class="notification-progress-bar"><div class="notification-progress-fill" style="width:60%"></div></div>
+          </div>
+          <div class="notification-item border-radius action">
+            <i class="material-symbols">close</i>
+            <div class="notification-content-wrapper">
+              <div class="notification-header">
+                <i class="material-symbols notification-icon">folder</i>
+                <div class="notification-message">Files moved</div>
+              </div>
+              <div class="notification-buttons">
+                <button type="button" class="button">Open folder</button>
+              </div>
+            </div>
+            <div class="notification-progress-bar"><div class="notification-progress-fill" style="width:60%"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
     <section data-sample="activity">
       <div class="card">
         <div class="card-content settings-items">
           <div class="item">
             <h4>Uploads</h4>
             <div class="transfer-row"><i class="material-symbols primary-icons">cloud_upload</i>
-              <span>Photos.zip</span><span class="small">64%</span>
+              <span>Photos.zip</span>
             </div>
-            <progress max="100" value="64" aria-label="Upload progress"></progress>
+            <div class="vue-simple-progress" role="progressbar" aria-label="Upload progress" aria-valuenow="64" style="background:#eee; position:relative; min-height:20px">
+              <div class="vue-simple-progress-bar" style="width:64%; height:20px; background:var(--primaryColor)"></div>
+              <div class="vue-simple-progress-text" style="color:#000; font-size:16px; text-align:center; position:absolute; inset:50% 0 auto; transform:translateY(-50%); width:100%; padding:0 0.5em; box-sizing:border-box">12.8 MB / 20.0 MB (64%)</div>
+            </div>
             <div class="card-actions">
               <button class="button button--flat">Pause</button><button class="button button--flat button--red">Cancel</button>
             </div>
