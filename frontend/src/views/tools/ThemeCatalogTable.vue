@@ -45,7 +45,7 @@ import {
   onTooltipHelpMouseEnter,
   onTooltipHelpMouseLeave,
 } from "@/utils/ui/tooltipHelp.ts";
-import type { ThemeDraft } from "@/composables/theme/useThemeDraft.ts";
+import type { ThemeDraft } from "@/views/tools/useThemeDraft.ts";
 
 function tipEnter(event: MouseEvent, content: string): void {
   onTooltipHelpMouseEnter(event, content);

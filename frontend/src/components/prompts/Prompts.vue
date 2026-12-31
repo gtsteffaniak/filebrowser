@@ -867,7 +867,7 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/components/Prompts.css"></style>
+<style scoped src="@/css/prompt-taskbar.css"></style>
 
 <style scoped>
 /* Floating window base styles */

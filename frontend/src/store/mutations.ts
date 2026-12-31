@@ -265,14 +265,6 @@ export const mutations = {
     state.themeStudioSplitPercent = next;
     sessionStorage.setItem("themeStudioSplitPercent", String(next));
   },
-  setThemeStudioActiveThemeId: (id: string | null) => {
-    if (id === state.themeStudio.activeThemeId) return;
-    state.themeStudio.activeThemeId = id;
-  },
-  setThemeStudioDirty: (value: boolean) => {
-    if (value === state.themeStudio.dirty) return;
-    state.themeStudio.dirty = value;
-  },
   setThemeCatalog: (catalog: StoreState["themeCatalog"]) => {
     state.themeCatalog = catalog;
   },

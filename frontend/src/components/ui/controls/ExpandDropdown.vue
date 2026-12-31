@@ -632,4 +632,4 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/components/ExpandDropdown.css"></style>
+<style scoped src="@/css/expand-dropdown.css"></style>

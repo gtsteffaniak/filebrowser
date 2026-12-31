@@ -350,7 +350,7 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
 }
 </script>
 
-<style scoped src="@/css/components/Breadcrumbs.css"></style>
+<style scoped src="@/css/breadcrumbs.css"></style>
 
 <style scoped>
 .drag-over {

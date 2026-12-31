@@ -105,7 +105,7 @@
       v-if="showThemePicker && showStudioLink"
       :name="$t('tools.themeStudio.openStudio')"
       :description="$t('tools.themeStudio.description')"
-      @activate="openThemeStudio"
+      @activate="$router.push('/tools/themeStudio')"
     />
     <ProfileEnforceableField :enforceable="enforceable">
       <h4>{{ $t("general.language") }}</h4>
@@ -724,7 +724,7 @@
           v-if="showThemePicker && showStudioLink"
           :name="$t('tools.themeStudio.openStudio')"
           :description="$t('tools.themeStudio.description')"
-          @activate="openThemeStudio"
+          @activate="$router.push('/tools/themeStudio')"
         />
         <ProfileEnforceableField :enforceable="enforceable">
           <h4>{{ $t("general.language") }}</h4>
@@ -1074,15 +1074,6 @@ export default {
     void mutations.syncThemeCatalog();
   },
   methods: {
-    openThemeStudio() {
-      mutations.setPreviousHistoryItem({
-        name: "",
-        source: "",
-        path: "",
-        returnTo: state.route.fullPath,
-      });
-      void this.$router.push("/tools/themeStudio");
-    },
     syncExtensionFormsFromSections() {
       this.formHideExt = this.sections.listing?.hideFileExt || "";
       this.formDisablePreviews = this.sections.preview?.disablePreviewExt || "";

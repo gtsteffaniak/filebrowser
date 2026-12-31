@@ -318,4 +318,4 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/components/EntityPickerList.css"></style>
+<style scoped src="@/css/entity-picker-list.css"></style>

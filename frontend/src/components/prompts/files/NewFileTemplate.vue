@@ -146,4 +146,4 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/components/NewFileTemplate.css"></style>
+<style scoped src="@/css/file-template.css"></style>

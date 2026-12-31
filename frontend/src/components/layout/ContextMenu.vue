@@ -913,7 +913,7 @@ onMounted(() => document.addEventListener("keydown", onEscapeKey, true));
 onBeforeUnmount(() => document.removeEventListener("keydown", onEscapeKey, true));
 </script>
 
-<style scoped src="@/css/components/ContextMenu.css"></style>
+<style scoped src="@/css/context-menu.css"></style>
 <style scoped>
 #context-menu .action:hover :deep(.material-symbols-outlined) {
   font-variation-settings: 'FILL' 1;

@@ -183,4 +183,4 @@ export default {
   gap: 0.25em;
 }
 </style>
-<style scoped src="@/css/components/EntityPickerButton.css"></style>
+<style scoped src="@/css/entity-picker-button.css"></style>

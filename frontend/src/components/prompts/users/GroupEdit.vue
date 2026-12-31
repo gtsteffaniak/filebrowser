@@ -116,5 +116,5 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/components/InfoGrid.css"></style>
-<style scoped src="@/css/components/GroupEdit.css"></style>
+<style scoped src="@/css/info-grid.css"></style>
+<style scoped src="@/css/group-edit.css"></style>

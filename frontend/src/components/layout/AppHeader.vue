@@ -218,7 +218,7 @@ export default {
       if (
         cv === "listingView" ||
         (getters.isShare() && getters.multibuttonState() !== "close") ||
-        (cv === "tools" && !getters.isThemeStudioEditing()) ||
+        cv === "tools" ||
         (cv === "settings" && getters.isMobile())
       ) {
         mutations.toggleSidebar();
@@ -251,18 +251,6 @@ export default {
           // navigate to parent directory of current url
           const parentPath = url.removeLastDir(state.route.path);
           void router.push({ path: parentPath });
-          return;
-        }
-        if (getters.isThemeStudioEditing()) {
-          if (state.themeStudio.dirty && !window.confirm(this.$t("tools.themeStudio.discard"))) {
-            return;
-          }
-          const prev = state.previousHistoryItem;
-          mutations.setPreviousHistoryItem(null);
-          mutations.setThemeStudioActiveThemeId(null);
-          if (prev?.returnTo && prev.returnTo !== state.route.fullPath) {
-            void router.push(prev.returnTo);
-          }
           return;
         }
 

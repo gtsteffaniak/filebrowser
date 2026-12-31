@@ -45,10 +45,6 @@ export const state: StoreState = reactive({
   themeStudioSplitPercent: Number(sessionStorage.getItem("themeStudioSplitPercent")) >= 20 && Number(sessionStorage.getItem("themeStudioSplitPercent")) <= 80
     ? Number(sessionStorage.getItem("themeStudioSplitPercent"))
     : 50,
-  themeStudio: {
-    activeThemeId: null,
-    dirty: false,
-  },
   editor: {
     dirty: false,
     saveHandler: null,
