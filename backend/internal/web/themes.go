@@ -14,6 +14,7 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	themecss "github.com/gtsteffaniak/filebrowser/backend/internal/themes/css"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/toolaccess"
+	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
 const maxThemeBodyBytes = 160 * 1024
@@ -190,10 +191,11 @@ func themeResetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	}
 	u := *d.User
 	u.CustomTheme = themes.BundledDefaultID
+	settings.ApplyEnforcedDefaultsFrom(&u, state.EffectiveUserDefaults(), state.EffectiveEnforced())
 	if err := state.UpdateUser(&u, "", "customTheme"); err != nil {
 		return http.StatusInternalServerError, err
 	}
-	return RenderJSON(w, r, map[string]string{"id": themes.BundledDefaultID, "css": ""})
+	return RenderJSON(w, r, map[string]string{"id": u.CustomTheme, "css": ""})
 }
 
 func readThemeBody(w http.ResponseWriter, r *http.Request) (themeWriteBody, int, error) {

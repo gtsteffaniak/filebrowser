@@ -28,7 +28,7 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
-func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCreate, sentShareTheme bool) (int, error) {
+func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCreate, sentShareTheme bool, storedShareTheme string) (int, error) {
 	if u == nil || u.Permissions.Admin {
 		sharedefaults.NormalizeUploadShareEditable(editable)
 		return 0, nil
@@ -42,11 +42,20 @@ func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCr
 		sharedefaults.ApplyDefaultsToEditable(editable, createDefaults)
 	}
 	sharedefaults.NormalizeUploadShareEditable(editable)
+	staleTheme := ""
+	if storedShareTheme != "" && editable.ShareTheme == storedShareTheme {
+		if _, themeErr := state.ValidateThemeSelection(u, storedShareTheme, true); themeErr != nil {
+			staleTheme = storedShareTheme
+			if enforced.ShareTheme {
+				editable.ShareTheme = defaults.ShareTheme
+			}
+		}
+	}
 	if err := sharedefaults.ValidateEditableNotEnforced(editable, enforced, defaults); err != nil {
 		return http.StatusForbidden, err
 	}
 	sharedefaults.ApplyEnforcedDefaults(editable, defaults, enforced)
-	if editable.ShareTheme != "" {
+	if editable.ShareTheme != "" && editable.ShareTheme != staleTheme {
 		id, themeErr := state.ValidateThemeSelection(u, editable.ShareTheme, true)
 		if themeErr != nil {
 			return http.StatusBadRequest, fmt.Errorf("invalid share theme")
@@ -333,7 +342,7 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		} else {
 			expire = beforeShare.Expire
 		}
-		if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, false, false); policyErr != nil {
+		if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, false, false, beforeShare.ShareTheme); policyErr != nil {
 			return status, policyErr
 		}
 		if updateSourceName != "" {
@@ -466,7 +475,7 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 			return http.StatusBadRequest, fmt.Errorf("failed to decode body: %w", err)
 		}
 	}
-	if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, true, themeBody.ShareTheme != nil); policyErr != nil {
+	if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, true, themeBody.ShareTheme != nil, ""); policyErr != nil {
 		return status, policyErr
 	}
 	ownerPerms, permErr := d.User.FilePermsForSourceName(source.Name)
