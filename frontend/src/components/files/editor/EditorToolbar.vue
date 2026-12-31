@@ -99,7 +99,7 @@
         </span>
       </div>
     </div>
-    <div v-if="!actions" class="editor-toolbar-sticky editor-toolbar-sticky--right">
+    <div class="editor-toolbar-sticky editor-toolbar-sticky--right">
       <button
         ref="extraMenuTrigger"
         type="button"

@@ -21,7 +21,16 @@
         @keydown.ctrl.s.prevent="toolbar?.save()"
         @keydown.meta.s.prevent="toolbar?.save()"
       />
-      <div v-show="editMode === 'css'" ref="editorEl" class="ace-host"></div>
+      <div v-show="editMode === 'css'" class="css-editor">
+        <Editor
+          viewer-mode
+          hide-toolbar
+          editor-mode="css"
+          :read-only="draft.readOnly"
+          status-bar
+          @ready="setupEditor"
+        />
+      </div>
     </div>
     <SplitPreview
       :visible="showPreview"
@@ -78,13 +87,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, useTemplateRef } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import ace, { type Ace } from "ace-builds";
-import "ace-builds/src-min-noconflict/mode-css";
-import "ace-builds/src-min-noconflict/theme-chrome";
-import "ace-builds/src-min-noconflict/theme-tomorrow_night_bright";
 import { useI18n } from "@/i18n/index.ts";
+import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import EditorToolbar from "@/components/files/editor/EditorToolbar.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
@@ -97,15 +104,14 @@ import ThemePreview from "./ThemePreview.vue";
 import { useThemeDraft, type ThemeAction } from "@/composables/tools/theme/useThemeDraft.ts";
 import type { ThemeListItem } from "@/types/themes.ts";
 
+const Editor = createAsyncComponent(() => import("@/views/files/Editor.vue"));
 const { t } = useI18n();
 const draft = useThemeDraft();
 const panes = useTemplateRef<HTMLElement>("panes");
-const editorEl = useTemplateRef<HTMLElement>("editorEl");
 const themePreview = useTemplateRef<InstanceType<typeof ThemePreview>>("themePreview");
 const canFullscreen = document.fullscreenEnabled;
 const editor = shallowRef<Ace.Editor>();
 const toolbar = useTemplateRef<InstanceType<typeof EditorToolbar>>("toolbar");
-let observer: ResizeObserver | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const previewCSS = ref("");
 const view = ref<"split" | "editor" | "preview">(getters.isMobile() ? "editor" : "split");
@@ -145,7 +151,6 @@ const nextView = computed(() => {
   return { mode: "split", icon: "vertical_split", label: t("editor.splitView") } as const;
 });
 watch(() => getters.isMobile(), mobile => { view.value = mobile ? "editor" : "split"; });
-const editorTheme = computed(() => getters.isDarkMode() ? "ace/theme/tomorrow_night_bright" : "ace/theme/chrome");
 const optionsOpen = computed(() => state.prompts.find(prompt => prompt.name === "ThemeOptions"));
 const editing = computed(() => !!draft.openTheme);
 
@@ -165,9 +170,10 @@ async function saveTheme() {
 }
 
 function commitSource(source: string) {
+  if (draft.readOnly || draft.busy) return;
   const aceEditor = editor.value;
-  if (!aceEditor || draft.readOnly || draft.busy) return;
-  if (aceEditor.getValue() !== source) {
+  // The editor loads lazily, and picks up the draft once ready
+  if (aceEditor && aceEditor.getValue() !== source) {
     aceEditor.session.markUndoGroup();
     aceEditor.setValue(source, -1);
     aceEditor.session.markUndoGroup();
@@ -215,31 +221,19 @@ function startNewTheme() {
   });
 }
 
-function setupEditor() {
-  if (editor.value || !editorEl.value) return;
-  editor.value = ace.edit(editorEl.value, {
-    mode: "ace/mode/css",
-    theme: editorTheme.value,
-    fontSize: 14,
-    wrap: true,
-    readOnly: true,
-    tabSize: 2,
-    useWorker: false,
-    showPrintMargin: false,
-  });
-  editor.value.renderer.setScrollMargin(0, 72);
-  editor.value.commands.addCommand({
+function setupEditor(instance: Ace.Editor) {
+  instance.session.setOption("useWorker", false);
+  instance.renderer.setScrollMargin(0, 72, 0, 0);
+  instance.commands.addCommand({
     name: "saveTheme",
     bindKey: { win: "Ctrl-S", mac: "Command-S" },
     exec: () => toolbar.value?.save(),
     readOnly: true,
   });
-  editor.value.on("change", () => { draft.draftSource = editor.value?.getValue() || ""; });
-  observer = new ResizeObserver(() => editor.value?.resize());
-  observer.observe(editorEl.value);
-  editor.value.setReadOnly(draft.readOnly);
-  editor.value.setValue(draft.draftSource, -1);
-  editor.value.session.getUndoManager().reset();
+  instance.setValue(draft.draftSource, -1);
+  instance.session.getUndoManager().reset();
+  instance.on("change", () => { draft.draftSource = instance.getValue(); });
+  editor.value = instance;
 }
 
 function flushPreview() {
@@ -253,21 +247,14 @@ watch(() => draft.draftSource, () => {
   if (showPreview.value && !timer) timer = setTimeout(flushPreview, 185);
 });
 watch(() => draft.bufferVersion, () => {
-  editor.value?.setReadOnly(draft.readOnly);
   editor.value?.setValue(draft.draftSource, -1);
   editor.value?.session.getUndoManager().reset();
   previewCSS.value = "";
   flushPreview();
 });
-watch(editorTheme, theme => editor.value?.setTheme(theme));
 watch(editing, ready => {
-  if (ready) nextTick(setupEditor);
-  else if (editor.value) {
-    observer?.disconnect();
-    editor.value.destroy();
-    editor.value = undefined;
-  }
-}, { immediate: true });
+  if (!ready) editor.value = undefined;
+});
 
 function beforeUnload(event: BeforeUnloadEvent) {
   if (draft.dirty) {
@@ -292,8 +279,6 @@ onBeforeUnmount(() => {
     mutations.closeTopPrompt(optionsOpen.value.id);
   }
   window.removeEventListener("beforeunload", beforeUnload);
-  observer?.disconnect();
-  editor.value?.destroy();
   clearTimeout(timer);
 });
 </script>
@@ -338,7 +323,8 @@ onBeforeUnmount(() => {
   margin: 0.5em 1em;
 }
 
-.ace-host {
+.css-editor {
+  position: relative;
   min-height: 0;
   min-width: 0;
   flex: 1;
