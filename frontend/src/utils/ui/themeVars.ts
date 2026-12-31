@@ -6,18 +6,32 @@ interface Declaration {
   start: number;
   valueStart: number;
   end: number;
+  important: boolean;
+  shared: boolean;
+  ruleEnd: number;
 }
 
 interface Rule {
   start: number;
   bodyStart: number;
   bodyEnd: number;
+  shared: boolean;
   declarations: Declaration[];
 }
 
-// Comments are blanked with spaces
-function maskComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, (comment) => " ".repeat(comment.length));
+const CSS_TOKEN = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|[()[\]{}:;,]/g;
+
+function maskSource(source: string): { code: string; masked: string } {
+  const code = source.replace(CSS_TOKEN, (token) => (token.startsWith("/*") ? " ".repeat(token.length) : token));
+  let depth = 0;
+  const masked = code.replace(CSS_TOKEN, (token) => {
+    if (token.startsWith('"') || token.startsWith("'")) return "_".repeat(token.length);
+    if (token === "(" || token === "[") depth++;
+    else if (token === ")" || token === "]") depth--;
+    else if (depth > 0) return "_";
+    return token;
+  });
+  return { code, masked };
 }
 
 function isNested(source: string, index: number): boolean {
@@ -27,23 +41,31 @@ function isNested(source: string, index: number): boolean {
 
 function findRules(source: string, scope: ThemeScope): Rule[] {
   const rules: Rule[] = [];
-  const masked = maskComments(source);
+  const { code, masked } = maskSource(source);
   for (const match of masked.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
     const [text, selector = "", body = ""] = match;
-    if (selector.trim() !== scope || isNested(masked, match.index)) continue;
+    const selectors = selector.split(",").map((entry) => entry.trim());
+    if (!selectors.includes(scope) || isNested(masked, match.index)) continue;
+    const shared = selectors.length > 1;
     const bodyStart = match.index + selector.length + 1;
+    const bodyEnd = match.index + text.length - 1;
     const declarations: Declaration[] = [];
     let offset = bodyStart;
     for (const part of body.split(";")) {
       const colon = part.indexOf(":");
       if (colon >= 0) {
-        const rest = part.slice(colon + 1);
+        const raw = code.slice(offset, offset + part.length);
+        const rest = raw.slice(colon + 1);
+        const priority = part.slice(colon + 1).match(/!\s*important\s*$/i)?.[0] ?? "";
         declarations.push({
-          name: part.slice(0, colon).trim(),
-          value: rest.replace(/!important\s*$/i, "").trim(),
-          start: offset + part.length - part.trimStart().length,
+          name: raw.slice(0, colon).trim(),
+          value: rest.slice(0, rest.length - priority.length).trim(),
+          start: offset + raw.length - raw.trimStart().length,
           valueStart: offset + colon + 1 + rest.length - rest.trimStart().length,
-          end: offset + part.trimEnd().length,
+          end: offset + raw.trimEnd().length,
+          important: priority !== "",
+          shared,
+          ruleEnd: bodyEnd + 1,
         });
       }
       offset += part.length + 1;
@@ -51,7 +73,8 @@ function findRules(source: string, scope: ThemeScope): Rule[] {
     rules.push({
       start: match.index + selector.length - selector.trimStart().length,
       bodyStart,
-      bodyEnd: match.index + text.length - 1,
+      bodyEnd,
+      shared,
       declarations,
     });
   }
@@ -64,8 +87,14 @@ function findDeclarations(source: string, scope: ThemeScope, name: string): Decl
     .filter((declaration) => declaration.name === name);
 }
 
+// the last !important otherwise the last one
+function findWinner(source: string, scope: ThemeScope, name: string): Declaration | undefined {
+  const declarations = findDeclarations(source, scope, name);
+  return declarations.findLast((declaration) => declaration.important) ?? declarations.at(-1);
+}
+
 export function getThemeVar(source: string, scope: ThemeScope, name: string): string | undefined {
-  return findDeclarations(source, scope, name).at(-1)?.value;
+  return findWinner(source, scope, name)?.value;
 }
 
 export function setThemeVar(
@@ -75,15 +104,19 @@ export function setThemeVar(
   value: string,
   important = false,
 ): string {
-  const text = important ? `${value} !important` : value;
-  const existing = findDeclarations(source, scope, name).at(-1);
-  if (existing) {
+  const existing = findWinner(source, scope, name);
+  const priority = important || !!existing?.important;
+  const text = priority ? `${value} !important` : value;
+  if (existing && !existing.shared) {
+    if (existing.value === value && existing.important === priority) return source;
     return source.slice(0, existing.valueStart) + text + source.slice(existing.end);
   }
   const line = `  ${name}: ${text};\n`;
-  const rule = findRules(source, scope).at(-1);
+  const rule = findRules(source, scope)
+    .filter((candidate) => !candidate.shared && (!existing || candidate.start > existing.ruleEnd))
+    .at(-1);
   if (rule) {
-    const body = maskComments(source).slice(rule.bodyStart, rule.bodyEnd).trimEnd();
+    const body = maskSource(source).masked.slice(rule.bodyStart, rule.bodyEnd).trimEnd();
     const separatorAt = rule.bodyStart + body.length;
     const separator = body && !body.endsWith(";") ? ";" : "";
     const head = source.slice(0, separatorAt) + separator + source.slice(separatorAt, rule.bodyEnd);
@@ -91,6 +124,9 @@ export function setThemeVar(
   }
   const block = `${scope} {\n${line}}\n`;
   if (!source.trim()) return block;
+  if (existing && scope === ":root") {
+    return `${source.slice(0, existing.ruleEnd)}\n\n${block.trimEnd()}${source.slice(existing.ruleEnd)}`;
+  }
   return scope === ":root" ? `${block}\n${source}` : `${source.trimEnd()}\n\n${block}`;
 }
 

@@ -165,6 +165,7 @@ const editorActions = computed(() => [
 async function saveTheme() {
   const theme = draft.openTheme;
   if (!theme) return;
+  commitSource(draft.draftSource);
   if (!await draft.apply("save", theme.id, theme.name)) {
     throw new Error("theme save failed");
   }

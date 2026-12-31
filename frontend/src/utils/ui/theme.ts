@@ -109,7 +109,7 @@ export function syncEventTheme(active: boolean): void {
 
 // Comments, quoted https URLs and strings, matched together so that one inside another is not read on its own
 const SKIPPED =
-  /\/\*[\s\S]*?\*\/|(?<![\w-])url\(\s*(["'])https:\/\/[^"'\\\s<>]*\1\s*\)|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/gi;
+  /\/\*[\s\S]*?\*\/|(?<![\w-])url\([ \t\r\n]*(["'])https:\/\/[^"'\\ \t\r\n\f\0<>]*\1[ \t\r\n]*\)|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/gi;
 
 const BLOCKED =
   /@(?:import|charset|namespace|font-face|document|-moz-document)(?![\w-])|(?<![\w-])(?:url|src|attr|expression|image|image-set|-webkit-image-set|cross-fade|-webkit-cross-fade|element|-moz-element)\(|\\/i;

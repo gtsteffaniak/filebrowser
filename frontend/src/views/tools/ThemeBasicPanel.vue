@@ -26,13 +26,13 @@
           :min="slider.min"
           :max="slider.max"
           :step="slider.step"
-          :value="sizeOf(slider)"
-          :disabled="disabled"
+          :value="sizeOf(slider) ?? slider.fallback"
+          :disabled="disabled || sizeOf(slider) === undefined"
           @input="emit('preview', withSize(slider, $event))"
           @change="emit('commit', withSize(slider, $event))"
           @wheel="onRangeWheel"
         />
-        <output>{{ sizeOf(slider) }}{{ slider.unit }}</output>
+        <output :title="getThemeVar(source, ':root', slider.name)">{{ sizeLabel(slider) }}</output>
       </div>
     </section>
     <section class="settings-items">
@@ -107,6 +107,10 @@ const sliders: SizeVar[] = [
   { name: "--panel-blur-radius", label: t("tools.themeStudio.panelBlur"), fallback: 8, min: 0, max: 32, step: 1, unit: "px" },
 ];
 
+const PX_PER_UNIT: Record<string, number> = {
+  px: 1, rem: 16, pt: 96 / 72, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6,
+};
+
 const context = document.createElement("canvas").getContext("2d");
 const modeTabs = computed(() => [
   { id: "light", label: t("share.light") },
@@ -141,15 +145,27 @@ function withColor(color: ColorVar, event: Event): string {
   // (prob gonna change, because shows the selected color with the theme accent, perhaps will be similar to the halloween theme).
   if (!color.dark) return setThemeVar(props.source, ":root", color.name, value, true);
   const next = setThemeVar(props.source, scopeOf(color), color.name, value);
-  if (props.dark || getThemeVar(next, ".dark-mode", color.name) !== undefined) return next;
-  return setThemeVar(next, ".dark-mode", color.name, color.dark);
+  if (props.dark) return next;
+  return setThemeVar(next, ".dark-mode", color.name, getThemeVar(props.source, ".dark-mode", color.name) ?? color.dark);
 }
 
-function sizeOf(slider: SizeVar): number {
+function sizeOf(slider: SizeVar): number | undefined {
   const value = getThemeVar(props.source, ":root", slider.name);
-  const size = Number.parseFloat(value ?? "");
-  if (Number.isNaN(size)) return slider.fallback;
-  return slider.unit === "rem" && value?.endsWith("px") ? size / 16 : size;
+  if (value === undefined) return slider.fallback;
+  const [, amount, unit = ""] = value.match(/^([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)([a-z]*|%)$/i) ?? [];
+  if (amount === undefined) return undefined;
+  const size = Number(amount);
+  const from = unit.toLowerCase();
+  if (from === slider.unit) return size;
+  const fromPx = PX_PER_UNIT[from];
+  const toPx = PX_PER_UNIT[slider.unit];
+  if (fromPx && toPx) return Number(((size * fromPx) / toPx).toFixed(3));
+  return size === 0 && !from && toPx ? 0 : undefined;
+}
+
+function sizeLabel(slider: SizeVar): string {
+  const size = sizeOf(slider);
+  return size === undefined ? "—" : `${size}${slider.unit}`;
 }
 
 function withSize(slider: SizeVar, event: Event): string {

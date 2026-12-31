@@ -1,4 +1,4 @@
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onScopeDispose, reactive, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
@@ -33,12 +33,14 @@ export function useThemeDraft() {
 
   // A reload replaces the Ace buffer, while saving preserves its undo stack.
   const bufferVersion = ref(0);
+  let disposed = false;
 
   function confirmDiscard() {
     return !dirty.value || window.confirm(t("tools.themeStudio.discard"));
   }
 
   function load(theme?: ThemeDetail) {
+    if (disposed) return;
     openTheme.value = theme;
     draftSource.value = theme?.source || "";
     bufferVersion.value++;
@@ -48,6 +50,11 @@ export function useThemeDraft() {
   }
 
   watch(dirty, value => mutations.setThemeStudioDirty(value), { immediate: true });
+  onScopeDispose(() => {
+    disposed = true;
+    mutations.setThemeStudioActiveThemeId(null);
+    mutations.setThemeStudioDirty(false);
+  });
 
   async function initialize() {
     busy.value = true;
@@ -81,18 +88,19 @@ export function useThemeDraft() {
         case "copy":
           load(await copyThemeToPrivate(id, name));
           break;
-        case "save":
+        case "save": {
           if (!current || current.readOnly || invalid.value) return false;
-          // Preserve cursor and undo history on save.
-          openTheme.value = await updateTheme(current.id, name, draftSource.value, current.revision);
+          const saved = await updateTheme(current.id, name, draftSource.value, current.revision);
+          if (openTheme.value === current) openTheme.value = saved;
           error.value = "";
           break;
+        }
         case "rename": {
           const detail = current?.id === id ? current : await getTheme(id);
           if (!detail || detail.readOnly || !name.trim()) return false;
           const source = current?.id === id ? draftSource.value : detail.source;
           const updated = await updateTheme(detail.id, name.trim(), source, detail.revision);
-          if (current?.id === id) openTheme.value = updated;
+          if (current?.id === id && openTheme.value === current) openTheme.value = updated;
           break;
         }
         case "publish": {

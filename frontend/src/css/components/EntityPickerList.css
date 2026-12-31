@@ -58,7 +58,6 @@
 
 .entity-picker-row--picked {
   background: color-mix(in srgb, var(--primaryColor) 50%, transparent);
-  color: white;
 }
 
 .entity-picker-row--locked {
@@ -82,6 +81,10 @@
   font-size: 0.85em;
   opacity: 0.7;
   white-space: nowrap;
+}
+
+.entity-picker-row--picked .entity-picker-meta {
+  opacity: 1;
 }
 
 .entity-picker-empty {
