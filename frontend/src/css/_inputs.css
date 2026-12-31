@@ -30,7 +30,6 @@
   opacity: 0.75;
 }
 
-/* ExpandDropdown renders its own surface; avoid double-styling when .input is on the wrapper */
 .expand-dropdown.input,
 .expand-dropdown.input:hover,
 .expand-dropdown.input:focus {

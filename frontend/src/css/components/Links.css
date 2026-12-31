@@ -64,9 +64,6 @@
 
 .usage-info .vue-simple-progress {
   border: var(--borderWidth) solid var(--surfaceSecondary);
-  /* Full pill ends: a large radius clamps to the half-height semicircle,
-     and the border-width offset keeps fills concentric. Override
-     --progress-bar-radius here (or in custom CSS) to restyle. */
   --progress-border-width: var(--borderWidth);
   --progress-bar-radius: 999px;
 }
@@ -79,7 +76,6 @@
   width: 100%;
 }
 
-/* Non-source link styles (tools, custom) */
 .sidebar-link-button {
   margin: 0;
   margin-top: 0.25em;
@@ -120,7 +116,6 @@ a.sidebar-link-button {
   color: var(--primaryColor);
 }
 
-/* Warning icon for inaccessible sources */
 .source-button.disabled {
   opacity: 0.5;
   cursor: not-allowed;

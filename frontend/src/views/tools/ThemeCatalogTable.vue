@@ -103,15 +103,36 @@ function openEdit(theme: ThemeListItem) {
 </script>
 
 <style scoped>
-.theme-catalog { container-type: inline-size; }
-.row-actions { display: flex; justify-content: flex-end; gap: 0.25rem; }
-.theme-name { overflow-wrap: anywhere; }
-.theme-name[aria-current="true"] { font-weight: 600; }
-.compact-meta { display: none; }
-:deep(.settings-table__add) { gap: 0.35em; }
+.theme-catalog {
+  container-type: inline-size;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.theme-name {
+  overflow-wrap: anywhere;
+}
+
+.theme-name[aria-current="true"] {
+  font-weight: 600;
+}
+
+.compact-meta {
+  display: none;
+}
+
+:deep(.settings-table__add) {
+  gap: 0.35em;
+}
+
 :deep(tr:has(.theme-name[aria-current="true"])) {
   background: var(--surfaceSecondary);
 }
+
 .theme-scope-badge {
   display: inline-block;
   padding: 0.15rem 0.5rem;
@@ -119,14 +140,17 @@ function openEdit(theme: ThemeListItem) {
   font-weight: 600;
   white-space: nowrap;
 }
+
 .theme-scope-badge--system {
   background: rgb(80 80 80 / 16%);
   color: #9e9e9e;
 }
+
 .theme-scope-badge--user {
   background: rgb(33 150 243 / 18%);
   color: #64b5f6;
 }
+
 @container (max-width: 32rem) {
   .settings-table-wrapper :deep(tr > :nth-child(n+2):nth-child(-n+4)) { display: none; }
   .compact-meta { display: block; }

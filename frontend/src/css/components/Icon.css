@@ -25,8 +25,6 @@
   line-height: 1;
 }
 
-/* "Preview available in popup" badge on tiles too small to render the text itself.
-   Top-left, matching the other overlay icons; offset when the shared badge shares that corner. */
 .overlay-icon--preview-hint {
   inset: 0.2em auto auto 0.2em;
   width: auto !important;

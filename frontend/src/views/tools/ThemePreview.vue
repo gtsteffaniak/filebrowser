@@ -208,6 +208,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--background);
 }
+
 .preview-exit {
   position: absolute;
   top: 0.5rem;
@@ -216,16 +217,19 @@ onBeforeUnmount(() => {
   background: var(--surfaceSecondary);
   border-radius: var(--borderRadius);
 }
+
 .preview-device {
   flex: none;
   margin: auto;
   overflow: hidden;
 }
+
 .preview-frame {
   display: block;
   border: 0;
   transform-origin: top left;
 }
+
 .narrow {
   outline: 1px solid var(--divider);
   border-radius: var(--borderRadius);

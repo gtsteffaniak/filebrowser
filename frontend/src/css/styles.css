@@ -74,9 +74,6 @@
   border-radius: var(--borderRadius);
 }
 
-/* Elements that are both an action and a button get flat button chrome.
-   .action would otherwise reset these after _buttons.css; every value is a
-   custom-property hook so themes restyle without fighting specificity. */
 .action.button {
   padding: var(--button-padding-y, 0.5em) var(--button-padding-x, 1em);
   background: var(--button-background, transparent);
@@ -92,8 +89,6 @@
     box-shadow 0.2s ease;
 }
 
-/* Material Symbols resets display/transition after _buttons.css; when the
-   icon itself is the button, keep button layout and merge transitions. */
 .material-symbols.button {
   display: flex;
   transition:

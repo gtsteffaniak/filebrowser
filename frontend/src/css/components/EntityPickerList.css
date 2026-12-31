@@ -47,23 +47,18 @@
   padding: 0.35em 0.5em;
   cursor: pointer;
   user-select: none;
+  transition: none;
+  --hover-shadow: inset 0 0 0 3em var(--hoverOverlay);
 }
 
 .entity-picker-row:hover,
 .entity-picker-row:focus-visible {
-  background: color-mix(
-    in srgb,
-    var(--primaryColor) 10%,
-    var(--surfacePrimary)
-  );
+  box-shadow: var(--hover-shadow);
 }
 
 .entity-picker-row--picked {
-  background: color-mix(
-    in srgb,
-    var(--primaryColor) 15%,
-    var(--surfacePrimary)
-  );
+  background: color-mix(in srgb, var(--primaryColor) 50%, transparent);
+  color: white;
 }
 
 .entity-picker-row--locked {

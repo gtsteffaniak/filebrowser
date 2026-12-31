@@ -8,7 +8,6 @@
   z-index: 4;
   transform: translateZ(0);
   height: 100%;
-  /* `translate` slides on the compositor; animating `left`/`width` re-lays out every frame. */
   transition:
     translate 0.22s cubic-bezier(0.2, 0, 0, 1),
     z-index 0s linear 0.11s;

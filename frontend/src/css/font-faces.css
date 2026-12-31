@@ -159,7 +159,7 @@
   src: url("/fonts/material-symbols-core-filled.woff2") format("woff2");
 }
 
-/* Declared here but not referenced until html.icons-full — keeps the 3.8 MB font lazy. */
+/* Declared here but not referenced until html.icons-full */
 @font-face {
   font-family: "Material Symbols Outlined";
   font-style: normal;
