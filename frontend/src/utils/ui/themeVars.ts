@@ -15,8 +15,15 @@ interface Rule {
   start: number;
   bodyStart: number;
   bodyEnd: number;
+  selectors: string[];
   shared: boolean;
   declarations: Declaration[];
+}
+
+interface ParsedSource {
+  source: string;
+  masked: string;
+  rules: Rule[];
 }
 
 const CSS_TOKEN = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|[()[\]{}:;,]/g;
@@ -34,51 +41,72 @@ function maskSource(source: string): { code: string; masked: string } {
   return { code, masked };
 }
 
-function isNested(source: string, index: number): boolean {
-  const before = source.slice(0, index);
-  return before.split("{").length > before.split("}").length;
+function parseDeclarations(code: string, body: string, bodyStart: number, shared: boolean): Declaration[] {
+  const declarations: Declaration[] = [];
+  const ruleEnd = bodyStart + body.length + 1;
+  let offset = bodyStart;
+  for (const part of body.split(";")) {
+    const colon = part.indexOf(":");
+    if (colon >= 0) {
+      const raw = code.slice(offset, offset + part.length);
+      const rest = raw.slice(colon + 1);
+      const priority = part.slice(colon + 1).match(/!\s*important\s*$/i)?.[0] ?? "";
+      declarations.push({
+        name: raw.slice(0, colon).trim(),
+        value: rest.slice(0, rest.length - priority.length).trim(),
+        start: offset + raw.length - raw.trimStart().length,
+        valueStart: offset + colon + 1 + rest.length - rest.trimStart().length,
+        end: offset + raw.trimEnd().length,
+        important: priority !== "",
+        shared,
+        ruleEnd,
+      });
+    }
+    offset += part.length + 1;
+  }
+  return declarations;
+}
+
+let lastParsed: ParsedSource | undefined;
+
+function parseSource(source: string): ParsedSource {
+  if (lastParsed?.source === source) return lastParsed;
+  const { code, masked } = maskSource(source);
+  const rules: Rule[] = [];
+  let depth = 0;
+  let selectorStart = 0;
+  let open = -1;
+  for (const { 0: brace, index } of masked.matchAll(/[{}]/g)) {
+    if (brace === "{") {
+      if (open >= 0) selectorStart = open + 1;
+      open = index;
+      depth++;
+      continue;
+    }
+    depth--;
+    if (open >= 0 && depth <= 0) {
+      const selector = masked.slice(selectorStart, open);
+      const selectors = selector.split(",").map((entry) => entry.trim());
+      const shared = selectors.length > 1;
+      const bodyStart = open + 1;
+      rules.push({
+        start: selectorStart + selector.length - selector.trimStart().length,
+        bodyStart,
+        bodyEnd: index,
+        selectors,
+        shared,
+        declarations: parseDeclarations(code, masked.slice(bodyStart, index), bodyStart, shared),
+      });
+    }
+    open = -1;
+    selectorStart = index + 1;
+  }
+  lastParsed = { source, masked, rules };
+  return lastParsed;
 }
 
 function findRules(source: string, scope: ThemeScope): Rule[] {
-  const rules: Rule[] = [];
-  const { code, masked } = maskSource(source);
-  for (const match of masked.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
-    const [text, selector = "", body = ""] = match;
-    const selectors = selector.split(",").map((entry) => entry.trim());
-    if (!selectors.includes(scope) || isNested(masked, match.index)) continue;
-    const shared = selectors.length > 1;
-    const bodyStart = match.index + selector.length + 1;
-    const bodyEnd = match.index + text.length - 1;
-    const declarations: Declaration[] = [];
-    let offset = bodyStart;
-    for (const part of body.split(";")) {
-      const colon = part.indexOf(":");
-      if (colon >= 0) {
-        const raw = code.slice(offset, offset + part.length);
-        const rest = raw.slice(colon + 1);
-        const priority = part.slice(colon + 1).match(/!\s*important\s*$/i)?.[0] ?? "";
-        declarations.push({
-          name: raw.slice(0, colon).trim(),
-          value: rest.slice(0, rest.length - priority.length).trim(),
-          start: offset + raw.length - raw.trimStart().length,
-          valueStart: offset + colon + 1 + rest.length - rest.trimStart().length,
-          end: offset + raw.trimEnd().length,
-          important: priority !== "",
-          shared,
-          ruleEnd: bodyEnd + 1,
-        });
-      }
-      offset += part.length + 1;
-    }
-    rules.push({
-      start: match.index + selector.length - selector.trimStart().length,
-      bodyStart,
-      bodyEnd,
-      shared,
-      declarations,
-    });
-  }
-  return rules;
+  return parseSource(source).rules.filter((rule) => rule.selectors.includes(scope));
 }
 
 function findDeclarations(source: string, scope: ThemeScope, name: string): Declaration[] {
@@ -116,7 +144,7 @@ export function setThemeVar(
     .filter((candidate) => !candidate.shared && (!existing || candidate.start > existing.ruleEnd))
     .at(-1);
   if (rule) {
-    const body = maskSource(source).masked.slice(rule.bodyStart, rule.bodyEnd).trimEnd();
+    const body = parseSource(source).masked.slice(rule.bodyStart, rule.bodyEnd).trimEnd();
     const separatorAt = rule.bodyStart + body.length;
     const separator = body && !body.endsWith(";") ? ";" : "";
     const head = source.slice(0, separatorAt) + separator + source.slice(separatorAt, rule.bodyEnd);
