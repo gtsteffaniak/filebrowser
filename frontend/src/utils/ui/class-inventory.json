@@ -4,7 +4,7 @@
   {"selector":"button","uses":315},
   {"selector":"i","uses":309},
   {"selector":".button","uses":270},
-  {"selector":".material-symbols","uses":255},
+  {"selector":".material-symbols","uses":256},
   {"selector":"p","uses":192},
   {"selector":".item","uses":180},
   {"selector":"template","uses":167},
