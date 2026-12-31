@@ -222,4 +222,4 @@ export default {
 };
 </script>
 
-<style src="@/css/sidebar-panel.css"></style>
+<style src="@/css/components/SidebarPanel.css"></style>

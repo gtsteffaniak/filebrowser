@@ -255,4 +255,4 @@ export default {
 };
 </script>
 
-<style src="@/css/sidebar-general.css"></style>
+<style src="@/css/components/SidebarGeneral.css"></style>

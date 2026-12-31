@@ -42,6 +42,21 @@ func TestCompileImportantPreserved(t *testing.T) {
 	}
 }
 
+func TestCompileAllowsLayoutProperties(t *testing.T) {
+	src := `:root {
+  position: fixed;
+  display: flex;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}`
+	res, err := Compile(src)
+	if err != nil {
+		t.Fatalf("expected layout/font properties to compile: %v", err)
+	}
+	if !strings.Contains(res.CSS, "display: flex") {
+		t.Fatalf("missing display:\n%s", res.CSS)
+	}
+}
+
 func TestCompileRejectsURL(t *testing.T) {
 	_, err := Compile(`:root { background: url(https://evil.example/x.png); }`)
 	if err == nil {
@@ -56,6 +71,13 @@ func TestCompileRejectsImport(t *testing.T) {
 	}
 }
 
+func TestCompileRejectsFontFace(t *testing.T) {
+	_, err := Compile(`@font-face { font-family: x; src: url(https://evil.example/f.woff); } :root { color: red; }`)
+	if err == nil {
+		t.Fatal("expected @font-face rejection")
+	}
+}
+
 func TestCompileRejectsAttributeSelector(t *testing.T) {
 	_, err := Compile(`a[href] { color: red; }`)
 	if err == nil {
@@ -67,13 +89,6 @@ func TestCompileRejectsEscapedURL(t *testing.T) {
 	_, err := Compile(`:root { color: \75 rl(https://evil.example); }`)
 	if err == nil {
 		t.Fatal("expected escaped url rejection")
-	}
-}
-
-func TestCompileRejectsUnknownProperty(t *testing.T) {
-	_, err := Compile(`:root { position: fixed; }`)
-	if err == nil {
-		t.Fatal("expected position rejection")
 	}
 }
 
@@ -120,10 +135,13 @@ func TestCompileBlockedTypeSelector(t *testing.T) {
 	}
 }
 
-func TestCompileVarAllowlist(t *testing.T) {
-	_, err := Compile(`:root { color: var(--not-real); }`)
-	if err == nil {
-		t.Fatal("expected unknown var rejection")
+func TestCompileCustomPropertyReference(t *testing.T) {
+	res, err := Compile(`:root { color: var(--not-in-bundled-set); }`)
+	if err != nil {
+		t.Fatalf("expected arbitrary custom property reference: %v", err)
+	}
+	if !strings.Contains(res.CSS, "var(--not-in-bundled-set)") {
+		t.Fatalf("unexpected output:\n%s", res.CSS)
 	}
 }
 
@@ -154,16 +172,22 @@ func TestCompileBundledThemeClass(t *testing.T) {
 func TestCompileBorderShorthandWithSpacedColor(t *testing.T) {
 	res, err := Compile(".button { border: 1px solid rgb(20, 30, 40); }")
 	if err != nil {
-		t.Fatalf("expected spaced rgb() in border shorthand: %v", err)
+		t.Fatalf("expected border shorthand: %v", err)
 	}
 	if !strings.Contains(res.CSS, "border: 1px solid rgb(20, 30, 40)") {
 		t.Fatalf("unexpected border output:\n%s", res.CSS)
 	}
 }
 
-func TestCompileRejectsQuotedColorFunction(t *testing.T) {
-	_, err := Compile(`:root { color: rgb("0,0,0"); }`)
+func TestCompileRejectsDataURLInValue(t *testing.T) {
+	_, err := Compile(`:root { background: data:image/png;base64,abc; }`)
 	if err == nil {
-		t.Fatal("expected quoted color function rejection")
+		t.Fatal("expected data: rejection")
+	}
+}
+
+func TestForbiddenConstructsDocumented(t *testing.T) {
+	if len(forbiddenConstructs) < 10 {
+		t.Fatal("expected a substantial blocklist")
 	}
 }

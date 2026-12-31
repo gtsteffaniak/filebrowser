@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
@@ -52,7 +52,11 @@ export function useThemeDraft() {
     draftSource.value = theme?.source || "";
     bufferVersion.value++;
     error.value = "";
+    mutations.setThemeStudioActiveThemeId(theme?.id ?? null);
+    mutations.setThemeStudioDirty(false);
   }
+
+  watch(dirty, value => mutations.setThemeStudioDirty(value), { immediate: true });
 
   async function initialize() {
     busy.value = true;
@@ -134,7 +138,7 @@ export function useThemeDraft() {
 
   return reactive({
     openTheme, catalog, quota, draftSource, sourceBytes, busy, dirty, invalid, error,
-    canCopyToSystem, readOnly, bufferVersion, initialize, apply, confirmDiscard,
+    canCopyToSystem, readOnly, bufferVersion, initialize, apply, confirmDiscard, load,
   });
 }
 

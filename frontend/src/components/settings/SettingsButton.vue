@@ -57,4 +57,4 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/settings-button.css"></style>
+<style scoped src="@/css/components/SettingsButton.css"></style>

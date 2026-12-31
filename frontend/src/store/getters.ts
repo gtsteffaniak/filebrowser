@@ -109,6 +109,9 @@ export const getters = {
     const cv = getters.currentView()
     return previewViews.includes(cv)
   },
+  isThemeStudioEditing: () => {
+    return (state.route?.path || "") === "/tools/themeStudio" && state.themeStudio.activeThemeId !== null;
+  },
   isScrollable: () => {
     if (getters.currentView() === 'markdownViewer') {
       return !isHtmlMimeType(state.req?.type);
@@ -606,6 +609,9 @@ export const getters = {
     const isSidebarVisible = getters.isSidebarVisible()
     if (isSidebarVisible) {
       if (cv === "tools") {
+        if (getters.isThemeStudioEditing()) {
+          return "close";
+        }
         if (state.user.stickySidebar) {
           return "menu";
         }
@@ -629,7 +635,7 @@ export const getters = {
       return "close";
     }
     if (cv === "tools") {
-      return "menu";
+      return getters.isThemeStudioEditing() ? "close" : "menu";
     }
     if (state.shareInfo?.singleFileShare) {
       return "menu";

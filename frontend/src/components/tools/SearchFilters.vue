@@ -123,4 +123,4 @@ const mediaTypeOptions = computed(() => [
   min-width: 0;
 }
 </style>
-<style scoped src="@/css/search-constraints.css"></style>
+<style scoped src="@/css/components/SearchFilters.css"></style>

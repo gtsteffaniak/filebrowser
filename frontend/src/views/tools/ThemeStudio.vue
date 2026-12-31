@@ -38,7 +38,7 @@
               <i class="material-symbols">{{ dark ? 'dark_mode' : 'light_mode' }}</i>
             </button>
             <button type="button" class="action" :aria-label="t('tools.themeStudio.narrow')" :title="t('tools.themeStudio.narrow')" :aria-pressed="narrow" @click="narrow = !narrow">
-              <i class="material-symbols">dock_to_right</i>
+              <i class="material-symbols">mobile</i>
             </button>
             <button type="button" class="action" :aria-label="t('tools.themeStudio.applyPreview')" :title="t('tools.themeStudio.applyPreview')" :aria-pressed="enabled" @click="enabled = !enabled">
               <i class="material-symbols">{{ enabled ? 'visibility' : 'visibility_off' }}</i>
@@ -79,7 +79,7 @@ import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.
 import SplitPreview from "@/components/ui/SplitPreview.vue";
 import ThemeCatalogTable from "./ThemeCatalogTable.vue";
 import ThemePreview from "./ThemePreview.vue";
-import { useThemeDraft, type ThemeAction } from "./useThemeDraft.ts";
+import { useThemeDraft, type ThemeAction } from "@/composables/theme/useThemeDraft.ts";
 import type { ThemeListItem } from "@/types/themes.ts";
 
 const { t } = useI18n();
@@ -171,6 +171,14 @@ function openOptions() {
 }
 
 async function openTheme(row: ThemeListItem) {
+  if (!state.previousHistoryItem?.returnTo) {
+    mutations.setPreviousHistoryItem({
+      name: row.name,
+      source: "",
+      path: "",
+      returnTo: state.route.fullPath,
+    });
+  }
   await draft.apply("open", row.id, row.name);
 }
 
@@ -235,6 +243,11 @@ watch(editing, ready => {
     editor.value = undefined;
   }
 }, { immediate: true });
+watch(() => state.themeStudio.activeThemeId, (id, previous) => {
+  if (previous && !id && draft.openTheme) {
+    draft.load();
+  }
+});
 
 function beforeUnload(event: BeforeUnloadEvent) {
   if (draft.dirty) {

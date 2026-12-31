@@ -24,7 +24,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { mutations } from "@/store/index.ts";
 import ThemeCatalogTable from "@/views/tools/ThemeCatalogTable.vue";
 import type { ThemeListItem } from "@/types/themes.ts";
-import type { ThemeAction, ThemeDraft } from "@/views/tools/useThemeDraft.ts";
+import type { ThemeAction, ThemeDraft } from "@/composables/theme/useThemeDraft.ts";
 
 const { draft, promptId } = defineProps<{ draft: ThemeDraft; promptId: number }>();
 const { t } = useI18n();

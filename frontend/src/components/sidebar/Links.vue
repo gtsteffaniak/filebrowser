@@ -681,7 +681,7 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/sidebar-links.css"></style>
+<style scoped src="@/css/components/SidebarLinks.css"></style>
 
 <style scoped>
 .sidebar-links-header :deep(.sidebar-mode-toggle) {

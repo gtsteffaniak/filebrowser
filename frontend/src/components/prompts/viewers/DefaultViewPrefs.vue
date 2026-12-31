@@ -119,4 +119,4 @@ export default {
 };
 </script>
 
-<style scoped src="@/css/default-view-prefs.css"></style>
+<style scoped src="@/css/components/DefaultViewPrefs.css"></style>

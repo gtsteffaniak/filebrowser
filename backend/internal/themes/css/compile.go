@@ -3,7 +3,6 @@ package css
 import (
 	"fmt"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -30,7 +29,7 @@ type Result struct {
 	OutputBytes  int
 }
 
-// Compile parses source as the documented theme CSS subset and returns canonical CSS.
+// Compile parses user theme CSS with a safety blocklist (not a property allowlist) and returns canonical CSS.
 func Compile(source string) (Result, error) {
 	res := Result{SourceBytes: len(source)}
 	if !utf8.ValidString(source) {
@@ -151,15 +150,7 @@ func stripComments(src string) (string, error) {
 
 func rejectForbiddenText(src string) error {
 	lower := strings.ToLower(src)
-	blocked := []string{
-		"@import", "@font-face", "@keyframes", "@charset", "@namespace",
-		"@supports", "@layer", "@page", "@document", "@-moz-document",
-		"url(", "image(", "image-set(", "cross-fade(", "element(",
-		"expression(", "behavior:", "-moz-binding", "javascript:",
-		"vbscript:", "data:", "</style", "<script", "attr(",
-		"counter(", "counters(",
-	}
-	for _, f := range blocked {
+	for _, f := range forbiddenConstructs {
 		if strings.Contains(lower, f) {
 			return Diagnostic{Message: "forbidden construct: " + strings.TrimRight(f, "(")}
 		}
@@ -546,8 +537,25 @@ func (p *parser) parseDeclaration() (string, error) {
 	p.skipSpace()
 	valStart := p.i
 	depth := 0
+	inStr := byte(0)
 	for p.i < len(p.s) {
 		c := p.peek()
+		if inStr != 0 {
+			p.adv()
+			if c == '\\' && p.i < len(p.s) {
+				p.adv()
+				continue
+			}
+			if c == inStr {
+				inStr = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			inStr = c
+			p.adv()
+			continue
+		}
 		if c == '(' {
 			depth++
 			p.adv()
@@ -563,9 +571,6 @@ func (p *parser) parseDeclaration() (string, error) {
 		}
 		if (c == ';' || c == '}') && depth == 0 {
 			break
-		}
-		if c == '"' || c == '\'' {
-			return "", p.err("quoted values are not allowed")
 		}
 		p.adv()
 	}
@@ -619,23 +624,6 @@ func isIdentPart(c byte) bool {
 }
 
 func compileValue(prop, raw string) (string, error) {
-	if strings.HasPrefix(prop, "--") {
-		if !isAllowedCustomProperty(prop) {
-			return "", fmt.Errorf("custom property is not in the allowlist: %s", prop)
-		}
-		if strings.EqualFold(prop, "--hover-transform") {
-			return compileTransform(raw)
-		}
-		return compileTypedValue(customPropertyKind(prop), raw)
-	}
-	kind, ok := allowedProperties[prop]
-	if !ok {
-		return "", fmt.Errorf("property is not allowed: %s", prop)
-	}
-	return compileTypedValue(kind, raw)
-}
-
-func compileTypedValue(kind propKind, raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", fmt.Errorf("empty value")
@@ -643,367 +631,18 @@ func compileTypedValue(kind propKind, raw string) (string, error) {
 	if strings.ContainsAny(raw, "{}[]") {
 		return "", fmt.Errorf("invalid characters in value")
 	}
-	switch kind {
-	case propColor, propCustom:
-		return compileColorish(raw)
-	case propLength, propRadius:
-		return compileLength(raw, kind == propRadius)
-	case propBorderStyle:
-		return compileKeyword(raw, "none", "solid", "dashed", "dotted", "hidden")
-	case propBorderShorthand:
-		return compileBorderShorthand(raw)
-	case propShadow:
-		return compileShadow(raw)
-	case propNumber:
-		return compileNumber(raw, 0, 1)
-	case propFontWeight:
-		return compileKeyword(raw, "normal", "bold", "bolder", "lighter", "100", "200", "300", "400", "500", "600", "700", "800", "900")
-	case propBox:
-		parts := strings.Fields(raw)
-		if len(parts) == 0 || len(parts) > 4 {
-			return "", fmt.Errorf("invalid box value")
-		}
-		out := make([]string, len(parts))
-		for i, p := range parts {
-			v, err := compileLength(p, false)
-			if err != nil {
-				return "", err
-			}
-			out[i] = v
-		}
-		return strings.Join(out, " "), nil
-	default:
-		return "", fmt.Errorf("unsupported value")
-	}
-}
-
-func compileColorish(raw string) (string, error) {
-	raw = strings.TrimSpace(raw)
-	low := strings.ToLower(raw)
-	if strings.HasPrefix(low, "var(") {
-		return compileVar(raw)
-	}
-	if ok, canon := isLiteralColor(low); ok {
-		return canon, nil
-	}
-	if strings.HasPrefix(low, "rgb(") || strings.HasPrefix(low, "rgba(") ||
-		strings.HasPrefix(low, "hsl(") || strings.HasPrefix(low, "hsla(") {
-		if strings.Contains(low, "url") || strings.Contains(low, "var(") {
-			return "", fmt.Errorf("nested functions are not allowed in colors")
-		}
-		if !balancedParens(raw) {
-			return "", fmt.Errorf("unbalanced color function")
-		}
-		if len(raw) > 80 {
-			return "", fmt.Errorf("color function is too long")
-		}
-		if strings.ContainsAny(raw, `"'\\`) {
-			return "", fmt.Errorf("invalid character in color")
-		}
-		for _, r := range raw {
-			if r < 32 || r == unicode.MaxRune {
-				return "", fmt.Errorf("invalid character in color")
-			}
-		}
-		return low, nil
-	}
-	return "", fmt.Errorf("invalid color or token: %s", raw)
-}
-
-func compileVar(raw string) (string, error) {
-	trimmed := strings.TrimSpace(raw)
-	low := strings.ToLower(trimmed)
-	if !strings.HasPrefix(low, "var(") || !strings.HasSuffix(low, ")") {
-		return "", fmt.Errorf("invalid var() reference")
-	}
-	inner := strings.TrimSpace(trimmed[4 : len(trimmed)-1])
-	if strings.Contains(inner, ",") {
-		return "", fmt.Errorf("var() fallback values are not allowed")
-	}
-	if !strings.HasPrefix(inner, "--") {
-		return "", fmt.Errorf("var() must reference a custom property")
-	}
-	if !isAllowedCustomProperty(inner) {
-		return "", fmt.Errorf("var() target is not in the allowlist")
-	}
-	return "var(" + inner + ")", nil
-}
-
-func compileLength(raw string, radius bool) (string, error) {
-	low := strings.ToLower(strings.TrimSpace(raw))
-	if low == "0" || low == "none" {
-		if low == "none" && !radius {
-			return "0", nil
-		}
-		return "0", nil
-	}
-	if strings.HasPrefix(low, "var(") {
-		return compileVar(raw)
-	}
-	num, unit, err := splitNumberUnit(low)
-	if err != nil {
+	if err := validatePropertyValue(raw); err != nil {
 		return "", err
 	}
-	switch unit {
-	case "px":
-		if num < 0 || num > 64 {
-			return "", fmt.Errorf("px length out of range")
-		}
-	case "em", "rem":
-		if num < 0 || num > 4 {
-			return "", fmt.Errorf("em/rem length out of range")
-		}
-	case "%":
-		if num < 0 || num > 100 {
-			return "", fmt.Errorf("percentage out of range")
-		}
-	case "":
-		if num != 0 {
-			return "", fmt.Errorf("unitless length must be 0")
-		}
-	default:
-		return "", fmt.Errorf("length unit is not allowed")
-	}
-	return formatNum(num) + unit, nil
+	return raw, nil
 }
 
-func compileNumber(raw string, min, max float64) (string, error) {
-	low := strings.ToLower(strings.TrimSpace(raw))
-	num, unit, err := splitNumberUnit(low)
-	if err != nil {
-		return "", err
-	}
-	if unit != "" {
-		return "", fmt.Errorf("unexpected unit")
-	}
-	if num < min || num > max {
-		return "", fmt.Errorf("number out of range")
-	}
-	return formatNum(num), nil
-}
-
-func compileTransform(raw string) (string, error) {
-	low := strings.ToLower(strings.TrimSpace(raw))
-	if low == "none" {
-		return "none", nil
-	}
-	if strings.HasPrefix(low, "var(") {
-		return compileVar(raw)
-	}
-	if strings.HasPrefix(low, "scale(") && strings.HasSuffix(low, ")") {
-		inner := strings.TrimSpace(low[6 : len(low)-1])
-		n, unit, err := splitNumberUnit(inner)
-		if err != nil || unit != "" {
-			return "", fmt.Errorf("invalid scale()")
+func validatePropertyValue(raw string) error {
+	if err := rejectForbiddenText(raw); err != nil {
+		if d, ok := err.(Diagnostic); ok {
+			return fmt.Errorf("%s", d.Message)
 		}
-		if n < 1 || n > 1.08 {
-			return "", fmt.Errorf("scale() out of range")
-		}
-		return "scale(" + formatNum(n) + ")", nil
+		return err
 	}
-	return "", fmt.Errorf("transform is not allowed")
-}
-
-func compileKeyword(raw string, allowed ...string) (string, error) {
-	low := strings.ToLower(strings.TrimSpace(raw))
-	if strings.HasPrefix(low, "var(") {
-		return compileVar(raw)
-	}
-	for _, a := range allowed {
-		if low == a {
-			return a, nil
-		}
-	}
-	return "", fmt.Errorf("value is not allowed: %s", raw)
-}
-
-func splitValueTokens(raw string) []string {
-	var parts []string
-	start := 0
-	depth := 0
-	for i := 0; i < len(raw); i++ {
-		switch raw[i] {
-		case '(':
-			depth++
-		case ')':
-			if depth > 0 {
-				depth--
-			}
-		case ' ', '\t', '\n', '\r', '\f':
-			if depth == 0 {
-				if i > start {
-					parts = append(parts, raw[start:i])
-				}
-				start = i + 1
-			}
-		}
-	}
-	if start < len(raw) {
-		parts = append(parts, raw[start:])
-	}
-	return parts
-}
-
-func compileBorderShorthand(raw string) (string, error) {
-	parts := splitValueTokens(raw)
-	if len(parts) == 0 || len(parts) > 3 {
-		return "", fmt.Errorf("invalid border shorthand")
-	}
-	out := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if v, err := compileLength(part, false); err == nil {
-			out = append(out, v)
-			continue
-		}
-		if v, err := compileKeyword(part, "none", "solid", "dashed", "dotted", "hidden"); err == nil {
-			out = append(out, v)
-			continue
-		}
-		if v, err := compileColorish(part); err == nil {
-			out = append(out, v)
-			continue
-		}
-		return "", fmt.Errorf("invalid border value: %s", part)
-	}
-	return strings.Join(out, " "), nil
-}
-
-func compileShadow(raw string) (string, error) {
-	low := strings.ToLower(strings.TrimSpace(raw))
-	if low == "none" {
-		return "none", nil
-	}
-	if strings.HasPrefix(low, "var(") {
-		return compileVar(raw)
-	}
-	if strings.Contains(low, "inset") {
-		return "", fmt.Errorf("inset box-shadow is not allowed")
-	}
-	parts := splitValueTokens(raw)
-	if len(parts) < 2 || len(parts) > 6 {
-		return "", fmt.Errorf("invalid box-shadow")
-	}
-	out := make([]string, 0, len(parts))
-	lengths := 0
-	for _, part := range parts {
-		if v, err := compileLength(part, false); err == nil {
-			lengths++
-			if lengths > 4 {
-				return "", fmt.Errorf("too many shadow lengths")
-			}
-			out = append(out, v)
-			continue
-		}
-		if v, err := compileColorish(part); err == nil {
-			out = append(out, v)
-			continue
-		}
-		return "", fmt.Errorf("invalid box-shadow value")
-	}
-	return strings.Join(out, " "), nil
-}
-
-func splitNumberUnit(s string) (float64, string, error) {
-	i := 0
-	if i < len(s) && (s[i] == '+' || s[i] == '-') {
-		return 0, "", fmt.Errorf("signed lengths are not allowed except via 0")
-	}
-	dots := 0
-	for i < len(s) && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.') {
-		if s[i] == '.' {
-			dots++
-			if dots > 1 {
-				return 0, "", fmt.Errorf("invalid number")
-			}
-		}
-		i++
-	}
-	if i == 0 {
-		return 0, "", fmt.Errorf("expected number")
-	}
-	var num float64
-	if _, err := fmt.Sscanf(s[:i], "%f", &num); err != nil {
-		return 0, "", fmt.Errorf("invalid number")
-	}
-	unit := s[i:]
-	return num, unit, nil
-}
-
-func formatNum(n float64) string {
-	s := fmt.Sprintf("%.4f", n)
-	s = strings.TrimRight(s, "0")
-	s = strings.TrimRight(s, ".")
-	if s == "" || s == "-0" {
-		return "0"
-	}
-	return s
-}
-
-func balancedParens(s string) bool {
-	n := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] == '(' {
-			n++
-		}
-		if s[i] == ')' {
-			n--
-			if n < 0 {
-				return false
-			}
-		}
-	}
-	return n == 0
-}
-
-func isLiteralColor(low string) (bool, string) {
-	if low == "transparent" || low == "currentcolor" {
-		return true, low
-	}
-	if strings.HasPrefix(low, "#") {
-		h := low[1:]
-		if len(h) != 3 && len(h) != 4 && len(h) != 6 && len(h) != 8 {
-			return false, ""
-		}
-		for _, c := range h {
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-				return false, ""
-			}
-		}
-		return true, low
-	}
-	named := map[string]struct{}{
-		"aliceblue": {}, "antiquewhite": {}, "aqua": {}, "aquamarine": {}, "azure": {},
-		"beige": {}, "bisque": {}, "black": {}, "blanchedalmond": {}, "blue": {}, "blueviolet": {},
-		"brown": {}, "burlywood": {}, "cadetblue": {}, "chartreuse": {}, "chocolate": {},
-		"coral": {}, "cornflowerblue": {}, "cornsilk": {}, "crimson": {}, "cyan": {},
-		"darkblue": {}, "darkcyan": {}, "darkgoldenrod": {}, "darkgray": {}, "darkgreen": {},
-		"darkgrey": {}, "darkkhaki": {}, "darkmagenta": {}, "darkolivegreen": {}, "darkorange": {},
-		"darkorchid": {}, "darkred": {}, "darksalmon": {}, "darkseagreen": {}, "darkslateblue": {},
-		"darkslategray": {}, "darkslategrey": {}, "darkturquoise": {}, "darkviolet": {}, "deeppink": {},
-		"deepskyblue": {}, "dimgray": {}, "dimgrey": {}, "dodgerblue": {}, "firebrick": {},
-		"floralwhite": {}, "forestgreen": {}, "fuchsia": {}, "gainsboro": {}, "ghostwhite": {},
-		"gold": {}, "goldenrod": {}, "gray": {}, "green": {}, "greenyellow": {}, "grey": {},
-		"honeydew": {}, "hotpink": {}, "indianred": {}, "indigo": {}, "ivory": {},
-		"khaki": {}, "lavender": {}, "lavenderblush": {}, "lawngreen": {}, "lemonchiffon": {},
-		"lightblue": {}, "lightcoral": {}, "lightcyan": {}, "lightgoldenrodyellow": {}, "lightgray": {},
-		"lightgreen": {}, "lightgrey": {}, "lightpink": {}, "lightsalmon": {}, "lightseagreen": {},
-		"lightskyblue": {}, "lightslategray": {}, "lightslategrey": {}, "lightsteelblue": {}, "lightyellow": {},
-		"lime": {}, "limegreen": {}, "linen": {}, "magenta": {}, "maroon": {}, "mediumaquamarine": {},
-		"mediumblue": {}, "mediumorchid": {}, "mediumpurple": {}, "mediumseagreen": {}, "mediumslateblue": {},
-		"mediumspringgreen": {}, "mediumturquoise": {}, "mediumvioletred": {}, "midnightblue": {}, "mintcream": {},
-		"mistyrose": {}, "moccasin": {}, "navajowhite": {}, "navy": {}, "oldlace": {},
-		"olive": {}, "olivedrab": {}, "orange": {}, "orangered": {}, "orchid": {},
-		"palegoldenrod": {}, "palegreen": {}, "paleturquoise": {}, "palevioletred": {}, "papayawhip": {},
-		"peachpuff": {}, "peru": {}, "pink": {}, "plum": {}, "powderblue": {},
-		"purple": {}, "rebeccapurple": {}, "red": {}, "rosybrown": {}, "royalblue": {},
-		"saddlebrown": {}, "salmon": {}, "sandybrown": {}, "seagreen": {}, "seashell": {},
-		"sienna": {}, "silver": {}, "skyblue": {}, "slateblue": {}, "slategray": {},
-		"slategrey": {}, "snow": {}, "springgreen": {}, "steelblue": {}, "tan": {},
-		"teal": {}, "thistle": {}, "tomato": {}, "turquoise": {}, "violet": {},
-		"wheat": {}, "white": {}, "whitesmoke": {}, "yellow": {}, "yellowgreen": {},
-	}
-	if _, ok := named[low]; ok {
-		return true, low
-	}
-	return false, ""
+	return nil
 }

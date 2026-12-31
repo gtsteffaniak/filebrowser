@@ -78,7 +78,7 @@ function add() {
 }
 </script>
 
-<style scoped src="@/css/entity-picker-list.css"></style>
+<style scoped src="@/css/components/EntityPickerList.css"></style>
 <style scoped>
 .picker-controls {
   display: grid;

@@ -454,7 +454,7 @@ function cancelChanges() {
 }
 </script>
 
-<style scoped src="@/css/access-controls.css"></style>
+<style scoped src="@/css/components/Access.css"></style>
 <style scoped>
 .form-flex-group {
   margin-top: 1em;
