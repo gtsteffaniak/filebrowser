@@ -195,7 +195,9 @@ func themeResetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 	if err := state.UpdateUser(&u, "", "customTheme"); err != nil {
 		return http.StatusInternalServerError, err
 	}
-	return RenderJSON(w, r, map[string]string{"id": u.CustomTheme, "css": ""})
+	payload := state.CurrentThemePayload(&u, "", false)
+	payload["selection"] = u.CustomTheme
+	return RenderJSON(w, r, payload)
 }
 
 func readThemeBody(w http.ResponseWriter, r *http.Request) (themeWriteBody, int, error) {
