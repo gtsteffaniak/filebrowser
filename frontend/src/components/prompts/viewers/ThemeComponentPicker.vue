@@ -87,11 +87,19 @@ function add() {
 }
 .picker-controls .button-group { margin: 0; }
 .picker-controls p { margin: 0; }
+.entity-picker-list {
+  padding: 2px 1%;
+}
 :where(.entity-picker-row) {
   width: 100%;
   font: inherit;
   color: inherit;
-  border: none;
+  border: var(--borderWidth) solid transparent;
   background-color: transparent;
+}
+.entity-picker-row.entity-picker-row--picked {
+  background: color-mix(in srgb, var(--primaryColor) 50%, transparent);
+  border-color: var(--primaryColor);
+  color: white;
 }
 </style>
