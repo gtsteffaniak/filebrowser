@@ -2,41 +2,44 @@ package css
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // scan removes comments and rejects anything that a browser could read differently or that is on the blocklist.
 func scan(src string, opts Options) (string, error) {
 	var out strings.Builder
 	var brackets []byte
-	line := 1
-	fail := func(msg string) (string, error) {
-		return "", Diagnostic{Line: line, Column: 1, Message: msg}
+	fail := func(at int, msg string) (string, error) {
+		return "", diagnosticAt(src, at, msg)
 	}
 	if i := strings.Index(src, "</"); i >= 0 {
-		line += strings.Count(src[:i], "\n")
-		return fail(`"</" is not allowed`)
+		return fail(i, `"</" is not allowed`)
 	}
-	if strings.Contains(src, "<!") {
-		return fail(`"<!" is not allowed`)
+	if i := strings.Index(src, "<!"); i >= 0 {
+		return fail(i, `"<!" is not allowed`)
 	}
 	for i := 0; i < len(src); i++ {
 		c := src[i]
+		// isIdentByte would read these as part of a name
+		if c >= utf8.RuneSelf {
+			if r, _ := utf8.DecodeRuneInString(src[i:]); unicode.IsSpace(r) {
+				return fail(i, "non-ASCII whitespace is only allowed inside strings and comments")
+			}
+		}
 		switch c {
 		case 0:
-			return fail("NUL bytes are not allowed")
+			return fail(i, "NUL bytes are not allowed")
 		case '\\':
-			return fail("escapes are only allowed inside strings")
-		case '\n':
-			line++
+			return fail(i, "escapes are only allowed inside strings")
 		case '/':
 			if i+1 < len(src) && src[i+1] == '*' {
 				end := strings.Index(src[i+2:], "*/")
 				if end < 0 {
-					return fail("unclosed comment")
+					return fail(i, "unclosed comment")
 				}
 				comment := src[i : i+end+4]
 				newlines := strings.Count(comment, "\n")
-				line += newlines
 				out.WriteByte(' ')
 				out.WriteString(strings.Repeat("\n", newlines))
 				i += len(comment) - 1
@@ -45,7 +48,7 @@ func scan(src string, opts Options) (string, error) {
 		case '"', '\'':
 			end, err := stringEnd(src, i)
 			if err != "" {
-				return fail(err)
+				return fail(i, err)
 			}
 			out.WriteString(src[i : end+1])
 			i = end
@@ -53,7 +56,7 @@ func scan(src string, opts Options) (string, error) {
 		case '@':
 			name := strings.ToLower(src[i+1 : identEnd(src, i+1)])
 			if _, blocked := blockedAtRules[name]; blocked {
-				return fail("at-rule is not allowed: @" + name)
+				return fail(i, "at-rule is not allowed: @"+name)
 			}
 		case '(':
 			start := len(out.String())
@@ -62,13 +65,14 @@ func scan(src string, opts Options) (string, error) {
 				start--
 			}
 			name := strings.ToLower(written[start:])
+			nameAt := i - len(written[start:])
 			if _, blocked := blockedFunctions[name]; blocked {
-				return fail("function is not allowed: " + name + "()")
+				return fail(nameAt, "function is not allowed: "+name+"()")
 			}
 			if name == "url" {
 				url, end, err := urlArgument(src, i+1, opts)
 				if err != "" {
-					return fail(err)
+					return fail(nameAt, err)
 				}
 				out.WriteString(`("`)
 				out.WriteString(url)
@@ -83,14 +87,14 @@ func scan(src string, opts Options) (string, error) {
 			brackets = append(brackets, '}')
 		case ')', ']', '}':
 			if len(brackets) == 0 || brackets[len(brackets)-1] != c {
-				return fail("unbalanced '" + string(c) + "'")
+				return fail(i, "unbalanced '"+string(c)+"'")
 			}
 			brackets = brackets[:len(brackets)-1]
 		}
 		out.WriteByte(c)
 	}
 	if len(brackets) > 0 {
-		return fail("missing '" + string(brackets[len(brackets)-1]) + "'")
+		return fail(len(src), "missing '"+string(brackets[len(brackets)-1])+"'")
 	}
 	return out.String(), nil
 }

@@ -228,8 +228,13 @@ func themePreviewDocumentHandler(w http.ResponseWriter, r *http.Request, d *Cont
 		return http.StatusForbidden, nil
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	systemTheme := false
+	if id := themeQueryID(r); id != "" {
+		detail, err := state.GetThemeDetail(d.User, id)
+		systemTheme = err == nil && detail.Scope == themes.ScopeSystem
+	}
 	images := ""
-	if d.User.Permissions.Admin {
+	if d.User.Permissions.Admin || systemTheme {
 		images = "; img-src https:"
 	}
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"+images)

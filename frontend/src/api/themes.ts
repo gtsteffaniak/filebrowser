@@ -56,6 +56,6 @@ export function resetTheme() {
   return fetchJSON<CurrentThemePayload>(getApiPath("themes/reset"), { method: "POST" });
 }
 
-export function previewDocumentUrl() {
-  return getApiPath("themes/preview-document");
+export function previewDocumentUrl(systemThemeId = "") {
+  return getApiPath("themes/preview-document", { id: systemThemeId });
 }

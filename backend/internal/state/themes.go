@@ -28,6 +28,7 @@ type compiledTheme struct {
 	Bundled       bool
 	Name          string
 	CSS           string
+	AllowURLs     bool
 	loadedAt      time.Time
 	bytes         int
 }
@@ -384,11 +385,11 @@ type ThemeWriteInput struct {
 }
 
 // themeCompileOptions trusts system themes, which only admins can write
-func themeCompileOptions(row *sqldb.ThemeRow) themecss.Options {
-	if row.Scope == themes.ScopeSystem {
+func themeCompileOptions(scope, ownerKey string) themecss.Options {
+	if scope == themes.ScopeSystem {
 		return themecss.Options{AllowURLs: true}
 	}
-	ownerID, err := strconv.ParseUint(row.OwnerID.String, 10, 64)
+	ownerID, err := strconv.ParseUint(ownerKey, 10, 64)
 	if err != nil {
 		return themecss.Options{}
 	}
@@ -483,7 +484,7 @@ func UpdateTheme(actor *users.User, id string, in ThemeWriteInput) (*ThemeDetail
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
 	if row.Scope != themes.ScopeSystem || !row.Bundled {
-		if _, compileErr := themecss.Compile(in.Source, themeCompileOptions(row)); compileErr != nil {
+		if _, compileErr := themecss.Compile(in.Source, themeCompileOptions(row.Scope, row.OwnerID.String)); compileErr != nil {
 			return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, compileErr.Error())
 		}
 	}
@@ -774,7 +775,9 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 		return "", nil, themes.ErrNotFound
 	}
 	if cached := themeRuntimeCache.get(id); cached != nil {
-		if cached.PolicyVersion == themecss.PolicyVersion || cached.Bundled {
+		current := cached.PolicyVersion == themecss.PolicyVersion &&
+			cached.AllowURLs == themeCompileOptions(cached.Scope, cached.OwnerID).AllowURLs
+		if current || cached.Bundled {
 			return cached.CSS, cached, nil
 		}
 	}
@@ -788,13 +791,14 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 		return "", nil, themes.ErrCorrupt
 	}
 	cssText := ""
+	opts := themeCompileOptions(row.Scope, row.OwnerID.String)
 	if row.Bundled {
 		cssText = string(src)
 		if id == themes.BundledDefaultID {
 			cssText = ""
 		}
 	} else {
-		res, err := themecss.Compile(string(src), themeCompileOptions(row))
+		res, err := themecss.Compile(string(src), opts)
 		if err != nil {
 			logger.Warningf("theme %s failed policy: %v", id, err)
 			return "", nil, themes.ErrInvalidCSS
@@ -808,7 +812,7 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 	ent := &compiledTheme{
 		ID: row.ID, Revision: row.Revision, PolicyVersion: themecss.PolicyVersion,
 		Scope: row.Scope, OwnerID: owner, Bundled: row.Bundled, Name: row.Name,
-		CSS: cssText, bytes: len(cssText),
+		CSS: cssText, AllowURLs: opts.AllowURLs, bytes: len(cssText),
 	}
 	themeRuntimeCache.put(ent)
 	return cssText, ent, nil

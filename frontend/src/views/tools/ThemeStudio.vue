@@ -58,7 +58,7 @@
           </div>
         </div>
       </template>
-      <ThemePreview ref="themePreview" :css="enabled ? previewCSS : ''" :dark="dark" :narrow="narrow" :group="group" />
+      <ThemePreview ref="themePreview" :css="enabled ? previewCSS : ''" :dark="dark" :narrow="narrow" :group="group" :system-theme-id="systemThemeId" />
     </SplitPreview>
     <div v-if="!optionsOpen && draft.invalid" class="warning-banner" role="alert">
       {{ t("tools.themeStudio.invalidPreview") }}
@@ -153,6 +153,7 @@ const nextView = computed(() => {
 watch(() => getters.isMobile(), mobile => { view.value = mobile ? "editor" : "split"; });
 const optionsOpen = computed(() => state.prompts.find(prompt => prompt.name === "ThemeOptions"));
 const editing = computed(() => !!draft.openTheme);
+const systemThemeId = computed(() => (draft.openTheme?.scope === "system" ? draft.openTheme.id : undefined));
 
 const editorActions = computed(() => [
   { id: "theme", icon: "palette", title: t("tools.themeStudio.changeTheme"), action: openOptions, disabled: draft.busy },

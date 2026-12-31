@@ -17,6 +17,7 @@
     >
       <iframe
         ref="frame"
+        :key="url"
         class="preview-frame"
         :style="{ width: `${device.width}px`, height: `${device.height}px`, transform: `scale(${device.scale})` }"
         sandbox="allow-same-origin"
@@ -31,7 +32,7 @@
 
 <script setup lang="ts">
 import { useI18n } from "@/i18n/index.ts";
-import { onBeforeUnmount, onMounted, ref, watch, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch, useTemplateRef } from "vue";
 import { getters } from "@/store/index.ts";
 import { previewDocumentUrl } from "@/api/themes.ts";
 import { loadFullIcons } from "@/utils/ui/loadFullIcons.ts";
@@ -44,10 +45,10 @@ import {
   type ViewMode,
 } from "@/utils/listing/viewModeCycle.ts";
 
-const props = defineProps<{ css: string; dark: boolean; narrow: boolean; group: string }>();
+const props = defineProps<{ css: string; dark: boolean; narrow: boolean; group: string; systemThemeId?: string }>();
 const { t } = useI18n();
 const frame = useTemplateRef<HTMLIFrameElement>("frame");
-const url = previewDocumentUrl();
+const url = computed(() => previewDocumentUrl(props.systemThemeId));
 let observer: ResizeObserver | undefined;
 let previewViewMode: ViewMode = "list";
 let previewGallerySize = 3;

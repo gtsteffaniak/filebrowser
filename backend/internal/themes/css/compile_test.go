@@ -1,6 +1,7 @@
 package css
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -57,6 +58,26 @@ func TestCompileURLNeedsAdmin(t *testing.T) {
 	}
 }
 
+func TestCompileRejectsUnicodeSpaceURL(t *testing.T) {
+	const source = ".a{background:\u00a0url(https://example.com/a.png)}"
+	if _, err := Compile(source, Options{}); err == nil {
+		t.Errorf("expected rejection of %q", source)
+	}
+}
+
+func TestCompileErrorPosition(t *testing.T) {
+	for source, want := range map[string][2]int{
+		".a { color: red; background: url(x) }": {1, 30},
+		".a {\n  content: \"<!\" }":             {2, 13},
+		"/* a\nb */ .a { behavior: x; c: \\ }":  {2, 27},
+	} {
+		var got Diagnostic
+		if _, err := Compile(source, Options{}); !errors.As(err, &got) || got.Line != want[0] || got.Column != want[1] {
+			t.Errorf("%q: got %d:%d, want %d:%d", source, got.Line, got.Column, want[0], want[1])
+		}
+	}
+}
+
 func TestCompileRejects(t *testing.T) {
 	for _, source := range []string{
 		`.a { background: url(https://example.com/a.png) }`,
@@ -82,6 +103,8 @@ func TestCompileRejects(t *testing.T) {
 		`.a { color: red; !important; }`,
 		`.a { color: red } /* open`,
 		``,
+		".a{background:\u00a0url(http://e/x)}",
+		".a{background:\u2003image-set(\"https://example.com/a.png\" 1x)}",
 	} {
 		if _, err := Compile(source, admin); err == nil {
 			t.Errorf("expected rejection of %q", source)

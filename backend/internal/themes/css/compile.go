@@ -6,6 +6,10 @@ import (
 	"unicode/utf8"
 )
 
+// cssSpace is what CSS treats as whitespace. Trimming anything wider would emit
+// text that differs from what scan checked.
+const cssSpace = " \t\r\n\f"
+
 // Diagnostic describes a validation failure.
 type Diagnostic struct {
 	Line    int    `json:"line"`
@@ -76,8 +80,13 @@ type parser struct {
 }
 
 func (p *parser) err(at int, msg string) Diagnostic {
-	line := 1 + strings.Count(p.s[:at], "\n")
-	column := at - strings.LastIndexByte(p.s[:at], '\n')
+	return diagnosticAt(p.s, at, msg)
+}
+
+// diagnosticAt reports msg at the line and byte column of offset at in src
+func diagnosticAt(src string, at int, msg string) Diagnostic {
+	line := 1 + strings.Count(src[:at], "\n")
+	column := at - strings.LastIndexByte(src[:at], '\n')
 	return Diagnostic{Line: line, Column: column, Message: msg}
 }
 
@@ -111,8 +120,8 @@ func (p *parser) block(depth int) error {
 	for {
 		start := p.i
 		raw, end := p.next()
-		text := strings.TrimSpace(raw)
-		at := start + len(raw) - len(strings.TrimLeft(raw, " \t\r\n\f"))
+		text := strings.Trim(raw, cssSpace)
+		at := start + len(raw) - len(strings.TrimLeft(raw, cssSpace))
 		if end == '{' {
 			if text == "" {
 				return p.err(at, "expected a selector")
@@ -158,8 +167,8 @@ func statement(text string, depth int) (string, string) {
 		return text, ""
 	}
 	name, value, ok := strings.Cut(text, ":")
-	name = strings.TrimSpace(name)
-	value = strings.TrimSpace(value)
+	name = strings.Trim(name, cssSpace)
+	value = strings.Trim(value, cssSpace)
 	if depth == 0 || !ok || name == "" || identEnd(name, 0) != len(name) {
 		return "", "expected a rule or a declaration"
 	}

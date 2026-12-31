@@ -80,3 +80,30 @@ func TestCopyBundledThemesToPrivate(t *testing.T) {
 		}
 	}
 }
+
+func TestCachedThemeFollowsOwnerAdminPermission(t *testing.T) {
+	openThemeTestDB(t)
+	owner := &users.User{FrontendUser: users.FrontendUser{Username: "theme-admin"}}
+	owner.Permissions.Admin = true
+	if err := CreateUser(owner, ""); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := GetUserByUsername(owner.Username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theme, err := CreatePrivateTheme(&actor, ThemeWriteInput{Name: "Remote", Source: `.a { background: url("https://example.com/a.png") }`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := compiledCSS(theme.ID); err != nil {
+		t.Fatal(err)
+	}
+	actor.Permissions.Admin = false
+	if err := UpdateUser(&actor, "", "permissions"); err != nil {
+		t.Fatal(err)
+	}
+	if css, _, err := compiledCSS(theme.ID); err == nil {
+		t.Fatalf("demoted owner still gets cached CSS: %s", css)
+	}
+}
