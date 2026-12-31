@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Node } from "@babel/types";
+import { isHTMLTag, isSVGTag } from "@vue/shared";
 import { NodeTypes, parse as parseHTML, type TemplateChildNode } from "@vue/compiler-dom";
 import { parse } from "vue/compiler-sfc";
 
@@ -9,6 +10,10 @@ const jsonOutput = join(root, "src/utils/ui/class-inventory.json");
 const read = (file: string) => readFileSync(file, "utf8");
 
 const counts = new Map<string, number>();
+
+// Custom elements match isCustomElement in vite.config.ts; other unknown tags are Vue components.
+const isElement = (tag: string) =>
+  isHTMLTag(tag) || isSVGTag(tag) || tag === "video-player" || tag === "audio-player" || tag.startsWith("media-");
 
 function count(selector: string) {
   counts.set(selector, (counts.get(selector) ?? 0) + 1);
@@ -41,7 +46,7 @@ function literals(node: Node | null | undefined, emit: (value: string) => void) 
 function scan(nodes: TemplateChildNode[]) {
   for (const node of nodes) {
     if (node.type !== NodeTypes.ELEMENT) continue;
-    count(node.tag);
+    if (isElement(node.tag)) count(node.tag);
     const selectors = new Set<string>();
     for (const attr of node.props) {
       const name = attr.type === NodeTypes.ATTRIBUTE ? attr.name :
@@ -77,10 +82,11 @@ function scanFile(relativeFromFrontend: string) {
 }
 
 function scanStylesheet(relativePath: string) {
+  // drop comments, strings and URLs, then read only the text in front of each "{"
   const text = read(join(root, relativePath))
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/[^\n]*/g, "");
-  for (const match of text.matchAll(/\.(-?[a-z_][\w-]*)/gi)) {
+    .replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|url\([^)]*\)/gi, "");
+  const selectors = text.match(/[^{};]+(?=\{)/g)?.join("\n") ?? "";
+  for (const match of selectors.matchAll(/\.(-?[a-z_][\w-]*)/gi)) {
     const token = match[1];
     if (!token || token.toLowerCase() === "root") continue;
     count(`.${token}`);

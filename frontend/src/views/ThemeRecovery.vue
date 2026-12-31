@@ -26,7 +26,7 @@ async function reset() {
   message.value = "";
   try {
     const payload = await resetTheme();
-    mutations.setSavedCustomTheme("");
+    mutations.setSavedCustomTheme(payload.id);
     applyUserThemeCSS(payload.css || "");
     message.value = t("settings.settingsUpdated");
   } catch (e) {

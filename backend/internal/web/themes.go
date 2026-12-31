@@ -189,7 +189,7 @@ func themeResetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 		return http.StatusUnauthorized, nil
 	}
 	u := *d.User
-	u.CustomTheme = ""
+	u.CustomTheme = themes.BundledDefaultID
 	if err := state.UpdateUser(&u, "", "customTheme"); err != nil {
 		return http.StatusInternalServerError, err
 	}

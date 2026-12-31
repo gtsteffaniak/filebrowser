@@ -893,7 +893,7 @@ export const mutations = {
     const generation = ++appliedThemeGeneration;
     try {
       const payload = await getCurrentTheme(getters.shareHash());
-      if (generation !== appliedThemeGeneration) {
+      if (generation !== appliedThemeGeneration || state.route?.name === "ThemeRecovery") {
         return;
       }
       applyUserThemeCSS(payload?.css || "");

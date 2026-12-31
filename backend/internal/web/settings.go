@@ -375,15 +375,10 @@ type shareDefaultsResponse struct {
 }
 
 func settingsShareDefaultsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	enforced := state.GetEnforcedShareDefaults()
+	values, enforced := state.GetShareDefaults(), state.GetEnforcedShareDefaults()
 	if !d.User.Permissions.Admin {
-		values := state.GetShareDefaults()
-		return RenderJSON(w, r, shareDefaultsResponse{
-			Values:   &values,
-			Enforced: enforced,
-		})
+		values, enforced = state.UsableShareDefaults()
 	}
-	values := state.GetShareDefaults()
 	return RenderJSON(w, r, shareDefaultsResponse{
 		Values:   &values,
 		Enforced: enforced,

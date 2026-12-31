@@ -85,6 +85,20 @@ func GetShareDefaults() settings.ShareDefaults {
 	return shareDefaultsDefault
 }
 
+// UsableShareDefaults returns the share defaults and enforcement to apply to users.
+func UsableShareDefaults() (settings.ShareDefaults, settings.ShareDefaultsEnforcement) {
+	defaults, enforced := GetShareDefaults(), GetEnforcedShareDefaults()
+	if defaults.ShareTheme == "" {
+		return defaults, enforced
+	}
+	id, err := ValidateThemeSelection(nil, defaults.ShareTheme, true)
+	if err != nil {
+		enforced.ShareTheme = false
+	}
+	defaults.ShareTheme = id // empty when invalid
+	return defaults, enforced
+}
+
 // GetEnforcedShareDefaults returns share enforcement flags.
 func GetEnforcedShareDefaults() settings.ShareDefaultsEnforcement {
 	shareDefaultsMu.RLock()

@@ -33,13 +33,7 @@ func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCr
 		sharedefaults.NormalizeUploadShareEditable(editable)
 		return 0, nil
 	}
-	defaults := state.GetShareDefaults()
-	enforced := state.GetEnforcedShareDefaults()
-	if defaults.ShareTheme != "" {
-		if id, themeErr := state.ValidateThemeSelection(u, defaults.ShareTheme, true); themeErr == nil {
-			defaults.ShareTheme = id
-		}
-	}
+	defaults, enforced := state.UsableShareDefaults()
 	if isCreate {
 		createDefaults := defaults
 		if sentShareTheme && !enforced.ShareTheme {

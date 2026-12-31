@@ -854,6 +854,9 @@ func themeIDInUse(id string) (bool, error) {
 			return true, nil
 		}
 	}
+	if NormalizeThemeRef(GetShareDefaults().ShareTheme) == id {
+		return true, nil
+	}
 	usersList, err := GetAllUsers()
 	if err != nil {
 		return false, err
