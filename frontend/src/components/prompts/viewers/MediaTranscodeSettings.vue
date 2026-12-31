@@ -212,7 +212,7 @@ async function save(): Promise<void> {
     eventBus.emit(MEDIA_SETTINGS_CHANGED_EVENT);
     close();
   } catch (e) {
-    notify.showError(e);
+    notify.showError(e as Error);
     console.error(e);
   } finally {
     saving.value = false;
@@ -225,7 +225,7 @@ onMounted(async () => {
     media.value = mergeMediaSettings(data);
     encoderBackendOptions.value = data.encoderBackendOptions ?? [];
   } catch (e) {
-    notify.showError(e);
+    notify.showError(e as Error);
     console.error(e);
   } finally {
     loading.value = false;

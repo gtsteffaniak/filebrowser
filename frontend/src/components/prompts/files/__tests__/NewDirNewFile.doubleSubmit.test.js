@@ -29,7 +29,7 @@ vi.mock("@/utils/files/url.ts", () => ({
   },
 }));
 vi.mock("@/notify/index.ts", () => ({ notify: { showSuccess: vi.fn(), showError: vi.fn() } }));
-vi.mock("@/notify/notificationActions.js", () => ({ goToItemNotificationButton: vi.fn() }));
+vi.mock("@/notify/notificationActions.ts", () => ({ goToItemNotificationButton: vi.fn() }));
 vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { render: () => null } }));
 
 import NewDir from "../NewDir.vue";

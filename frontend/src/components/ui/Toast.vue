@@ -5,27 +5,16 @@
       :key="toast.id"
       :class="['toast', `toast--${toast.type}`]"
     >
-      <i v-if="toast.icon" :class="getIconClass(toast.icon)">{{ toast.icon }}</i>
+      <i v-if="toast.icon" class="material-symbols">{{ toast.icon }}</i>
       <span class="toast-message">{{ toast.message }}</span>
     </div>
   </transition-group>
 </template>
 
-<script>
-import { getIconClass } from "@/utils/ui/material-symbols.ts";
+<script setup lang="ts">
+import type { Toast } from "@/notify/message.ts";
 
-export default {
-  name: "Toast",
-  props: {
-    toasts: {
-      type: Array,
-      default: () => [],
-    },
-  },
-  methods: {
-    getIconClass,
-  },
-};
+const { toasts = [] } = defineProps<{ toasts?: Toast[] }>();
 </script>
 
 <style scoped>

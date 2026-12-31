@@ -2,7 +2,8 @@ import { resourcesApi } from "@/api/index.js";
 import type { ClipboardEntry } from "@/types/files.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
+import { notifyMoveCopyFailure } from "@/notify/appNotifications.ts";
+import type { MoveCopyError } from "@/notify/appNotifications.ts";
 
 interface InternalClipboard {
   key?: string;
@@ -107,7 +108,7 @@ async function handleInternalPaste() {
               mutations.setReload(true);
               resolve();
             } catch (error) {
-              notifyMoveCopyFailure(error);
+              notifyMoveCopyFailure(error as MoveCopyError);
               reject(error);
             }
           };
