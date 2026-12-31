@@ -23,7 +23,7 @@ onMounted(() => {
 
 async function reset() {
   const payload = await resetTheme();
-  await mutations.updateCurrentUser({ customTheme: payload.id || "" });
+  mutations.setSavedCustomTheme("");
   applyUserThemeCSS(payload.css || "");
   message.value = t("settings.settingsUpdated");
 }

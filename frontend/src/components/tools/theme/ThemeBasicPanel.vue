@@ -87,7 +87,7 @@ const emit = defineEmits<{
   "update:dark": [dark: boolean];
 }>();
 const { t } = useI18n();
-const { onRangeWheel } = useRangeWheel();
+const { onRangeWheel, cancelWheelCommit } = useRangeWheel();
 // Defaults from css/_variables.css and public/css/variables.css
 const accent: ColorVar = { name: "--primaryColor", label: t("tools.themeStudio.accentColor"), light: "#2196f3" };
 const colors: ColorVar[] = [
@@ -111,7 +111,7 @@ const PX_PER_UNIT: Record<string, number> = {
   px: 1, rem: 16, pt: 96 / 72, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6,
 };
 
-const context = document.createElement("canvas").getContext("2d");
+const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 const modeTabs = computed(() => [
   { id: "light", label: t("share.light") },
   { id: "dark", label: t("share.dark") },
@@ -128,10 +128,15 @@ function toHex(value: string, fallback: string): string {
   context.fillStyle = value;
   const parsed = String(context.fillStyle);
   if (parsed.startsWith("#")) return parsed;
-  const channels = parsed.match(/[\d.]+/g)?.map(Number) ?? [];
-  if (channels.length < 4) return fallback;
-  const [r = 0, g = 0, b = 0, a = 1] = channels;
-  return `#${[r, g, b, Math.round(a * 255)].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+  let [r = 0, g = 0, b = 0, a = 1] = parsed.match(/[\d.]+/g)?.map(Number) ?? [];
+  if (!/^rgba?\(/i.test(parsed)) {
+    context.clearRect(0, 0, 1, 1);
+    context.fillRect(0, 0, 1, 1);
+    [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
+    a /= 255;
+  }
+  const channels = a < 1 ? [r, g, b, Math.round(a * 255)] : [r, g, b];
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function colorOf(color: ColorVar): string {
@@ -179,6 +184,7 @@ const isSet = (name: string) =>
 const resetLabel = (label: string) => `${t("general.reset")}: ${label}`;
 
 function reset(name: string) {
+  cancelWheelCommit();
   emit("commit", removeThemeVar(removeThemeVar(props.source, ":root", name), ".dark-mode", name));
 }
 </script>

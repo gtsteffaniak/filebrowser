@@ -53,12 +53,13 @@ function parseDeclaration(code: string, masked: string, { from, to }: Span, shar
   const raw = code.slice(from, to);
   const rest = raw.slice(colon + 1);
   const priority = part.slice(colon + 1).match(/!\s*important\s*$/i)?.[0] ?? "";
+  const end = from + raw.trimEnd().length;
   return [{
     name: raw.slice(0, colon).trim(),
     value: rest.slice(0, rest.length - priority.length).trim(),
     start: from + raw.length - raw.trimStart().length,
-    valueStart: from + colon + 1 + rest.length - rest.trimStart().length,
-    end: from + raw.trimEnd().length,
+    valueStart: Math.min(from + colon + 1 + rest.length - rest.trimStart().length, end),
+    end,
     important: priority !== "",
     shared,
     ruleEnd,

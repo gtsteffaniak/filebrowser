@@ -6,16 +6,20 @@ const COMMIT_DELAY_MS = 300;
  * Lets the mouse wheel change a hovered <input type="range">: `@wheel="onRangeWheel"`
  * In simpler words: change the values by hovering the mouse on slider and using the wheel.
  */
-export function useRangeWheel(): { onRangeWheel: (event: WheelEvent) => void } {
+export function useRangeWheel(): { onRangeWheel: (event: WheelEvent) => void; cancelWheelCommit: () => void } {
   let pending: HTMLInputElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function commit(): void {
+  function cancelWheelCommit(): void {
     clearTimeout(timer);
+    pending?.removeEventListener("pointerleave", commit);
+    pending = null;
+  }
+
+  function commit(): void {
     const input = pending;
     if (!input) return;
-    pending = null;
-    input.removeEventListener("pointerleave", commit);
+    cancelWheelCommit();
     input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
@@ -39,5 +43,5 @@ export function useRangeWheel(): { onRangeWheel: (event: WheelEvent) => void } {
 
   onScopeDispose(commit);
 
-  return { onRangeWheel };
+  return { onRangeWheel, cancelWheelCommit };
 }

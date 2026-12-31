@@ -34,6 +34,7 @@ export function useThemeDraft() {
   // A reload replaces the Ace buffer, while saving preserves its undo stack.
   const bufferVersion = ref(0);
   let disposed = false;
+  let generation = 0;
 
   function confirmDiscard() {
     return !dirty.value || window.confirm(t("tools.themeStudio.discard"));
@@ -41,6 +42,7 @@ export function useThemeDraft() {
 
   function load(theme?: ThemeDetail) {
     if (disposed) return;
+    generation++;
     openTheme.value = theme;
     draftSource.value = theme?.source || "";
     bufferVersion.value++;
@@ -74,19 +76,24 @@ export function useThemeDraft() {
     const deletingCurrent = action === "delete" && id === current?.id;
     if ((deletingCurrent || ["open", "copy", "new"].includes(action)) && !confirmDiscard()) return false;
     busy.value = true;
+    const started = generation;
+    const loadIfCurrent = (theme?: ThemeDetail) => {
+      if (started === generation) load(theme);
+    };
+    let reopenGeneration: number | undefined;
     try {
       switch (action) {
         case "open":
-          load(await getTheme(id));
+          loadIfCurrent(await getTheme(id));
           return true;
         case "discard":
           load(current);
           return true;
         case "new":
-          load(await createTheme(name, EXAMPLE));
+          loadIfCurrent(await createTheme(name, EXAMPLE));
           break;
         case "copy":
-          load(await copyThemeToPrivate(id, name));
+          loadIfCurrent(await copyThemeToPrivate(id, name));
           break;
         case "save": {
           if (!current || current.readOnly || invalid.value) return false;
@@ -105,7 +112,7 @@ export function useThemeDraft() {
         }
         case "publish": {
           const detail = current?.id === id ? current : await getTheme(id);
-          if (!detail || !canCopyToSystem.value || (current?.id === id && dirty.value)) return false;
+          if (!detail || !getters.isAdmin() || detail.scope !== "private" || (current?.id === id && dirty.value)) return false;
           await copyThemeToSystem(detail.id, name, detail.revision);
           break;
         }
@@ -113,7 +120,10 @@ export function useThemeDraft() {
           const target = catalog.value.find(theme => theme.id === id);
           if (!target || target.bundled || (target.scope === "system" && !getters.isAdmin())) return false;
           await deleteTheme(id, deletingCurrent && current ? current.revision : target.revision);
-          if (deletingCurrent) load();
+          if (deletingCurrent && started === generation) {
+            load();
+            reopenGeneration = generation;
+          }
           break;
         }
       }
@@ -121,9 +131,12 @@ export function useThemeDraft() {
       if ((action === "save" || action === "rename" || action === "delete") && id === state.user.customTheme) {
         await mutations.syncAppliedTheme();
       }
-      if (deletingCurrent) {
+      if (reopenGeneration === generation) {
         const next = catalog.value.find(theme => theme.id !== current?.id);
-        if (next) load(await getTheme(next.id));
+        if (next) {
+          const theme = await getTheme(next.id);
+          if (reopenGeneration === generation) load(theme);
+        }
       }
       notify.showSuccessToast(t("settings.settingsUpdated"));
       return true;

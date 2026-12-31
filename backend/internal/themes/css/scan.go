@@ -10,6 +10,7 @@ import (
 func scan(src string, opts Options) (string, error) {
 	var out strings.Builder
 	var brackets []byte
+	newlines := 0
 	fail := func(at int, msg string) (string, error) {
 		return "", diagnosticAt(src, at, msg)
 	}
@@ -27,6 +28,10 @@ func scan(src string, opts Options) (string, error) {
 				return fail(i, "non-ASCII whitespace is only allowed inside strings and comments")
 			}
 		}
+		if newlines > 0 && strings.IndexByte(cssSpace+"{};", c) >= 0 {
+			out.WriteString(strings.Repeat("\n", newlines))
+			newlines = 0
+		}
 		switch c {
 		case 0:
 			return fail(i, "NUL bytes are not allowed")
@@ -34,15 +39,15 @@ func scan(src string, opts Options) (string, error) {
 			return fail(i, "escapes are only allowed inside strings")
 		case '/':
 			if i+1 < len(src) && src[i+1] == '*' {
-				end := strings.Index(src[i+2:], "*/")
-				if end < 0 {
+				end := commentsEnd(src, i)
+				if end == i {
 					return fail(i, "unclosed comment")
 				}
-				comment := src[i : i+end+4]
-				newlines := strings.Count(comment, "\n")
-				out.WriteByte(' ')
-				out.WriteString(strings.Repeat("\n", newlines))
-				i += len(comment) - 1
+				newlines += strings.Count(src[i:end], "\n")
+				if mergesTokens(out.String(), src[end:]) {
+					out.WriteByte(' ')
+				}
+				i = end - 1
 				continue
 			}
 		case '"', '\'':
@@ -112,17 +117,52 @@ func StripComments(src string) string {
 			}
 		case '/':
 			if strings.HasPrefix(src[i:], "/*") {
-				end := strings.Index(src[i+2:], "*/")
-				if end < 0 {
+				end := commentsEnd(src, i)
+				if end == i {
 					return out.String()
 				}
-				i += end + 3
+				if mergesTokens(out.String(), src[end:]) {
+					out.WriteByte(' ')
+				}
+				i = end - 1
 				continue
 			}
 		}
 		out.WriteByte(src[i])
 	}
 	return out.String()
+}
+
+// commentsEnd returns the index after the run of closed comments starting at i
+func commentsEnd(src string, i int) int {
+	for strings.HasPrefix(src[i:], "/*") {
+		end := strings.Index(src[i+2:], "*/")
+		if end < 0 {
+			break
+		}
+		i += end + 4
+	}
+	return i
+}
+
+// mergesTokens reports whether joining before and after would change how they are tokenized
+func mergesTokens(before, after string) bool {
+	if before == "" || after == "" {
+		return false
+	}
+	prev, next := before[len(before)-1], after[0]
+	digit := func(c byte) bool { return c >= '0' && c <= '9' }
+	switch {
+	case isIdentByte(prev) && (isIdentByte(next) || next == '('):
+		return true
+	case digit(prev) && (next == '%' || (next == '.' && len(after) > 1 && digit(after[1]))):
+		return true
+	case (prev == '.' || prev == '#' || prev == '@') && isIdentByte(next):
+		return true
+	case (prev == '+' || prev == '-') && (next == '.' || digit(next)):
+		return true
+	}
+	return prev == '/' && next == '*'
 }
 
 // stringEnd returns the index of the quote closing the string opened at start.
@@ -155,7 +195,7 @@ func urlArgument(src string, i int, opts Options) (string, int, string) {
 		return "", 0, "url() is only allowed in themes written by admins"
 	}
 	skipSpace := func() {
-		for i < len(src) && strings.IndexByte(" \t\r\n", src[i]) >= 0 {
+		for i < len(src) && strings.IndexByte(cssSpace, src[i]) >= 0 {
 			i++
 		}
 	}
