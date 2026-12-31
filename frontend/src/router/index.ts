@@ -206,7 +206,7 @@ router.beforeResolve(async (to, from) => {
   document.title = `${globalVars.name} - ${title}`;
   const previousShareHash = shareHashFromPath(from.path);
   mutations.setRoute(to);
-  if (previousShareHash !== getters.shareHash()) {
+  if (previousShareHash !== getters.shareHash() || from.name === "ThemeRecovery") {
     void mutations.syncAppliedTheme();
   }
 

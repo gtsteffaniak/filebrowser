@@ -53,7 +53,7 @@ export function getCurrentTheme(hash = "", signal?: AbortSignal) {
 }
 
 export function resetTheme() {
-  return fetchJSON<CurrentThemePayload>(getApiPath("themes/reset"), { method: "POST" });
+  return fetchJSON<CurrentThemePayload & { selection: string }>(getApiPath("themes/reset"), { method: "POST" });
 }
 
 export function previewDocumentUrl(systemThemeId = "") {
