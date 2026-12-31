@@ -5,7 +5,7 @@ import { downloadManager } from "@/utils/transfer/downloadManager.ts"
 import {
   notifyDownloadComplete,
   notifyDownloadError,
-} from "@/notify/appNotifications.js"
+} from "@/notify/appNotifications.ts"
 import { renew } from "@/utils/users/auth.ts"
 import { getApiPath, getPublicApiPath } from '@/utils/files/url.ts'
 import { adjustedData, fetchURL } from "./utils.ts"

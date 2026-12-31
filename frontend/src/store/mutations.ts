@@ -145,7 +145,7 @@ async function runQueuedDarkModeSync() {
           state.user = { ...state.user, darkMode: syncedDarkMode };
         }
         queuedDarkModeTarget = null;
-        notify.showError(e);
+        notify.showError(e as Error);
       }
       // A newer click is queued: keep it and let the next iteration try it.
     }
@@ -1095,7 +1095,7 @@ export const mutations = {
               localStorage.removeItem("userLocale");
             }
           }
-          notify.showError(e);
+          notify.showError(e as Error);
           throw e;
         }
       }

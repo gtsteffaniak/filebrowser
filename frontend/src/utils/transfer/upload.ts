@@ -7,7 +7,7 @@ import {
   notifyUploadComplete,
   notifyUploadError,
   notifyOperationError,
-} from "@/notify/appNotifications.js";
+} from "@/notify/appNotifications.ts";
 import { rejectUploadIfQuotaExceeded, isQuotaExceededError, extractQuotaErrorMessage } from "@/utils/transfer/uploadQuota.ts";
 
 export type UploadStatus = "pending" | "uploading" | "paused" | "completed" | "error" | "conflict";

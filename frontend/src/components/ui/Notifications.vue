@@ -11,11 +11,10 @@
         @mouseleave="resumeTimer(notification.id, 'hover')"
         @pointerdown="onPointerDown($event, notification.id)"
         @pointermove="onPointerMove($event, notification.id)"
-        @pointerup="onPointerUp($event, notification.id)"
-        @pointercancel="onPointerUp($event, notification.id)"
+        @pointerup="onPointerUp(notification.id)"
+        @pointercancel="onPointerUp(notification.id)"
       >
-        <!-- Close button - always present on every notification, separate from optional buttons array -->
-        <i class="material-symbols" @click="closeNotification(notification.id)">close</i>
+        <i class="material-symbols" @click="notify.closeNotification(notification.id)">close</i>
         <div class="notification-content-wrapper">
           <div class="notification-header">
             <i v-if="notification.icon" class="material-symbols notification-icon">
@@ -29,7 +28,7 @@
               v-for="(button, btnIndex) in notification.buttons"
               :key="btnIndex"
               :class="['button', button.className]"
-              @click="handleButtonClick(button, notification.id)"
+              @click="handleButtonClick(button)"
               :aria-label="button.label"
               :title="button.label"
             >
@@ -37,15 +36,14 @@
             </button>
           </div>
         </div>
-        <!-- Progress bar for the notifications timeout-->
         <div
-          v-if="notification.autoclose && !notification.persistent"
+          v-if="notification.hasCountdown"
           class="notification-progress-bar"
         >
           <div
             class="notification-progress-fill"
             :style="{
-              width: `${notification.progress || 100}%`
+              width: `${notification.progress}%`
             }"
           ></div>
         </div>
@@ -54,198 +52,185 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, reactive, shallowRef } from "vue";
 import { notify } from "@/notify/index.ts";
+import type { ActiveNotification, NotificationButton } from "@/notify/message.ts";
 
-export default {
-  name: "notifications",
-  data: () => ({
-    notifications: [],
-    swipe: new Map(),
-    swipeDistance: 180, // in px
-    pause: new Map(),
-    selectionId: null
-  }),
-  computed: {
-    swipeCommitDistance() {
-      return this.swipeDistance / 15;
+type PauseReason = "hover" | "selection" | "swipe";
+
+interface SwipeState {
+  element: HTMLElement;
+  startX: number;
+  startY: number;
+  deltaX: number;
+  dragging: boolean;
+  rejected: boolean;
+  closing?: boolean;
+  width: number;
+  pointerId: number;
+}
+
+const swipeDistance = 180; // in px
+const swipeCommitDistance = swipeDistance / 15;
+
+const notifications = shallowRef<ActiveNotification[]>([]);
+const swipe = reactive(new Map<string, SwipeState>());
+const pause = new Map<string, Set<PauseReason>>();
+let selectionId: string | null = null;
+
+function handleButtonClick(button: NotificationButton): void {
+  button.action?.();
+}
+
+/** Notifications timer can be paused by hover, text selection and in-progress swipe */
+function pauseTimer(notificationId: string, reason: PauseReason): void {
+  const reasons = pause.get(notificationId) ?? new Set<PauseReason>();
+  pause.set(notificationId, reasons.add(reason));
+  notify.pauseAutoClose(notificationId);
+}
+
+function resumeTimer(notificationId: string, reason: PauseReason): void {
+  const reasons = pause.get(notificationId);
+  if (!reasons) return;
+  reasons.delete(reason);
+  if (reasons.size === 0) {
+    pause.delete(notificationId);
+    notify.resumeAutoClose(notificationId);
+  }
+}
+
+function handleSelectionChange(): void {
+  const selection = window.getSelection();
+  let activeId: string | null = null;
+
+  if (selection?.anchorNode && selection.toString()) {
+    const node = selection.anchorNode;
+    const anchorEl = node instanceof Element ? node : node.parentElement;
+    activeId = anchorEl?.closest<HTMLElement>(".notification-item")?.dataset.notificationId ?? null;
+  }
+  if (activeId === selectionId) return;
+  if (selectionId) resumeTimer(selectionId, "selection");
+  if (activeId) pauseTimer(activeId, "selection");
+  selectionId = activeId;
+}
+
+function isSwiping(notificationId: string): boolean {
+  return !!swipe.get(notificationId)?.dragging;
+}
+
+function swipeStyle(notificationId: string) {
+  const swipeState = swipe.get(notificationId);
+  if (!swipeState || (!swipeState.dragging && !swipeState.deltaX)) return {};
+  const distance = Math.abs(swipeState.deltaX);
+  return {
+    transform: `translateX(${swipeState.deltaX}px)`,
+    opacity: Math.max(0, 1 - distance / swipeState.width),
+  };
+}
+
+function onPointerDown(event: PointerEvent, notificationId: string): void {
+  if (event.button !== 0) return;
+  const element = event.currentTarget as HTMLElement;
+  swipe.set(notificationId, {
+    element,
+    startX: event.clientX,
+    startY: event.clientY,
+    deltaX: 0,
+    dragging: false,
+    rejected: false,
+    width: element.offsetWidth || 240,
+    pointerId: event.pointerId,
+  });
+}
+
+function onPointerMove(event: PointerEvent, notificationId: string): void {
+  const swipeState = swipe.get(notificationId);
+  if (!swipeState || swipeState.rejected) return;
+
+  const deltaX = event.clientX - swipeState.startX;
+  const deltaY = event.clientY - swipeState.startY;
+
+  if (!swipeState.dragging) {
+    // If the browser has already started highlighting text let it continue
+    if (window.getSelection()?.toString()) {
+      swipeState.rejected = true;
+      return;
     }
-  },
-  mounted() {
-    // Initialize notifications
-    this.notifications = notify.getNotifications();
-    // Register callback to receive notification updates
-    notify.setUpdateCallback((notifications) => {
-      this.notifications = notifications;
-      const activeIds = new Set(notifications.map(n => n.id));
-      for (const id of this.pause.keys()) {
-        if (!activeIds.has(id)) this.pause.delete(id);
-      }
-      for (const id of this.swipe.keys()) {
-        if (!activeIds.has(id)) this.swipe.delete(id);
-      }
-      if (this.selectionId && !activeIds.has(this.selectionId)) {
-        this.selectionId = null;
-      }
-    });
-    window.addEventListener('pointerup', this.handleWindowPointerEnd, true);
-    window.addEventListener('pointercancel', this.handleWindowPointerEnd, true);
-    document.addEventListener('selectionchange', this.handleSelectionChange);
-  },
-  beforeUnmount() {
-    window.removeEventListener('pointerup', this.handleWindowPointerEnd, true);
-    window.removeEventListener('pointercancel', this.handleWindowPointerEnd, true);
-    document.removeEventListener('selectionchange', this.handleSelectionChange);
-  },
-  methods: {
-    closeNotification(notificationId) {
-      notify.closeNotification(notificationId);
-    },
-    closePopUp() {
-      return notify.closePopUp();
-    },
-    handleButtonClick(button) {
-      if (typeof button.action === "function") {
-        button.action();
-      }
-    },
-    // Hover persistence methods
-    pauseAutoClose(notificationId) {
-      notify.pauseAutoClose(notificationId);
-    },
-    resumeAutoClose(notificationId) {
-      notify.resumeAutoClose(notificationId);
-    },
-    // Notifications timer can be paused by hover, text selection and in-progress swipe
-    pauseTimer(notificationId, reason) {
-      if (!notificationId) return;
-      if (!this.pause.has(notificationId)) {
-        this.pause.set(notificationId, new Set());
-      }
-      this.pause.get(notificationId).add(reason);
-      this.pauseAutoClose(notificationId);
-    },
-    resumeTimer(notificationId, reason) {
-      if (!notificationId) return;
-      const reasons = this.pause.get(notificationId);
-      if (!reasons) return;
-      reasons.delete(reason);
-      if (reasons.size === 0) {
-        this.pause.delete(notificationId);
-        this.resumeAutoClose(notificationId);
-      }
-    },
-    handleSelectionChange() {
-      const selection = window.getSelection();
-      const hasText = !!selection && selection.toString().length > 0;
-      let activeId = null;
-
-      if (hasText && selection.anchorNode) {
-        const anchorEl = selection.anchorNode.nodeType === Node.TEXT_NODE
-          ? selection.anchorNode.parentElement
-          : selection.anchorNode;
-        activeId = anchorEl?.closest?.('.notification-item')?.dataset.notificationId || null;
-      }
-      if (activeId === this.selectionId) return;
-      if (this.selectionId) this.resumeTimer(this.selectionId, 'selection');
-      if (activeId) this.pauseTimer(activeId, 'selection');
-      this.selectionId = activeId;
-    },
-    // A swipe only commits if there's no active text selection and the swipe is (obviously) horizontal.
-    isSwiping(notificationId) {
-      return !!this.swipe.get(notificationId)?.dragging;
-    },
-    swipeStyle(notificationId) {
-      const swipeState = this.swipe.get(notificationId);
-      if (!swipeState || (!swipeState.dragging && !swipeState.deltaX)) return {};
-      const distance = Math.abs(swipeState.deltaX);
-      const fade = Math.max(0, 1 - distance / (swipeState.width || 240));
-      return {
-        transform: `translateX(${swipeState.deltaX}px)`,
-        opacity: fade
-      };
-    },
-    onPointerDown(event, notificationId) {
-      if (event.button !== undefined && event.button !== 0) return;
-      this.swipe.set(notificationId, {
-        element: event.currentTarget,
-        startX: event.clientX,
-        startY: event.clientY,
-        deltaX: 0,
-        dragging: false,
-        rejected: false,
-        width: event.currentTarget.offsetWidth || 240,
-        pointerId: event.pointerId
-      });
-    },
-    onPointerMove(event, notificationId) {
-      const swipeState = this.swipe.get(notificationId);
-      if (!swipeState || swipeState.rejected) return;
-
-      const deltaX = event.clientX - swipeState.startX;
-      const deltaY = event.clientY - swipeState.startY;
-
-      if (!swipeState.dragging) {
-        // If the browser has already started highlighting text let it continue
-        const hasSelection = (window.getSelection?.()?.toString() || '').length > 0;
-        if (hasSelection) {
-          swipeState.rejected = true;
-          this.swipe.set(notificationId, swipeState);
-          return;
-        }
-        const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY) * 1.2;
-        if (isHorizontal && Math.abs(deltaX) > this.swipeCommitDistance) {
-          swipeState.element.setPointerCapture?.(swipeState.pointerId);
-          this.pauseTimer(notificationId, 'swipe');
-          swipeState.dragging = true;
-        } else if (!isHorizontal && Math.abs(deltaY) > this.swipeCommitDistance) {
-          swipeState.rejected = true;
-          this.swipe.set(notificationId, swipeState);
-          return;
-        }
-      }
-      if (swipeState.dragging) {
-        event.preventDefault();
-        swipeState.deltaX = deltaX;
-      }
-      this.swipe.set(notificationId, swipeState);
-    },
-    onPointerUp(_event, notificationId) {
-      const swipeState = this.swipe.get(notificationId);
-      if (!swipeState || swipeState.closing) return;
-      if (!swipeState.dragging) {
-        this.swipe.delete(notificationId);
-        return;
-      }
-      swipeState.element.releasePointerCapture?.(swipeState.pointerId);
-      const threshold = Math.max(this.swipeDistance, swipeState.width * 0.55);
-      if (Math.abs(swipeState.deltaX) > threshold) {
-        const direction = swipeState.deltaX > 0 ? 1 : -1;
-        swipeState.dragging = false;
-        swipeState.closing = true;
-        swipeState.deltaX = direction * swipeState.width * 1.2;
-        this.swipe.set(notificationId, swipeState);
-        this.pause.delete(notificationId);
-        this.closeNotification(notificationId);
-        setTimeout(() => {
-          this.swipe.delete(notificationId);
-        }, 250);
-      } else {
-        swipeState.dragging = false;
-        swipeState.deltaX = 0;
-        this.swipe.set(notificationId, swipeState);
-        this.resumeTimer(notificationId, 'swipe');
-      }
-    },
-    handleWindowPointerEnd(event) {
-      for (const [notificationId, swipeState] of this.swipe) {
-        if (swipeState.pointerId === event.pointerId) {
-          this.onPointerUp(event, notificationId);
-        }
-      }
+    const isHorizontal = Math.abs(deltaX) > Math.abs(deltaY) * 1.2;
+    if (isHorizontal && Math.abs(deltaX) > swipeCommitDistance) {
+      swipeState.element.setPointerCapture?.(swipeState.pointerId);
+      pauseTimer(notificationId, "swipe");
+      swipeState.dragging = true;
+    } else if (!isHorizontal && Math.abs(deltaY) > swipeCommitDistance) {
+      swipeState.rejected = true;
+      return;
     }
-  },
-};
+  }
+  if (swipeState.dragging) {
+    event.preventDefault();
+    swipeState.deltaX = deltaX;
+  }
+}
+
+function onPointerUp(notificationId: string): void {
+  const swipeState = swipe.get(notificationId);
+  if (!swipeState || swipeState.closing) return;
+  if (!swipeState.dragging) {
+    swipe.delete(notificationId);
+    return;
+  }
+  swipeState.element.releasePointerCapture?.(swipeState.pointerId);
+  swipeState.dragging = false;
+  const threshold = Math.max(swipeDistance, swipeState.width * 0.55);
+  if (Math.abs(swipeState.deltaX) > threshold) {
+    swipeState.closing = true;
+    swipeState.deltaX = Math.sign(swipeState.deltaX) * swipeState.width * 1.2;
+    pause.delete(notificationId);
+    notify.closeNotification(notificationId);
+    setTimeout(() => swipe.delete(notificationId), 250);
+  } else {
+    swipeState.deltaX = 0;
+    resumeTimer(notificationId, "swipe");
+  }
+}
+
+function handleWindowPointerEnd(event: PointerEvent): void {
+  for (const [notificationId, swipeState] of swipe) {
+    if (swipeState.pointerId === event.pointerId) {
+      onPointerUp(notificationId);
+    }
+  }
+}
+
+/** Takes the new list and drops the state of closed notifications */
+function updateNotifications(list: ActiveNotification[]): void {
+  notifications.value = list;
+  const activeIds = new Set(list.map((n) => n.id));
+  for (const id of pause.keys()) {
+    if (!activeIds.has(id)) pause.delete(id);
+  }
+  for (const id of swipe.keys()) {
+    if (!activeIds.has(id)) swipe.delete(id);
+  }
+  if (selectionId && !activeIds.has(selectionId)) {
+    selectionId = null;
+  }
+}
+
+onMounted(() => {
+  notifications.value = notify.getNotifications();
+  notify.setUpdateCallback(updateNotifications);
+  window.addEventListener("pointerup", handleWindowPointerEnd, true);
+  window.addEventListener("pointercancel", handleWindowPointerEnd, true);
+  document.addEventListener("selectionchange", handleSelectionChange);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("pointerup", handleWindowPointerEnd, true);
+  window.removeEventListener("pointercancel", handleWindowPointerEnd, true);
+  document.removeEventListener("selectionchange", handleSelectionChange);
+});
 </script>
 
 <style src="@/css/components/Notifications.css"></style>

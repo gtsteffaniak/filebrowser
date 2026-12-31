@@ -2,7 +2,7 @@ import type { Component } from "vue";
 import type { LocationQuery } from "vue-router";
 import type { PlaybackLoop, PlaybackMode, SharedMediaSettings } from "@/types/media.ts";
 import type { ClipboardEntry, FileListItem, ReqObject, Sorting } from "@/types/files.ts";
-import type { NotificationHistoryEntry } from "@/notify/types.ts";
+import type { NotificationHistoryEntry } from "@/notify/message.ts";
 import type { ShareInfoObject } from "@/types/shares.ts";
 import type { SourceInfo } from "@/types/sources.ts";
 import type { DisplayPreferences, UserObject } from "@/types/users.ts";

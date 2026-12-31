@@ -433,7 +433,7 @@ async function saveChanges() {
     }
   } catch (e) {
     failed = true;
-    notify.showError(e);
+    notify.showError(e as Error);
     console.error(e);
   }
   await fetchRule();

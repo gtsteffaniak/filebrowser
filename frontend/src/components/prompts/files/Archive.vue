@@ -145,7 +145,7 @@
 import { state, mutations, getters } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { resourcesApi } from "@/api/index.js";
-import { goToItemNotificationButton } from "@/notify/notificationActions.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FileList from "@/components/files/listing/FileList.vue";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";

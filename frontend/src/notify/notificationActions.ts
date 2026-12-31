@@ -1,10 +1,16 @@
+import type { NotificationButton, NotificationHistoryButton } from "@/notify/message.ts";
 import { getters } from "@/store/index.ts";
 import { getObjectProperty } from "@/utils/browser/object.ts";
 import { goToItem } from "@/utils/files/url.ts";
 
 export const GO_TO_ITEM_ACTION = "goToItem";
 
-export function goToItemNotificationButton(label, source, path, isShare) {
+export function goToItemNotificationButton(
+  label: string,
+  source: string | null | undefined,
+  path: string,
+  isShare?: boolean | null,
+): NotificationButton {
   const share = isShare ?? getters.isShare();
   const resolvedSource = source ?? null;
   return {
@@ -16,7 +22,9 @@ export function goToItemNotificationButton(label, source, path, isShare) {
   };
 }
 
-export function restoreNotificationButtonAction(button) {
+type RestorableButton = NotificationHistoryButton & { action?: () => void };
+
+export function restoreNotificationButtonAction(button: RestorableButton): (() => void) | null {
   if (typeof button._action === "function") {
     return button._action;
   }
@@ -30,23 +38,18 @@ export function restoreNotificationButtonAction(button) {
   return null;
 }
 
-export function resolveHistoryNotificationButtons(buttons, activeButtons) {
+export function resolveHistoryNotificationButtons(
+  buttons: NotificationHistoryButton[] | null | undefined,
+  activeButtons?: NotificationButton[] | null,
+): NotificationHistoryButton[] | null {
   if (!buttons?.length) {
     return null;
   }
 
-  const resolved = buttons
-    .map((button, index) => {
-      const activeButton = getObjectProperty(activeButtons, index);
-      const action =
-        (activeButton && typeof activeButton.action === "function" ? activeButton.action : null) ||
-        restoreNotificationButtonAction(button);
-      if (!action) {
-        return null;
-      }
-      return { ...button, _action: action };
-    })
-    .filter(Boolean);
+  const resolved = buttons.flatMap((button, index): NotificationHistoryButton[] => {
+    const action = getObjectProperty(activeButtons, index)?.action ?? restoreNotificationButtonAction(button);
+    return action ? [{ ...button, _action: action }] : [];
+  });
 
   return resolved.length ? resolved : null;
 }

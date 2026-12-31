@@ -21,7 +21,7 @@ vi.mock("@/store", () => ({
   getters: { isShare: vi.fn(() => false) },
 }));
 vi.mock("@/notify/appNotifications", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/notify/appNotifications.js")>();
+  const actual = await importOriginal<typeof import("@/notify/appNotifications.ts")>();
   return {
     ...actual,
     notifyUploadComplete: vi.fn(),

@@ -57,7 +57,7 @@ import { resourcesApi } from "@/api/index.js";
 import { getters, mutations } from "@/store/index.ts"; // Import your custom store
 import { notify } from "@/notify/index.ts";
 import url from "@/utils/files/url.ts";
-import { goToItemNotificationButton } from "@/notify/notificationActions.js";
+import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
 import { getTypeInfoFromExt } from "@/utils/files/mimetype.ts";
 import { getFileExtension, removeLeadingDot } from '@/utils/files/files.ts';
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";

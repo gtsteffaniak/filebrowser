@@ -45,7 +45,7 @@
 
 <script>
 import { mutations } from "@/store/index.ts";
-import { notifyMoveCopyFailure } from "@/notify/appNotifications.js";
+import { notifyMoveCopyFailure } from "@/notify/appNotifications.ts";
 
 export default {
   name: "copy-paste-confirm",

@@ -2,32 +2,39 @@ import { settingsApi } from "@/api/index.js"
 import i18n from "@/i18n/index.ts"
 import { notify } from "@/notify/index.ts"
 import { mutations, state } from "@/store/index.ts"
+import type { SourceInfoUpdate } from "@/types/sources.ts"
 import { getObjectProperty } from "@/utils/browser/object.ts"
 import { globalVars } from "@/utils/config/constants.ts"
 
-let eventSrc = null
-let reconnectTimeout = null
+const RECONNECT_DELAY_MS = 5000
+const SHUTDOWN_MESSAGE = 'the server is shutting down'
+
+/** A string for most events, already an object for some. */
+type EventPayload = string | object
+
+interface ServerEvent {
+  eventType: string
+  message: EventPayload
+}
+let eventSrc: EventSource | null = null
+let reconnectTimeout: ReturnType<typeof setTimeout> | null = null
 let isManuallyClosed = false
 let authenticationFailed = false
 let hasShownShutdownMessage = false
-
-// Responses can arrive out of order when refreshes overlap. Only the newest request may update
-// the store, so an older snapshot cannot overwrite newer usage and quota values.
 let sourceInfoRequestSeq = 0
 
-async function updateSourceInfo() {
+async function updateSourceInfo(): Promise<void> {
   const seq = ++sourceInfoRequestSeq
   try {
     const sourceinfo = await settingsApi.sources()
     if (seq !== sourceInfoRequestSeq) return
     mutations.updateSourceInfo(sourceinfo)
   } catch (err) {
-    if (seq !== sourceInfoRequestSeq) return
-    mutations.updateSourceInfo(err)
+    console.error('Error refreshing source info:', err)
   }
 }
 
-function cleanup() {
+function cleanup(): void {
   if (eventSrc) {
     isManuallyClosed = true
     eventSrc.close()
@@ -35,8 +42,7 @@ function cleanup() {
   }
 }
 
-function scheduleReconnect() {
-  // Don't reconnect if authentication has failed
+function scheduleReconnect(): void {
   if (authenticationFailed) {
     console.log('🚫 Not reconnecting due to authentication failure')
     return
@@ -45,21 +51,24 @@ function scheduleReconnect() {
   reconnectTimeout = setTimeout(() => {
     console.log('🔁 Attempting SSE reconnect...')
     void setupSSE()
-  }, 5000)
+  }, RECONNECT_DELAY_MS)
 }
 
-function clearReconnect () {
+function clearReconnect(): void {
   if (reconnectTimeout) {
     clearTimeout(reconnectTimeout)
     reconnectTimeout = null
   }
 }
 
-// Test the events endpoint to check for authentication before setting up EventSource
-async function testEventsEndpoint() {
-  const url = `${globalVars.baseURL}api/events?sessionId=${state.sessionId}`
+function eventsUrl(): string {
+  return `${globalVars.baseURL}api/events?sessionId=${state.sessionId}`
+}
+
+/** Checks for authentication before setting up EventSource, which hides the status code */
+async function testEventsEndpoint(): Promise<boolean> {
   try {
-    const response = await fetch(url, {
+    const response = await fetch(eventsUrl(), {
       method: 'GET',
       credentials: 'same-origin', // Ensure cookies are sent for SSE authentication
       headers: {
@@ -67,13 +76,11 @@ async function testEventsEndpoint() {
         'Cache-Control': 'no-cache'
       }
     })
-
     if (response.status === 401) {
       console.log('🚫 Events endpoint returned 401, authentication failed')
       authenticationFailed = true
       return false
     }
-
     // Close the test connection immediately
     void response.body?.cancel()
     return true
@@ -84,8 +91,7 @@ async function testEventsEndpoint() {
   }
 }
 
-async function setupSSE () {
-  // Only test authentication if we haven't already failed
+async function setupSSE(): Promise<void> {
   if (!authenticationFailed) {
     const isAuthenticated = await testEventsEndpoint()
     if (!isAuthenticated) {
@@ -96,8 +102,7 @@ async function setupSSE () {
     }
   }
 
-  const url = `${globalVars.baseURL}api/events?sessionId=${state.sessionId}`
-  eventSrc = new EventSource(url)
+  eventSrc = new EventSource(eventsUrl())
   isManuallyClosed = false
 
   eventSrc.onopen = () => {
@@ -118,9 +123,8 @@ async function setupSSE () {
 
   eventSrc.onmessage = event => {
     try {
-      const msg = JSON.parse(event.data)
-      // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
-      void eventRouter(msg.eventType, msg.message)
+      const { eventType, message }: ServerEvent = JSON.parse(event.data)
+      eventRouter(eventType, message)
     } catch (err) {
       console.error('Error parsing SSE:', err, event.data)
     }
@@ -131,14 +135,11 @@ async function setupSSE () {
     cleanup()
     mutations.setRealtimeActive(false)
     mutations.updateSourceInfo('error')
-
     // Don't reconnect if authentication has failed
     if (authenticationFailed) {
       console.log('🚫 Not reconnecting due to authentication failure')
       return
     }
-
-    // Original notification logic - only show error after multiple failures
     if (state.realtimeDownCount === 2 && !isManuallyClosed) {
       notify.showErrorToast(i18n.global.t('events.connectionLost'))
     }
@@ -146,30 +147,27 @@ async function setupSSE () {
   }
 }
 
-export function startSSE () {
-  // Reset authentication failure flag when starting SSE
+export function startSSE(): void {
   authenticationFailed = false
   void setupSSE()
 }
 
-export function startOnlyOfficeSSE () {
-  // Reset authentication failure flag when starting SSE
-  authenticationFailed = false
-  void setupSSE()
+export function startOnlyOfficeSSE(): void {
+  startSSE()
 }
 
-export function stopSSE () {
+export function stopSSE(): void {
   cleanup()
 }
 
-async function eventRouter (eventType, message) {
+function eventRouter(eventType: string, message: EventPayload): void {
   switch (eventType) {
     case 'heartbeat':
-      // Ignore heartbeat messages - they're just for keeping the connection alive
+      // Ignore heartbeat messages as they're just for keeping the connection alive
       return
 
     case 'notification':
-      if (message === 'the server is shutting down') {
+      if (message === SHUTDOWN_MESSAGE) {
         if (!hasShownShutdownMessage) {
           notify.showErrorToast(i18n.global.t('events.serverShutdown'))
           hasShownShutdownMessage = true
@@ -181,23 +179,21 @@ async function eventRouter (eventType, message) {
       break
 
     case 'watchDirChange':
-      mutations.setWatchDirChangeAvailable(message)
+      mutations.setWatchDirChangeAvailable()
       break
 
     case 'sourceUpdate':
-      // Parse the JSON string before passing to updateSourceInfo
       try {
-        const parsedMessage = JSON.parse(message)
+        const sources: Record<string, SourceInfoUpdate> = JSON.parse(String(message))
         // SSE entries (ReducedIndex) never include scopeQuota. Keep the quota already loaded
         // from /api/settings/sources instead of letting the update clear it.
-        for (const [name, entry] of Object.entries(parsedMessage)) {
+        for (const [name, entry] of Object.entries(sources)) {
           if (entry && typeof entry === 'object' && entry.scopeQuota === undefined) {
             entry.scopeQuota = getObjectProperty(state.sources.info, name)?.scopeQuota
           }
         }
-        mutations.updateSourceInfo(parsedMessage)
+        mutations.updateSourceInfo(sources)
         // Uploads and deletions change scope quota usage, which SSE entries do not carry.
-        // Refresh the snapshot so the sidebar quota does not stay stale until reconnect.
         void updateSourceInfo()
       } catch (err) {
         console.error('Error parsing sourceUpdate message:', err, message)
@@ -212,22 +208,13 @@ async function eventRouter (eventType, message) {
       break
 
     case 'onlyOfficeLog':
-      // Dispatch custom event for OnlyOffice logs
-      try {
-        // message is already a parsed object, not a JSON string
-        const logData = message
-        window.dispatchEvent(new CustomEvent('onlyOfficeLogEvent', { detail: logData }))
-      } catch (error) {
-        console.error('Error dispatching OnlyOffice log event:', error)
-      }
+      window.dispatchEvent(new CustomEvent('onlyOfficeLogEvent', { detail: message }))
       break
 
     case 'fileWatch':
-      // Dispatch custom event for file watch updates
       try {
-        // message is a JSON string that needs to be parsed
-        const watchData = typeof message === 'string' ? JSON.parse(message) : message
-        window.dispatchEvent(new CustomEvent('fileWatchEvent', { detail: watchData }))
+        const detail: object = typeof message === 'string' ? JSON.parse(message) : message
+        window.dispatchEvent(new CustomEvent('fileWatchEvent', { detail }))
       } catch (error) {
         console.error('Error dispatching file watch event:', error)
       }
