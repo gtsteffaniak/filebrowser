@@ -1,29 +1,33 @@
 package web
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 	"github.com/stretchr/testify/assert"
 )
 
-// New users are created with an empty theme name, so the "default" theme from
-// the config has to apply to them without anyone picking it first.
-func TestUserThemeCSSEmptyNameUsesDefaultTheme(t *testing.T) {
-	old := settings.Config.Frontend.Styling.CustomThemeOptions
-	t.Cleanup(func() { settings.Config.Frontend.Styling.CustomThemeOptions = old })
-	settings.Config.Frontend.Styling.CustomThemeOptions = map[string]settings.CustomTheme{
-		"default": {CssRaw: "body{color:red}"},
-		"other":   {CssRaw: "body{color:blue}"},
+func openStaticThemeTestDB(t *testing.T) {
+	t.Helper()
+	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
+	settings.Env.IsPlaywright = true
+	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	if _, err := state.Initialize(dbPath); err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = state.Close() })
+}
 
-	assert.Equal(t, "body{color:red}", userThemeCSS(""))
-	assert.Equal(t, "body{color:red}", userThemeCSS("default"))
-	assert.Equal(t, "body{color:blue}", userThemeCSS("other"))
-	assert.Equal(t, "", userThemeCSS("missing"))
+func TestResolvedThemeCSSEmptyNameUsesBundledDefault(t *testing.T) {
+	openStaticThemeTestDB(t)
+	id, css := state.ResolvedThemeCSS("", nil, "", false)
+	assert.Equal(t, themes.BundledDefaultID, id)
+	assert.Equal(t, "", css)
 }
 
 func TestBootstrapSelectedTheme(t *testing.T) {

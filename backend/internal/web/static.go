@@ -132,19 +132,6 @@ func cspOriginFromURL(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// userThemeCSS is kept for tests that still resolve a legacy name against
-// CustomThemeOptions. Runtime bootstrap uses state.ResolvedThemeCSS instead.
-func userThemeCSS(name string) string {
-	if name == "" {
-		name = "default"
-	}
-	theme, ok := settings.Config.Frontend.Styling.CustomThemeOptions[name]
-	if !ok {
-		return ""
-	}
-	return theme.CssRaw
-}
-
 // explicitShareTheme is the share's forced system theme. Empty and the legacy
 // form sentinel "default" mean inherit: logged-in viewers keep their theme.
 func explicitShareTheme(d *requestContext) (string, bool) {

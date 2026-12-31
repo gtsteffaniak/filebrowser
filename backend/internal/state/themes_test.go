@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
@@ -105,5 +106,58 @@ func TestCachedThemeFollowsOwnerAdminPermission(t *testing.T) {
 	}
 	if css, _, err := compiledCSS(theme.ID); err == nil {
 		t.Fatalf("demoted owner still gets cached CSS: %s", css)
+	}
+}
+
+func TestDeleteThemeBlocksWhileThemeSelectionLockHeld(t *testing.T) {
+	openThemeTestDB(t)
+	admin := &users.User{FrontendUser: users.FrontendUser{Username: "theme-admin-del"}}
+	admin.Permissions.Admin = true
+	if err := CreateUser(admin, ""); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := GetUserByUsername(admin.Username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	priv, err := CreatePrivateTheme(&actor, ThemeWriteInput{Name: "Selectable", Source: `body { color: red; }`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys, err := CopyThemeToSystem(&actor, priv.ID, "Shared system", priv.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	themeWriteMu.Lock()
+	deleteDone := make(chan error, 1)
+	go func() {
+		deleteDone <- DeleteTheme(&actor, sys.ID, sys.Revision)
+	}()
+	time.Sleep(30 * time.Millisecond)
+	select {
+	case err := <-deleteDone:
+		t.Fatalf("DeleteTheme should block while theme selection lock is held, got %v", err)
+	default:
+	}
+	themeWriteMu.Unlock()
+
+	select {
+	case err := <-deleteDone:
+		if err != nil {
+			t.Fatalf("delete after lock release: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("DeleteTheme did not finish after lock release")
+	}
+}
+
+func TestEffectiveThemeLimitCached(t *testing.T) {
+	openThemeTestDB(t)
+	if got := EffectiveThemeLimit(0); got != themes.DefaultPrivateLimit {
+		t.Fatalf("default limit %d want %d", got, themes.DefaultPrivateLimit)
+	}
+	if got := EffectiveThemeLimit(0); got != themes.DefaultPrivateLimit {
+		t.Fatalf("cached default limit %d want %d", got, themes.DefaultPrivateLimit)
 	}
 }

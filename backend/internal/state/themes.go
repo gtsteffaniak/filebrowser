@@ -55,6 +55,7 @@ func InitThemes() error {
 		return err
 	}
 	themeRuntimeCache.clear()
+	invalidateThemeLimitCache()
 	return nil
 }
 
@@ -63,6 +64,7 @@ func seedThemeSettings() error {
 		if saveErr := sqlDb.SaveSetting(themes.SettingPrivateLimitDefault, themes.DefaultPrivateLimit); saveErr != nil {
 			return saveErr
 		}
+		invalidateThemeLimitCache()
 	}
 	if _, err := sqlDb.GetSetting(themes.SettingAggregateBudget); err != nil {
 		if saveErr := sqlDb.SaveSetting(themes.SettingAggregateBudget, int64(themes.DefaultAggregateBudget)); saveErr != nil {
@@ -202,6 +204,20 @@ func (c *themeCache) invalidate(id string) {
 	}
 }
 
+func (c *themeCache) invalidateByOwner(ownerID string) {
+	if ownerID == "" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for id, ent := range c.entries {
+		if ent.Scope == themes.ScopePrivate && ent.OwnerID == ownerID {
+			c.bytes -= ent.bytes
+			delete(c.entries, id)
+		}
+	}
+}
+
 type ThemeListItem struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
@@ -282,18 +298,38 @@ func listMeta(scope, owner, q string, limit, offset int) ([]ThemeListItem, error
 }
 
 func EffectiveThemeLimit(userID uint64) int {
-	def := loadIntSetting(themes.SettingPrivateLimitDefault, themes.DefaultPrivateLimit)
-	if userID == 0 {
+	if userID != 0 {
+		if limit, ok := cachedUserThemeLimit(userID); ok {
+			return limit
+		}
+	} else if def, ok := cachedDefaultThemeLimit(); ok {
 		return def
+	}
+	if userID == 0 {
+		def := loadDefaultThemeLimitFromDB()
+		storeThemeLimits(def, 0, def)
+		return def
+	}
+	def, ok := cachedDefaultThemeLimit()
+	if !ok {
+		def = loadDefaultThemeLimitFromDB()
 	}
 	ov, err := sqlDb.GetThemeLimit(strconv.FormatUint(userID, 10))
-	if err != nil || !ov.Valid {
+	if err != nil {
+		logger.Errorf("theme limit for user %d: %v", userID, err)
+		storeThemeLimits(def, userID, def)
 		return def
 	}
-	if ov.Int64 < 0 {
-		return 0
+	effective := def
+	if ov.Valid {
+		if ov.Int64 < 0 {
+			effective = 0
+		} else {
+			effective = int(ov.Int64)
+		}
 	}
-	return int(ov.Int64)
+	storeThemeLimits(def, userID, effective)
+	return effective
 }
 
 func loadIntSetting(key string, fallback int) int {
@@ -384,17 +420,30 @@ type ThemeWriteInput struct {
 	ExpectedRevision int64
 }
 
-// themeCompileOptions trusts system themes, which only admins can write
-func themeCompileOptions(scope, ownerKey string) themecss.Options {
+func themeCompileOptions(scope string, ownerAdmin bool) themecss.Options {
 	if scope == themes.ScopeSystem {
 		return themecss.Options{AllowURLs: true}
 	}
-	ownerID, err := strconv.ParseUint(ownerKey, 10, 64)
-	if err != nil {
-		return themecss.Options{}
+	if ownerAdmin {
+		return themecss.Options{AllowURLs: true}
+	}
+	return themecss.Options{}
+}
+
+func ownerAdminForThemeRow(row *sqldb.ThemeRow) bool {
+	if row == nil || row.Scope != themes.ScopePrivate || !row.OwnerID.Valid {
+		return false
+	}
+	ownerID, err := strconv.ParseUint(row.OwnerID.String, 10, 64)
+	if err != nil || ownerID == 0 {
+		return false
 	}
 	owner, err := GetUserByID(ownerID)
-	return themecss.Options{AllowURLs: err == nil && owner.Permissions.Admin}
+	if err != nil {
+		logger.Warningf("theme owner %s: %v", row.OwnerID.String, err)
+		return false
+	}
+	return owner.Permissions.Admin
 }
 
 func CreatePrivateTheme(actor *users.User, in ThemeWriteInput) (*ThemeDetail, error) {
@@ -483,10 +532,8 @@ func UpdateTheme(actor *users.User, id string, in ThemeWriteInput) (*ThemeDetail
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidName, err.Error())
 	}
-	if row.Scope != themes.ScopeSystem || !row.Bundled {
-		if _, compileErr := themecss.Compile(in.Source, themeCompileOptions(row.Scope, row.OwnerID.String)); compileErr != nil {
-			return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, compileErr.Error())
-		}
+	if _, compileErr := themecss.Compile(in.Source, themeCompileOptions(row.Scope, ownerAdminForThemeRow(row))); compileErr != nil {
+		return nil, fmt.Errorf("%w: %s", themes.ErrInvalidCSS, compileErr.Error())
 	}
 	blob, err := themes.GzipSource([]byte(in.Source))
 	if err != nil {
@@ -775,9 +822,7 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 		return "", nil, themes.ErrNotFound
 	}
 	if cached := themeRuntimeCache.get(id); cached != nil {
-		current := cached.PolicyVersion == themecss.PolicyVersion &&
-			cached.AllowURLs == themeCompileOptions(cached.Scope, cached.OwnerID).AllowURLs
-		if current || cached.Bundled {
+		if cached.Bundled || cached.PolicyVersion == themecss.PolicyVersion {
 			return cached.CSS, cached, nil
 		}
 	}
@@ -791,7 +836,8 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 		return "", nil, themes.ErrCorrupt
 	}
 	cssText := ""
-	opts := themeCompileOptions(row.Scope, row.OwnerID.String)
+	ownerAdmin := ownerAdminForThemeRow(row)
+	opts := themeCompileOptions(row.Scope, ownerAdmin)
 	if row.Bundled {
 		cssText = string(src)
 		if id == themes.BundledDefaultID {
@@ -819,6 +865,10 @@ func compiledCSS(id string) (string, *compiledTheme, error) {
 }
 
 func ValidateThemeSelection(target *users.User, ref string, share bool) (string, error) {
+	return validateThemeSelectionLocked(target, ref, share)
+}
+
+func validateThemeSelectionLocked(target *users.User, ref string, share bool) (string, error) {
 	if strings.TrimSpace(ref) == "" {
 		return "", nil
 	}
@@ -828,6 +878,9 @@ func ValidateThemeSelection(target *users.User, ref string, share bool) (string,
 	}
 	row, err := sqlDb.GetTheme(id)
 	if err != nil {
+		if err != themes.ErrNotFound {
+			logger.Errorf("theme selection lookup %s: %v", id, err)
+		}
 		return "", themes.ErrNotFound
 	}
 	if share || (target != nil && EffectiveThemeLimit(target.ID) == 0) {
@@ -857,12 +910,12 @@ func themeIDInUse(id string) (bool, error) {
 	if NormalizeThemeRef(GetShareDefaults().ShareTheme) == id {
 		return true, nil
 	}
-	usersList, err := GetAllUsers()
+	usersList, err := sqlDb.ListUsers()
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("list users for theme in-use: %w", err)
 	}
-	for i := range usersList {
-		if NormalizeThemeRef(usersList[i].CustomTheme) == id {
+	for _, user := range usersList {
+		if user != nil && NormalizeThemeRef(user.CustomTheme) == id {
 			return true, nil
 		}
 	}

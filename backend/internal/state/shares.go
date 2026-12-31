@@ -204,6 +204,9 @@ func CreateShare(link *share.Share) error {
 // UpdateShare updates an existing share with write-through to SQL
 // Takes a function that modifies the share to ensure thread-safe updates
 func UpdateShare(identifier string, updateFn func(*share.Share) error) error {
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
+
 	sharesMux.Lock()
 	defer sharesMux.Unlock()
 
@@ -220,6 +223,18 @@ func UpdateShare(identifier string, updateFn func(*share.Share) error) error {
 	updated := copyShareLink(link)
 	if err := updateFn(&updated); err != nil {
 		return err
+	}
+
+	if NormalizeThemeRef(link.ShareTheme) != NormalizeThemeRef(updated.ShareTheme) {
+		owner, ownerErr := UserForShareOwner(updated)
+		if ownerErr != nil {
+			return fmt.Errorf("share owner: %w", ownerErr)
+		}
+		normalized, themeErr := validateThemeSelectionLocked(&owner, updated.ShareTheme, true)
+		if themeErr != nil {
+			return themeErr
+		}
+		updated.ShareTheme = normalized
 	}
 
 	newAlias := updated.Alias

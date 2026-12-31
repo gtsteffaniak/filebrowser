@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -372,6 +373,12 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 		return err
 	}
 
+	patchingTheme := FieldListIncludes(fields, "customTheme")
+	if patchingTheme {
+		themeWriteMu.Lock()
+		defer themeWriteMu.Unlock()
+	}
+
 	usersMux.Lock()
 	defer usersMux.Unlock()
 
@@ -445,6 +452,18 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 		if enforcedErr := toolaccess.ValidateEnforcedToolAccess(existingUser, EffectiveToolAccessDefaults()); enforcedErr != nil {
 			return enforcedErr
 		}
+	}
+
+	if patchingTheme {
+		normalized, themeErr := validateThemeSelectionLocked(existingUser, existingUser.CustomTheme, false)
+		if themeErr != nil {
+			return themeErr
+		}
+		existingUser.CustomTheme = normalized
+	}
+
+	if FieldListIncludes(fields, "permissions") && storedSnapshot.Permissions.Admin != existingUser.Permissions.Admin {
+		themeRuntimeCache.invalidateByOwner(strconv.FormatUint(existingUser.ID, 10))
 	}
 
 	revokeApiTokens := FieldListIncludes(fields, "permissions") && !existingUser.Permissions.Api

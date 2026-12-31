@@ -127,23 +127,24 @@ func IsShareDefaultsPersistenceError(err error) bool {
 }
 
 func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
-	shareDefaultsMu.Lock()
+	shareDefaultsMu.RLock()
+	curValues := shareDefaultsDefault
+	curEnforced := shareDefaultsEnforcedDefault
+	shareDefaultsMu.RUnlock()
 
-	newValues := shareDefaultsDefault
-	newEnforced := shareDefaultsEnforcedDefault
+	newValues := curValues
+	newEnforced := curEnforced
 
 	if len(valuesPatch) > 0 {
-		merged, mergeErr := settings.MergeShareDefaultsPatchJSON(shareDefaultsDefault, valuesPatch)
+		merged, mergeErr := settings.MergeShareDefaultsPatchJSON(curValues, valuesPatch)
 		if mergeErr != nil {
-			shareDefaultsMu.Unlock()
 			return mergeErr
 		}
 		newValues = merged
 	}
 	if len(enforcedPatch) > 0 {
-		merged, mergeErr := settings.MergeShareEnforcedPatchJSON(shareDefaultsEnforcedDefault, enforcedPatch)
+		merged, mergeErr := settings.MergeShareEnforcedPatchJSON(curEnforced, enforcedPatch)
 		if mergeErr != nil {
-			shareDefaultsMu.Unlock()
 			return mergeErr
 		}
 		newEnforced = merged
@@ -151,29 +152,44 @@ func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
 
 	saveValues := len(valuesPatch) > 0
 	saveEnforced := len(enforcedPatch) > 0
-	if saveValues && saveEnforced {
-		if saveErr := saveShareDefaultsCombined(newValues, newEnforced); saveErr != nil {
-			shareDefaultsMu.Unlock()
-			return saveErr
-		}
-	} else if saveValues {
-		if saveErr := sqlDb.SaveSetting(shareDefaultsDefaultSettingKey, newValues); saveErr != nil {
-			shareDefaultsMu.Unlock()
-			return fmt.Errorf("save share defaults: %w", saveErr)
-		}
-	} else if saveEnforced {
-		if saveErr := sqlDb.SaveSetting(shareDefaultsEnforcedDefaultKey, newEnforced); saveErr != nil {
-			shareDefaultsMu.Unlock()
-			return fmt.Errorf("save enforced share defaults: %w", saveErr)
-		}
+
+	if !saveValues && !saveEnforced {
+		return nil
 	}
 
-	shareDefaultsDefault = newValues
-	shareDefaultsEnforcedDefault = newEnforced
-	if len(valuesPatch) > 0 {
+	if saveValues {
+		themeWriteMu.Lock()
+		defer themeWriteMu.Unlock()
+		if strings.TrimSpace(newValues.ShareTheme) != "" {
+			normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareTheme, true)
+			if themeErr != nil {
+				return themeErr
+			}
+			newValues.ShareTheme = normalized
+		}
+		shareDefaultsMu.Lock()
+		defer shareDefaultsMu.Unlock()
+		if saveEnforced {
+			if saveErr := saveShareDefaultsCombined(newValues, newEnforced); saveErr != nil {
+				return saveErr
+			}
+		} else if saveErr := sqlDb.SaveSetting(shareDefaultsDefaultSettingKey, newValues); saveErr != nil {
+			return fmt.Errorf("save share defaults: %w", saveErr)
+		}
+		shareDefaultsDefault = newValues
+		if saveEnforced {
+			shareDefaultsEnforcedDefault = newEnforced
+		}
 		settings.Config.ShareDefaults = newValues
+		return nil
 	}
-	shareDefaultsMu.Unlock()
+
+	shareDefaultsMu.Lock()
+	defer shareDefaultsMu.Unlock()
+	if saveErr := sqlDb.SaveSetting(shareDefaultsEnforcedDefaultKey, newEnforced); saveErr != nil {
+		return fmt.Errorf("save enforced share defaults: %w", saveErr)
+	}
+	shareDefaultsEnforcedDefault = newEnforced
 	return nil
 }
 
