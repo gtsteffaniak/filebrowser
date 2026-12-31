@@ -61,7 +61,7 @@ import { computed } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import { useRangeWheel } from "@/composables/ui/useRangeWheel.ts";
-import { getThemeVar, removeThemeVar, setThemeVar, type ThemeScope } from "@/utils/ui/themeVars.ts";
+import { getEffectiveThemeVar, getThemeVar, removeThemeVar, setThemeVar, type ThemeScope } from "@/utils/ui/themeVars.ts";
 
 interface ColorVar {
   name: string;
@@ -136,7 +136,7 @@ function toHex(value: string, fallback: string): string {
 
 function colorOf(color: ColorVar): string {
   const fallback = defaultOf(color);
-  return toHex(getThemeVar(props.source, scopeOf(color), color.name) ?? fallback, fallback);
+  return toHex(getEffectiveThemeVar(props.source, scopeOf(color), color.name) ?? fallback, fallback);
 }
 
 function withColor(color: ColorVar, event: Event): string {
@@ -146,7 +146,7 @@ function withColor(color: ColorVar, event: Event): string {
   if (!color.dark) return setThemeVar(props.source, ":root", color.name, value, true);
   const next = setThemeVar(props.source, scopeOf(color), color.name, value);
   if (props.dark) return next;
-  return setThemeVar(next, ".dark-mode", color.name, getThemeVar(props.source, ".dark-mode", color.name) ?? color.dark);
+  return setThemeVar(next, ".dark-mode", color.name, getEffectiveThemeVar(props.source, ".dark-mode", color.name) ?? color.dark);
 }
 
 function sizeOf(slider: SizeVar): number | undefined {
