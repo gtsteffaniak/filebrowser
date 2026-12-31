@@ -143,6 +143,20 @@ function bindPasswordToggle(doc: Document) {
   });
 }
 
+function fontFaceRules() {
+  return Array.from(document.styleSheets)
+    .flatMap(sheet =>
+      Array.from(sheet.cssRules)
+        .filter(rule => rule instanceof CSSFontFaceRule)
+        .map(rule =>
+          rule.cssText.replace(/url\("([^"]+)"\)/g, (_match: string, path: string) =>
+            `url("${new URL(path, sheet.href ?? document.baseURI).href}")`,
+          ),
+        ),
+    )
+    .join("\n");
+}
+
 function initialize() {
   observer?.disconnect();
   const element = frame.value;
@@ -150,10 +164,7 @@ function initialize() {
   const style = doc?.getElementById("preview-base");
   if (!element || !doc || !style) return;
   listingControlsBound = false;
-  for (const font of document.fonts) {
-    doc.fonts.add(font);
-  }
-  style.textContent = base;
+  style.textContent = `${fontFaceRules()}\n${base}`;
   void loadFullIcons().then(() => {
     doc.documentElement.classList.toggle("icons-full", document.documentElement.classList.contains("icons-full"));
   });

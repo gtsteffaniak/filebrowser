@@ -232,7 +232,7 @@ func themePreviewDocumentHandler(w http.ResponseWriter, r *http.Request, d *Cont
 	if d.User.Permissions.Admin {
 		images = "; img-src https:"
 	}
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"+images)
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"+images)
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, err := io.WriteString(w, themePreviewHTML)

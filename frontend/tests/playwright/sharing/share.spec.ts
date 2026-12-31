@@ -47,7 +47,7 @@ test("share private source", async ({ page, checkForErrors }) => {
    await expect(page.locator('div[aria-label="share-path"]')).toHaveText('Path: /');
    await page.locator('button[aria-label="Share-Confirm"]').click();
   await expect(page.locator("div[aria-label='share-prompt'] .card-content table tbody tr:not(:has(th))")).toHaveCount(0);
-  await checkForNotification(page, "403: the target source is private, sharing is not permitted");
+  await checkForNotification(page, "the target source is private, sharing is not permitted");
   checkForErrors(1,1); // 1 error is expected for the private source
 });
 

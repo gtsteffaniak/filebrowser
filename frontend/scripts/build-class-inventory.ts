@@ -83,7 +83,7 @@ function scanStylesheet(relativePath: string) {
   for (const match of text.matchAll(/\.(-?[a-z_][\w-]*)/gi)) {
     const token = match[1];
     if (!token || token.toLowerCase() === "root") continue;
-    count(`.${token.toLowerCase()}`);
+    count(`.${token}`);
   }
 }
 
