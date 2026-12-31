@@ -98,9 +98,9 @@ import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import SplitPreview from "@/components/ui/SplitPreview.vue";
-import ThemeBasicPanel from "./ThemeBasicPanel.vue";
-import ThemeCatalogTable from "./ThemeCatalogTable.vue";
-import ThemePreview from "./ThemePreview.vue";
+import ThemeBasicPanel from "@/components/tools/theme/ThemeBasicPanel.vue";
+import ThemeCatalogTable from "@/components/tools/theme/ThemeCatalogTable.vue";
+import ThemePreview from "@/components/tools/theme/ThemePreview.vue";
 import { useThemeDraft, type ThemeAction } from "@/composables/tools/theme/useThemeDraft.ts";
 import type { ThemeListItem } from "@/types/themes.ts";
 

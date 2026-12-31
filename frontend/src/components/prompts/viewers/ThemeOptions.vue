@@ -22,7 +22,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations } from "@/store/index.ts";
-import ThemeCatalogTable from "@/views/tools/ThemeCatalogTable.vue";
+import ThemeCatalogTable from "@/components/tools/theme/ThemeCatalogTable.vue";
 import type { ThemeListItem } from "@/types/themes.ts";
 import type { ThemeAction, ThemeDraft } from "@/composables/tools/theme/useThemeDraft.ts";
 

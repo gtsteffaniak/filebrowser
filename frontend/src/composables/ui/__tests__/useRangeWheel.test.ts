@@ -26,7 +26,7 @@ function setup(value: string) {
   return { input, onInput, onChange, scope, wheel };
 }
 
-describe("useRangeWheel", () => {
+describe(useRangeWheel, () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
