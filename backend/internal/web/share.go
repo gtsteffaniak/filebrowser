@@ -28,7 +28,7 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
-func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCreate bool) (int, error) {
+func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCreate, sentShareTheme bool) (int, error) {
 	if u == nil || u.Permissions.Admin {
 		sharedefaults.NormalizeUploadShareEditable(editable)
 		return 0, nil
@@ -41,7 +41,11 @@ func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCr
 		}
 	}
 	if isCreate {
-		sharedefaults.ApplyDefaultsToEditable(editable, defaults)
+		createDefaults := defaults
+		if sentShareTheme && !enforced.ShareTheme {
+			createDefaults.ShareTheme = ""
+		}
+		sharedefaults.ApplyDefaultsToEditable(editable, createDefaults)
 	}
 	sharedefaults.NormalizeUploadShareEditable(editable)
 	if err := sharedefaults.ValidateEditableNotEnforced(editable, enforced, defaults); err != nil {
@@ -335,7 +339,7 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		} else {
 			expire = beforeShare.Expire
 		}
-		if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, false); policyErr != nil {
+		if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, false, false); policyErr != nil {
 			return status, policyErr
 		}
 		if updateSourceName != "" {
@@ -460,8 +464,15 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	}
 
 	storedPath := utils.JoinPathAsUnix(userscope, cleanPath)
-
-	if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, true); policyErr != nil {
+	var themeBody struct {
+		ShareTheme *string `json:"shareTheme"`
+	}
+	if len(bodyBytes) > 0 {
+		if err = json.Unmarshal(bodyBytes, &themeBody); err != nil {
+			return http.StatusBadRequest, fmt.Errorf("failed to decode body: %w", err)
+		}
+	}
+	if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, true, themeBody.ShareTheme != nil); policyErr != nil {
 		return status, policyErr
 	}
 	ownerPerms, permErr := d.User.FilePermsForSourceName(source.Name)

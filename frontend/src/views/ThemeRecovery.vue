@@ -11,6 +11,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { resetTheme } from "@/api/themes.ts";
+import { formatHttpError } from "@/api/utils.ts";
 import { mutations } from "@/store/index.ts";
 import { applyUserThemeCSS } from "@/utils/ui/theme.ts";
 
@@ -22,10 +23,15 @@ onMounted(() => {
 });
 
 async function reset() {
-  const payload = await resetTheme();
-  mutations.setSavedCustomTheme("");
-  applyUserThemeCSS(payload.css || "");
-  message.value = t("settings.settingsUpdated");
+  message.value = "";
+  try {
+    const payload = await resetTheme();
+    mutations.setSavedCustomTheme("");
+    applyUserThemeCSS(payload.css || "");
+    message.value = t("settings.settingsUpdated");
+  } catch (e) {
+    message.value = formatHttpError(e);
+  }
 }
 </script>
 

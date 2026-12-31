@@ -653,7 +653,8 @@
 </template>
 
 <script>
-import { getters, mutations, state } from "@/store/index.ts";
+import { listSelectableThemes } from "@/api/themes.ts";
+import { getters, state } from "@/store/index.ts";
 import { getObjectProperty } from "@/utils/browser/object.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { bytesFromCustomAmount } from "@/utils/users/quotaUnits.ts";
@@ -734,6 +735,7 @@ export default {
   data() {
     return {
       showMoreExpanded: this.advancedExpanded,
+      systemThemes: [],
     };
   },
   computed: {
@@ -763,7 +765,7 @@ export default {
       ];
     },
     shareThemeOptions() {
-      const system = (state.themeCatalog.system || []).map((theme) => ({
+      const system = this.systemThemes.map((theme) => ({
         value: theme.id,
         label: theme.name,
       }));
@@ -785,11 +787,19 @@ export default {
     },
   },
   mounted() {
-    if (getters.isLoggedIn() && !getters.isShare() && state.user?.username !== "anonymous") {
-      void mutations.syncThemeCatalog();
+    if (getters.isLoggedIn() && state.user?.username !== "anonymous") {
+      void this.loadSystemThemes();
     }
   },
   methods: {
+    async loadSystemThemes() {
+      try {
+        const data = await listSelectableThemes();
+        this.systemThemes = data?.system || [];
+      } catch {
+        // Only "inherit" is offered
+      }
+    },
     setField(field, value) {
       this.$emit("update:modelValue", { ...this.modelValue, [field]: value });
       this.$emit("changed");
