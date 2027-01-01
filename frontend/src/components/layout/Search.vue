@@ -127,6 +127,7 @@ import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
+import type { SearchResult } from "@/types/tools.ts";
 import url from "@/utils/files/url.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { debounce } from "@/utils/browser/timing.ts";
@@ -136,16 +137,6 @@ import { isTypeAheadSessionActive } from "@/utils/listing/listingTypeAhead.ts";
 import { shouldIgnoreOutsideTap } from "@/utils/ui/tooltipHelp.ts";
 
 defineOptions({ name: "search" });
-
-interface SearchResult {
-  source?: string;
-  path: string;
-  type: string;
-  size?: number;
-  modified?: string;
-  created?: string;
-  hasPreview?: boolean;
-}
 
 const { t } = useI18n();
 
@@ -376,7 +367,7 @@ async function submit(event?: Event) {
 
   const succeeded = await runSearchRequest(
     (signal) =>
-      toolsApi.search(scope, sourcesToSearch, searchQuery, false, { ...dateParams, signal }) as Promise<SearchResult[]>,
+      toolsApi.search(scope, sourcesToSearch, searchQuery, false, { ...dateParams, signal }),
     (found) => {
       results.value = sortResults(found);
       setSearchResults();

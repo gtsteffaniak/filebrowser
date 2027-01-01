@@ -185,6 +185,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import type { FileListItem, FileListItemIndex, ReqObject } from "@/types/files.ts";
+import type { SearchResult, SearchScope } from "@/types/tools.ts";
 import { type LocationQuery, useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
 import { toolsApi } from "@/api/index.ts";
@@ -213,18 +214,8 @@ import { getObjectProperty, setObjectProperty } from '@/utils/browser/object.ts'
 type QueryRecord = LocationQuery;
 type NormalizedQuery = Record<string, string | string[]>;
 
-interface SearchResultRow {
-  source?: string;
-  path?: string;
-  type?: string;
-  size?: number;
-  modified?: string;
-  created?: string;
-  hasPreview?: boolean;
-}
-
 interface ItemsChangedEvent {
-  succeeded?: SearchResultRow[];
+  succeeded?: SearchScope[];
 }
 
 /**
@@ -950,7 +941,7 @@ async function runSearch(options: { silent?: boolean } = {}) {
   error.value = null;
 
   const { queryPrefix, dateParams } = buildRequest();
-  const perSourceScopes: { source: string; path: string }[] = [];
+  const perSourceScopes: SearchScope[] = [];
   for (const activeSourceName of activeSources.value) {
     perSourceScopes.push({
       source: activeSourceName,
@@ -963,7 +954,7 @@ async function runSearch(options: { silent?: boolean } = {}) {
   const searchRequestKey = searchKey();
   await runSearchRequest(
     async (signal) => {
-      const rows: SearchResultRow[] = await toolsApi.search(
+      const rows = await toolsApi.search(
         null,
         activeSources.value,
         queryPrefix,
@@ -983,22 +974,22 @@ async function runSearch(options: { silent?: boolean } = {}) {
       return rows;
     },
     (rows) => {
-      const listingItems = rows.map((searchResult): FileListItem => {
-        const resultSource = String(searchResult.source || "");
-        const isDir = String(searchResult.type) === "directory";
+      const listingItems = rows.map((searchResult: SearchResult): FileListItem => {
+        const resultSource = searchResult.source;
+        const isDir = searchResult.type === "directory";
         const fullPath = browsePath(
           scopeBySource.get(resultSource) ?? normalizedScopedPathForSource(resultSource),
-          searchResult.path || "",
+          searchResult.path,
           isDir
         );
         return {
           name: displayName(fullPath, isDir),
           path: fullPath,
-          type: isDir ? "directory" : String(searchResult.type || "application/octet-stream"),
-          size: typeof searchResult.size === "number" ? searchResult.size : 0,
-          modified: typeof searchResult.modified === "string" ? searchResult.modified : "",
-          created: typeof searchResult.created === "string" ? searchResult.created : "",
-          hasPreview: !!searchResult.hasPreview,
+          type: isDir ? "directory" : searchResult.type || "application/octet-stream",
+          size: searchResult.size,
+          modified: searchResult.modified ?? "",
+          created: searchResult.created ?? "",
+          hasPreview: searchResult.hasPreview,
           source: resultSource,
           isShared: false,
           hidden: false,

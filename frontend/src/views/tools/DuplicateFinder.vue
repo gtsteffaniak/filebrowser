@@ -134,24 +134,9 @@ import ListingItem from "@/components/files/listing/ListingItem.vue";
 import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import { globalVars } from "@/utils/config/constants.ts";
+import type { DuplicateGroup, SearchResult } from "@/types/tools.ts";
 
 defineOptions({ name: "DuplicateFinder" });
-
-interface DuplicateFile {
-  path: string;
-  type?: string;
-  size?: number;
-  modified?: string;
-  created?: string;
-  source?: string;
-  hasPreview?: boolean;
-}
-
-interface DuplicateGroup {
-  size: number;
-  count: number;
-  files: DuplicateFile[];
-}
 
 interface BulkDeleteEntry {
   source: string;
@@ -219,7 +204,7 @@ const virtual = useListingVirtualization({
       key: `g${groupIndex}`,
       count: group.files.length,
       at: (fileIndex: number) => ({
-        file: group.files.at(fileIndex) as DuplicateFile,
+        file: group.files.at(fileIndex) as SearchResult,
         index: getUniqueIndex(groupIndex, fileIndex),
       }),
     })),
@@ -413,7 +398,7 @@ function getUniqueIndex(groupIndex: number, fileIndex: number) {
   return groupIndex * GROUP_STRIDE + fileIndex;
 }
 
-function getFileKey(file: DuplicateFile) {
+function getFileKey(file: SearchResult) {
   // Create a unique key for the file based on source and path
   return `${resultSource.value}::${getFullPath(file.path)}`;
 }
@@ -445,11 +430,11 @@ function clearSelection() {
   eventBus.emit('duplicateFinderSelectionChanged', 0);
 }
 
-function isDeleted(file: DuplicateFile) {
+function isDeleted(file: SearchResult) {
   return deletedFiles.value.has(getFileKey(file));
 }
 
-function isFailed(file: DuplicateFile) {
+function isFailed(file: SearchResult) {
   return failedFiles.value.has(getFileKey(file));
 }
 

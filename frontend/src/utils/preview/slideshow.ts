@@ -1,4 +1,4 @@
-import * as toolsApi from "@/api/tools.js";
+import * as toolsApi from "@/api/tools.ts";
 import { resourcesApi } from "@/api/index.ts";
 import { getTypeInfo, getTypeInfoFromExt, isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { joinPath, removeTrailingSlash } from "@/utils/files/url.ts";
@@ -34,13 +34,6 @@ export interface SlideshowListingItem {
   path: string;
   type?: string;
   source?: string;
-  modified?: string;
-}
-
-interface SearchScopeResult {
-  source?: string;
-  path: string;
-  type?: string;
   modified?: string;
 }
 
@@ -139,7 +132,7 @@ export async function slidesFromSearch(
     if (results.length >= maxItems) {
       truncated = true;
     }
-    for (const result of results as SearchScopeResult[]) {
+    for (const result of results) {
       const src = result.source || source;
       const name = nameFromPath(result.path);
       const mime = String(result.type || "").includes("/") ? (result.type ?? "") : "";
