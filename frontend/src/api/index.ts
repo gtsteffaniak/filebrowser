@@ -1,6 +1,6 @@
 // Backend route organization:
 // - /api/users/ -> users.ts
-// - /api/auth/ -> auth.js
+// - /api/auth/ -> auth.ts
 // - /api/resources/ -> resources.js
 // - /api/access/ -> access.ts
 // - /api/share/ (and /api/shares/) -> share.ts
@@ -12,7 +12,7 @@
 // - /public/api/* -> public functions in respective files (e.g., resourcesApi.fetchFilesPublic)
 
 import * as accessApi from "./access.ts";
-import * as authApi from "./auth.js";
+import * as authApi from "./auth.ts";
 import * as mediaApi from "./media.ts";
 import * as officeApi from "./office.ts";
 import * as resourcesApi from "./resources.js";
