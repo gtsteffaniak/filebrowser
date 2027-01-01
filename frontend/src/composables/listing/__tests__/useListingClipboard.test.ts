@@ -47,7 +47,6 @@ vi.mock("@/store", () => ({
 vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
 vi.mock("@/api/resources.ts", () => ({
     moveCopy: vi.fn().mockResolvedValue(undefined),
-    moveCopyPublic: vi.fn().mockResolvedValue(undefined),
   }));
 vi.mock("@/router", () => ({ router: {} }));
 vi.mock("@/utils/transfer/upload.ts", () => ({ checkConflict: vi.fn(() => false) }));

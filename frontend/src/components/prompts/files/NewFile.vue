@@ -53,8 +53,8 @@
 </template>
 <script>
 import { state } from "@/store/index.ts";
-import { postPublic, post } from "@/api/resources.ts";
-import { getters, mutations } from "@/store/index.ts"; // Import your custom store
+import { post } from "@/api/resources.ts";
+import { getters, mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import url from "@/utils/files/url.ts";
 import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
@@ -175,8 +175,7 @@ export default {
           goToItemNotificationButton(
             this.$t("buttons.goToItem"),
             source,
-            newPath,
-            getters.isShare()
+            newPath
           ),
         ],
       };
@@ -187,19 +186,9 @@ export default {
       this.creating = true;
       try {
         const parentPath = this.parentInfo.path;
-        const source = this.parentInfo.source;
+        const source = getters.shareHash() || this.parentInfo.source;
         const newPath = url.joinPath(parentPath, this.name);
 
-        if (getters.isShare()) {
-          await postPublic(state.shareInfo?.hash, newPath, "", overwrite);
-          state.pendingHighlight = { path: newPath, source: state.shareInfo?.hash };
-          mutations.setReload(true);
-          mutations.closeTopPrompt();
-          this.creating = false;
-          // Show notification for shares
-          this.showNotification(state.shareInfo?.hash, newPath);
-          return;
-        }
         await post(source, newPath, "", overwrite);
         state.pendingHighlight = { path: newPath, source };
         mutations.setReload(true);
@@ -228,20 +217,9 @@ export default {
                     try {
                       const newName = counter === 1 ? `${originalName} (1)` : `${originalName} (${counter})`;
                       const parentPath = this.parentInfo.path;
-                      const source = this.parentInfo.source;
+                      const source = getters.shareHash() || this.parentInfo.source;
                       const newPath = url.joinPath(parentPath, newName);
 
-                      if (getters.isShare()) {
-                        await postPublic(state.shareInfo?.hash, newPath, "", false);
-                        state.pendingHighlight = { path: newPath, source: state.shareInfo?.hash };
-                        mutations.setReload(true);
-                        mutations.closeTopPrompt(); // close conflict prompt
-                        mutations.closeTopPrompt(); // close new file prompt
-                        success = true;
-                        // Show notification for shares after rename
-                        this.showNotification(state.shareInfo?.hash, newPath);
-                        return;
-                      }
                       await post(source, newPath, "", false);
                       state.pendingHighlight = { path: newPath, source };
                       mutations.setReload(true);

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { post, postPublic } from "../resources.ts";
+import { post } from "../resources.ts";
 import { renew } from "@/utils/users/auth.ts";
 import type { UploadRequest } from "@/types/resources.ts";
 
 vi.mock("@/utils/users/auth.ts", () => ({ renew: vi.fn(), VIEW_REFRESH_BEFORE_MS: 60000 }));
-vi.mock("@/store/index.ts", () => ({ getters: { isShare: () => false }, state: {} }));
+const store = vi.hoisted(() => ({ hash: "" }));
+vi.mock("@/store/index.ts", () => ({ getters: { shareHash: () => store.hash }, state: {} }));
 vi.mock("@/utils/cache/metadataCache.ts", () => ({ markDirMetadataItemChanged: vi.fn() }));
 vi.mock("@/notify/index.ts", () => ({ notify: { showError: vi.fn() } }));
 vi.mock("@/utils/files/url.ts", () => ({
@@ -41,6 +42,7 @@ function xhrOf(upload: UploadRequest): MockXHR {
 }
 
 beforeEach(() => {
+  store.hash = "";
   vi.stubGlobal("XMLHttpRequest", MockXHR);
   vi.stubGlobal("localStorage", { getItem: () => null });
 });
@@ -49,7 +51,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 const headers = { "X-File-Chunk-Offset": 0 };
 
-describe.each([post, postPublic])("%s chunk response", (upload) => {
+describe.each(["", "hash"])("chunk response with share hash '%s'", (hash) => {
+  const upload: typeof post = (...args) => {
+    store.hash = hash;
+    return post(...args);
+  };
+
   it("accepts DONE without load and leaves connection management to the browser", async () => {
     const result = upload("source", "/file", "data", false, undefined, { ...headers });
     const xhr = xhrOf(result);

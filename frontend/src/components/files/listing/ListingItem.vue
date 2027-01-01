@@ -101,10 +101,7 @@ import { isTextPreviewableType } from "@/utils/preview/textPreview.ts";
 import { hasCachedThumbnailBlob } from "@/utils/cache/imageCache.ts";
 import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { getObjectProperty } from '@/utils/browser/object.ts';
-import {
-  getPreviewURL, getPreviewURLPublic, getTextPreviewURL, getTextPreviewURLPublic,
-  fetchFilesPublic, fetchFiles, moveCopyPublic, moveCopy
-} from "@/api/resources.ts";
+import { getPreviewURL, getTextPreviewURL, fetchFiles, moveCopy } from "@/api/resources.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import url from "@/utils/files/url.ts";
@@ -143,7 +140,7 @@ function hasCachedThumbnail(item) {
   if (!item.hasPreview || !item.path || !globalVars.enableThumbs) {
     return false;
   }
-  const source = getters.isShare() ? state.shareInfo?.hash : (item.source || state.req?.source);
+  const source = getters.shareHash() || item.source || state.req?.source;
   const modified = item.modified || state.req?.modified || "";
   const size = viewModeValue.value === "gallery" ? "large" : "small";
   return hasCachedThumbnailBlob(source, item.path, modified, size);
@@ -263,10 +260,6 @@ export default {
       type: Boolean,
       default: true,
     },
-    forceFilesApi: {
-      type: Boolean,
-      default: false,
-    },
     showLimitedOptions: {
       type: Boolean,
       default: false,
@@ -370,16 +363,7 @@ export default {
       } else {
         return "";
       }
-
-      // If forceFilesApi is true, always use authenticated files API
-      if (this.forceFilesApi) {
-        return getPreviewURL(this.source || state.req?.source, previewPath, this.modified);
-      }
-
-      if (getters.isShare()) {
-        return getPreviewURLPublic(previewPath);
-      }
-      return getPreviewURL(this.source || state.req?.source, previewPath, this.modified);
+      return getPreviewURL(this.source, previewPath, { modified: this.modified });
     },
     textPreviewUrl() {
       // The text preview endpoint is JSON, not an image, so it needs its own URL.
@@ -402,13 +386,7 @@ export default {
       }
       // getTextPreviewURL throws without a source; return "" so the icon falls back.
       const source = this.source || state.req?.source;
-      if (this.forceFilesApi) {
-        return source ? getTextPreviewURL(source, previewPath) : "";
-      }
-      if (getters.isShare()) {
-        return getTextPreviewURLPublic(previewPath);
-      }
-      return source ? getTextPreviewURL(source, previewPath) : "";
+      return source || getters.isShare() ? getTextPreviewURL(source, previewPath) : "";
     },
     isClickable() {
       return this.clickable;
@@ -702,11 +680,7 @@ export default {
       }
 
       const checkAction = async () => {
-        if (getters.isShare()) {
-          return await fetchFilesPublic(this.path, state.shareInfo.hash);
-        } else {
-          return await fetchFiles(this.source, this.path);
-        }
+        return await fetchFiles(this.source, this.path);
       }
       const response = await checkAction();
       const conflict = checkConflict(items, response?.items || [] );
@@ -725,11 +699,7 @@ export default {
         });
 
         try {
-          if (getters.isShare()) {
-            await moveCopyPublic(state.shareInfo.hash, items, "move", overwrite, rename);
-          } else {
-            await moveCopy(items, "move", overwrite, rename);
-          }
+          await moveCopy(items, "move", overwrite, rename);
           // Notification to move into the folder
           const buttonProps = {
             icon: "folder",

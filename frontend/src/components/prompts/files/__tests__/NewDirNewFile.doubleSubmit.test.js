@@ -1,9 +1,8 @@
 import { createApp } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { post, postPublic, mutations, state } = vi.hoisted(() => ({
+const { post, mutations, state } = vi.hoisted(() => ({
   post: vi.fn(),
-  postPublic: vi.fn(),
   mutations: { closeTopPrompt: vi.fn(), showPrompt: vi.fn(), setReload: vi.fn() },
   state: {
     req: { path: "/Example", source: "media" },
@@ -12,13 +11,14 @@ const { post, postPublic, mutations, state } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/api/resources.ts", () => ({ post, postPublic }));
+vi.mock("@/api/resources.ts", () => ({ post }));
 vi.mock("@/store/index.ts", () => ({
   state,
   getters: {
     isFiles: () => true,
     isListing: () => true,
     isShare: () => false,
+    shareHash: () => "",
     currentPromptName: () => "new-dir",
   },
   mutations,

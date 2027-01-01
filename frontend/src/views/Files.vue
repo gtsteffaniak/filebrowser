@@ -14,7 +14,7 @@
 
 <script>
 import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
-import { fetchFilesPublic, fetchFiles } from "@/api/resources.ts";
+import { fetchFiles } from "@/api/resources.ts";
 import { getShareInfoPublic } from "@/api/share.ts";
 import { getDirectoryMetadataMap } from "@/api/media.ts";
 import Errors from "@/views/Errors.vue";
@@ -73,15 +73,7 @@ function reusableParentItems(inScope, filePath) {
 
 /** @returns {Promise<{ items?: object[], name: string, type: string, path: string, source: string, hash?: string, token?: string, parentDirItems?: object[] }>} */
 async function fetchShareItemWithParent(sharePassword, signal, canReuseParent = false) {
-  let file = await fetchFilesPublic(
-    state.shareInfo.subPath,
-    state.shareInfo.hash,
-    sharePassword,
-    false,
-    false,
-    false,
-    signal
-  );
+  let file = await fetchFiles(state.shareInfo.hash, state.shareInfo.subPath, { password: sharePassword, signal });
   file.hash = state.shareInfo.hash;
   mutations.setShareData({ passwordValid: true });
 
@@ -98,21 +90,13 @@ async function fetchShareItemWithParent(sharePassword, signal, canReuseParent = 
     ? reusableParentItems((req) => req.hash === state.shareInfo.hash, file.path)
     : null;
   const contentPromise = getters.shouldFetchFileContent(file)
-    ? fetchFilesPublic(
-          state.shareInfo.subPath,
-          state.shareInfo.hash,
-          sharePassword,
-          true,
-          false,
-          false,
-          signal
-        )
+    ? fetchFiles(state.shareInfo.hash, state.shareInfo.subPath, { password: sharePassword, content: true, signal })
         .catch(() => file)
     : Promise.resolve(file);
   const promises = [contentPromise];
   if (shouldFetchParent && !cachedParent) {
     promises.push(
-      fetchFilesPublic(directoryPath, state.shareInfo.hash, sharePassword, false, false, false, signal)
+      fetchFiles(state.shareInfo.hash, directoryPath, { password: sharePassword, signal })
         .catch(() => null)
     );
   }
@@ -129,7 +113,7 @@ async function fetchShareItemWithParent(sharePassword, signal, canReuseParent = 
 
 /** @returns {Promise<{ items?: object[], name: string, type: string, path: string, source: string, parentDirItems?: object[] }>} */
 async function fetchAuthItemWithParent(fetchSource, fetchPath, canReuseParent = false, signal) {
-  let res = await fetchFiles(fetchSource, fetchPath, false, false, false, signal);
+  let res = await fetchFiles(fetchSource, fetchPath, { signal });
   if (res.type === "directory") {
     return res;
   }
@@ -142,12 +126,12 @@ async function fetchAuthItemWithParent(fetchSource, fetchPath, canReuseParent = 
     ? reusableParentItems((req) => req.source === res.source, res.path)
     : null;
   const contentPromise = getters.shouldFetchFileContent(res)
-    ? fetchFiles(res.source, res.path, true, false, false, signal).catch(() => res)
+    ? fetchFiles(res.source, res.path, { content: true, signal }).catch(() => res)
     : Promise.resolve(res);
   const promises = [contentPromise];
   if (shouldFetchParent && !cachedParent) {
     promises.push(
-      fetchFiles(res.source, directoryPath, false, false, false, signal).catch(() => null)
+      fetchFiles(res.source, directoryPath, { signal }).catch(() => null)
     );
   }
   const results = await Promise.all(promises);
@@ -449,7 +433,7 @@ export default {
             if (state.shareInfo.hasPassword) {
               mutations.setShareData({ passwordValid: false });
               try {
-                await fetchFilesPublic(state.shareInfo.subPath, state.shareInfo.hash, this.sharePassword, false, false, false, signal);
+                await fetchFiles(state.shareInfo.hash, state.shareInfo.subPath, { password: this.sharePassword, signal });
                 if (isStale()) return;
                 // If we get here, password is valid (unlikely for upload shares, but handle it)
                 mutations.setShareData({ passwordValid: true });
@@ -475,7 +459,7 @@ export default {
           // For regular shares, validate password on startup (similar to upload shares)
           if (state.shareInfo.hasPassword) {
             mutations.setShareData({ passwordValid: false });
-            await fetchFilesPublic(state.shareInfo.subPath, state.shareInfo.hash, this.sharePassword, false, false, false, signal);
+            await fetchFiles(state.shareInfo.hash, state.shareInfo.subPath, { password: this.sharePassword, signal });
             if (isStale()) return;
             mutations.setShareData({ passwordValid: true });
             this.error = null; // Clear any previous errors

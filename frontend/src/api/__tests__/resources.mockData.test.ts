@@ -19,7 +19,7 @@ vi.mock("@/utils/config/constants", () => ({
 }));
 
 vi.mock("@/store", () => ({
-  getters: { isShare: () => false },
+  getters: { isShare: () => false, shareHash: () => "" },
   mutations: {},
   state: stateMock,
 }));

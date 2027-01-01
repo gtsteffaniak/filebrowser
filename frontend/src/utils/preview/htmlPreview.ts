@@ -1,5 +1,5 @@
 import DOMPurify from "dompurify";
-import { getters, state } from "@/store/index.ts";
+import { state } from "@/store/index.ts";
 import { getCachedViewToken } from "@/api/viewToken.ts";
 import { getViewURL } from "@/api/resources.ts";
 import { buildItemUrl, getParentDir, resolveRelativePath } from "@/utils/files/url.ts";
@@ -121,19 +121,7 @@ export function buildPreviewResourceUrl(
     getCachedViewToken(source);
 
   try {
-    const viewUrl = getters.isShare()
-      ? getViewURL(
-          source,
-          resolvedPath,
-          viewToken,
-          {
-            path: state.shareInfo.subPath,
-            hash: state.shareInfo.hash,
-          },
-          false,
-          resolvedPath,
-        )
-      : getViewURL(source, resolvedPath, viewToken, null, false, resolvedPath);
+    const viewUrl = getViewURL(source, resolvedPath, viewToken, false, resolvedPath);
     return viewUrl ?? href;
   } catch {
     return href;

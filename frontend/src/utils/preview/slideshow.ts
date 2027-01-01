@@ -1,11 +1,10 @@
 import { searchFiles } from "@/api/tools.ts";
-import { getPreviewURLPublic, getPreviewURL, getViewURL } from "@/api/resources.ts";
+import { getPreviewURL, getViewURL } from "@/api/resources.ts";
 import { getTypeInfo, getTypeInfoFromExt, isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { joinPath, removeTrailingSlash } from "@/utils/files/url.ts";
 import { getters, state } from "@/store/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { slideshowConfig } from "@/utils/config/slideshowConfig.ts";
-import type { ShareInfoObject } from "@/types/shares.ts";
 
 const RAW_EXT = /\.(cr2|cr3|nef|nrw|arw|dng|orf|rw2|raf|pef|srw|raw)$/i;
 const HEIC_EXT = /\.(heic|heif)$/i;
@@ -181,13 +180,10 @@ export function slideUrl(slide: SlideshowSlide, viewToken: string | null | undef
   const isShare = getters.isShare();
 
   if (slide.kind === "image" && slide.preview) {
-    if (isShare) {
-      if (!viewToken) return null;
-      return getPreviewURLPublic(removeTrailingSlash(slide.path), "original", viewToken);
-    }
-    return `${getPreviewURL(slide.source, slide.path, slide.modified)}&size=original`;
+    if (isShare && !viewToken) return null;
+    const previewPath = isShare ? removeTrailingSlash(slide.path) : slide.path;
+    return getPreviewURL(slide.source, previewPath, { modified: slide.modified, size: "original", viewToken: viewToken ?? undefined });
   }
   if (!viewToken) return null;
-  const shareInfo: ShareInfoObject | null = isShare ? state.shareInfo : null;
-  return getViewURL(slide.source, slide.path, viewToken, shareInfo, false, slide.mime || slide.name);
+  return getViewURL(slide.source, slide.path, viewToken, false, slide.mime || slide.name);
 }

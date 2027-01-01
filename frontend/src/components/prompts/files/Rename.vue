@@ -53,7 +53,7 @@
   </div>
 </template>
 <script>
-import { moveCopyPublic, moveCopy } from "@/api/resources.ts";
+import { moveCopy } from "@/api/resources.ts";
 import { mutations, state, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
@@ -244,19 +244,14 @@ export default {
           toSource: this.item.source,
           isDir: this.item.type === 'directory',
         }];
-
-        if (getters.isShare()) {
-          await moveCopyPublic(state.shareInfo.hash, items, "move");
-        } else {
-          await moveCopy(items, "move");
-        }
+        await moveCopy(items, "move");
         notify.showSuccessToast(this.$t("prompts.renameSuccess"));
         this.syncSearchResults(newPath);
         if (this.item.type !== 'directory') {
           renameInPlaybackQueue(this.item, this.name, newPath);
         }
         eventBus.emit('itemsRenamed');
-        state.pendingHighlight = { path: newPath, source: getters.isShare() ? state.shareInfo.hash : this.item.source };
+        state.pendingHighlight = { path: newPath, source: getters.shareHash() || this.item.source };
         mutations.closeTopPrompt();
 
         if (this.isPreviewView) {
@@ -271,7 +266,7 @@ export default {
 
           if (isCurrentItem) {
             // Navigate to the renamed file
-            const source = getters.isShare() ? state.shareInfo.hash : this.item.source;
+            const source = getters.shareHash() || this.item.source;
             url.goToItem(source, newPath, undefined, false, getters.isShare()); // When undefined will not create browser history
           } else {
             mutations.setReload(true);

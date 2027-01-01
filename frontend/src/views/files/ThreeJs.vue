@@ -376,22 +376,7 @@ export default {
         return "";
       }
       const typeHint = filePath.split("/").pop() || filePath;
-      let url;
-      if (getters.isShare()) {
-        url = getViewURL(
-          this.fbdata.source,
-          filePath,
-          viewToken,
-          {
-            path: state.shareInfo.subPath,
-            hash: state.shareInfo.hash,
-          },
-          false,
-          typeHint,
-        );
-      } else {
-        url = getViewURL(this.fbdata.source, filePath, viewToken, null, false, typeHint);
-      }
+      const url = getViewURL(this.fbdata.source, filePath, viewToken, false, typeHint);
       return url || "";
     },
 

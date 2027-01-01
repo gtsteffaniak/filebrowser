@@ -1392,20 +1392,7 @@ export const mutations = {
   getPrefetchUrl: (item: Partial<FileListItem>) => {
     const viewToken = item.viewToken;
     const typeHint = item.type || item.name;
-    if (getters.isShare()) {
-      return getViewURL(
-        item.source,
-        item.path ?? "",
-        viewToken,
-        {
-          path: item.path,
-          hash: state.shareInfo.hash,
-        },
-        false,
-        typeHint,
-      );
-    }
-    return getViewURL(item.source, item.path ?? "", viewToken, null, false, typeHint);
+    return getViewURL(item.source, item.path ?? "", viewToken, false, typeHint);
   },
   setNavigationShow: (show: boolean) => {
     if (state.navigation.show === show) {

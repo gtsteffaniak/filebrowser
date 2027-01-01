@@ -36,7 +36,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { fetchFilesPublic, fetchFiles, moveCopyPublic, moveCopy } from "@/api/resources.ts";
+import { fetchFiles, moveCopy } from "@/api/resources.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { encodedPath, joinPath } from "@/utils/files/url.ts";
@@ -244,7 +244,6 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
 
   const source = state.req.source ?? "";
   const isShareMove = getters.isShare();
-  const shareHash = isShareMove ? state.shareInfo.hash : "";
 
   // Build list of items to move from selected items
   let itemsToMove: MoveItem[] = [];
@@ -286,13 +285,8 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
   // Check for conflicts in target directory
   let targetDirItems: { name: string }[] = [];
   try {
-    if (isShareMove) {
-      const response = await fetchFilesPublic(targetPath, shareHash);
-      targetDirItems = response?.items ?? [];
-    } else {
-      const response = await fetchFiles(source, targetPath);
-      targetDirItems = response?.items ?? [];
-    }
+    const response = await fetchFiles(source, targetPath);
+    targetDirItems = response?.items ?? [];
   } catch (_e) {
     notify.showError(t("files.cannotAccesDir"));
     return;
@@ -311,11 +305,7 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
     });
 
     try {
-      if (isShareMove) {
-        await moveCopyPublic(shareHash, itemsToMove, "move", overwrite, rename);
-      } else {
-        await moveCopy(itemsToMove, "move", overwrite, rename);
-      }
+      await moveCopy(itemsToMove, "move", overwrite, rename);
       notify.showSuccess(t("prompts.moveSuccess"), {
         icon: "folder",
         buttons: [

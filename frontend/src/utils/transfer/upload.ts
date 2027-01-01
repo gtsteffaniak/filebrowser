@@ -1,6 +1,6 @@
 import type { UploadRequest } from "@/types/resources.ts";
 import { reactive, toRaw } from "vue";
-import { listDirectoryEntries, postPublic, post, signalUploadPause } from "@/api/resources.ts";
+import { listDirectoryEntries, post, signalUploadPause } from "@/api/resources.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import i18n from "@/i18n/index.ts";
@@ -428,11 +428,7 @@ class UploadManager {
             [...topLevelDirs].map(async (dirName) => {
               try {
                 const testPath = `${basePath}${dirName}`;
-                if (getters.isShare()) {
-                  await postPublic(state.shareInfo?.hash, testPath, new Blob([]), false, undefined, {}, true, undefined);
-                } else {
-                  await post(state.req?.source, testPath, new Blob([]), false, undefined, {}, true, undefined);
-                }
+                await post(state.req?.source, testPath, new Blob([]), false, undefined, {}, true, undefined);
                 // No conflict - directory was created successfully
                 return { dirName, conflict: false, probed: true };
               } catch (err) {
@@ -686,9 +682,6 @@ class UploadManager {
     isDir = false,
   ): UploadRequest {
     const onSent = () => this.markSentToServer(upload);
-    if (getters.isShare()) {
-      return postPublic(state.shareInfo?.hash, upload.path, content, upload.overwrite, onProgress, headers, isDir, onSent);
-    }
     return post(upload.source, upload.path, content, upload.overwrite, onProgress, headers, isDir, onSent);
   }
 
@@ -884,11 +877,7 @@ class UploadManager {
     }
     if (upload.type !== "directory" && this.chunkSizeBytes() > 0 && upload.size >= this.chunkSizeBytes()) {
       try {
-        if (getters.isShare()) {
-          await signalUploadPause(null, upload.path, state.shareInfo.hash);
-        } else {
-          await signalUploadPause(upload.source, upload.path, null);
-        }
+        await signalUploadPause(upload.source, upload.path);
       } catch (e) {
         console.warn("upload pause signal failed", e);
       }

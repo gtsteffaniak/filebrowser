@@ -169,7 +169,6 @@
                       :has-duration="false"
                       :is-shared="entry.isShared || false"
                       :read-only="true"
-                      :force-files-api="true"
                     />
                   </div>
                 </template>

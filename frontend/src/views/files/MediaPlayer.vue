@@ -112,20 +112,7 @@ const autoPlay = computed(
 function buildRaw(): string {
   const viewToken = state.req.viewToken;
   const typeHint = state.req.type || state.req.name;
-  if (getters.isShare()) {
-    return getViewURL(
-      state.req.source,
-      state.req.path ?? "",
-      viewToken,
-      {
-        path: state.shareInfo.subPath,
-        hash: state.shareInfo.hash,
-      },
-      false,
-      typeHint,
-    ) ?? "";
-  }
-  return getViewURL(state.req.source, state.req.path ?? "", viewToken, null, false, typeHint) ?? "";
+  return getViewURL(state.req.source, state.req.path ?? "", viewToken, false, typeHint) ?? "";
 }
 
 onBeforeUnmount(() => {

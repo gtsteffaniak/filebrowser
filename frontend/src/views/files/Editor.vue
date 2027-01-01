@@ -26,7 +26,7 @@ import { useI18n } from "@/i18n/index.ts";
 import type { Ace } from "ace-builds";
 import { state, getters, mutations } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
-import { fetchFilesPublic, fetchFiles, putPublic, put } from "@/api/resources.ts";
+import { fetchFiles, put } from "@/api/resources.ts";
 import { pathsMatch, removeLastDir } from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";
 import ace, { version as ace_version } from "ace-builds";
@@ -339,12 +339,7 @@ async function updateNavigationForCurrentItem() {
   } else if (directoryPath !== req.value.path) {
     // Fetch directory listing (now with '/' for root files)
     try {
-      let res: { items?: FileListItem[] };
-      if (getters.isShare()) {
-        res = await fetchFilesPublic(directoryPath, state.shareInfo.hash);
-      } else {
-        res = await fetchFiles(req.value.source, directoryPath);
-      }
+      const res: { items?: FileListItem[] } = await fetchFiles(req.value.source, directoryPath);
       listing = res.items ?? [];
     } catch (error) {
       console.error("error Editor.vue", error);
@@ -502,13 +497,7 @@ async function handleEditorValueRequest() {
     const errorMsg = t("quotas.errors.exceeded");
     throw new Error(errorMsg);
   }
-  if (getters.isShare()) {
-    // Save the file
-    await putPublic(state.shareInfo.hash, original.path ?? "", content);
-  } else {
-    // Save the file
-    await put(original.source, original.path ?? "", content);
-  }
+  await put(original.source, original.path ?? "", content);
 
   notify.showSuccessToast(`${original.name} saved successfully.`);
   savedContent = editor.value.getValue();

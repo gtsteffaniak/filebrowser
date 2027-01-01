@@ -118,7 +118,7 @@
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, toRaw, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { useRouter } from "vue-router";
-import { fetchFilesPublic, fetchFiles, getOpenFileURL } from "@/api/resources.ts";
+import { fetchFiles, getOpenFileURL } from "@/api/resources.ts";
 import { patchSharePinnedItem } from "@/api/share.ts";
 import { patchUserPinnedItem } from "@/api/users.ts";
 import { notify } from "@/notify/index.ts";
@@ -529,9 +529,7 @@ async function showInfoPrompt() {
     const shareHash = inShare ? state.shareInfo.hash : "";
     const itemPath = item.path ?? "";
     try {
-      const folder = inShare
-        ? await fetchFilesPublic(itemPath, shareHash, "", false, false, true)
-        : await fetchFiles(item.source, itemPath, false, false, true);
+      const folder = await fetchFiles(shareHash || item.source, itemPath, { skipExtendedAttrs: true });
       item = { ...item, size: folder.size, modified: folder.modified, created: folder.created };
     } catch (_e) {
       // info still opens with what is known
@@ -752,12 +750,7 @@ function openParentFolder() {
 function goToRaw() {
   const source = state.req?.source || "";
   const path = state.req?.path || "";
-  const openUrl = getters.isShare()
-    ? getOpenFileURL(source, path, {
-        path: state.shareInfo.subPath,
-        hash: state.shareInfo.hash,
-      })
-    : getOpenFileURL(source, path);
+  const openUrl = getOpenFileURL(source, path);
   if (openUrl) window.open(openUrl, "_blank");
   mutations.closeHovers();
 }

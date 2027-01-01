@@ -7,8 +7,10 @@ vi.mock("@/utils/config/constants", () => ({
   },
 }));
 
+const share = vi.hoisted(() => ({ hash: "" }));
+
 vi.mock("@/store", () => ({
-  getters: { isShare: () => false },
+  getters: { isShare: () => false, shareHash: () => share.hash },
   state: {
     sessionId: "test-session",
     shareInfo: { subPath: "", hash: "", token: "" },
@@ -29,7 +31,6 @@ describe(getViewURL, () => {
       "src",
       "/music/song.mp3",
       "view-tok",
-      null,
       false,
       "audio/mpeg",
     );
@@ -42,7 +43,6 @@ describe(getViewURL, () => {
       "src",
       "/docs/readme.txt",
       "view-tok",
-      null,
       false,
       "text/plain",
     );
@@ -51,11 +51,18 @@ describe(getViewURL, () => {
   });
 
   it("returns null without viewToken when fallback disabled", () => {
-    expect(getViewURL("src", "/a.txt", null, null, false, "text/plain")).toBeNull();
+    expect(getViewURL("src", "/a.txt", null, false, "text/plain")).toBeNull();
   });
 });
 
 describe(getOpenFileURL, () => {
+  it("uses the public API inside a share", () => {
+    share.hash = "abc";
+    const url = getOpenFileURL(undefined, "/a.txt");
+    share.hash = "";
+    expect(url).toContain("/public/api/resources/download?hash=abc");
+  });
+
   it("returns null for media files", () => {
     expect(getOpenFileURL("src", "/video/clip.mp4")).toBeNull();
     expect(getOpenFileURL("src", "/music/song.mp3")).toBeNull();

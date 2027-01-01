@@ -473,7 +473,7 @@ function getThumbnailUrl(s: SearchResult) {
   }
   try {
     const { source, path } = resultToItem(s);
-    return getPreviewURL(source, path, s.modified || "");
+    return getPreviewURL(source, path, { modified: s.modified || "" });
   } catch (_err) {
     return "";
   }

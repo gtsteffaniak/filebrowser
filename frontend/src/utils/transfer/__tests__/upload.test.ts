@@ -3,7 +3,6 @@ import { locales } from "@/i18n/locales.ts";
 
 vi.mock("@/api/resources.ts", () => ({
   post: vi.fn(),
-  postPublic: vi.fn(),
   signalUploadPause: vi.fn(),
   listDirectoryEntries: vi.fn(),
 }));
@@ -27,7 +26,7 @@ vi.mock("@/notify/appNotifications", async (importOriginal) => {
   };
 });
 
-import { listDirectoryEntries as listDirectoryEntriesFn, post as postFn, postPublic as postPublicFn } from "@/api/resources.ts";
+import { listDirectoryEntries as listDirectoryEntriesFn, post as postFn } from "@/api/resources.ts";
 import { notify } from "@/notify/index.ts";
 import { mutations, state, getters } from "@/store/index.ts";
 import {
@@ -45,7 +44,6 @@ import {
 } from "../upload.ts";
 
 const post = vi.mocked(postFn);
-const postPublic = vi.mocked(postPublicFn);
 const listDirectoryEntries = vi.mocked(listDirectoryEntriesFn);
 const isShare = vi.mocked(getters.isShare);
 
@@ -160,8 +158,7 @@ describe("upload stall detection", () => {
   it.each([false, true])("keeps completion activity after a sibling finishes (share=%s)", async (share) => {
     isShare.mockReturnValue(share);
     const request = deferred();
-    const send = share ? postPublic : post;
-    send.mockReturnValueOnce(request.promise);
+    post.mockReturnValueOnce(request.promise);
     const waiting = addUpload();
     const finishing = addUpload("pending");
     uploadManager.activeUploads = 1;
@@ -182,8 +179,7 @@ describe("upload stall detection", () => {
     isShare.mockReturnValue(share);
     const first = deferred();
     const second = deferred();
-    const send = share ? postPublic : post;
-    send.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    post.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const waiting = addUpload();
     const chunked = addUpload("pending", new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large"));
     uploadManager.activeUploads = 1;

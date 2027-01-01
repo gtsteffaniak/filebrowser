@@ -71,7 +71,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { bulkDeletePublic, bulkDelete } from "@/api/resources.ts";
+import { bulkDelete } from "@/api/resources.ts";
 import buttons from "@/utils/ui/buttons.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -232,10 +232,7 @@ async function submit() {
       deleting.value = false;
       return;
     }
-    // Use bulk delete API for both regular files and shares
-    const response = getters.isShare()
-      ? await bulkDeletePublic(itemsForDelete)
-      : await bulkDelete(itemsForDelete);
+    const response = await bulkDelete(itemsForDelete);
 
     const failed = Array.isArray(response?.failed) ? response.failed : [];
     const succeeded = Array.isArray(response?.succeeded) ? response.succeeded : [];
@@ -278,13 +275,13 @@ async function submit() {
           const next = (queued ?? state.navigation.nextItem) as FileListItem | null;
           const prev = (queued ? null : state.navigation.previousItem) as FileListItem | null;
           if (next) {
-            url.goToItem(getters.isShare() ? getters.shareHash() : next.source, next.path, undefined, false, getters.isShare());
+            url.goToItem(getters.shareHash() || next.source, next.path, undefined, false, getters.isShare());
           } else if (prev) {
-            url.goToItem(getters.isShare() ? getters.shareHash() : prev.source, prev.path, undefined, false, getters.isShare());
+            url.goToItem(getters.shareHash() || prev.source, prev.path, undefined, false, getters.isShare());
           } else {
             // Navigate to parent directory of deleted item
             const parentPath = url.removeLastDir(deletedItem.path);
-            url.goToItem(getters.isShare() ? getters.shareHash() : deletedItem.source, parentPath, {}, false, getters.isShare());
+            url.goToItem(getters.shareHash() || deletedItem.source, parentPath, {}, false, getters.isShare());
           }
         } else {
           removeFromFolderLists(deletedItem);
@@ -296,7 +293,7 @@ async function submit() {
           const deletedItem = toDelete[0] as DeleteItem;
           if (deletedItem.type === 'directory' && deletedItem.path === state.req.path) {
             const parentPath = url.removeLastDir(deletedItem.path);
-            url.goToItem(getters.isShare() ? getters.shareHash() : deletedItem.source, parentPath, {}, false, getters.isShare());
+            url.goToItem(getters.shareHash() || deletedItem.source, parentPath, {}, false, getters.isShare());
             deleting.value = false;
             return; // return early to avoid extra reload (and 404)
           }

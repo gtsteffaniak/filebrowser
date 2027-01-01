@@ -38,12 +38,6 @@ export interface DirectoryEntry {
 
 export type PreviewSize = "small" | "large" | "original";
 
-/** The part of the share info needed to build public URLs */
-export interface ShareReference {
-  hash: string;
-  path?: string;
-}
-
 /** from backend web.BulkDeleteItem */
 export interface BulkDeleteItem {
   source?: string;

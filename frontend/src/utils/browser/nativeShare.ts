@@ -1,6 +1,6 @@
-import { getDownloadURLPublic, getDownloadURL } from "@/api/resources.ts";
+import { getDownloadURL } from "@/api/resources.ts";
 import { notify } from "@/notify/index.ts";
-import { getters, state } from "@/store/index.ts";
+import { state } from "@/store/index.ts";
 
 export interface ShareableItem {
   path?: string;
@@ -34,9 +34,6 @@ function canShareFile(file: File): boolean {
 }
 
 function buildDownloadUrl(item: ShareableItem): string {
-  if (getters.isShare()) {
-    return getDownloadURLPublic(state.shareInfo, [item.path ?? ""], false);
-  }
   const source = item.source || state.req?.source;
   return getDownloadURL(source ?? "", item.path ?? "", false, false);
 }

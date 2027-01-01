@@ -124,28 +124,13 @@ onMounted(async () => {
     } catch (err) {
       console.warn("Failed to refresh view token for EPUB preview:", err);
     }
-
-    const epubUrl = getters.isShare()
-      ? getViewURL(
+    const epubUrl = getViewURL(
           state.req.source,
           state.req.path ?? "",
           viewToken,
-          {
-            path: state.shareInfo.subPath,
-            hash: state.shareInfo.hash,
-          },
-          false,
-          state.req.type || state.req.name,
-        )
-      : getViewURL(
-          state.req.source,
-          state.req.path ?? "",
-          viewToken,
-          null,
           false,
           state.req.type || state.req.name,
         );
-
     if (!epubUrl) throw new Error("no view token for the EPUB");
 
     // Initialize the EPUB book (async)

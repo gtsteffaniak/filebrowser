@@ -58,7 +58,6 @@
           :updateGlobalState="false"
           :isSelectedProp="selected === entry.item.path"
           :clickable="false"
-          :forceFilesApi="!!browseSource"
           :showLimitedOptions="true"
           :inlinePin="true"
           :pinned="entry.item.pinned"
@@ -80,7 +79,7 @@ import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import type { MediaMetadata } from "@/types/media.ts";
 import url from "@/utils/files/url.ts";
-import { fetchFilesPublic, fetchFiles } from "@/api/resources.ts";
+import { fetchFiles } from "@/api/resources.ts";
 import ListingHeader from "@/components/files/listing/ListingHeader.vue";
 import ListingItem from "@/components/files/listing/ListingItem.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
@@ -324,7 +323,7 @@ onMounted(async () => {
   } else if (props.browseShare || getters.isShare()) {
     const hash = props.browseShare || getters.shareHash();
     const startPath = props.browseShare ? "/" : path.value;
-    void withLoading(() => fetchFilesPublic(startPath, hash).then(fillOptions));
+    void withLoading(() => fetchFiles(hash, startPath, { isShare: true }).then(fillOptions));
   } else {
     // Normal browse mode: fetch files
     const sourceToUse = currentSource.value;
@@ -423,7 +422,7 @@ function resetToShare(newHash: string) {
   selected.value = null;
   selectedSource.value = null;
   selectedType.value = null;
-  void withLoading(() => fetchFilesPublic("/", newHash).then(fillOptions));
+  void withLoading(() => fetchFiles(newHash, "/", { isShare: true }).then(fillOptions));
 }
 
 function fillOptions(req: { source?: string; type?: string; items?: FileListItem[] }): Promise<unknown> | undefined {
@@ -438,7 +437,7 @@ function fillOptions(req: { source?: string; type?: string; items?: FileListItem
       return pending;
     };
     if (!props.browseSource && (props.browseShare || getters.isShare())) {
-      return fetchFilesPublic(parent, props.browseShare || getters.shareHash()).then(showParent);
+      return fetchFiles(props.browseShare || getters.shareHash(), parent, { isShare: true }).then(showParent);
     }
     return fetchFiles(source.value ?? currentSource.value, parent).then(showParent);
   }
@@ -546,7 +545,7 @@ function next(itemPath: string) {
   } else if (props.browseShare || getters.isShare()) {
     // Browsing a share - use public API
     const hashToUse = props.browseShare || getters.shareHash();
-    void withLoading(() => fetchFilesPublic(itemPath, hashToUse).then(fillOptions));
+    void withLoading(() => fetchFiles(hashToUse, itemPath, { isShare: true }).then(fillOptions));
   } else {
     source.value = sourceToUse;
     void withLoading(() => fetchFiles(sourceToUse, itemPath).then(fillOptions));
@@ -662,7 +661,7 @@ function jumpTo(jumpSource: string, jumpPath: string | null) {
   selectedType.value = null;
   if (props.browseShare || getters.isShare()) {
     const hashToUse = props.browseShare || getters.shareHash();
-    void withLoading(() => fetchFilesPublic(p, hashToUse).then(fillOptions));
+    void withLoading(() => fetchFiles(hashToUse, p, { isShare: true }).then(fillOptions));
   } else {
     void withLoading(() => fetchFiles(jumpSource, p).then(fillOptions));
   }

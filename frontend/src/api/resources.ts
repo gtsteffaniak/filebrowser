@@ -14,7 +14,7 @@ import type { RawListingItem } from "@/types/files.ts";
 import type {
   ApiErrorBody, BulkDeleteItem, BulkDeleteResponse, BulkDeleteResult, DirectoryEntry,
   MoveCopyAction, MoveCopyItem, MoveCopyResponse, MoveCopyResult, PreviewSize,
-  ResourceResponse, ShareReference,
+  ResourceResponse,
   UploadHeaders, UploadRequest,
 } from "@/types/resources.ts";
 import { rememberViewToken } from "./viewToken.ts"
@@ -30,6 +30,19 @@ import {
 
 type ArchiveFormat = "zip" | "tar.gz";
 type QueryValue = LocationQueryValue | LocationQueryValue[] | undefined;
+type PreviewURLOptions = {
+  modified?: string;
+  size?: PreviewSize;
+  viewToken?: string;
+};
+type FetchFilesOptions = {
+  content?: boolean;
+  metadata?: boolean;
+  skipExtendedAttrs?: boolean;
+  signal?: AbortSignal;
+  password?: string;
+  isShare?: boolean;
+};
 
 const VIEW_TOKEN_TTL_SECONDS = 15 * 60;
 const MOCK_DATA_SOURCE = 'mockData';
@@ -39,12 +52,6 @@ const MOCK_DATA_MAX_COUNT = 100_000;
 function assertSource(source: string | null | undefined): asserts source is string {
   if (!source) {
     throw new Error('no source provided')
-  }
-}
-
-function assertHash(hash: string | null | undefined): asserts hash is string {
-  if (!hash) {
-    throw new Error('no hash provided')
   }
 }
 
@@ -236,15 +243,35 @@ function cacheViewTokenFromListing(data: ResourceResponse): void {
   }
 }
 
-// Notify if errors occur
+/** GET /api/resources or /public/api/resource */
 export async function fetchFiles(
   source: string | null | undefined,
   path: string,
-  content = false,
-  metadata = false,
-  skipExtendedAttrs = false,
-  signal?: AbortSignal,
+  { content = false, metadata = false, skipExtendedAttrs = false, signal, password = "", isShare = false }: FetchFilesOptions = {},
 ): Promise<ResourceResponse> {
+  const hash = getters.shareHash() || (isShare ? source : "")
+  if (hash) {
+    const apiPath = getPublicApiPath("resources", {
+      path: path,
+      hash,
+      ...(skipExtendedAttrs && { skipExtendedAttrs: 'true' }),
+      ...(content && { content: 'true' }),
+      ...(metadata && { metadata: 'true' }),
+    });
+    const sharePassword = password || getSharePasswordFromStorage(hash);
+    const response = await fetch(apiPath, {
+      credentials: "same-origin",
+      headers: sharePassword ? { "X-SHARE-PASSWORD": encodeURIComponent(sharePassword) } : {},
+      ...(signal && { signal }),
+    });
+    if (!response.ok) {
+      throw await errorFromResponse(response);
+    }
+    const data = (await response.json()) as ResourceResponse
+    const adjusted = adjustedData(data);
+    cacheViewTokenFromListing(adjusted);
+    return adjusted
+  }
   assertSource(source)
   try {
     if (isMockDataSource(source)) {
@@ -303,13 +330,11 @@ export async function listDirectoryEntries(source: string, path: string): Promis
  * Registers a graceful pause for the active chunked upload at this path.
  * Call immediately before aborting the chunk XHR so the server keeps partial data.
  */
-export async function signalUploadPause(source: string | null | undefined, path: string, shareHash: string | null | undefined): Promise<void> {
-  if (shareHash) {
-    const apiPath = getPublicApiPath('resources/pause', {
-      hash: shareHash,
-      path: path,
-    })
-    await fetchURL(apiPath, { method: 'POST', headers: sharePublicAuthHeaders(shareHash) })
+export async function signalUploadPause(source: string | null | undefined, path: string): Promise<void> {
+  const hash = getters.shareHash()
+  if (hash) {
+    const apiPath = getPublicApiPath('resources/pause', { hash, path })
+    await fetchURL(apiPath, { method: 'POST', headers: sharePublicAuthHeaders(hash) })
     return
   }
   assertSource(source)
@@ -317,32 +342,21 @@ export async function signalUploadPause(source: string | null | undefined, path:
   await fetchURL(apiPath, { method: 'POST' })
 }
 
-// fetchURL throws on non-2xx statuses
-async function resourceAction(source: string, path: string, method: "PUT", content: string | Blob): Promise<Response> {
-  try {
-    const apiPath = getApiPath('resources', { path, source })
-    const opts: FetchOptions = { method }
-    if (content) {
-      opts.body = content
-    }
-    return await fetchURL(apiPath, opts)
-  } catch (err) {
-    notify.showError((err as Error).message || 'Error performing resource action')
-    throw err
-  }
-}
-
 export async function bulkDelete(items: BulkDeleteItem[]): Promise<BulkDeleteResponse> {
   if (items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
+  const hash = getters.shareHash()
+  const scope = (source?: string) => (hash ? { isShare: true, hash } : { source })
   try {
-    const apiPath = getApiPath('resources/bulk')
+    const apiPath = hash
+      ? getPublicApiPath('resources/bulk', { hash, sessionId: state.sessionId })
+      : getApiPath('resources/bulk')
     const response = await fetch(apiPath, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        'sessionId': state.sessionId,
+        ...(hash ? sharePublicAuthHeaders(hash) : { 'sessionId': state.sessionId }),
       },
       credentials: 'same-origin',
       body: JSON.stringify(items),
@@ -352,15 +366,29 @@ export async function bulkDelete(items: BulkDeleteItem[]): Promise<BulkDeleteRes
     if (response.status === 200 || response.status === 207) {
       for (const item of items) {
         if (response.status === 200) {
-          removeDirMetadataItem({ source: item.source }, item.path)
+          removeDirMetadataItem(scope(item.source), item.path)
         } else {
-          invalidateDirMetadataItem({ source: item.source }, item.path)
+          invalidateDirMetadataItem(scope(item.source), item.path)
         }
       }
       return data
     }
     throw new BulkActionError(data.message || response.statusText, response.status, data)
   } catch (err) {
+    // shares report a failed request as failed items
+    if (hash) {
+      if (!(err instanceof HttpError)) {
+        throw err
+      }
+      return {
+        succeeded: [],
+        failed: items.map(item => ({
+          source: item.source || '',
+          path: item.path,
+          message: err.message || 'Delete failed',
+        })),
+      }
+    }
     // 500 responses carry per item results, which the caller shows
     if (!(err instanceof HttpError && err.status === 500)) {
       notify.showError((err as Error).message || 'Error performing bulk delete')
@@ -369,12 +397,27 @@ export async function bulkDelete(items: BulkDeleteItem[]): Promise<BulkDeleteRes
   }
 }
 
+/** PUT /api/resources or /public/api/resources */
 export async function put(source: string | undefined, path: string, content: string | Blob = ''): Promise<Response> {
-  assertSource(source)
-  // resourceAction already handles error notification, just propagate
-  const result = await resourceAction(source, path, 'PUT', content)
-  markDirMetadataItemChanged({ source }, path)
-  return result
+  const hash = getters.shareHash()
+  if (!hash) {
+    assertSource(source)
+  }
+  try {
+    const apiPath = hash
+      ? getPublicApiPath('resources', { path, hash })
+      : getApiPath('resources', { path, source })
+    const opts: FetchOptions = { method: 'PUT', ...(hash && { headers: sharePublicAuthHeaders(hash) }) }
+    if (content) {
+      opts.body = content
+    }
+    const response = await fetchURL(apiPath, opts)
+    markDirMetadataItemChanged(hash ? { isShare: true, hash } : { source }, path)
+    return response
+  } catch (err) {
+    notify.showError((err as Error).message || 'Error performing resource action')
+    throw err
+  }
 }
 
 export async function requestDownload(format: string | null, files: DownloadFile[], shareHash = ""): Promise<void> {
@@ -840,14 +883,19 @@ export function post(
   isDir = false,
   onsent?: () => void,
 ): UploadRequest {
-  assertSource(source)
+  const hash = getters.shareHash();
+  if (!hash) {
+    assertSource(source)
+  }
   try {
-    const apiPath = getApiPath("resources", {
+    const params = {
       path: path,
-      source: source,
+      ...(hash ? { hash } : { source }),
       override: overwrite,
       ...(isDir && { isDir: 'true' })
-    });
+    };
+    const apiPath = hash ? getPublicApiPath("resources", params) : getApiPath("resources", params);
+    const requestHeaders = hash ? { ...headers, ...sharePublicAuthHeaders(hash) } : headers;
 
     const opState: { xhr: XMLHttpRequest | null; aborted: boolean } = { xhr: null, aborted: false };
 
@@ -864,7 +912,7 @@ export function post(
         if (rejectIfAborted(reject)) {
           return;
         }
-        const request = createUploadRequest(apiPath, headers, onupload, onsent);
+        const request = createUploadRequest(apiPath, requestHeaders, onupload, onsent);
         opState.xhr = request;
 
         // Session expired mid-upload: renew once and retry the same body.
@@ -886,27 +934,34 @@ export function post(
             reject(err);
           }
         };
-
-        onUploadResponse(request, headers, () => {
+        onUploadResponse(request, requestHeaders, () => {
           if (request.status >= 200 && request.status < 300) {
             resolve(request.responseText);
           } else if (request.status === 409) {
             reject(conflictError(request));
-          } else if (request.status === 401 && !isRetry && !getters.isShare()) {
+          } else if (request.status === 401 && !isRetry && !hash) {
             void renewAndRetry();
           } else {
             reject(reportUploadFailure(request));
           }
         });
-
-        request.onerror = () => reject(new Error("Network error"));
-        request.onabort = () => reject(new Error("Upload aborted"));
-
+        request.onerror = () => {
+          if (hash) {
+            notify.showError("Network error during upload");
+          }
+          reject(new Error("Network error"));
+        };
+        request.onabort = () => {
+          if (hash && !opState.aborted) {
+            notify.showError("Upload was aborted");
+          }
+          reject(new Error("Upload aborted"));
+        };
         sendUploadBody(request, content, reject, () => rejectIfAborted(reject));
       });
 
     const uploadPromise: UploadRequest = startRequest(false).then((result) => {
-      markDirMetadataItemChanged({ source }, path);
+      markDirMetadataItemChanged(hash ? { isShare: true, hash } : { source }, path);
       return result;
     });
     // Preserve .xhr for pause/abort; re-attach after .then() so callers still see it.
@@ -945,14 +1000,15 @@ export async function moveCopy(
   if (items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
-
+  const hash = getters.shareHash()
+  const scope = (source?: string) => (hash ? { isShare: true, hash } : { source })
   try {
     // Build request body with proper format
     const requestBody = {
       items: items.map(item => ({
-        fromSource: item.fromSource,
+        ...(!hash && { fromSource: item.fromSource }),
         fromPath: item.from,
-        toSource: item.toSource,
+        ...(!hash && { toSource: item.toSource }),
         toPath: item.to
       })),
       action: action,
@@ -960,13 +1016,13 @@ export async function moveCopy(
       rename: rename
     }
 
-    const apiPath = getApiPath('resources')
+    const apiPath = hash ? getPublicApiPath('resources', { hash }) : getApiPath('resources')
     // We use fetch directly here instead of fetchURL because fetchURL throws on non-2xx status,
     // consuming the response body as text. We need to parse the JSON response for 500/207 errors.
     // We need to manually add headers that fetchURL adds.
     const headers = {
       'Content-Type': 'application/json',
-      'sessionId': state.sessionId
+      ...(hash ? sharePublicAuthHeaders(hash) : { 'sessionId': state.sessionId })
     }
     const response = await fetch(apiPath, {
       method: 'PATCH',
@@ -980,17 +1036,17 @@ export async function moveCopy(
     if (response.status === 200 || response.status === 207) {
       for (const item of items) {
         if (response.status !== 200) {
-          invalidateDirMetadataItem({ source: item.fromSource }, item.from)
-          invalidateDirMetadataItem({ source: item.toSource }, item.to)
+          invalidateDirMetadataItem(scope(item.fromSource), item.from)
+          invalidateDirMetadataItem(scope(item.toSource), item.to)
           continue
         }
         if (action === 'move') {
-          removeDirMetadataItem({ source: item.fromSource }, item.from)
+          removeDirMetadataItem(scope(item.fromSource), item.from)
         }
         if (rename) {
-          invalidateDirMetadataItem({ source: item.toSource }, item.to)
+          invalidateDirMetadataItem(scope(item.toSource), item.to)
         } else {
-          markDirMetadataItemChanged({ source: item.toSource }, item.isDir ? `${item.to}/` : item.to)
+          markDirMetadataItemChanged(scope(item.toSource), item.isDir ? `${item.to}/` : item.to)
         }
       }
       return data
@@ -999,7 +1055,11 @@ export async function moveCopy(
     throw moveCopyError(response, data)
   } catch (err) {
     // 500 errors are handled by the caller with the attached data
-    if (!(err instanceof HttpError && err.status === 500)) {
+    if (hash) {
+      if (err instanceof HttpError) {
+        console.error(err.message || 'Error moving/copying resources')
+      }
+    } else if (!(err instanceof HttpError && err.status === 500)) {
       notify.showError((err as Error).message || 'Error moving/copying resources')
     }
     throw err
@@ -1043,30 +1103,27 @@ export async function checksum(source: string | undefined, path: string, algo: s
  * URL to open a file inline in a new browser tab via the download endpoint.
  * Uses inline disposition and respects download permissions and share limits.
  */
-export function getOpenFileURL(source: string | undefined, path: string, shareInfo: ShareReference | null = null): string | null {
-  if (isMediaFile(path)) {
-    return null
-  }
-  if (shareInfo) {
-    return getDownloadURLPublic(shareInfo, [path], true)
-  }
-  return getDownloadURL(source, path, true)
+export function getOpenFileURL(source: string | undefined, path: string): string | null {
+  return isMediaFile(path) ? null : getDownloadURL(source, path, true)
 }
 
-// GET /api/resources/view — inline non-media bytes via viewToken (not download-metered).
-export function getRawViewURL(source: string | undefined, path: string, viewToken: string): string {
-  assertSource(source)
+/** GET /api/resources/view or /public/api/resources/view - inline non-media bytes via viewToken (not download-metered) */
+function getRawViewURL(source: string | undefined, path: string, viewToken: string): string {
+  const hash = getters.shareHash()
+  if (!hash) {
+    assertSource(source)
+  }
   if (!viewToken) {
     throw new Error('view token required')
   }
   try {
     const params = {
-      source: source,
+      ...(hash ? { hash } : { source }),
       file: path,
       viewToken: viewToken,
       sessionId: state.sessionId,
     }
-    const apiPath = getApiPath('resources/view', params)
+    const apiPath = hash ? getPublicApiPath('resources/view', params) : getApiPath('resources/view', params)
     return window.origin + apiPath
   } catch (err) {
     notify.showError((err as Error).message || 'Error getting view URL')
@@ -1074,30 +1131,11 @@ export function getRawViewURL(source: string | undefined, path: string, viewToke
   }
 }
 
-// GET /public/api/resources/view
-export function getRawViewURLPublic(share: ShareReference, files: string[], viewToken: string): string {
-  if (!viewToken) {
-    throw new Error('view token required')
-  }
-  const params = {
-    file: files,
-    hash: share.hash,
-    viewToken: viewToken,
-    sessionId: state.sessionId,
-  }
-  const apiPath = getPublicApiPath('resources/view', params)
-  return window.origin + apiPath
-}
-
-/**
- * URL for inline viewing. Routes audio/video to /media/stream and other files to /resources/view.
- * @param shareInfo Share context for public routes; null/omitted for authenticated routes.
- */
+/** URL for inline viewing. Routes audio/video to /media/stream and other files to /resources/view. */
 export function getViewURL(
   source: string | undefined,
   path: string,
   viewToken: string | null | undefined,
-  shareInfo: ShareReference | null = null,
   allowDownloadFallback = false,
   mimeOrName = '',
 ): string | null {
@@ -1108,27 +1146,24 @@ export function getViewURL(
       // share streams have no source, getStreamURL checks it for the other routes
       return getStreamURL(source ?? '', path, viewToken)
     }
-    if (shareInfo) {
-      return getRawViewURLPublic(shareInfo, [path], viewToken)
-    }
     return getRawViewURL(source, path, viewToken)
   }
-  if (!allowDownloadFallback) {
-    return null
-  }
-  if (shareInfo) {
-    return getDownloadURLPublic(shareInfo, [path], true)
-  }
-  return getDownloadURL(source, path, true)
+  return allowDownloadFallback ? getDownloadURL(source, path, true) : null
 }
 
 export function getDownloadURL(source: string | undefined, path: string, inline = false, useExternal = false): string {
-  assertSource(source)
+  const hash = getters.shareHash()
+  if (!hash) {
+    assertSource(source)
+  }
   try {
     const params = {
-      source: source,
+      ...(hash ? { hash } : { source }),
       file: path,
       ...(inline && { inline: 'true' })
+    }
+    if (hash) {
+      return window.origin + getPublicApiPath('resources/download', params)
     }
     const apiPath = getApiPath('resources/download', params)
     if (globalVars.externalUrl && useExternal) {
@@ -1145,16 +1180,24 @@ export function getDownloadURL(source: string | undefined, path: string, inline 
  * Build a preview API URL. Use fetchPreviewImage(url, signal) to load it;
  * pass an AbortSignal so the caller can cancel on navigation or unmount.
  */
-export function getPreviewURL(source: string | undefined, path: string, modified: string | undefined): string {
-  assertSource(source)
+export function getPreviewURL(
+  source: string | undefined,
+  path: string,
+  { modified, size, viewToken = state.req?.viewToken }: PreviewURLOptions = {},
+): string {
+  const hash = getters.shareHash()
+  if (!hash) {
+    assertSource(source)
+  }
   try {
     const params = {
       path: path,
-      key: Date.parse(modified ?? ''), // Use modified date as cache key
-      source: source,
-      inline: 'true'
+      // Use modified date as cache key
+      ...(hash ? { hash, ...(viewToken && { viewToken }) } : { key: Date.parse(modified ?? ''), source }),
+      inline: 'true',
+      ...(size && size !== 'small' && { size }),
     }
-    const apiPath = getApiPath('resources/preview', params)
+    const apiPath = hash ? getPublicApiPath('resources/preview', params) : getApiPath('resources/preview', params)
     return window.origin + apiPath
   } catch (err) {
     notify.showError((err as Error).message || 'Error getting preview URL')
@@ -1166,25 +1209,24 @@ export function getPreviewURL(source: string | undefined, path: string, modified
  * Build a text preview API URL. Use fetchTextPreview(url, modified) to load it.
  * Separate from getPreviewURL: the text endpoint returns JSON, not an image.
  */
-export function getTextPreviewURL(source: string | undefined, path: string): string {
-  assertSource(source)
+export function getTextPreviewURL(source: string | undefined, path: string, viewToken = state.req?.viewToken): string {
+  const hash = getters.shareHash()
+  if (!hash) {
+    assertSource(source)
+  }
   try {
     const params = {
       path: path,
-      source: source,
+      ...(hash ? { hash, ...(viewToken && { viewToken }) } : { source }),
       inline: 'true'
     }
-    const apiPath = getApiPath('resources/preview/text', params)
+    const apiPath = hash ? getPublicApiPath('resources/preview/text', params) : getApiPath('resources/preview/text', params)
     return window.origin + apiPath
   } catch (err) {
     notify.showError((err as Error).message || 'Error getting text preview URL')
     throw err
   }
 }
-
-// ============================================================================
-// PUBLIC API ENDPOINTS (hash-based authentication)
-// ============================================================================
 
 function getSharePasswordFromStorage(hash: string): string {
   return localStorage.getItem(`sharepass:${hash}`) || "";
@@ -1196,270 +1238,4 @@ function sharePublicAuthHeaders(hash: string): Record<string, string> {
     return {};
   }
   return { "X-SHARE-PASSWORD": encodeURIComponent(password) };
-}
-
-export async function fetchFilesPublic(
-  path: string,
-  hash: string | null | undefined,
-  password = "",
-  content = false,
-  metadata = false,
-  skipExtendedAttrs = false,
-  signal?: AbortSignal,
-): Promise<ResourceResponse> {
-  assertHash(hash)
-  const params = {
-    path: path,
-    hash,
-    ...(skipExtendedAttrs && { skipExtendedAttrs: 'true' }),
-    ...(content && { content: 'true' }),
-    ...(metadata && { metadata: 'true' }),
-  }
-  const apiPath = getPublicApiPath("resources", params);
-  const sharePassword = password || getSharePasswordFromStorage(hash);
-  const response = await fetch(apiPath, {
-    credentials: "same-origin",
-    headers: sharePassword ? { "X-SHARE-PASSWORD": encodeURIComponent(sharePassword) } : {},
-    ...(signal && { signal }),
-  });
-  if (!response.ok) {
-    throw await errorFromResponse(response);
-  }
-  const data = (await response.json()) as ResourceResponse
-  const adjusted = adjustedData(data);
-  cacheViewTokenFromListing(adjusted);
-  return adjusted
-}
-
-export function getDownloadURLPublic(share: ShareReference, files: string[], inline = false): string {
-  const params = {
-    file: files,
-    hash: share.hash,
-    ...(inline && { inline: 'true' })
-  }
-  const apiPath = getPublicApiPath("resources/download", params)
-  return window.origin + apiPath
-}
-
-/** @param size Omit for the default (small). */
-export function getPreviewURLPublic(path: string, size?: PreviewSize, viewToken = state.req?.viewToken): string {
-  try {
-    const params = {
-      path: path,
-      hash: state.shareInfo.hash,
-      inline: 'true',
-      ...(size && size !== 'small' && { size: size }),
-      ...(viewToken && { viewToken }),
-    }
-    const apiPath = getPublicApiPath('resources/preview', params)
-    return window.origin + apiPath
-  } catch (err) {
-    notify.showError((err as Error).message || 'Error getting preview URL')
-    throw err
-  }
-}
-
-export function getTextPreviewURLPublic(path: string, viewToken = state.req?.viewToken): string {
-  try {
-    const params = {
-      path: path,
-      hash: state.shareInfo.hash,
-      inline: 'true',
-      ...(viewToken && { viewToken }),
-    }
-    const apiPath = getPublicApiPath('resources/preview/text', params)
-    return window.origin + apiPath
-  } catch (err) {
-    notify.showError((err as Error).message || 'Error getting text preview URL')
-    throw err
-  }
-}
-
-/** Public share variant of {@link post}, without session renewal */
-export function postPublic(
-  hash: string | undefined,
-  path: string,
-  content: string | Blob = "",
-  overwrite = false,
-  onupload?: (percent: number) => void,
-  headers: UploadHeaders = {},
-  isDir = false,
-  onsent?: () => void,
-): UploadRequest {
-  assertHash(hash)
-  try {
-    const apiPath = getPublicApiPath("resources", {
-      path: path,
-      hash: hash,
-      override: overwrite,
-      ...(isDir && { isDir: 'true' }),
-    });
-    const requestHeaders = { ...headers, ...sharePublicAuthHeaders(hash) };
-    const request = createUploadRequest(apiPath, requestHeaders, onupload, onsent);
-    const promise: UploadRequest = new Promise<string>((resolve, reject) => {
-      onUploadResponse(request, requestHeaders, () => {
-        if (request.status >= 200 && request.status < 300) {
-          resolve(request.responseText);
-        } else if (request.status === 409) {
-          reject(conflictError(request));
-        } else {
-          reject(reportUploadFailure(request));
-        }
-      });
-      request.onerror = () => {
-        notify.showError("Network error during upload");
-        reject(new Error("Network error"));
-      };
-      request.onabort = () => {
-        notify.showError("Upload was aborted");
-        reject(new Error("Upload aborted"));
-      };
-      sendUploadBody(request, content, reject);
-    });
-
-    promise.xhr = request;
-    promise.then(() => {
-      markDirMetadataItemChanged({ isShare: true, hash }, path)
-    }).catch(() => { /* upload failed so do nothing */ });
-    return promise;
-  } catch (err) {
-    notify.showError((err as Error).message || "Error posting resource");
-    return Promise.reject(err);
-  }
-}
-
-async function resourceActionPublic(hash: string, path: string, method: "PUT", content: string | Blob): Promise<Response> {
-  try {
-    const apiPath = getPublicApiPath('resources', { path, hash })
-    const response = await fetch(apiPath, {
-      method,
-      body: content,
-      headers: sharePublicAuthHeaders(hash),
-    });
-    if (!response.ok) {
-      throw await errorFromResponse(response);
-    }
-    return response;
-  } catch (err) {
-    notify.showError((err as Error).message || 'Error performing resource action')
-    throw err
-  }
-}
-
-export async function putPublic(hash: string, path: string, content: string | Blob = ''): Promise<Response> {
-  const result = await resourceActionPublic(hash, path, 'PUT', content)
-  markDirMetadataItemChanged({ isShare: true, hash }, path)
-  return result
-}
-
-export async function bulkDeletePublic(items: BulkDeleteItem[]): Promise<BulkDeleteResponse> {
-  if (items.length === 0) {
-    throw new Error('items array is required and must not be empty')
-  }
-  const hash = state.shareInfo.hash;
-  if (!hash) {
-    throw new Error('share hash is required')
-  }
-  const params = {
-    hash: hash,
-    sessionId: state.sessionId
-  }
-  const apiPath = getPublicApiPath("resources/bulk", params)
-  const baseUrl = window.origin + apiPath
-
-  try {
-    const response = await fetch(baseUrl, {
-      method: 'DELETE',
-      headers: {
-        'Content-Type': 'application/json',
-        ...sharePublicAuthHeaders(hash),
-      },
-      credentials: 'same-origin',
-      body: JSON.stringify(items),
-    })
-
-    const data = (await response.json()) as BulkDeleteResponse & ApiErrorBody<BulkDeleteResult>
-
-    if (response.status === 200 || response.status === 207) {
-      for (const item of items) {
-        if (response.status === 200) {
-          removeDirMetadataItem({ isShare: true, hash }, item.path)
-        } else {
-          invalidateDirMetadataItem({ isShare: true, hash }, item.path)
-        }
-      }
-      return data
-    }
-    throw new HttpError(data.message || response.statusText, response.status)
-  } catch (err) {
-    if (err instanceof HttpError) {
-      return {
-        succeeded: [],
-        failed: items.map(item => ({
-          source: item.source || '',
-          path: item.path,
-          message: err.message || 'Delete failed',
-        })),
-      }
-    }
-    throw err
-  }
-}
-
-export async function moveCopyPublic(
-  hash: string,
-  items: MoveCopyItem[],
-  action: MoveCopyAction = 'copy',
-  overwrite = false,
-  rename = false
-): Promise<MoveCopyResponse> {
-  if (items.length === 0) {
-    throw new Error('items array is required and must not be empty')
-  }
-  try {
-    const requestBody = {
-      items: items.map(item => ({
-        fromPath: item.from,
-        toPath: item.to
-      })),
-      action: action,
-      overwrite: overwrite,
-      rename: rename
-    }
-    const apiPath = getPublicApiPath('resources', { hash: hash })
-    const response = await fetch(apiPath, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...sharePublicAuthHeaders(hash),
-      },
-      body: JSON.stringify(requestBody),
-    })
-    const data = (await response.json()) as MoveCopyResponse & ApiErrorBody<MoveCopyResult>
-
-    if (response.status === 200 || response.status === 207) {
-      for (const item of items) {
-        if (response.status !== 200) {
-          invalidateDirMetadataItem({ isShare: true, hash }, item.from)
-          invalidateDirMetadataItem({ isShare: true, hash }, item.to)
-          continue
-        }
-        if (action === 'move') {
-          removeDirMetadataItem({ isShare: true, hash }, item.from)
-        }
-        if (rename) {
-          invalidateDirMetadataItem({ isShare: true, hash }, item.to)
-        } else {
-          markDirMetadataItemChanged({ isShare: true, hash }, item.isDir ? `${item.to}/` : item.to)
-        }
-      }
-      return data
-    }
-    throw new BulkActionError(data.message || response.statusText, response.status, data)
-  } catch (err) {
-    if (err instanceof HttpError) {
-      console.error(err.message || 'Error moving/copying resources')
-    }
-    throw err
-  }
 }

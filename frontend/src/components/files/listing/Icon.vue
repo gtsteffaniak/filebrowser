@@ -395,7 +395,7 @@ function loadImage(url: string): void {
       imageState.value = "loaded";
       previewAbortController = null;
       if (props.path) {
-        const source = getters.isShare() ? state.shareInfo?.hash : props.source || state.req?.source;
+        const source = getters.shareHash() || props.source || state.req?.source;
         const size = showLargeIcon.value ? "large" : "small";
         setImageLoaded(source, props.path, size, modified, loadUrl);
       }
@@ -427,7 +427,7 @@ function showPopupPreview(): void {
   if (!path) {
     return;
   }
-  const source = (getters.isShare() ? state.shareInfo?.hash : props.source || state.req?.source) ?? "";
+  const source = (getters.shareHash() || props.source || state.req?.source) ?? "";
   const modified = props.modified || state.req?.modified;
 
   // Text-like file: popup shows the same text preview tile at a larger fixed size.

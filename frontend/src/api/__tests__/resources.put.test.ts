@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notify } from "@/notify/index.ts";
 import { put } from "../resources.ts";
 
-vi.mock("@/store/index.ts", () => ({ getters: { isShare: () => false }, state: { sessionId: "test-session" } }));
+vi.mock("@/store/index.ts", () => ({ getters: { isShare: () => false, shareHash: () => "" }, state: { sessionId: "test-session" } }));
 vi.mock("@/notify/index.ts", () => ({ notify: { showError: vi.fn() } }));
 vi.mock("@/utils/files/url.ts", () => ({ getApiPath: () => "/api/resources" }));
 

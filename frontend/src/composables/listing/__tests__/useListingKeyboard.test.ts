@@ -22,6 +22,7 @@ const { state, mutations, getters, router, typeAhead } = vi.hoisted(() => ({
     currentPromptName: () => "",
     isCardView: vi.fn(() => false),
     isShare: () => false,
+    shareHash: () => "",
     getFirstSelected: vi.fn(),
   },
   router: { push: vi.fn() },
