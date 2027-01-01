@@ -1,6 +1,6 @@
 import { setActiveViewGrantScope } from "@/api/viewToken.js";
 import { markRaw, toRaw } from "vue";
-import { resourcesApi, usersApi } from "@/api/index.js";
+import { resourcesApi, usersApi } from "@/api/index.ts";
 import {
   getEnforcedUserDefaults,
   getSharedMediaSettings,

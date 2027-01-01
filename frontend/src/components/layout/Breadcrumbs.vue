@@ -36,7 +36,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { encodedPath, joinPath } from "@/utils/files/url.ts";

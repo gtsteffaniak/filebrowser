@@ -37,7 +37,7 @@
 <script>
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
-import { authApi } from "@/api/index.js";
+import { authApi } from "@/api/index.ts";
 import { initAuth } from "@/utils/users/auth.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";

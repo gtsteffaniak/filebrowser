@@ -1,4 +1,4 @@
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, state } from "@/store/index.ts";
 

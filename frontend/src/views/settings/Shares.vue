@@ -98,7 +98,7 @@
 
 <script>
 import { notify } from "@/notify/index.ts";
-import { shareApi } from "@/api/index.js";
+import { shareApi } from "@/api/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";

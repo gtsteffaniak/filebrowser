@@ -1,5 +1,5 @@
 import { reactive, toRaw } from "vue";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import i18n from "@/i18n/index.ts";

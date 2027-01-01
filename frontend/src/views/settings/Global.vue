@@ -14,7 +14,7 @@
 <script>
 import { notify } from "@/notify/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import { settingsApi } from "@/api/index.js";
+import { settingsApi } from "@/api/index.ts";
 import Errors from "@/views/Errors.vue";
 
 export default {

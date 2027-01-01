@@ -45,7 +45,7 @@
 
 <script>
 import { mutations } from "@/store/index.ts";
-import { accessApi } from "@/api/index.js";
+import { accessApi } from "@/api/index.ts";
 import { notify } from "@/notify/index.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";

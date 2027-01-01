@@ -119,7 +119,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { mutations } from "@/store/index.ts";
-import { accessApi } from "@/api/index.js";
+import { accessApi } from "@/api/index.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import FileList from "@/components/files/listing/FileList.vue";
 import type { SelectionPayload } from "@/components/files/listing/FileList.vue";

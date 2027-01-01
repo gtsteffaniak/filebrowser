@@ -1,4 +1,4 @@
-import { settingsApi } from "@/api/index.js"
+import { settingsApi } from "@/api/index.ts"
 import i18n from "@/i18n/index.ts"
 import { notify } from "@/notify/index.ts"
 import { mutations, state } from "@/store/index.ts"

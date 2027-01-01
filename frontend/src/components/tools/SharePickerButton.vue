@@ -25,7 +25,7 @@
 </template>
 
 <script>
-import { shareApi } from "@/api/index.js";
+import { shareApi } from "@/api/index.ts";
 import { mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 

@@ -221,7 +221,7 @@
 <script>
 import { mutations, state, getters } from "@/store/index.ts";
 import Prompts from "@/components/prompts/Prompts.vue";
-import { authApi } from "@/api/index.js";
+import { authApi } from "@/api/index.ts";
 import { initAuth } from "@/utils/users/auth.ts";
 import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
 import { globalVars } from "@/utils/config/constants.ts";

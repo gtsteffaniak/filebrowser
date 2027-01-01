@@ -187,7 +187,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import type { FileListItem, FileListItemIndex, ReqObject } from "@/types/files.ts";
 import { type LocationQuery, useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
-import { toolsApi } from "@/api/index.js";
+import { toolsApi } from "@/api/index.ts";
 import { router } from "@/router/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";

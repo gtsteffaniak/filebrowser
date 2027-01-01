@@ -220,7 +220,7 @@
 <script>
 import { notify } from "@/notify/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
-import { shareApi } from "@/api/index.js";
+import { shareApi } from "@/api/index.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { fromNowSeconds } from "@/utils/listing/moment.ts";
 import { buildItemUrl } from "@/utils/files/url.ts";

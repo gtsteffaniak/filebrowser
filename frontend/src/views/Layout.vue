@@ -43,7 +43,7 @@ import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
 import NextPrevious from "@/components/files/preview/nextPrevious.vue";
 import PopupPreview from "@/components/files/preview/PopupPreview.vue";
 import Shelf from "@/components/layout/Shelf.vue";
-import { accessApi, settingsApi } from "@/api/index.js";
+import { accessApi, settingsApi } from "@/api/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";

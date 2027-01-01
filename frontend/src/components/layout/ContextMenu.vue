@@ -118,7 +118,7 @@
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, toRaw, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { useRouter } from "vue-router";
-import { resourcesApi, shareApi, usersApi } from "@/api/index.js";
+import { resourcesApi, shareApi, usersApi } from "@/api/index.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem, ReqObject } from "@/types/files.ts";

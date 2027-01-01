@@ -420,7 +420,7 @@
 <script>
 import { state, getters, mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
-import { shareApi } from "@/api/index.js";
+import { shareApi } from "@/api/index.ts";
 import { availableTools } from "@/utils/users/toolAccess.ts";
 import { getIconClass } from "@/utils/ui/material-symbols.ts";
 import FileList from "../files/listing/FileList.vue";

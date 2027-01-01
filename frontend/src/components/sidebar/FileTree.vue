@@ -81,7 +81,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import Icon from '@/components/files/listing/Icon.vue';
 import LoadingSpinner from '@/components/ui/feedback/LoadingSpinner.vue';
 import i18n from '@/i18n/index.ts';

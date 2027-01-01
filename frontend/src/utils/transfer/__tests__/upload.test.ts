@@ -29,7 +29,7 @@ vi.mock("@/notify/appNotifications", async (importOriginal) => {
   };
 });
 
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { notify } from "@/notify/index.ts";
 import { mutations, state, getters } from "@/store/index.ts";
 import {

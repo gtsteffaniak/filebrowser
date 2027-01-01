@@ -82,7 +82,7 @@
 </template>
 
 <script>
-import { accessApi, usersApi } from "@/api/index.js";
+import { accessApi, usersApi } from "@/api/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";

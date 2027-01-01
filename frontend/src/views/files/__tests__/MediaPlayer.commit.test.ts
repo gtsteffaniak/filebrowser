@@ -21,7 +21,7 @@ const hoisted = vi.hoisted(() => ({
   listing: null as null | FileListItem[],
 }));
 
-vi.mock("@/api/index.js", () => ({
+vi.mock("@/api/index.ts", () => ({
   mediaApi: {
     getItemMediaMetadata: vi.fn(async () => null),
     getLyrics: vi.fn(async () => {
@@ -115,7 +115,7 @@ vi.mock("@/components/files/player/VideoPlayer.vue", () => ({
   }),
 }));
 
-import { mediaApi } from "@/api/index.js";
+import { mediaApi } from "@/api/index.ts";
 import { mutations, state } from "@/store/index.ts";
 
 const audio = (name: string, extra: Partial<ReqObject> = {}) =>

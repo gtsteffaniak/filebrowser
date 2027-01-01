@@ -53,7 +53,7 @@
   </div>
 </template>
 <script>
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { mutations, state, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";

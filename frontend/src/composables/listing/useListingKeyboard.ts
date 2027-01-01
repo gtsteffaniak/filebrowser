@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, type Ref } from "vue";
 import downloadFiles from "@/utils/transfer/download.ts";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem, FileListItemIndex } from "@/types/files.ts";

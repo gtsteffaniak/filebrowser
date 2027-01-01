@@ -308,7 +308,7 @@ import {
   Tooltip,
   Filler,
 } from "chart.js";
-import { toolsApi, usersApi } from "@/api/index.js";
+import { toolsApi, usersApi } from "@/api/index.ts";
 import ActivityDetailsInfo from "@/components/tools/ActivityDetailsInfo.vue";
 import ActivityTableValueCell from "@/components/tools/ActivityTableValueCell.vue";
 import SettingsTable from "@/components/ui/Table.vue";

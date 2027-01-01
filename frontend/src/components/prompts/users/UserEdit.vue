@@ -229,7 +229,7 @@
 
 <script>
 import { mutations, state } from "@/store/index.ts";
-import { usersApi, settingsApi, authApi, accessApi } from "@/api/index.js";
+import { usersApi, settingsApi, authApi, accessApi } from "@/api/index.ts";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import SourceFilePermissions from "@/components/settings/SourceFilePermissions.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";

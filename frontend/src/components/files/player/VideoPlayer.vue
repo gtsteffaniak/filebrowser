@@ -150,7 +150,7 @@ import type { VideoPlayerStore } from "@videojs/html";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { getPreviewURL, getPreviewURLPublic } from "@/api/resources.js";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import CaptionsOverlay from "@/components/files/player/controls/CaptionsOverlay.vue";

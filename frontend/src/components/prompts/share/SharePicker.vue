@@ -51,7 +51,7 @@
 </template>
 
 <script>
-import { shareApi } from "@/api/index.js";
+import { shareApi } from "@/api/index.ts";
 import SettingsTable from "@/components/ui/Table.vue";
 import Errors from "@/views/Errors.vue";
 import { mutations } from "@/store/index.ts";

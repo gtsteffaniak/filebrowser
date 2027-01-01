@@ -49,7 +49,7 @@
 </template>
 
 <script>
-import { accessApi } from "@/api/index.js";
+import { accessApi } from "@/api/index.ts";
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { eventBus } from "@/store/eventBus.ts";

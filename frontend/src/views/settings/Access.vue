@@ -140,7 +140,7 @@
 </template>
 
 <script>
-import { accessApi } from "@/api/index.js";
+import { accessApi } from "@/api/index.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import { state, mutations } from "@/store/index.ts";

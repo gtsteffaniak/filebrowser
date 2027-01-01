@@ -26,7 +26,7 @@ import { useI18n } from "@/i18n/index.ts";
 import type { Ace } from "ace-builds";
 import { state, getters, mutations } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { pathsMatch, removeLastDir } from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";
 import ace, { version as ace_version } from "ace-builds";

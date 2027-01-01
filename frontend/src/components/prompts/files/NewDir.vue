@@ -36,7 +36,7 @@
   </div>
 </template>
 <script>
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { getters, mutations, state } from "@/store/index.ts"; // Import your custom store
 import url from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";

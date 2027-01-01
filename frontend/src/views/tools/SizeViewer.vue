@@ -165,7 +165,7 @@
 </template>
 
 <script>
-import { toolsApi } from "@/api/index.js";
+import { toolsApi } from "@/api/index.ts";
 import { state, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,

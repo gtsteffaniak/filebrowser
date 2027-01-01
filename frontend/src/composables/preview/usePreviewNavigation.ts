@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, toRaw } from "vue";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.js";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";

@@ -1292,37 +1292,7 @@ export function getTextPreviewURL(source, path) {
   }
 }
 
-// POST /api/resources/archive - Create an archive
-export async function createArchive(opts) {
-  const { fromSource, toSource, paths, destination, format, compression, deleteAfter } = opts;
-  if (!fromSource || !Array.isArray(paths) || paths.length === 0 || !destination) {
-    throw new Error("fromSource, paths, and destination are required");
-  }
-  const body = {
-    fromSource,
-    paths,
-    destination,
-    ...(toSource && toSource !== fromSource && { toSource }),
-    ...(format && { format }),
-    ...(compression !== undefined && compression !== null && { compression }),
-    ...(deleteAfter && { deleteAfter: true }),
-  };
-  try {
-    const apiPath = getApiPath("resources/archive");
-    const response = await fetchURL(apiPath, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return response.json();
-  } catch (err) {
-    notify.showError(err.message || "Error creating archive");
-    throw err;
-  }
-}
-
-// Shared extraction client, including ZIP filename previews.
-export { unarchive } from "./archive.js";
+export { createArchive, unarchive } from "./archive.ts";
 
 // ============================================================================
 // PUBLIC API ENDPOINTS (hash-based authentication)

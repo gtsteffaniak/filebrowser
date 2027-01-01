@@ -1,4 +1,4 @@
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import type { ClipboardEntry } from "@/types/files.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, mutations, getters } from "@/store/index.ts";

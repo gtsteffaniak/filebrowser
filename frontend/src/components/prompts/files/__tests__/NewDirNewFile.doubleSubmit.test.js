@@ -12,7 +12,7 @@ const { post, postPublic, mutations, state } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/api/index.js", () => ({ resourcesApi: { post, postPublic } }));
+vi.mock("@/api/index.ts", () => ({ resourcesApi: { post, postPublic } }));
 vi.mock("@/store/index.ts", () => ({
   state,
   getters: {

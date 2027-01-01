@@ -101,7 +101,7 @@ import { isTextPreviewableType } from "@/utils/preview/textPreview.ts";
 import { hasCachedThumbnailBlob } from "@/utils/cache/imageCache.ts";
 import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { getObjectProperty } from '@/utils/browser/object.ts';
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import url from "@/utils/files/url.ts";

@@ -68,7 +68,7 @@
 </template>
 
 <script>
-import { accessApi, settingsApi, usersApi } from "@/api/index.js";
+import { accessApi, settingsApi, usersApi } from "@/api/index.ts";
 import { mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { eventBus } from "@/store/eventBus.ts";

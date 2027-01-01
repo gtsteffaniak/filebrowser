@@ -31,7 +31,7 @@ const { shareApiMock, storeMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/store/index.ts", () => storeMock);
-vi.mock("@/api/index.js", () => ({ shareApi: shareApiMock }));
+vi.mock("@/api/index.ts", () => ({ shareApi: shareApiMock }));
 vi.mock("@/notify/index.ts", () => ({
   notify: { showError: vi.fn(), showSuccessToast: vi.fn() },
 }));

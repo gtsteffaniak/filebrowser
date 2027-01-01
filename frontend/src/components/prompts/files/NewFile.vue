@@ -53,7 +53,7 @@
 </template>
 <script>
 import { state } from "@/store/index.ts";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { getters, mutations } from "@/store/index.ts"; // Import your custom store
 import { notify } from "@/notify/index.ts";
 import url from "@/utils/files/url.ts";

@@ -62,7 +62,7 @@
 
 <script>
 import { state, mutations } from "@/store/index.ts";
-import { usersApi } from "@/api/index.js";
+import { usersApi } from "@/api/index.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";

@@ -125,7 +125,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
-import { toolsApi } from "@/api/index.js";
+import { toolsApi } from "@/api/index.ts";
 import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.ts";

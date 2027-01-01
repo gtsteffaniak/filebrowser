@@ -78,7 +78,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations, state } from "@/store/index.ts";
-import { quotasApi } from "@/api/index.js";
+import { quotasApi } from "@/api/index.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import QuotaFolderBar from "@/components/prompts/files/QuotaFolderBar.vue";
@@ -88,9 +88,7 @@ import { activityViewerPresets } from "@/utils/activity/activityViewerLink.ts";
 import { notify } from "@/notify/index.ts";
 import { bytesFromCustomAmount, customAmountFromBytes } from "@/utils/users/quotaUnits.ts";
 import type { FileListItem } from "@/types/files.ts";
-import type { FolderQuota, QuotaMeter, QuotaSnapshot, QuotaUnit } from "@/types/quota.ts";
-
-type QuotaResponse = FolderQuota | FolderQuota[];
+import type { QuotaMeter, QuotaSnapshot, QuotaUnit } from "@/types/quota.ts";
 
 interface QuotaBody {
   limitBytes: number;
@@ -158,11 +156,6 @@ function close() {
   mutations.closeTopPrompt();
 }
 
-// The quotas endpoints answer with a list
-function firstQuota(raw: QuotaResponse) {
-  return Array.isArray(raw) ? raw[0] : raw;
-}
-
 function errorMessage(err: unknown) {
   return (err instanceof Error && err.message) || t("prompts.operationFailed");
 }
@@ -178,7 +171,7 @@ function applySnapshot(data?: QuotaSnapshot) {
 
 async function load() {
   try {
-    const data = firstQuota((await quotasApi.get(props.source, displayPath.value)) as QuotaResponse);
+    const [data] = await quotasApi.get(props.source, displayPath.value);
     if (!data) return;
     applySnapshot(data);
     if ((data.limitBytes || 0) > 0) {
@@ -217,16 +210,16 @@ async function save() {
       meter: indexingDisabled.value ? "accounted" : meter.value,
     };
     if (quotaExists.value) {
-      const updated = await quotasApi.update(props.source, displayPath.value, body);
-      applySnapshot(firstQuota(updated as QuotaResponse));
+      const [updated] = await quotasApi.update(props.source, displayPath.value, body);
+      applySnapshot(updated);
     } else {
-      const created = await quotasApi.create({
+      const [created] = await quotasApi.create({
         source: props.source,
         path: displayPath.value,
         ...body,
       });
       quotaExists.value = true;
-      applySnapshot(firstQuota(created as QuotaResponse));
+      applySnapshot(created);
     }
     notify.showSuccess(t("general.saved"));
     close();

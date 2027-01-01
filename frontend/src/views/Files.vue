@@ -14,7 +14,7 @@
 
 <script>
 import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
-import { resourcesApi, shareApi, mediaApi } from "@/api/index.js";
+import { resourcesApi, shareApi, mediaApi } from "@/api/index.ts";
 import Errors from "@/views/Errors.vue";
 import Preview from "@/views/files/Preview.vue";
 import ListingView from "@/views/files/ListingView.vue";

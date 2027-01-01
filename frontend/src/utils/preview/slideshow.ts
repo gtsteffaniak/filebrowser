@@ -1,5 +1,5 @@
 import * as toolsApi from "@/api/tools.js";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { getTypeInfo, getTypeInfoFromExt, isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { joinPath, removeTrailingSlash } from "@/utils/files/url.ts";
 import { getters, state } from "@/store/index.ts";

@@ -81,7 +81,7 @@
 <script>
 import { state, getters } from "@/store/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
-import { officeApi } from "@/api/index.js";
+import { officeApi } from "@/api/index.ts";
 import { events } from "@/notify/index.ts";
 
 const wikiLink = "https://filebrowserquantum.com/en/docs/integrations/office/troubleshooting/";

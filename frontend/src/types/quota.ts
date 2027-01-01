@@ -18,3 +18,16 @@ export interface FolderQuota extends QuotaSnapshot {
   path: string;
   limitBytes: number;
 }
+
+export interface QuotaCreateBody {
+  source: string;
+  path: string;
+  username?: string;
+  limitBytes: number;
+  meter?: QuotaMeter;
+}
+
+export interface QuotaUpdateBody {
+  limitBytes?: number;
+  meter?: QuotaMeter;
+}

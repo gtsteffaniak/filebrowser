@@ -1,20 +1,17 @@
 import { notify } from "@/notify/index.ts";
+import type {
+  ArchiveResult,
+  CreateArchiveOptions,
+  EncodingPreview,
+  UnarchiveOptions,
+  UnarchiveResult,
+} from "@/types/archive.ts";
 import { getApiPath } from "@/utils/files/url.ts";
 import { invalidateDirMetadataItem, markDirMetadataItemChanged } from "@/utils/cache/metadataCache.ts";
 import { fetchURL } from "./utils.ts";
 
-/**
- * Create an archive on the server (server-side only).
- * @param {Object} opts
- * @param {string} opts.fromSource - Source name where paths to archive live
- * @param {string} [opts.toSource] - Source where to write the archive (default: fromSource)
- * @param {string[]} opts.paths - Paths to add (files/dirs; folders are walked; access-denied skipped)
- * @param {string} opts.destination - Path where to write the archive (e.g. /folder/out.zip)
- * @param {string} [opts.format] - "zip" or "tar.gz"; default from destination extension
- * @param {number} [opts.compression] - 0-9 for tar.gz; 0 = default
- * @param {boolean} [opts.deleteAfter] - Delete source files/folders after successful creation
- */
-export async function createArchive(opts) {
+// POST /api/resources/archive
+export async function createArchive(opts: CreateArchiveOptions): Promise<ArchiveResult> {
   const { fromSource, toSource, paths, destination, format, compression, deleteAfter } = opts;
   if (!fromSource || !Array.isArray(paths) || paths.length === 0 || !destination) {
     throw new Error("fromSource, paths, and destination are required");
@@ -43,23 +40,15 @@ export async function createArchive(opts) {
     }
     return response.json();
   } catch (err) {
-    notify.showError(err.message || "Error creating archive");
+    notify.showError((err as Error).message || "Error creating archive");
     throw err;
   }
 }
 
-/**
- * Unarchive (extract) an archive on the server (server-side only).
- * @param {Object} opts
- * @param {string} opts.fromSource - Source where the archive file lives
- * @param {string} [opts.toSource] - Source to extract to (default: fromSource)
- * @param {string} opts.path - Archive file path
- * @param {string} opts.destination - Directory path to extract into
- * @param {string} [opts.filenameEncoding] - Fallback encoding for ZIP filenames
- * @param {boolean} [opts.preview] - Inspect ZIP filenames without extracting
- * @param {boolean} [opts.deleteAfter] - Delete archive after successful extract
- */
-export async function unarchive(opts) {
+// POST /api/resources/unarchive
+export function unarchive(opts: UnarchiveOptions & { preview: true }): Promise<EncodingPreview>;
+export function unarchive(opts: UnarchiveOptions): Promise<UnarchiveResult>;
+export async function unarchive(opts: UnarchiveOptions): Promise<EncodingPreview | UnarchiveResult> {
   const { fromSource, toSource, path, destination, deleteAfter, filenameEncoding, preview } = opts;
   if (!fromSource || !path || !destination) {
     throw new Error("fromSource, path, and destination are required");
@@ -88,7 +77,7 @@ export async function unarchive(opts) {
     }
     return response.json();
   } catch (err) {
-    notify.showError(err.message || "Error extracting archive");
+    notify.showError((err as Error).message || "Error extracting archive");
     throw err;
   }
 }

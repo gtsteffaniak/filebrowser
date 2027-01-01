@@ -45,7 +45,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import PreviewShell from "@/components/files/preview/PreviewShell.vue";

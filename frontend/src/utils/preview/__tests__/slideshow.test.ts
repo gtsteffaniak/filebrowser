@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@/api/tools.js", () => ({ search: vi.fn() }));
-vi.mock("@/api/index.js", () => ({ resourcesApi: { getViewURL: vi.fn() } }));
+vi.mock("@/api/index.ts", () => ({ resourcesApi: { getViewURL: vi.fn() } }));
 vi.mock("@/store/index.ts", () => ({
   state: { req: {}, route: {}, shareInfo: null, isSafari: false },
   getters: { fileViewingDisabled: () => false, isShare: () => false },

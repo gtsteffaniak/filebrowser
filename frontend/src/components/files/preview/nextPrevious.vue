@@ -109,7 +109,7 @@ import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { throttle } from "@/utils/browser/timing.ts";
 import { previewViews } from "@/utils/config/constants.ts";
 import url from "@/utils/files/url.ts";
-import { resourcesApi } from "@/api/index.js";
+import { resourcesApi } from "@/api/index.ts";
 import { navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import {
   isInLeftNavHoverZone,
