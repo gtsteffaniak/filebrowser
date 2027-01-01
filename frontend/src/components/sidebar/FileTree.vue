@@ -680,7 +680,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
 
     try {
       if (isShare.value) {
-        await resourcesApi.moveCopyPublic(shareHash.value, items, 'move', overwrite, rename);
+        await resourcesApi.moveCopyPublic(shareHash.value ?? "", items, 'move', overwrite, rename);
       } else {
         await resourcesApi.moveCopy(items, 'move', overwrite, rename);
       }

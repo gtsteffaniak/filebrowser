@@ -114,7 +114,7 @@ function buildRaw(): string {
   if (getters.isShare()) {
     return resourcesApi.getViewURL(
       state.req.source,
-      state.req.path,
+      state.req.path ?? "",
       viewToken,
       {
         path: state.shareInfo.subPath,
@@ -124,7 +124,7 @@ function buildRaw(): string {
       typeHint,
     ) ?? "";
   }
-  return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint) ?? "";
+  return resourcesApi.getViewURL(state.req.source, state.req.path ?? "", viewToken, null, false, typeHint) ?? "";
 }
 
 onBeforeUnmount(() => {

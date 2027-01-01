@@ -32,6 +32,7 @@ vi.mock('@/utils/config/constants', () => {
 });
 
 import { adjustedData } from "../utils.ts";
+import type { ListingResponse } from "@/types/files.ts";
 
 describe(adjustedData, () => {
   it('should append the URL and process directory data correctly', () => {
@@ -105,7 +106,7 @@ describe(adjustedData, () => {
   });
 
   it('marks items as pinned from directory pinnedItems names', () => {
-    const input = {
+    const input: ListingResponse = {
       type: "directory",
       path: "/",
       pinnedItems: ["alpha.txt"],

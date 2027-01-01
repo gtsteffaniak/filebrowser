@@ -8,6 +8,7 @@ export interface DownloadFile {
   size?: number;
   source?: string;
   isDir?: boolean;
+  type?: string;
 }
 
 export interface DownloadItem {

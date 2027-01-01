@@ -1,14 +1,22 @@
 import { notify } from "@/notify/index.ts"
 import { getters, mutations, state } from "@/store/index.ts"
 import { globalVars } from "@/utils/config/constants.ts"
-import { downloadManager } from "@/utils/transfer/downloadManager.ts"
+import { downloadManager, type DownloadFile, type DownloadItem } from "@/utils/transfer/downloadManager.ts"
 import {
   notifyDownloadComplete,
   notifyDownloadError,
 } from "@/notify/appNotifications.ts"
 import { renew } from "@/utils/users/auth.ts"
 import { getApiPath, getPublicApiPath } from '@/utils/files/url.ts'
-import { adjustedData, fetchURL } from "./utils.ts"
+import { adjustedData, BulkActionError, fetchURL, HttpError, type FetchOptions, UploadError } from "./utils.ts"
+import type { LocationQueryValue } from "vue-router";
+import type { RawListingItem } from "@/types/files.ts";
+import type {
+  ApiErrorBody, BulkDeleteItem, BulkDeleteResponse, BulkDeleteResult, DirectoryEntry,
+  MoveCopyAction, MoveCopyItem, MoveCopyResponse, MoveCopyResult, PreviewSize,
+  ResourceResponse, ShareReference,
+  UploadHeaders, UploadRequest,
+} from "@/types/resources.ts";
 import { rememberViewToken } from "./viewToken.ts"
 import { isMediaFile } from "@/utils/files/mimetype.ts"
 import { isDirectoryItem } from "@/utils/files/files.ts"
@@ -22,16 +30,31 @@ import {
 
 export { fetchPreviewBlob, fetchPreviewImage } from "@/utils/preview/previewRequests.ts"
 
+type ArchiveFormat = "zip" | "tar.gz";
+type QueryValue = LocationQueryValue | LocationQueryValue[] | undefined;
+
 const VIEW_TOKEN_TTL_SECONDS = 15 * 60;
 const MOCK_DATA_SOURCE = 'mockData';
 const MOCK_DATA_DEFAULT_COUNT = 1000;
 const MOCK_DATA_MAX_COUNT = 100_000;
 
-function isMockDataSource(source) {
+function assertSource(source: string | null | undefined): asserts source is string {
+  if (!source) {
+    throw new Error('no source provided')
+  }
+}
+
+function assertHash(hash: string | null | undefined): asserts hash is string {
+  if (!hash) {
+    throw new Error('no hash provided')
+  }
+}
+
+function isMockDataSource(source: string): boolean {
   return !!(globalVars.devMode || globalVars.playwrightTest) && source === MOCK_DATA_SOURCE;
 }
 
-function parseMockDataCount(value, defaultCount) {
+function parseMockDataCount(value: QueryValue, defaultCount: number): number {
   if (value === undefined || value === null || value === '') {
     return defaultCount;
   }
@@ -42,7 +65,7 @@ function parseMockDataCount(value, defaultCount) {
   return Math.min(n, MOCK_DATA_MAX_COUNT);
 }
 
-function getMockDataCounts() {
+function getMockDataCounts(): { numDirs: number; numFiles: number; seed: string | undefined } {
   const query = state.route?.query ?? {};
   const seedRaw = query.seed;
   const seed =
@@ -56,8 +79,8 @@ function getMockDataCounts() {
   };
 }
 
-function normalizeMockListing(raw) {
-  const data = {
+function normalizeMockListing(raw: ResourceResponse): ResourceResponse {
+  const data: ResourceResponse = {
     ...raw,
     type: 'directory',
     source: MOCK_DATA_SOURCE,
@@ -67,7 +90,7 @@ function normalizeMockListing(raw) {
   // The backend already types folder rows as 'directory'; this stays as a
   // defensive default so a partial/older mock payload still renders as folders.
   if (Array.isArray(data.folders)) {
-    data.folders = data.folders.map((folder) => ({
+    data.folders = data.folders.map((folder: RawListingItem) => ({
       ...folder,
       type: folder.type || 'directory',
     }));
@@ -75,22 +98,21 @@ function normalizeMockListing(raw) {
   return data;
 }
 
-async function fetchMockDataListing(numDirs, numFiles, seed) {
+async function fetchMockDataListing(numDirs: number, numFiles: number, seed: string | undefined): Promise<ResourceResponse> {
   const apiPath = getApiPath('mock-data', {
     numDirs: String(numDirs),
     numFiles: String(numFiles),
     seed,
   });
   const res = await fetchURL(apiPath);
-  return res.json();
+  return (await res.json()) as ResourceResponse;
 }
 
-function onUploadResponse(request, headers, handleResponse) {
+function onUploadResponse(request: XMLHttpRequest, headers: UploadHeaders, handleResponse: () => void): void {
   if (headers["X-File-Chunk-Offset"] === undefined) {
     request.onload = handleResponse;
     return;
   }
-
   // A chunk can reach DONE without a load event. Handle the response only once,
   // even when a 401 starts asynchronous session renewal before load fires.
   let handled = false;
@@ -101,14 +123,13 @@ function onUploadResponse(request, headers, handleResponse) {
   };
   request.onload = complete;
   request.onreadystatechange = () => {
-    // Leave status zero to the network error and abort handlers.
     if (request.readyState === XMLHttpRequest.DONE && request.status !== 0) {
       complete();
     }
   };
 }
 
-function chunkUploadApiPath(apiPath, headers) {
+function chunkUploadApiPath(apiPath: string, headers: UploadHeaders): string {
   if (headers["X-File-Chunk-Offset"] === undefined) {
     return apiPath;
   }
@@ -116,7 +137,88 @@ function chunkUploadApiPath(apiPath, headers) {
   return `${apiPath}${sep}_chunkSeq=${headers["X-File-Chunk-Offset"]}`;
 }
 
-function cacheViewTokenFromListing(data) {
+function createUploadRequest(
+  apiPath: string,
+  headers: UploadHeaders,
+  onupload?: (percent: number) => void,
+  onsent?: () => void,
+): XMLHttpRequest {
+  const request = new XMLHttpRequest();
+  request.open("POST", chunkUploadApiPath(apiPath, headers), true);
+
+  for (const [header, value] of Object.entries(headers)) {
+    request.setRequestHeader(header, String(value));
+  }
+
+  if (onupload) {
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onupload(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+  }
+  if (onsent) {
+    request.upload.onload = () => onsent();
+  }
+  return request;
+}
+
+function sendUploadBody(
+  request: XMLHttpRequest,
+  content: string | Blob,
+  reject: (reason: Error) => void,
+  isCancelled: () => boolean = () => false,
+): void {
+  if (content instanceof Blob && !["http:", "https:"].includes(window.location.protocol)) {
+    new Response(content).arrayBuffer()
+      .then((buffer) => {
+        if (!isCancelled()) {
+          request.send(buffer);
+        }
+      })
+      .catch(reject);
+    return;
+  }
+  request.send(content);
+}
+
+function conflictError(request: XMLHttpRequest): UploadError {
+  return new UploadError("conflict", { status: request.status, responseText: request.responseText });
+}
+
+/** Builds the error of a failed upload and shows it, except for quota errors which are handled in batch */
+function reportUploadFailure(request: XMLHttpRequest): UploadError {
+  let errorMessage = "Upload failed";
+  try {
+    const errorData = JSON.parse(request.responseText) as ApiErrorBody;
+    errorMessage = errorData.message || errorMessage;
+  } catch {
+    errorMessage = request.responseText || errorMessage;
+  }
+  if (request.status !== 507) {
+    notify.showError(errorMessage);
+  }
+  return new UploadError(
+    errorMessage,
+    { status: request.status, responseText: request.responseText },
+    request.status,
+  );
+}
+
+async function errorFromResponse(response: Response): Promise<HttpError> {
+  let message = response.statusText;
+  try {
+    const data = (await response.json()) as ApiErrorBody | null;
+    if (data) {
+      message = data.message ?? "";
+    }
+  } catch {
+    // not JSON, keep the status text
+  }
+  return new HttpError(message, response.status);
+}
+
+function cacheViewTokenFromListing(data: ResourceResponse): void {
   const scope = getters.isShare()
     ? state.shareInfo?.hash || data?.source
     : data?.source;
@@ -137,10 +239,15 @@ function cacheViewTokenFromListing(data) {
 }
 
 // Notify if errors occur
-export async function fetchFiles(source, path, content = false, metadata = false, skipExtendedAttrs = false, signal = undefined) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+export async function fetchFiles(
+  source: string | null | undefined,
+  path: string,
+  content = false,
+  metadata = false,
+  skipExtendedAttrs = false,
+  signal?: AbortSignal,
+): Promise<ResourceResponse> {
+  assertSource(source)
   try {
     if (isMockDataSource(source)) {
       if (content || metadata) {
@@ -148,9 +255,7 @@ export async function fetchFiles(source, path, content = false, metadata = false
       }
       const normalizedPath = path === '' ? '/' : path;
       if (normalizedPath !== '/') {
-        const err = new Error('mockData only supports the root listing');
-        err.status = 404;
-        throw err;
+        throw new HttpError('mockData only supports the root listing', 404);
       }
       const { numDirs, numFiles, seed } = getMockDataCounts();
       const raw = await fetchMockDataListing(numDirs, numFiles, seed);
@@ -166,13 +271,13 @@ export async function fetchFiles(source, path, content = false, metadata = false
       ...(skipExtendedAttrs && { skipExtendedAttrs: 'true' })
     })
     const res = await fetchURL(apiPath, signal ? { signal } : undefined)
-    const data = await res.json()
+    const data = (await res.json()) as ResourceResponse
     const adjusted = adjustedData(data)
     cacheViewTokenFromListing(adjusted)
     return adjusted
   } catch (err) {
-    if (err?.name !== 'AbortError') {
-      notify.showError(err.message || 'Error fetching data')
+    if ((err as Error).name !== 'AbortError') {
+      notify.showError((err as Error).message || 'Error fetching data')
     }
     throw err
   }
@@ -183,11 +288,11 @@ export async function fetchFiles(source, path, content = false, metadata = false
  * Returns null when the directory can't be listed (e.g. it doesn't exist yet), so
  * callers can treat every item in it as missing.
  */
-export async function listDirectoryEntries(source, path) {
+export async function listDirectoryEntries(source: string, path: string): Promise<Map<string, DirectoryEntry> | null> {
   try {
     const res = await fetchURL(getApiPath('resources', { path, source }))
-    const data = adjustedData(await res.json())
-    if (data.type !== 'directory') {
+    const data = adjustedData((await res.json()) as ResourceResponse)
+    if (data.type !== 'directory' || !data.items) {
       return null
     }
     return new Map(data.items.map((item) => [item.name, { size: item.size, type: item.type }]))
@@ -196,30 +301,11 @@ export async function listDirectoryEntries(source, path) {
   }
 }
 
-export async function getItems(source, path, only = "") {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
-  try {
-    const apiPath = getApiPath('resources/items', {
-      path: path,
-      source: source,
-      ...(only && { only: only }),
-    })
-    const res = await fetchURL(apiPath)
-    const data = await res.json()
-    return data
-  } catch (err) {
-    notify.showError(err.message || 'Error fetching items')
-    throw err
-  }
-}
-
 /**
  * Registers a graceful pause for the active chunked upload at this path.
  * Call immediately before aborting the chunk XHR so the server keeps partial data.
  */
-export async function signalUploadPause(source, path, shareHash) {
+export async function signalUploadPause(source: string | null | undefined, path: string, shareHash: string | null | undefined): Promise<void> {
   if (shareHash) {
     const apiPath = getPublicApiPath('resources/pause', {
       hash: shareHash,
@@ -228,49 +314,42 @@ export async function signalUploadPause(source, path, shareHash) {
     await fetchURL(apiPath, { method: 'POST', headers: sharePublicAuthHeaders(shareHash) })
     return
   }
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+  assertSource(source)
   const apiPath = getApiPath('resources/pause', { path, source })
   await fetchURL(apiPath, { method: 'POST' })
 }
 
-async function resourceAction(source, path, method, content) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
+/** fetchURL errors carry the raw response body, take the message out of a JSON one */
+function withBodyMessage(error: HttpError): HttpError {
+  try {
+    const data = JSON.parse(error.message) as ApiErrorBody | null;
+    if (data?.message) {
+      return new HttpError(data.message, error.status);
+    }
+  } catch {
+    // plain text body
   }
+  return error;
+}
+
+// fetchURL throws on non-2xx statuses
+async function resourceAction(source: string, path: string, method: "PUT", content: string | Blob): Promise<Response> {
   try {
     const apiPath = getApiPath('resources', { path, source })
-    const opts = { method }
+    const opts: FetchOptions = { method }
     if (content) {
       opts.body = content
     }
-
-    const response = await fetchURL(apiPath, opts)
-    if (!response.ok) {
-      const error = new Error(response.statusText);
-      // attempt to marshal json response
-      let data = null;
-      try {
-        data = await response.json()
-      } catch (_e) {
-        // ignore
-      }
-      if (data) {
-        error.message = data.message;
-      }
-      (/** @type {any} */ (error)).status = response.status;
-      throw error;
-    }
-    return response
+    return await fetchURL(apiPath, opts)
   } catch (err) {
-    notify.showError(err.message || 'Error performing resource action')
-    throw err
+    const error = err instanceof HttpError ? withBodyMessage(err) : (err as Error)
+    notify.showError(error.message || 'Error performing resource action')
+    throw error
   }
 }
 
-export async function bulkDelete(items) {
-  if (!items || !Array.isArray(items) || items.length === 0) {
+export async function bulkDelete(items: BulkDeleteItem[]): Promise<BulkDeleteResponse> {
+  if (items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
   try {
@@ -284,7 +363,7 @@ export async function bulkDelete(items) {
       credentials: 'same-origin',
       body: JSON.stringify(items),
     })
-    const data = await response.json()
+    const data = (await response.json()) as BulkDeleteResponse & ApiErrorBody<BulkDeleteResult>
     // 200 = all succeeded, 207 = partial success (some succeeded, some failed)
     if (response.status === 200 || response.status === 207) {
       for (const item of items) {
@@ -296,65 +375,56 @@ export async function bulkDelete(items) {
       }
       return data
     }
-    const error = new Error(data.message || response.statusText)
-    error.status = response.status
-    if (data.failed) {
-      error.failed = data.failed
-    }
-    if (data.succeeded) {
-      error.succeeded = data.succeeded
-    }
-    throw error
+    throw new BulkActionError(data.message || response.statusText, response.status, data)
   } catch (err) {
-    if (!err.status || (err.status !== 500 && err.status !== 200 && err.status !== 207)) {
-      notify.showError(err.message || 'Error performing bulk delete')
+    // 500 responses carry per item results, which the caller shows
+    if (!(err instanceof HttpError && err.status === 500)) {
+      notify.showError((err as Error).message || 'Error performing bulk delete')
     }
     throw err
   }
 }
 
-export async function put(source, path, content = '') {
-  if (!source) {
-    throw new Error('no source provided')
-  }
+export async function put(source: string | undefined, path: string, content: string | Blob = ''): Promise<Response> {
+  assertSource(source)
   // resourceAction already handles error notification, just propagate
   const result = await resourceAction(source, path, 'PUT', content)
   markDirMetadataItemChanged({ source }, path)
   return result
 }
 
-export async function download(format, files, shareHash = "") {
+export async function download(format: string | null, files: DownloadFile[], shareHash = ""): Promise<void> {
   const downloadChunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
   const sizeThreshold = downloadChunkSizeMb * 1024 * 1024
-
   const isMultiItemArchive =
     files.length > 1 || (files.length === 1 && isDirectoryItem(files[0]))
 
   const useChunkedArchive =
     downloadChunkSizeMb > 0 && isMultiItemArchive
 
-  const useChunkedDownload =
+  const singleFile = files.length === 1 ? files[0] : undefined
+
+  if (
     downloadChunkSizeMb > 0 &&
-    files.length === 1 &&
-    !isDirectoryItem(files[0]) &&
-    files[0].size &&
-    files[0].size >= sizeThreshold
-
-  if (useChunkedDownload) {
-    return await downloadChunked(files[0], shareHash)
+    singleFile &&
+    !isDirectoryItem(singleFile) &&
+    singleFile.size &&
+    singleFile.size >= sizeThreshold
+  ) {
+    await downloadChunked(singleFile, shareHash)
+    return
   }
 
-  if (format !== 'zip') {
-    format = 'tar.gz'
-  }
+  const archiveFormat = format === 'zip' ? 'zip' : 'tar.gz'
 
-  let source = null
-  let filePaths = []
+  let source: string | null = null
+  const filePaths: string[] = []
 
-  if (shareHash) {
-    filePaths = files.map((file) => file.path)
-  } else {
-    for (const file of files) {
+  for (const file of files) {
+    if (!file.path) {
+      throw new Error('File path is required for downloads')
+    }
+    if (!shareHash) {
       if (!file.source) {
         throw new Error('File source is required for downloads')
       }
@@ -363,13 +433,13 @@ export async function download(format, files, shareHash = "") {
       } else if (source !== file.source) {
         throw new Error('All files must be from the same source for downloads')
       }
-      filePaths.push(file.path)
     }
+    filePaths.push(file.path)
   }
 
   const params = {
     file: filePaths,
-    algo: format,
+    algo: archiveFormat,
     ...(shareHash && { hash: shareHash }),
     ...(!shareHash && source && { source: source }),
     sessionId: state.sessionId,
@@ -379,7 +449,8 @@ export async function download(format, files, shareHash = "") {
   const url = window.origin + apiPath
 
   if (useChunkedArchive) {
-    return await downloadChunkedArchive(url, format, files, filePaths, source, shareHash)
+    await downloadChunkedArchive(url, archiveFormat, files, filePaths, source, shareHash)
+    return
   }
 
   const link = document.createElement('a')
@@ -387,14 +458,12 @@ export async function download(format, files, shareHash = "") {
   link.style.display = 'none'
   document.body.appendChild(link)
   link.click()
-
   setTimeout(() => {
     document.body.removeChild(link)
   }, 100)
-  return undefined
 }
 
-function shareDownloadFetchInit(method = "GET", extraHeaders = {}) {
+function shareDownloadFetchInit(method: "GET" | "HEAD", extraHeaders: Record<string, string> = {}): RequestInit {
   return {
     method,
     credentials: "same-origin",
@@ -406,7 +475,7 @@ function shareDownloadFetchInit(method = "GET", extraHeaders = {}) {
 }
 
 /** Best-effort text from a failed download response (consumes body). */
-async function readDownloadErrorBody(response) {
+async function readDownloadErrorBody(response: Response): Promise<string> {
   try {
     const text = await response.text()
     if (text && text.length > 0) {
@@ -419,23 +488,22 @@ async function readDownloadErrorBody(response) {
 }
 
 /** Parse total size from Content-Range: bytes 0-0/12345 */
-function totalFromContentRange(headerVal) {
-  if (!headerVal || typeof headerVal !== 'string') return 0
+function totalFromContentRange(headerVal: string | null): number {
+  if (!headerVal) return 0
   const idx = headerVal.lastIndexOf('/')
   if (idx === -1) return 0
   const n = Number.parseInt(headerVal.slice(idx + 1), 10)
   return Number.isFinite(n) ? n : 0
 }
 
-function appendArchiveTokenToUrl(url, token) {
+function appendArchiveTokenToUrl(url: string, token: string | null): string {
   if (!token) return url
   const sep = url.includes('?') ? '&' : '?'
   return `${url}${sep}archiveToken=${encodeURIComponent(token)}`
 }
 
-/** @returns {Promise<{ size: number, token: string | null }>} */
-async function resolveDownloadContentLength(url) {
-  let token = null
+async function resolveDownloadContentLength(url: string): Promise<{ size: number; token: string | null }> {
+  let token: string | null = null
   let res = await fetch(url, shareDownloadFetchInit('HEAD'))
   if (res.ok) {
     token = res.headers.get('X-Archive-Token')
@@ -450,7 +518,7 @@ async function resolveDownloadContentLength(url) {
   res = await fetch(url, shareDownloadFetchInit('GET', { Range: 'bytes=0-0' }))
   const cancelBody = () => {
     if (res.body && typeof res.body.cancel === 'function') {
-      res.body.cancel().catch(() => {})
+      res.body.cancel().catch(() => { /* nothing left to read */ })
     }
   }
   try {
@@ -480,10 +548,10 @@ async function resolveDownloadContentLength(url) {
   }
 }
 
-function archiveDisplayFileName(format, files) {
+function archiveDisplayFileName(format: ArchiveFormat, files: DownloadFile[]): string {
   const ext = format === 'zip' ? '.zip' : '.tar.gz'
   const first = files[0]
-  if (files.length === 1 && isDirectoryItem(first)) {
+  if (files.length === 1 && first && isDirectoryItem(first)) {
     const base =
       first.name ||
       (first.path?.split('/').filter(Boolean).pop()) ||
@@ -504,19 +572,19 @@ function archiveDisplayFileName(format, files) {
 
 /**
  * Range-based fetch; updates downloadManager progress for downloadId.
- * @returns {Promise<Blob|null>}
+ * Resolves to null when the download was cancelled.
  */
 async function chunkedRangeDownloadToBlob(
-  baseUrl,
-  fileSize,
-  chunkSize,
-  downloadId,
-  abortController
-) {
+  baseUrl: string,
+  fileSize: number,
+  chunkSize: number,
+  downloadId: number,
+  abortController: AbortController,
+): Promise<Blob | null> {
   if (!Number.isFinite(fileSize) || fileSize <= 0) {
     throw new Error('Invalid file size for chunked download')
   }
-  const chunks = []
+  const chunks: ArrayBuffer[] = []
   let offset = 0
   let loaded = 0
   /** May be corrected from Content-Range when the listing size disagrees with the file on disk. */
@@ -527,15 +595,12 @@ async function chunkedRangeDownloadToBlob(
     if (downloadItem?.status === 'cancelled') {
       return null
     }
-
     const end = Math.min(offset + chunkSize - 1, totalSize - 1)
     const rangeHeader = `bytes=${offset}-${end}`
-
     const response = await fetch(baseUrl, {
       ...shareDownloadFetchInit('GET', { Range: rangeHeader }),
       signal: abortController.signal,
     })
-
     if (!response.ok && response.status !== 206) {
       const body = (await readDownloadErrorBody(response)).trim()
       const fromHttp =
@@ -543,14 +608,12 @@ async function chunkedRangeDownloadToBlob(
         [response.statusText, `HTTP ${response.status}`].filter(Boolean).join(' ').trim()
       throw new Error(fromHttp || 'Request failed')
     }
-
     if (!response.body) {
       throw new Error(
         [response.statusText, `HTTP ${response.status}`].filter(Boolean).join(' ').trim() ||
           'No response body'
       )
     }
-
     if (response.status === 206) {
       const fromCr = totalFromContentRange(response.headers.get('Content-Range'))
       if (fromCr > 0) {
@@ -573,7 +636,6 @@ async function chunkedRangeDownloadToBlob(
         }
       }
     }
-
     const cl = response.headers.get('Content-Length')
     let expectedChunkSize = end - offset + 1
     if (cl) {
@@ -582,9 +644,8 @@ async function chunkedRangeDownloadToBlob(
         expectedChunkSize = n
       }
     }
-
     const reader = response.body.getReader()
-    const chunkParts = []
+    const chunkParts: Uint8Array[] = []
     let chunkLoaded = 0
     let lastProgressUpdate = 0
     const progressUpdateInterval = Math.max(50000, expectedChunkSize / 50)
@@ -597,13 +658,10 @@ async function chunkedRangeDownloadToBlob(
           reading = false
           break
         }
-
         chunkParts.push(value)
         chunkLoaded += value.length
-
         const chunkProgress = Math.min(chunkLoaded, expectedChunkSize)
         const totalLoaded = offset + chunkProgress
-
         if (
           chunkLoaded - lastProgressUpdate >= progressUpdateInterval ||
           chunkLoaded >= expectedChunkSize
@@ -614,13 +672,12 @@ async function chunkedRangeDownloadToBlob(
       }
     } catch (readError) {
       const currentDownload = downloadManager.findById(downloadId)
-      if (readError.name === 'AbortError' || (currentDownload?.status === 'cancelled')) {
+      if ((readError as Error).name === 'AbortError' || (currentDownload?.status === 'cancelled')) {
         downloadManager.setStatus(downloadId, 'cancelled')
         return null
       }
       throw readError
     }
-
     if (chunkLoaded < expectedChunkSize) {
       throw new Error('Connection closed before the full chunk was received')
     }
@@ -631,7 +688,6 @@ async function chunkedRangeDownloadToBlob(
       chunk.set(part, position)
       position += part.length
     }
-
     const chunkToUse =
       chunk.byteLength > expectedChunkSize
         ? chunk.slice(0, expectedChunkSize).buffer
@@ -642,21 +698,82 @@ async function chunkedRangeDownloadToBlob(
     downloadManager.updateProgress(downloadId, loaded, totalSize)
     offset += expectedChunkSize
   }
-
   return new Blob(chunks, { type: 'application/octet-stream' })
 }
 
-async function downloadChunkedArchive(url, format, files, filePaths, source, shareHash) {
-  const downloadChunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
-  if (downloadChunkSizeMb === 0) {
+function showDownloadPrompt(): void {
+  if (!state.prompts.some((prompt) => prompt.name === 'download')) {
+    mutations.showPrompt({ name: 'download' })
+  }
+}
+
+function saveBlob(blob: Blob, fileName: string): void {
+  const blobUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.download = fileName
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+
+  setTimeout(() => {
+    document.body.removeChild(link)
+    URL.revokeObjectURL(blobUrl)
+  }, 100)
+}
+
+/** Fetches a queued download in chunks and saves it. Cancellation by the user is not an error. */
+async function runChunkedDownload(entry: DownloadItem, baseUrl: string, fileSize: number, chunkSize: number): Promise<void> {
+  const { id, name } = entry
+  downloadManager.setStatus(id, 'downloading')
+  showDownloadPrompt()
+
+  const abortController = new AbortController()
+  entry.abortController = abortController
+
+  try {
+    const blob = await chunkedRangeDownloadToBlob(baseUrl, fileSize, chunkSize, id, abortController)
+    if (!blob) {
+      return
+    }
+    saveBlob(blob, name)
+    downloadManager.setStatus(id, 'completed')
+    const finalSize = downloadManager.findById(id)?.size ?? fileSize
+    downloadManager.updateProgress(id, finalSize, finalSize)
+    notifyDownloadComplete(name, finalSize)
+  } catch (error) {
+    if ((error as Error).name === 'AbortError' || downloadManager.findById(id)?.status === 'cancelled') {
+      downloadManager.setStatus(id, 'cancelled')
+      return
+    }
+    const message = error instanceof Error ? error.message || 'Unknown error' : String(error)
+    downloadManager.setError(id, message)
+    notifyDownloadError(name, message)
+    throw error
+  }
+}
+
+function chunkSizeBytes(): number {
+  const chunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
+  if (chunkSizeMb === 0) {
     throw new Error('Chunked download is disabled (chunk size is 0)')
   }
-  const chunkSize = downloadChunkSizeMb * 1024 * 1024
+  return chunkSizeMb * 1024 * 1024
+}
+
+async function downloadChunkedArchive(
+  url: string,
+  format: ArchiveFormat,
+  files: DownloadFile[],
+  filePaths: string[],
+  source: string | null,
+  shareHash: string,
+): Promise<void> {
+  const chunkSize = chunkSizeBytes()
   const fileName = archiveDisplayFileName(format, files)
   const sizeProbeMessage = 'Could not determine archive size for chunked download'
-  const { size: fileSize, token } = await resolveDownloadContentLength(url).catch((error) => {
-    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
-    notifyDownloadError(fileName, error?.message || sizeProbeMessage)
+  const { size: fileSize, token } = await resolveDownloadContentLength(url).catch((error: Error) => {
+    notifyDownloadError(fileName, error.message || sizeProbeMessage)
     throw error
   })
   if (!fileSize || fileSize <= 0) {
@@ -673,79 +790,20 @@ async function downloadChunkedArchive(url, format, files, filePaths, source, sha
     size: fileSize,
     isDir: false,
   }
-  const downloadId = downloadManager.add(stub, shareHash)
-  const dl = downloadManager.findById(downloadId)
-  if (dl) {
-    dl.archiveFormat = format
-    dl.archiveFiles = files
+  const entry = downloadManager.findById(downloadManager.add(stub, shareHash))
+  if (!entry) {
+    return
   }
-
-  downloadManager.setStatus(downloadId, 'downloading')
-
-  const hasDownloadPrompt = state.prompts.some((h) => h.name === 'download')
-  if (!hasDownloadPrompt) {
-    mutations.showPrompt({ name: 'download' })
-  }
-
-  const abortController = new AbortController()
-  const dlm = downloadManager.findById(downloadId)
-  if (dlm) {
-    dlm.abortController = abortController
-  }
-
-  try {
-    const blob = await chunkedRangeDownloadToBlob(
-      baseUrl,
-      fileSize,
-      chunkSize,
-      downloadId,
-      abortController
-    )
-    if (!blob) {
-      return
-    }
-
-    const blobUrl = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = blobUrl
-    link.download = fileName
-    link.style.display = 'none'
-    document.body.appendChild(link)
-    link.click()
-
-    downloadManager.setStatus(downloadId, 'completed')
-    downloadManager.updateProgress(downloadId, fileSize, fileSize)
-    notifyDownloadComplete(fileName, fileSize)
-
-    setTimeout(() => {
-      document.body.removeChild(link)
-      URL.revokeObjectURL(blobUrl)
-    }, 100)
-  } catch (error) {
-    const downloadItem = downloadManager.findById(downloadId)
-    if (error.name === 'AbortError' || (downloadItem?.status === 'cancelled')) {
-      downloadManager.setStatus(downloadId, 'cancelled')
-      return
-    }
-    const message =
-      error instanceof Error ? error.message || 'Unknown error' : String(error)
-    downloadManager.setError(downloadId, message)
-    notifyDownloadError(fileName, message)
-    throw error
-  }
+  entry.archiveFormat = format
+  entry.archiveFiles = files
+  await runChunkedDownload(entry, baseUrl, fileSize, chunkSize)
 }
 
-async function downloadChunked(file, shareHash = "") {
-  const chunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
-
-  if (chunkSizeMb === 0) {
-    throw new Error("Chunked download is disabled (chunk size is 0)")
-  }
-  const chunkSize = chunkSizeMb * 1024 * 1024 // Convert MB to bytes
+async function downloadChunked(file: DownloadFile, shareHash: string): Promise<void> {
+  const chunkSize = chunkSizeBytes()
 
   // Extract filename from path if name is not available
-  const fileName = file.name || (file.path ? file.path.split('/').pop() : 'download')
-
+  const fileName = file.name || file.path?.split('/').pop() || 'download'
   const params = {
     file: file.path,
     ...(shareHash && { hash: shareHash }),
@@ -757,16 +815,16 @@ async function downloadChunked(file, shareHash = "") {
   const baseUrl = window.origin + apiPath
 
   let fileSize = Number(file.size)
-  // Probe failures happen before a download entry exists, so report them here. Callers may
-  // suppress the error they rethrow (silentChunkedError), which would otherwise hide it.
+
   try {
     const { size: serverLen } = await resolveDownloadContentLength(baseUrl)
     if (Number.isFinite(serverLen) && serverLen > 0) {
       fileSize = serverLen
     }
   } catch (error) {
-    if (error?.name !== 'AbortError') {
-      notifyDownloadError(fileName, error?.message || 'Could not determine file size for chunked download')
+    const { name, message } = error as Error
+    if (name !== 'AbortError') {
+      notifyDownloadError(fileName, message || 'Could not determine file size for chunked download')
     }
     throw error
   }
@@ -776,94 +834,29 @@ async function downloadChunked(file, shareHash = "") {
     throw new Error(sizeError)
   }
 
-  const queuedFile = { ...file, size: fileSize }
-  const downloadId = downloadManager.add(queuedFile, shareHash)
-
-  downloadManager.setStatus(downloadId, "downloading")
-
-  // Show download prompt if not already shown (it should already be shown by downloadFiles, but check to be safe)
-  const hasDownloadPrompt = state.prompts.some(h => h.name === 'download');
-
-  if (!hasDownloadPrompt) {
-    mutations.showPrompt({ name: 'download' })
+  const entry = downloadManager.findById(downloadManager.add({ ...file, size: fileSize }, shareHash))
+  if (!entry) {
+    return
   }
 
-  const downloadItem = downloadManager.findById(downloadId)
-  const abortController = new AbortController()
-  downloadItem.abortController = abortController
-
-  try {
-    const blob = await chunkedRangeDownloadToBlob(
-      baseUrl,
-      fileSize,
-      chunkSize,
-      downloadId,
-      abortController
-    )
-    if (!blob) {
-      return
-    }
-
-    const blobUrl = URL.createObjectURL(blob)
-
-    const link = document.createElement('a')
-    link.href = blobUrl
-    link.download = fileName
-    link.style.display = 'none'
-    document.body.appendChild(link)
-    link.click()
-
-    downloadManager.setStatus(downloadId, "completed")
-    const dlDone = downloadManager.findById(downloadId)
-    const finalSize = dlDone?.size ?? fileSize
-    downloadManager.updateProgress(downloadId, finalSize, finalSize)
-    notifyDownloadComplete(fileName, finalSize)
-
-    setTimeout(() => {
-      document.body.removeChild(link)
-      URL.revokeObjectURL(blobUrl)
-    }, 100)
-  } catch (error) {
-    // Check if download was cancelled by user
-    const currentDownload = downloadManager.findById(downloadId);
-    if (error.name === 'AbortError' || (currentDownload?.status === "cancelled")) {
-      downloadManager.setStatus(downloadId, "cancelled")
-      // Don't throw error or show notification for user-initiated cancellation
-      return;
-    }
-    const message =
-      error instanceof Error ? error.message || "Unknown error" : String(error)
-    downloadManager.setError(downloadId, message)
-    notifyDownloadError(fileName, message)
-    throw error
-  }
+  await runChunkedDownload(entry, baseUrl, fileSize, chunkSize)
 }
 
 /**
  * Uploads a file, one chunk of it, or creates a folder.
- * @param {string | undefined} source
- * @param {string} path
- * @param {string | Blob} [content]
- * @param {boolean} [overwrite]
- * @param {((percent: number) => void) | undefined} [onupload]
- * @param {Record<string, string | number>} [headers]
- * @param {boolean} [isDir]
- * @param {(() => void) | undefined} [onsent]
- * @returns {Promise<any> & { xhr?: XMLHttpRequest | null, abort?: () => void }}
+ * The returned promise exposes the active `xhr` and an `abort` for the whole operation.
  */
 export function post(
-  source,
-  path,
-  content = "",
+  source: string | undefined,
+  path: string,
+  content: string | Blob = "",
   overwrite = false,
-  onupload,
-  headers = {},
+  onupload?: (percent: number) => void,
+  headers: UploadHeaders = {},
   isDir = false,
-  onsent
-) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+  onsent?: () => void,
+): UploadRequest {
+  assertSource(source)
   try {
     const apiPath = getApiPath("resources", {
       path: path,
@@ -872,9 +865,9 @@ export function post(
       ...(isDir && { isDir: 'true' })
     });
 
-    const opState = { xhr: null, aborted: false };
+    const opState: { xhr: XMLHttpRequest | null; aborted: boolean } = { xhr: null, aborted: false };
 
-    const rejectIfAborted = (reject) => {
+    const rejectIfAborted = (reject: (reason: Error) => void): boolean => {
       if (!opState.aborted) {
         return false;
       }
@@ -882,121 +875,53 @@ export function post(
       return true;
     };
 
-    const startRequest = (isRetry) =>
-      new Promise((resolve, reject) => {
+    const startRequest = (isRetry: boolean): Promise<string> =>
+      new Promise<string>((resolve, reject) => {
         if (rejectIfAborted(reject)) {
           return;
         }
-        const request = new XMLHttpRequest();
+        const request = createUploadRequest(apiPath, headers, onupload, onsent);
         opState.xhr = request;
-        const resolvedPath = chunkUploadApiPath(apiPath, headers);
-        request.open("POST", resolvedPath, true);
 
-        for (const [header, value] of Object.entries(headers)) {
-          request.setRequestHeader(header, value);
-        }
-
-        if (typeof onupload === "function") {
-          request.upload.onprogress = (event) => {
-            if (event.lengthComputable) {
-              const percentComplete = Math.round(
-                (event.loaded / event.total) * 100
-              );
-              onupload(percentComplete);
+        // Session expired mid-upload: renew once and retry the same body.
+        const renewAndRetry = async (): Promise<void> => {
+          try {
+            await renew();
+          } catch {
+            if (!rejectIfAborted(reject)) {
+              reject(reportUploadFailure(request));
             }
-          };
-        }
-        if (typeof onsent === "function") {
-          // The whole body has been sent; from here the server answers when it is done saving it.
-          request.upload.onload = () => onsent();
-        }
+            return;
+          }
+          if (rejectIfAborted(reject)) {
+            return;
+          }
+          try {
+            resolve(await startRequest(true));
+          } catch (err) {
+            reject(err);
+          }
+        };
 
         onUploadResponse(request, headers, () => {
           if (request.status >= 200 && request.status < 300) {
             resolve(request.responseText);
-            return;
+          } else if (request.status === 409) {
+            reject(conflictError(request));
+          } else if (request.status === 401 && !isRetry && !getters.isShare()) {
+            void renewAndRetry();
+          } else {
+            reject(reportUploadFailure(request));
           }
-          if (request.status === 409) {
-            const error = new Error("conflict");
-            error.response = { status: request.status, responseText: request.responseText };
-            reject(error);
-            return;
-          }
-          // Session expired mid-upload: renew once and retry the same body.
-          if (request.status === 401 && !isRetry && !getters.isShare()) {
-            void (async () => {
-              try {
-                await renew();
-              } catch {
-                if (rejectIfAborted(reject)) {
-                  return;
-                }
-                let errorMessage = "Upload failed";
-                try {
-                  const errorData = JSON.parse(request.responseText);
-                  // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
-                  errorMessage = errorData.message || errorMessage;
-                } catch (_e) {
-                  errorMessage = request.responseText || errorMessage;
-                }
-                const error = new Error(errorMessage);
-                error.status = request.status;
-                error.response = { status: request.status, responseText: request.responseText };
-                if (request.status !== 507) {
-                  notify.showError(errorMessage);
-                }
-                reject(error);
-                return;
-              }
-              if (rejectIfAborted(reject)) {
-                return;
-              }
-              try {
-                resolve(await startRequest(true));
-              } catch (err) {
-                reject(err);
-              }
-            })();
-            return;
-          }
-          let errorMessage = "Upload failed";
-          try {
-            const errorData = JSON.parse(request.responseText);
-            // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
-            errorMessage = errorData.message || errorMessage;
-          } catch (_e) {
-            errorMessage = request.responseText || errorMessage;
-          }
-          const error = new Error(errorMessage);
-          error.status = request.status;
-          error.response = { status: request.status, responseText: request.responseText };
-          if (request.status !== 507) {
-            notify.showError(errorMessage);
-          }
-          reject(error);
         });
 
         request.onerror = () => reject(new Error("Network error"));
         request.onabort = () => reject(new Error("Upload aborted"));
 
-        if (
-          content instanceof Blob &&
-          !["http:", "https:"].includes(window.location.protocol)
-        ) {
-          new Response(content).arrayBuffer()
-            .then((buffer) => {
-              if (rejectIfAborted(reject)) {
-                return;
-              }
-              request.send(buffer);
-            })
-            .catch((err) => reject(err));
-        } else {
-          request.send(content);
-        }
+        sendUploadBody(request, content, reject, () => rejectIfAborted(reject));
       });
 
-    const uploadPromise = startRequest(false).then((result) => {
+    const uploadPromise: UploadRequest = startRequest(false).then((result) => {
       markDirMetadataItemChanged({ source }, path);
       return result;
     });
@@ -1014,19 +939,26 @@ export function post(
     };
     return uploadPromise;
   } catch (err) {
-    notify.showError(err.message || "Error posting resource");
+    notify.showError((err as Error).message || "Error posting resource");
     // We are returning a promise, so we should return a rejected promise on error.
     return Promise.reject(err);
   }
 }
 
+/** Prefers the message of the first failed item */
+function moveCopyError(response: Response, data: ApiErrorBody<MoveCopyResult>): BulkActionError<MoveCopyResult> {
+  const failedMessage = data.failed?.map((item) => item.message).find(Boolean)
+  const message = failedMessage || data.message || response.statusText || "Error moving/copying resources"
+  return new BulkActionError(message, response.status, data)
+}
+
 export async function moveCopy(
-  items,
-  action = 'copy',
+  items: MoveCopyItem[],
+  action: MoveCopyAction = 'copy',
   overwrite = false,
   rename = false
-) {
-  if (!items || !Array.isArray(items) || items.length === 0) {
+): Promise<MoveCopyResponse> {
+  if (items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
 
@@ -1052,15 +984,13 @@ export async function moveCopy(
       'Content-Type': 'application/json',
       'sessionId': state.sessionId
     }
-
     const response = await fetch(apiPath, {
       method: 'PATCH',
       headers: headers,
       body: JSON.stringify(requestBody),
       credentials: 'same-origin'
     })
-
-    const data = await response.json()
+    const data = (await response.json()) as MoveCopyResponse & ApiErrorBody<MoveCopyResult>
 
     // 200 = all succeeded, 207 = partial success (some succeeded, some failed)
     if (response.status === 200 || response.status === 207) {
@@ -1081,39 +1011,19 @@ export async function moveCopy(
       }
       return data
     }
-
-    // For other error status codes (like 500), preserve the response data
-    const failedMsg = Array.isArray(data.failed)
-      ? data.failed.map((item) => item?.message).find(Boolean)
-      : undefined;
-    const error = new Error(failedMsg || data.message || response.statusText || "Error moving/copying resources");
-    error.status = response.status;
-    if (data.code) {
-      error.code = data.code;
-    }
-    // Attach the response data so the caller can access failed items
-    if (data.failed) {
-      error.failed = data.failed
-    }
-    if (data.succeeded) {
-      error.succeeded = data.succeeded
-    }
-    throw error
+    // For other error status codes (like 500), preserve the response data for the caller
+    throw moveCopyError(response, data)
   } catch (err) {
-    // For 500 errors with response data, don't show notification here
-    // Let the caller handle it with the attached error data
-    // Only show notification for unexpected errors (no status or not 500)
-    if (!err.status || (err.status !== 500 && err.status !== 200 && err.status !== 207)) {
-      notify.showError(err.message || 'Error moving/copying resources')
+    // 500 errors are handled by the caller with the attached data
+    if (!(err instanceof HttpError && err.status === 500)) {
+      notify.showError((err as Error).message || 'Error moving/copying resources')
     }
     throw err
   }
 }
 
-export async function checksum(source, path, algo) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+export async function checksum(source: string | undefined, path: string, algo: string): Promise<string | undefined> {
+  assertSource(source)
   try {
     if (getters.isShare()) {
       if (!getters.isLoggedIn()) {
@@ -1127,7 +1037,7 @@ export async function checksum(source, path, algo) {
       const res = await fetchURL(getPublicApiPath('resources', params), {
         headers: sharePublicAuthHeaders(hash),
       })
-      const data = await res.json()
+      const data = (await res.json()) as ResourceResponse
       return getObjectProperty(data.checksums, algo)
     }
     const params = {
@@ -1137,10 +1047,10 @@ export async function checksum(source, path, algo) {
     }
     const apiPath = getApiPath('resources', params)
     const res = await fetchURL(apiPath)
-    const data = await res.json()
+    const data = (await res.json()) as ResourceResponse
     return getObjectProperty(data.checksums, algo)
   } catch (err) {
-    notify.showError(err.message || 'Error fetching checksum')
+    notify.showError((err as Error).message || 'Error fetching checksum')
     throw err
   }
 }
@@ -1148,11 +1058,8 @@ export async function checksum(source, path, algo) {
 /**
  * URL to open a file inline in a new browser tab via the download endpoint.
  * Uses inline disposition and respects download permissions and share limits.
- * @param {string} source
- * @param {string} path
- * @param {{ path?: string, hash?: string } | null} [shareInfo]
  */
-export function getOpenFileURL(source, path, shareInfo = null) {
+export function getOpenFileURL(source: string | undefined, path: string, shareInfo: ShareReference | null = null): string | null {
   if (isMediaFile(path)) {
     return null
   }
@@ -1163,10 +1070,8 @@ export function getOpenFileURL(source, path, shareInfo = null) {
 }
 
 // GET /api/resources/view — inline non-media bytes via viewToken (not download-metered).
-export function getRawViewURL(source, path, viewToken) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+export function getRawViewURL(source: string | undefined, path: string, viewToken: string): string {
+  assertSource(source)
   if (!viewToken) {
     throw new Error('view token required')
   }
@@ -1180,19 +1085,18 @@ export function getRawViewURL(source, path, viewToken) {
     const apiPath = getApiPath('resources/view', params)
     return window.origin + apiPath
   } catch (err) {
-    notify.showError(err.message || 'Error getting view URL')
+    notify.showError((err as Error).message || 'Error getting view URL')
     throw err
   }
 }
 
 // GET /public/api/resources/view
-export function getRawViewURLPublic(share, files, viewToken) {
+export function getRawViewURLPublic(share: ShareReference, files: string[], viewToken: string): string {
   if (!viewToken) {
     throw new Error('view token required')
   }
-  const fileArray = Array.isArray(files) ? files : [files]
   const params = {
-    file: fileArray,
+    file: files,
     hash: share.hash,
     viewToken: viewToken,
     sessionId: state.sessionId,
@@ -1203,14 +1107,22 @@ export function getRawViewURLPublic(share, files, viewToken) {
 
 /**
  * URL for inline viewing. Routes audio/video to /media/stream and other files to /resources/view.
- * @param {{ hash: string, path?: string | undefined } | null} [shareInfo] Share context for public routes; null/omitted for authenticated routes.
+ * @param shareInfo Share context for public routes; null/omitted for authenticated routes.
  */
-export function getViewURL(source, path, viewToken, shareInfo = null, allowDownloadFallback = false, mimeOrName = '') {
+export function getViewURL(
+  source: string | undefined,
+  path: string,
+  viewToken: string | null | undefined,
+  shareInfo: ShareReference | null = null,
+  allowDownloadFallback = false,
+  mimeOrName = '',
+): string | null {
   const typeHint = mimeOrName || path
 
   if (viewToken) {
     if (isMediaFile(typeHint)) {
-      return getStreamURL(source, path, viewToken)
+      // share streams have no source, getStreamURL checks it for the other routes
+      return getStreamURL(source ?? '', path, viewToken)
     }
     if (shareInfo) {
       return getRawViewURLPublic(shareInfo, [path], viewToken)
@@ -1226,10 +1138,8 @@ export function getViewURL(source, path, viewToken, shareInfo = null, allowDownl
   return getDownloadURL(source, path, true)
 }
 
-export function getDownloadURL(source, path, inline, useExternal) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+export function getDownloadURL(source: string | undefined, path: string, inline = false, useExternal = false): string {
+  assertSource(source)
   try {
     const params = {
       source: source,
@@ -1242,7 +1152,7 @@ export function getDownloadURL(source, path, inline, useExternal) {
     }
     return window.origin + apiPath
   } catch (err) {
-    notify.showError(err.message || 'Error getting download URL')
+    notify.showError((err as Error).message || 'Error getting download URL')
     throw err
   }
 }
@@ -1251,21 +1161,19 @@ export function getDownloadURL(source, path, inline, useExternal) {
  * Build a preview API URL. Use fetchPreviewImage(url, signal) to load it;
  * pass an AbortSignal so the caller can cancel on navigation or unmount.
  */
-export function getPreviewURL(source, path, modified) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+export function getPreviewURL(source: string | undefined, path: string, modified: string | undefined): string {
+  assertSource(source)
   try {
     const params = {
       path: path,
-      key: Date.parse(modified), // Use modified date as cache key
+      key: Date.parse(modified ?? ''), // Use modified date as cache key
       source: source,
       inline: 'true'
     }
     const apiPath = getApiPath('resources/preview', params)
     return window.origin + apiPath
   } catch (err) {
-    notify.showError(err.message || 'Error getting preview URL')
+    notify.showError((err as Error).message || 'Error getting preview URL')
     throw err
   }
 }
@@ -1274,10 +1182,8 @@ export function getPreviewURL(source, path, modified) {
  * Build a text preview API URL. Use fetchTextPreview(url, modified) to load it.
  * Separate from getPreviewURL: the text endpoint returns JSON, not an image.
  */
-export function getTextPreviewURL(source, path) {
-  if (!source || source === undefined || source === null) {
-    throw new Error('no source provided')
-  }
+export function getTextPreviewURL(source: string | undefined, path: string): string {
+  assertSource(source)
   try {
     const params = {
       path: path,
@@ -1287,7 +1193,7 @@ export function getTextPreviewURL(source, path) {
     const apiPath = getApiPath('resources/preview/text', params)
     return window.origin + apiPath
   } catch (err) {
-    notify.showError(err.message || 'Error getting text preview URL')
+    notify.showError((err as Error).message || 'Error getting text preview URL')
     throw err
   }
 }
@@ -1298,11 +1204,11 @@ export { createArchive, unarchive } from "./archive.ts";
 // PUBLIC API ENDPOINTS (hash-based authentication)
 // ============================================================================
 
-function getSharePasswordFromStorage(hash) {
+function getSharePasswordFromStorage(hash: string): string {
   return localStorage.getItem(`sharepass:${hash}`) || "";
 }
 
-function sharePublicAuthHeaders(hash) {
+function sharePublicAuthHeaders(hash: string): Record<string, string> {
   const password = getSharePasswordFromStorage(hash);
   if (!password) {
     return {};
@@ -1310,16 +1216,16 @@ function sharePublicAuthHeaders(hash) {
   return { "X-SHARE-PASSWORD": encodeURIComponent(password) };
 }
 
-// Fetch public share data
-/**
- * @param {string} path
- * @param {string} hash
- * @param {string} password
- * @param {boolean} content
- * @param {boolean} metadata
- * @returns {Promise<any>}
- */
-export async function fetchFilesPublic(path, hash, password = "", content = false, metadata = false, skipExtendedAttrs = false, signal = undefined) {
+export async function fetchFilesPublic(
+  path: string,
+  hash: string | null | undefined,
+  password = "",
+  content = false,
+  metadata = false,
+  skipExtendedAttrs = false,
+  signal?: AbortSignal,
+): Promise<ResourceResponse> {
+  assertHash(hash)
   const params = {
     path: path,
     hash,
@@ -1334,56 +1240,18 @@ export async function fetchFilesPublic(path, hash, password = "", content = fals
     headers: sharePassword ? { "X-SHARE-PASSWORD": encodeURIComponent(sharePassword) } : {},
     ...(signal && { signal }),
   });
-
   if (!response.ok) {
-    const error = new Error(response.statusText);
-    let data = null;
-    try {
-      data = await response.json()
-    } catch (_e) {
-      // ignore
-    }
-    if (data) {
-      error.message = data.message;
-    }
-    (/** @type {any} */ (error)).status = response.status;
-    throw error;
+    throw await errorFromResponse(response);
   }
-  const data = await response.json()
+  const data = (await response.json()) as ResourceResponse
   const adjusted = adjustedData(data);
   cacheViewTokenFromListing(adjusted);
   return adjusted
 }
 
-export async function getItemsPublic(hash, path, only = "") {
-  if (!hash || hash === undefined || hash === null) {
-    throw new Error('no hash provided')
-  }
-  try {
-    const apiPath = getPublicApiPath('resources/items', {
-      path: path,
-      hash: hash,
-      ...(only && { only: only }),
-    })
-    const response = await fetch(apiPath, { headers: sharePublicAuthHeaders(hash) })
-    const data = await response.json()
-    return data
-  } catch (err) {
-    notify.showError(err.message || 'Error fetching items')
-    throw err
-  }
-}
-
-// Generate a download URL
-/**
- * @param {{ path?: string; hash: string; inline?: boolean }} share
- * @param {string[]} files - Array of file paths (will be converted to repeated 'file' parameters)
- * @returns {string}
- */
-export function getDownloadURLPublic(share, files, inline=false) {
-  const fileArray = Array.isArray(files) ? files : [files]
+export function getDownloadURLPublic(share: ShareReference, files: string[], inline = false): string {
   const params = {
-    file: fileArray,
+    file: files,
     hash: share.hash,
     ...(inline && { inline: 'true' })
   }
@@ -1391,13 +1259,8 @@ export function getDownloadURLPublic(share, files, inline=false) {
   return window.origin + apiPath
 }
 
-// Generate a preview URL for public shares
-/**
- * @param {string} path
- * @param {string} size - The size parameter (small, large, original). Omit for default (small).
- * @returns {string}
- */
-export function getPreviewURLPublic(path, size, viewToken = state.req?.viewToken) {
+/** @param size Omit for the default (small). */
+export function getPreviewURLPublic(path: string, size?: PreviewSize, viewToken = state.req?.viewToken): string {
   try {
     const params = {
       path: path,
@@ -1408,19 +1271,13 @@ export function getPreviewURLPublic(path, size, viewToken = state.req?.viewToken
     }
     const apiPath = getPublicApiPath('resources/preview', params)
     return window.origin + apiPath
-  } catch (/** @type {any} */ err) {
-    notify.showError(err.message || 'Error getting preview URL')
+  } catch (err) {
+    notify.showError((err as Error).message || 'Error getting preview URL')
     throw err
   }
 }
 
-// Generate a text preview URL for public shares
-/**
- * @param {string} path
- * @param {string} [viewToken]
- * @returns {string}
- */
-export function getTextPreviewURLPublic(path, viewToken = state.req?.viewToken) {
+export function getTextPreviewURLPublic(path: string, viewToken = state.req?.viewToken): string {
   try {
     const params = {
       path: path,
@@ -1430,38 +1287,24 @@ export function getTextPreviewURLPublic(path, viewToken = state.req?.viewToken) 
     }
     const apiPath = getPublicApiPath('resources/preview/text', params)
     return window.origin + apiPath
-  } catch (/** @type {any} */ err) {
-    notify.showError(err.message || 'Error getting text preview URL')
+  } catch (err) {
+    notify.showError((err as Error).message || 'Error getting text preview URL')
     throw err
   }
 }
 
-/**
- * Uploads a file, one chunk of it, or creates a folder.
- * @param {string | undefined} hash
- * @param {string} path
- * @param {string | Blob} [content]
- * @param {boolean} [overwrite]
- * @param {((percent: number) => void) | undefined} [onupload]
- * @param {Record<string, string | number>} [headers]
- * @param {boolean} [isDir]
- * @param {(() => void) | undefined} [onsent]
- * @returns {Promise<any> & { xhr?: XMLHttpRequest | null, abort?: () => void }}
- */
+/** Public share variant of {@link post}, without session renewal */
 export function postPublic(
-  hash,
-  path,
-  content = "",
+  hash: string | undefined,
+  path: string,
+  content: string | Blob = "",
   overwrite = false,
-  onupload,
-  headers = {},
+  onupload?: (percent: number) => void,
+  headers: UploadHeaders = {},
   isDir = false,
-  onsent
-) {
-  if (!hash || hash === undefined || hash === null) {
-    throw new Error('no hash provided')
-  }
-  Object.assign(headers, sharePublicAuthHeaders(hash));
+  onsent?: () => void,
+): UploadRequest {
+  assertHash(hash)
   try {
     const apiPath = getPublicApiPath("resources", {
       path: path,
@@ -1469,79 +1312,27 @@ export function postPublic(
       override: overwrite,
       ...(isDir && { isDir: 'true' }),
     });
-
-    const request = new XMLHttpRequest();
-    request.open("POST", chunkUploadApiPath(apiPath, headers), true);
-
-    for (const [header, value] of Object.entries(headers)) {
-      request.setRequestHeader(header, value);
-    }
-
-    if (typeof onupload === "function") {
-      request.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          const percentComplete = Math.round(
-            (event.loaded / event.total) * 100
-          );
-          onupload(percentComplete);
-        }
-      };
-    }
-    if (typeof onsent === "function") {
-      // The whole body has been sent; from here the server answers when it is done saving it.
-      request.upload.onload = () => onsent();
-    }
-
-    const promise = new Promise((resolve, reject) => {
-      onUploadResponse(request, headers, () => {
+    const requestHeaders = { ...headers, ...sharePublicAuthHeaders(hash) };
+    const request = createUploadRequest(apiPath, requestHeaders, onupload, onsent);
+    const promise: UploadRequest = new Promise<string>((resolve, reject) => {
+      onUploadResponse(request, requestHeaders, () => {
         if (request.status >= 200 && request.status < 300) {
           resolve(request.responseText);
         } else if (request.status === 409) {
-          const error = new Error("conflict");
-          error.response = { status: request.status, responseText: request.responseText };
-          reject(error);
+          reject(conflictError(request));
         } else {
-          let errorMessage = "Upload failed";
-          try {
-            const errorData = JSON.parse(request.responseText);
-            // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
-            errorMessage = errorData.message || errorMessage;
-          } catch (_e) {
-            errorMessage = request.responseText || errorMessage;
-          }
-
-          const error = new Error(errorMessage);
-          error.status = request.status;
-          error.response = { status: request.status, responseText: request.responseText };
-          if (request.status !== 507) {
-            notify.showError(errorMessage);
-          }
-          reject(error);
+          reject(reportUploadFailure(request));
         }
       });
-
       request.onerror = () => {
-        const error = new Error("Network error");
         notify.showError("Network error during upload");
-        reject(error);
+        reject(new Error("Network error"));
       };
-
       request.onabort = () => {
-        const error = new Error("Upload aborted");
         notify.showError("Upload was aborted");
-        reject(error);
+        reject(new Error("Upload aborted"));
       };
-
-      if (
-        content instanceof Blob &&
-        !["http:", "https:"].includes(window.location.protocol)
-      ) {
-        new Response(content).arrayBuffer()
-          .then(buffer => request.send(buffer))
-          .catch(err => reject(err));
-      } else {
-        request.send(content);
-      }
+      sendUploadBody(request, content, reject);
     });
 
     promise.xhr = request;
@@ -1550,61 +1341,43 @@ export function postPublic(
     }).catch(() => { /* upload failed so do nothing */ });
     return promise;
   } catch (err) {
-    notify.showError(err.message || "Error posting resource");
+    notify.showError((err as Error).message || "Error posting resource");
     return Promise.reject(err);
   }
 }
 
-async function resourceActionPublic(hash, path, method, content, token = "") {
+async function resourceActionPublic(hash: string, path: string, method: "PUT", content: string | Blob): Promise<Response> {
   try {
-    const headers = sharePublicAuthHeaders(hash);
-    const apiPath = getPublicApiPath('resources', {
-      path,
-      hash: hash,
-      ...(token && { token }),
-    })
+    const apiPath = getPublicApiPath('resources', { path, hash })
     const response = await fetch(apiPath, {
       method,
       body: content,
-      headers,
+      headers: sharePublicAuthHeaders(hash),
     });
     if (!response.ok) {
-      const error = new Error(response.statusText);
-      let data = null;
-      try {
-        data = await response.json()
-      } catch (_e) {
-        // ignore
-      }
-      if (data) {
-        error.message = data.message;
-      }
-      (/** @type {any} */ (error)).status = response.status;
-      throw error;
+      throw await errorFromResponse(response);
     }
     return response;
   } catch (err) {
-    notify.showError(err.message || 'Error performing resource action')
+    notify.showError((err as Error).message || 'Error performing resource action')
     throw err
   }
 }
 
-export async function putPublic(hash, path, content = '') {
+export async function putPublic(hash: string, path: string, content: string | Blob = ''): Promise<Response> {
   const result = await resourceActionPublic(hash, path, 'PUT', content)
   markDirMetadataItemChanged({ isShare: true, hash }, path)
   return result
 }
 
-export async function bulkDeletePublic(items) {
-  if (!items || !Array.isArray(items) || items.length === 0) {
+export async function bulkDeletePublic(items: BulkDeleteItem[]): Promise<BulkDeleteResponse> {
+  if (items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
-
   const hash = state.shareInfo.hash;
   if (!hash) {
     throw new Error('share hash is required')
   }
-
   const params = {
     hash: hash,
     sessionId: state.sessionId
@@ -1623,7 +1396,7 @@ export async function bulkDeletePublic(items) {
       body: JSON.stringify(items),
     })
 
-    const data = await response.json()
+    const data = (await response.json()) as BulkDeleteResponse & ApiErrorBody<BulkDeleteResult>
 
     if (response.status === 200 || response.status === 207) {
       for (const item of items) {
@@ -1635,12 +1408,9 @@ export async function bulkDeletePublic(items) {
       }
       return data
     }
-
-    const error = new Error(data.message || response.statusText)
-    error.status = response.status
-    throw error
+    throw new HttpError(data.message || response.statusText, response.status)
   } catch (err) {
-    if (err.status && err.status !== 200 && err.status !== 207) {
+    if (err instanceof HttpError) {
       return {
         succeeded: [],
         failed: items.map(item => ({
@@ -1655,16 +1425,15 @@ export async function bulkDeletePublic(items) {
 }
 
 export async function moveCopyPublic(
-  hash,
-  items,
-  action = 'copy',
+  hash: string,
+  items: MoveCopyItem[],
+  action: MoveCopyAction = 'copy',
   overwrite = false,
   rename = false
-) {
-  if (!items || !Array.isArray(items) || items.length === 0) {
+): Promise<MoveCopyResponse> {
+  if (items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
-
   try {
     const requestBody = {
       items: items.map(item => ({
@@ -1675,7 +1444,6 @@ export async function moveCopyPublic(
       overwrite: overwrite,
       rename: rename
     }
-
     const apiPath = getPublicApiPath('resources', { hash: hash })
     const response = await fetch(apiPath, {
       method: 'PATCH',
@@ -1685,8 +1453,7 @@ export async function moveCopyPublic(
       },
       body: JSON.stringify(requestBody),
     })
-
-    const data = await response.json()
+    const data = (await response.json()) as MoveCopyResponse & ApiErrorBody<MoveCopyResult>
 
     if (response.status === 200 || response.status === 207) {
       for (const item of items) {
@@ -1706,18 +1473,9 @@ export async function moveCopyPublic(
       }
       return data
     }
-
-    const error = new Error(data.message || response.statusText)
-    error.status = response.status
-    if (data.failed) {
-      error.failed = data.failed
-    }
-    if (data.succeeded) {
-      error.succeeded = data.succeeded
-    }
-    throw error
+    throw new BulkActionError(data.message || response.statusText, response.status, data)
   } catch (err) {
-    if (err.status && err.status !== 200 && err.status !== 207) {
+    if (err instanceof HttpError) {
       console.error(err.message || 'Error moving/copying resources')
     }
     throw err

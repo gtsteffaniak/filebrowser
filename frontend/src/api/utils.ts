@@ -1,6 +1,7 @@
 import i18n from "@/i18n/index.ts";
 import { state } from "@/store/index.ts";
 import type { ListingResponse } from "@/types/files.ts";
+import type { ApiErrorBody } from "@/types/resources.ts";
 
 const defaultRequestTimeoutMs = 5000;
 
@@ -9,6 +10,32 @@ export class HttpError extends Error {
   constructor(message: string, status: number) {
     super(message);
     this.status = status;
+  }
+}
+
+/** A failed bulk delete/move/copy, with the per item results the server sent */
+export class BulkActionError<Result> extends HttpError {
+  code: string | undefined;
+  succeeded: Result[] | undefined;
+  failed: Result[] | undefined;
+  constructor(message: string, status: number, body: ApiErrorBody<Result>) {
+    super(message, status);
+    this.code = body.code;
+    this.succeeded = body.succeeded;
+    this.failed = body.failed;
+  }
+}
+
+/** A failed upload, with the response of the server */
+export class UploadError extends Error {
+  status?: number;
+  response: { status: number; responseText: string };
+  constructor(message: string, response: { status: number; responseText: string }, status?: number) {
+    super(message);
+    this.response = response;
+    if (status !== undefined) {
+      this.status = status;
+    }
   }
 }
 

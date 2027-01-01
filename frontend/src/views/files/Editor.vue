@@ -339,13 +339,13 @@ async function updateNavigationForCurrentItem() {
   } else if (directoryPath !== req.value.path) {
     // Fetch directory listing (now with '/' for root files)
     try {
-      let res: { items: FileListItem[]; };
+      let res: { items?: FileListItem[] };
       if (getters.isShare()) {
         res = await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo.hash);
       } else {
         res = await resourcesApi.fetchFiles(req.value.source, directoryPath);
       }
-      listing = res.items;
+      listing = res.items ?? [];
     } catch (error) {
       console.error("error Editor.vue", error);
       listing = [req.value];
@@ -504,10 +504,10 @@ async function handleEditorValueRequest() {
   }
   if (getters.isShare()) {
     // Save the file
-    await resourcesApi.putPublic(state.shareInfo.hash, original.path, content);
+    await resourcesApi.putPublic(state.shareInfo.hash, original.path ?? "", content);
   } else {
     // Save the file
-    await resourcesApi.put(original.source, original.path, content);
+    await resourcesApi.put(original.source, original.path ?? "", content);
   }
 
   notify.showSuccessToast(`${original.name} saved successfully.`);

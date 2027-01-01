@@ -42,7 +42,7 @@ async function resolveListing(req: NonNullable<typeof state.req>, directoryPath:
       const res = getters.isShare()
         ? await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo.hash)
         : await resourcesApi.fetchFiles(req.source, directoryPath);
-      return res.items;
+      return res.items ?? [];
     } catch (err) {
       console.error("error DocViewer.vue", err);
       return [req]; // Fallback to current item only
@@ -102,7 +102,7 @@ async function loadFile() {
     const downloadUrl = getters.isShare()
       ? resourcesApi.getViewURL(
           state.req.source,
-          state.req.path,
+          state.req.path ?? "",
           viewToken,
           {
             path: state.shareInfo.subPath,
@@ -113,7 +113,7 @@ async function loadFile() {
         )
       : resourcesApi.getViewURL(
           state.req.source,
-          state.req.path,
+          state.req.path ?? "",
           viewToken,
           null,
           false,
@@ -136,7 +136,7 @@ async function loadFile() {
         const retryUrl = getters.isShare()
           ? resourcesApi.getViewURL(
               state.req.source,
-              state.req.path,
+              state.req.path ?? "",
               viewToken,
               {
                 path: state.shareInfo.subPath,
@@ -147,7 +147,7 @@ async function loadFile() {
             )
           : resourcesApi.getViewURL(
               state.req.source,
-              state.req.path,
+              state.req.path ?? "",
               viewToken,
               null,
               false,

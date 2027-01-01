@@ -1,7 +1,7 @@
 // Backend route organization:
 // - /api/users/ -> users.ts
 // - /api/auth/ -> auth.ts
-// - /api/resources/ -> resources.js
+// - /api/resources/ -> resources.ts
 // - /api/access/ -> access.ts
 // - /api/share/ (and /api/shares/) -> share.ts
 // - /api/settings/ -> settings.ts
@@ -15,7 +15,7 @@ import * as accessApi from "./access.ts";
 import * as authApi from "./auth.ts";
 import * as mediaApi from "./media.ts";
 import * as officeApi from "./office.ts";
-import * as resourcesApi from "./resources.js";
+import * as resourcesApi from "./resources.ts";
 import * as settingsApi from "./settings.ts";
 import * as shareApi from "./share.ts";
 import * as toolsApi from "./tools.ts";

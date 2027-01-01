@@ -390,7 +390,7 @@ async function generateHash() {
   hashResult.value = "";
   generatingHash.value = true;
   try {
-    hashResult.value = (await resourcesApi.checksum(source.value, filePath.value, selectedHashAlgo.value)) as string;
+    hashResult.value = (await resourcesApi.checksum(source.value, filePath.value, selectedHashAlgo.value)) ?? "";
   } catch (err) {
     hashResult.value = t("prompts.errorGeneratingHash");
     notify.showError(err instanceof Error ? err.message : "Error generating hash");

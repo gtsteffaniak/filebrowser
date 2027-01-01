@@ -80,7 +80,7 @@ const listed = (name: string, size: number, type = "video/quicktime") => ({ name
 
 function deferred() {
   let resolve: () => void = () => {};
-  const promise = new Promise<void>((done) => { resolve = done; });
+  const promise = new Promise<string>((done) => { resolve = () => done(""); });
   return { promise, resolve };
 }
 
@@ -112,7 +112,7 @@ describe("directory upload ordering", () => {
     // A populated listing avoids the separate top-level directory probe.
     state.req.items = [listed("unrelated.txt", 1)];
     const parent = deferred();
-    post.mockReturnValueOnce(parent.promise).mockResolvedValue(undefined);
+    post.mockReturnValueOnce(parent.promise).mockResolvedValue("");
 
     await uploadManager.add("/base/", [
       { file: new File(["a"], "a.txt"), relativePath: "folder/child/a.txt" },

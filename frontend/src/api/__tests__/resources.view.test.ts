@@ -17,11 +17,11 @@ vi.mock("@/store", () => ({
 }));
 
 vi.mock("@/api/media", () => ({
-  getStreamURL: (_source, path, viewToken) =>
+  getStreamURL: (_source: string, path: string, viewToken: string) =>
     `http://localhost/api/media/stream?file=${encodeURIComponent(path)}&viewToken=${viewToken}`,
 }));
 
-import { getViewURL, getOpenFileURL } from "@/api/resources.js";
+import { getViewURL, getOpenFileURL } from "@/api/resources.ts";
 
 describe(getViewURL, () => {
   it("routes audio to media stream with viewToken", () => {

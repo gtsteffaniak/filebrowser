@@ -1406,7 +1406,7 @@ export const mutations = {
     if (getters.isShare()) {
       return resourcesApi.getViewURL(
         item.source,
-        item.path,
+        item.path ?? "",
         viewToken,
         {
           path: item.path,
@@ -1416,7 +1416,7 @@ export const mutations = {
         typeHint,
       );
     }
-    return resourcesApi.getViewURL(item.source, item.path, viewToken, null, false, typeHint);
+    return resourcesApi.getViewURL(item.source, item.path ?? "", viewToken, null, false, typeHint);
   },
   setNavigationShow: (show: boolean) => {
     if (state.navigation.show === show) {

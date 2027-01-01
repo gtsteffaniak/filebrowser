@@ -1,3 +1,4 @@
+import type { UploadRequest } from "@/types/resources.ts";
 import { reactive, toRaw } from "vue";
 import { resourcesApi } from "@/api/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
@@ -13,11 +14,6 @@ import { rejectUploadIfQuotaExceeded, isQuotaExceededError, extractQuotaErrorMes
 export type UploadStatus = "pending" | "uploading" | "paused" | "completed" | "error" | "conflict";
 
 /** A request from the API with the XMLHttpRequest, so it can be aborted */
-export type UploadRequest = Promise<void> & {
-  xhr?: XMLHttpRequest | null;
-  abort?: () => void;
-};
-
 export interface UploadItem {
   id: number;
   sessionId: string;
@@ -309,7 +305,7 @@ class UploadManager {
         dirPaths.slice(i, i + listBatchSize).map(async (dirPath) => {
           listings.set(
             dirPath,
-            await resourcesApi.listDirectoryEntries(state.req.source, dirPath)
+            await resourcesApi.listDirectoryEntries(state.req.source ?? "", dirPath)
           );
         })
       );

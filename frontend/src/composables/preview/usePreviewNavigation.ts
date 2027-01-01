@@ -90,7 +90,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
         listingIsFailureFallback.value = false;
       } else if (directoryPath !== state.req.path) {
         try {
-          let res: { items: FileListItem[] };
+          let res: { items?: FileListItem[] };
           if (getters.isShare()) {
             res = await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo?.hash);
           } else {
@@ -103,7 +103,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
           ) {
             return;
           }
-          listing.value = res.items;
+          listing.value = res.items ?? [];
           listingIsFailureFallback.value = false;
         } catch (error) {
           if (
@@ -209,7 +209,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
   function showDeletePrompt() {
     const item = state.req;
     const previewUrl = item.hasPreview
-      ? resourcesApi.getPreviewURL(item.source, item.path, item.modified)
+      ? resourcesApi.getPreviewURL(item.source, item.path ?? "", item.modified)
       : null;
     mutations.showPrompt({
       name: "delete",

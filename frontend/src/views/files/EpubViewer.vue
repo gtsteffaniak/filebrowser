@@ -128,7 +128,7 @@ onMounted(async () => {
     const epubUrl = getters.isShare()
       ? resourcesApi.getViewURL(
           state.req.source,
-          state.req.path,
+          state.req.path ?? "",
           viewToken,
           {
             path: state.shareInfo.subPath,
@@ -139,7 +139,7 @@ onMounted(async () => {
         )
       : resourcesApi.getViewURL(
           state.req.source,
-          state.req.path,
+          state.req.path ?? "",
           viewToken,
           null,
           false,
