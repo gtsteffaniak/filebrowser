@@ -322,14 +322,9 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 		user.ID = nid
 	}
 
-	if mapped := NormalizeThemeRef(user.CustomTheme); mapped != "" {
-		user.CustomTheme = mapped
-	}
-	normalized, themeErr := validateThemeSelectionLocked(user, user.CustomTheme, false)
-	if themeErr != nil {
+	if themeErr := applyUserThemeSelection(user, user.CustomTheme); themeErr != nil {
 		return themeErr
 	}
-	user.CustomTheme = normalized
 
 	if err := sqlDb.CreateUser(user); err != nil {
 		return err
@@ -465,15 +460,14 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 		}
 	}
 
-	if mapped := NormalizeThemeRef(existingUser.CustomTheme); mapped != "" {
-		existingUser.CustomTheme = mapped
-	}
 	if patchingTheme {
-		normalized, themeErr := validateThemeSelectionLocked(existingUser, existingUser.CustomTheme, false)
-		if themeErr != nil {
+		ref := existingUser.CustomTheme
+		if strings.TrimSpace(existingUser.CustomThemeID) != "" {
+			ref = existingUser.CustomThemeID
+		}
+		if themeErr := applyUserThemeSelection(existingUser, ref); themeErr != nil {
 			return themeErr
 		}
-		existingUser.CustomTheme = normalized
 	}
 
 	adminChanged := FieldListIncludes(fields, "permissions") && storedSnapshot.Permissions.Admin != existingUser.Permissions.Admin

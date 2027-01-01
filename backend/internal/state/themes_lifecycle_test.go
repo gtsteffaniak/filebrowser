@@ -244,7 +244,8 @@ func TestSelectionAndDeletionAreConsistent(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		<-start
-		user.CustomTheme = sys.ID
+		user.CustomThemeID = sys.ID
+		user.CustomTheme = ""
 		updateErr = UpdateUser(&user, "", "customTheme")
 	}()
 	go func() {
@@ -261,11 +262,11 @@ func TestSelectionAndDeletionAreConsistent(t *testing.T) {
 		t.Fatal(err)
 	}
 	themeExists := getErr == nil
-	if updateErr == nil && deleteErr == nil && !themeExists && stored.CustomTheme == sys.ID {
+	if updateErr == nil && deleteErr == nil && !themeExists && stored.CustomThemeID == sys.ID {
 		t.Fatal("dangling selection after successful pair")
 	}
-	if updateErr == nil && themeExists && stored.CustomTheme != sys.ID {
-		t.Fatalf("selection succeeded but stored %q", stored.CustomTheme)
+	if updateErr == nil && themeExists && stored.CustomThemeID != sys.ID {
+		t.Fatalf("selection succeeded but stored customThemeId=%q", stored.CustomThemeID)
 	}
 	if deleteErr == nil && themeExists {
 		t.Fatal("delete reported success but row remains")
@@ -450,8 +451,8 @@ func TestCreateUserNormalizesLegacyTheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.CustomTheme != themes.BundledReduceCornersID {
-		t.Fatalf("legacy alternative stored as %q", got.CustomTheme)
+	if got.CustomTheme != "alternative" || got.CustomThemeID != themes.BundledReduceCornersID {
+		t.Fatalf("legacy alternative stored as customTheme=%q id=%q", got.CustomTheme, got.CustomThemeID)
 	}
 }
 
@@ -466,8 +467,8 @@ func TestUpdateUserNormalizesLegacyTheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.CustomTheme != themes.BundledReduceCornersID {
-		t.Fatalf("legacy alternative stored as %q", got.CustomTheme)
+	if got.CustomTheme != "alternative" || got.CustomThemeID != themes.BundledReduceCornersID {
+		t.Fatalf("legacy alternative stored as customTheme=%q id=%q", got.CustomTheme, got.CustomThemeID)
 	}
 }
 

@@ -138,7 +138,7 @@ func explicitShareTheme(d *requestContext) (string, bool) {
 	if d == nil || !d.ShareValid || d.Share.Hash == "" {
 		return "", false
 	}
-	ref := strings.TrimSpace(d.Share.ShareTheme)
+	ref := state.EffectiveShareThemeRef(&d.Share)
 	if ref == "" || ref == themes.LegacyNameDefault {
 		return "", false
 	}

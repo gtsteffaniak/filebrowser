@@ -13,7 +13,7 @@ import (
 // a version older than v2.2.0. Earlier versions used different cache keys.
 // Version 6 adds shares.alias, the optional owner-chosen URL identifier that resolves to shares.hash.
 // Version 7 adds user-authored themes (Theme Studio) stored as compressed CSS blobs.
-const currentSchemaVersion = 8
+const currentSchemaVersion = 9
 
 // Schema creates all tables for the SQLite database
 func createSchema(db *sql.DB) error {
@@ -218,6 +218,7 @@ func createSchema(db *sql.DB) error {
 		bundled INTEGER NOT NULL DEFAULT 0 CHECK (bundled IN (0, 1)),
 		name TEXT NOT NULL,
 		name_key TEXT NOT NULL,
+		legacy_config_name TEXT,
 		revision INTEGER NOT NULL DEFAULT 1,
 		codec TEXT NOT NULL DEFAULT 'gzip',
 		raw_bytes INTEGER NOT NULL,
@@ -335,6 +336,10 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 			if err := migrateV8(db); err != nil {
 				return err
 			}
+		case 9:
+			if err := migrateV9(db); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("unknown schema version: %d", v)
 		}
@@ -346,6 +351,37 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 		return fmt.Errorf("failed to update schema version: %w", err)
 	}
 
+	return nil
+}
+
+func migrateV9(db *sql.DB) error {
+	if err := addThemesLegacyConfigNameColumn(db); err != nil {
+		return err
+	}
+	stmts := []string{
+		`UPDATE shares SET password_hash = '' WHERE password_hash IS NULL`,
+		`UPDATE shares SET alias = '' WHERE alias IS NULL`,
+		`UPDATE quotas SET user_id = '' WHERE user_id IS NULL`,
+	}
+	for _, q := range stmts {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("migrate v9 normalize null text: %w", err)
+		}
+	}
+	return nil
+}
+
+func addThemesLegacyConfigNameColumn(db *sql.DB) error {
+	hasColumn, err := tableHasColumn(db, "themes", "legacy_config_name")
+	if err != nil {
+		return err
+	}
+	if hasColumn {
+		return nil
+	}
+	if _, err := db.Exec(`ALTER TABLE themes ADD COLUMN legacy_config_name TEXT`); err != nil {
+		return fmt.Errorf("migrate v9 add themes.legacy_config_name: %w", err)
+	}
 	return nil
 }
 

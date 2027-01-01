@@ -1,17 +1,20 @@
 package state
 
 import (
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
-	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/sqldb"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	themecss "github.com/gtsteffaniak/filebrowser/backend/internal/themes/css"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
+	"github.com/gtsteffaniak/go-logger/logger"
 )
 
 type ThemeImportReport struct {
@@ -30,32 +33,65 @@ func ImportConfiguredThemes(dryRun bool) (ThemeImportReport, error) {
 	}
 	if dryRun {
 		nameMap := copyNameMap()
-		return importConfiguredThemes(configured, nameMap, true)
+		fingerprints := loadThemeImportFingerprints()
+		return importConfiguredThemes(configured, nameMap, fingerprints, true)
 	}
 	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	nameMap := copyNameMap()
-	report, err := importConfiguredThemes(configured, nameMap, false)
+	fingerprints := loadThemeImportFingerprints()
+	report, err := importConfiguredThemes(configured, nameMap, fingerprints, false)
 	if err != nil {
-		themeWriteMu.Unlock()
 		return report, err
 	}
 	if err := sqlDb.SaveSetting(themes.SettingNameMap, nameMap); err != nil {
-		themeWriteMu.Unlock()
+		return report, err
+	}
+	if err := saveThemeImportFingerprints(fingerprints); err != nil {
 		return report, err
 	}
 	publishNameMap(nameMap)
-	themeWriteMu.Unlock()
-	if err := migrateStoredThemeRefs(copyNameMap()); err != nil {
-		return report, err
-	}
 	_ = sqlDb.SaveSetting(themes.SettingImportMarker, true)
 	return report, nil
 }
 
-func importConfiguredThemes(configured map[string]settings.CustomTheme, nameMap map[string]string, dryRun bool) (ThemeImportReport, error) {
+func autoImportConfiguredThemesAtStartup() error {
+	configured := settings.Config.Frontend.Styling.CustomThemes
+	if len(configured) == 0 {
+		return nil
+	}
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
+	nameMap := copyNameMap()
+	fingerprints := loadThemeImportFingerprints()
+	report, err := importConfiguredThemes(configured, nameMap, fingerprints, false)
+	for _, msg := range report.Errors {
+		logger.Warning(msg)
+	}
+	for _, msg := range report.Imported {
+		logger.Infof("theme import: %s", msg)
+	}
+	if err != nil {
+		return err
+	}
+	if err := sqlDb.SaveSetting(themes.SettingNameMap, nameMap); err != nil {
+		return err
+	}
+	if err := saveThemeImportFingerprints(fingerprints); err != nil {
+		return err
+	}
+	publishNameMap(nameMap)
+	_ = sqlDb.SaveSetting(themes.SettingImportMarker, true)
+	return nil
+}
+
+func importConfiguredThemes(configured map[string]settings.CustomTheme, nameMap map[string]string, fingerprints map[string]string, dryRun bool) (ThemeImportReport, error) {
 	report := ThemeImportReport{DryRun: dryRun}
 	if nameMap == nil {
 		nameMap = map[string]string{}
+	}
+	if fingerprints == nil {
+		fingerprints = map[string]string{}
 	}
 	for name, theme := range configured {
 		key := themes.NameKey(name)
@@ -73,24 +109,45 @@ func importConfiguredThemes(configured map[string]settings.CustomTheme, nameMap 
 			continue
 		}
 		if theme.CSS == "" {
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: empty css path", name))
+			msg := fmt.Sprintf("configured theme %q skipped: empty css path", name)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		content, err := os.ReadFile(theme.CSS)
 		if err != nil {
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: cannot read %s: %v", name, theme.CSS, err))
+			msg := fmt.Sprintf("configured theme %q skipped: cannot read %s: %v", name, theme.CSS, err)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
+			continue
+		}
+		fp := themeSourceFingerprint(content)
+		if prev := fingerprints[name]; prev != "" && prev == fp {
+			if id := existingSystemIDByKey(themes.NameKey(name)); id != "" {
+				nameMap[name] = id
+				nameMap[key] = id
+			} else if id := nameMap[name]; id != "" {
+				nameMap[key] = id
+			}
+			report.Skipped = append(report.Skipped, fmt.Sprintf("%s: unchanged", name))
 			continue
 		}
 		if len(content) > 128*1024 {
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: file too large (%d bytes)", name, len(content)))
+			msg := fmt.Sprintf("configured theme %q skipped: file too large (%d bytes)", name, len(content))
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		if len(content) > themecss.MaxSourceBytes {
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: %d bytes is between 120 KiB subset cap and 128 KiB legacy cap; convert manually", name, len(content)))
+			msg := fmt.Sprintf("configured theme %q skipped: %d bytes exceeds subset cap", name, len(content))
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		if _, compileErr := themecss.Compile(string(content), themecss.Options{AllowURLs: true}); compileErr != nil {
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: unsupported CSS: %v (file left intact)", name, compileErr))
+			msg := fmt.Sprintf("configured theme %q skipped: unsupported CSS: %v", name, compileErr)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		display := name
@@ -99,63 +156,150 @@ func importConfiguredThemes(configured map[string]settings.CustomTheme, nameMap 
 			display = "Imported " + name
 			_, nameKey, err = themes.ValidateName(display)
 			if err != nil {
-				report.Errors = append(report.Errors, fmt.Sprintf("%s: invalid name: %v", name, err))
+				msg := fmt.Sprintf("configured theme %q skipped: invalid name: %v", name, err)
+				logger.Warning(msg)
+				report.Errors = append(report.Errors, msg)
 				continue
 			}
 		}
-		exists, err := sqlDb.ThemeExistsByNameKey(themes.ScopeSystem, nameKey, "", "")
-		if err != nil {
-			report.Errors = append(report.Errors, err.Error())
-			continue
-		}
-		if exists {
-			if id := existingSystemIDByKey(nameKey); id != "" {
-				nameMap[name] = id
-				nameMap[key] = id
+		existingID := existingSystemIDByKey(nameKey)
+		if existingID != "" {
+			if dryRun {
+				if prev := fingerprints[name]; prev != "" && prev != fp {
+					report.Imported = append(report.Imported, fmt.Sprintf("%s: would update %s", name, existingID))
+				} else {
+					report.Skipped = append(report.Skipped, fmt.Sprintf("%s: already imported", name))
+				}
+				nameMap[name] = existingID
+				nameMap[key] = existingID
+				fingerprints[name] = fp
+				continue
 			}
-			report.Skipped = append(report.Skipped, fmt.Sprintf("%s: already imported", name))
+			if err := updateImportedSystemTheme(existingID, display, name, nameKey, content); err != nil {
+				msg := fmt.Sprintf("configured theme %q skipped: update %s: %v", name, existingID, err)
+				logger.Warning(msg)
+				report.Errors = append(report.Errors, msg)
+				continue
+			}
+			nameMap[name] = existingID
+			nameMap[key] = existingID
+			fingerprints[name] = fp
+			report.Imported = append(report.Imported, fmt.Sprintf("%s: updated %s", name, existingID))
 			continue
 		}
 		blob, err := themes.GzipSource(content)
 		if err != nil {
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: compress: %v", name, err))
+			msg := fmt.Sprintf("configured theme %q skipped: compress: %v", name, err)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		if dryRun {
 			report.Imported = append(report.Imported, fmt.Sprintf("%s -> new system theme %q (%d bytes)", name, display, len(content)))
+			fingerprints[name] = fp
 			continue
 		}
 		now := time.Now().Unix()
 		id := newThemeID()
 		tx, err := sqlDb.BeginTx()
 		if err != nil {
-			report.Errors = append(report.Errors, err.Error())
+			msg := fmt.Sprintf("configured theme %q skipped: %v", name, err)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		if chargeErr := checkBudgetTx(tx, int64(len(blob))); chargeErr != nil {
 			_ = tx.Rollback()
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: budget: %v", name, chargeErr))
+			msg := fmt.Sprintf("configured theme %q skipped: budget: %v", name, chargeErr)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		row := &sqldb.ThemeRow{
 			ID: id, Scope: themes.ScopeSystem, Name: display, NameKey: nameKey,
+			LegacyConfigName: sql.NullString{String: name, Valid: true},
 			Revision: 1, Codec: themes.CodecGzip, RawBytes: int64(len(content)),
 			CSSBlob: blob, PolicyVersion: themecss.PolicyVersion, CreatedAt: now, UpdatedAt: now,
 		}
 		if err := sqlDb.InsertThemeTx(tx, row); err != nil {
 			_ = tx.Rollback()
-			report.Errors = append(report.Errors, fmt.Sprintf("%s: %v", name, err))
+			msg := fmt.Sprintf("configured theme %q skipped: %v", name, err)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		if err := tx.Commit(); err != nil {
-			report.Errors = append(report.Errors, err.Error())
+			msg := fmt.Sprintf("configured theme %q skipped: %v", name, err)
+			logger.Warning(msg)
+			report.Errors = append(report.Errors, msg)
 			continue
 		}
 		nameMap[name] = id
 		nameMap[key] = id
+		fingerprints[name] = fp
 		report.Imported = append(report.Imported, fmt.Sprintf("%s -> %s", name, id))
 	}
 	return report, nil
+}
+
+func updateImportedSystemTheme(id, display, configName, nameKey string, content []byte) error {
+	blob, err := themes.GzipSource(content)
+	if err != nil {
+		return err
+	}
+	now := time.Now().Unix()
+	tx, err := sqlDb.BeginTx()
+	if err != nil {
+		return err
+	}
+	existing, err := sqlDb.GetThemeTx(tx, id)
+	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	oldSize := int64(len(existing.CSSBlob))
+	delta := int64(len(blob)) - oldSize
+	if delta > 0 {
+		if chargeErr := checkBudgetTx(tx, delta); chargeErr != nil {
+			_ = tx.Rollback()
+			return chargeErr
+		}
+	}
+	existing.Name = display
+	existing.NameKey = nameKey
+	existing.LegacyConfigName = sql.NullString{String: configName, Valid: true}
+	existing.Revision++
+	existing.RawBytes = int64(len(content))
+	existing.CSSBlob = blob
+	existing.PolicyVersion = themecss.PolicyVersion
+	existing.UpdatedAt = now
+	if err := sqlDb.UpdateThemeTx(tx, existing, existing.Revision-1); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+func themeSourceFingerprint(content []byte) string {
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
+}
+
+func loadThemeImportFingerprints() map[string]string {
+	out := map[string]string{}
+	raw, err := sqlDb.GetSetting(themes.SettingConfigImportFingerprints)
+	if err != nil {
+		return out
+	}
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+func saveThemeImportFingerprints(m map[string]string) error {
+	if m == nil {
+		m = map[string]string{}
+	}
+	return sqlDb.SaveSetting(themes.SettingConfigImportFingerprints, m)
 }
 
 func existingSystemIDByKey(nameKey string) string {
@@ -164,65 +308,4 @@ func existingSystemIDByKey(nameKey string) string {
 		return ""
 	}
 	return id
-}
-
-func migrateStoredThemeRefs(nameMap map[string]string) error {
-	usersList, err := GetAllUsers()
-	if err != nil {
-		return err
-	}
-	for i := range usersList {
-		u := &usersList[i]
-		mapped := mapRef(u.CustomTheme, nameMap)
-		if mapped == u.CustomTheme {
-			continue
-		}
-		u.CustomTheme = mapped
-		if err := UpdateUser(u, "", "customTheme"); err != nil {
-			return fmt.Errorf("migrate user %s theme: %w", u.Username, err)
-		}
-	}
-	defaults := GetUserDefaults()
-	mapped := mapRef(defaults.UI.CustomTheme, nameMap)
-	if mapped != defaults.UI.CustomTheme {
-		patch, err := json.Marshal(map[string]any{"ui": map[string]string{"customTheme": mapped}})
-		if err != nil {
-			return err
-		}
-		if err := PatchUserDefaults(patch); err != nil {
-			return err
-		}
-	}
-	sharesMux.RLock()
-	hashes := make([]string, 0, len(sharesByHash))
-	for h := range sharesByHash {
-		hashes = append(hashes, h)
-	}
-	sharesMux.RUnlock()
-	for _, hash := range hashes {
-		if err := UpdateShare(hash, func(link *share.Share) error {
-			mapped := mapRef(link.ShareTheme, nameMap)
-			if mapped != link.ShareTheme {
-				link.ShareTheme = mapped
-			}
-			return nil
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func mapRef(ref string, nameMap map[string]string) string {
-	ref = strings.TrimSpace(ref)
-	if ref == "" || themes.IsThemeID(ref) {
-		return ref
-	}
-	if id, ok := nameMap[ref]; ok {
-		return id
-	}
-	if id, ok := nameMap[themes.NameKey(ref)]; ok {
-		return id
-	}
-	return ref
 }

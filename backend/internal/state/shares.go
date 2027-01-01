@@ -150,12 +150,14 @@ func ShareHashExists(identifier string) bool {
 func CreateShare(link *share.Share) error {
 	themeWriteMu.Lock()
 	defer themeWriteMu.Unlock()
-	if strings.TrimSpace(link.ShareTheme) != "" {
-		normalized, themeErr := validateThemeSelectionLocked(nil, link.ShareTheme, true)
-		if themeErr != nil {
+	if strings.TrimSpace(link.ShareTheme) != "" || strings.TrimSpace(link.ShareThemeID) != "" {
+		ref := link.ShareTheme
+		if strings.TrimSpace(link.ShareThemeID) != "" {
+			ref = link.ShareThemeID
+		}
+		if themeErr := applyShareThemeSelection(link, ref); themeErr != nil {
 			return themeErr
 		}
-		link.ShareTheme = normalized
 	}
 
 	sharesMux.Lock()
@@ -235,15 +237,16 @@ func UpdateShare(identifier string, updateFn func(*share.Share) error) error {
 		return err
 	}
 
-	if NormalizeThemeRef(link.ShareTheme) != NormalizeThemeRef(updated.ShareTheme) {
-		if strings.TrimSpace(updated.ShareTheme) == "" {
+	if NormalizeThemeRef(EffectiveShareThemeRef(link)) != NormalizeThemeRef(EffectiveShareThemeRef(&updated)) {
+		ref := updated.ShareTheme
+		if strings.TrimSpace(updated.ShareThemeID) != "" {
+			ref = updated.ShareThemeID
+		}
+		if strings.TrimSpace(ref) == "" {
 			updated.ShareTheme = ""
-		} else {
-			normalized, themeErr := validateThemeSelectionLocked(nil, updated.ShareTheme, true)
-			if themeErr != nil {
-				return themeErr
-			}
-			updated.ShareTheme = normalized
+			updated.ShareThemeID = ""
+		} else if themeErr := applyShareThemeSelection(&updated, ref); themeErr != nil {
+			return themeErr
 		}
 	}
 

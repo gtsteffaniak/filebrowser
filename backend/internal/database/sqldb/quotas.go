@@ -31,7 +31,7 @@ func quotaUserIDDB(id uint64) string {
 
 // GetAllFolderQuotas loads every folder quota row.
 func (s *SQLStore) GetAllFolderQuotas() ([]quota.FolderQuota, error) {
-	rows, err := s.db.Query(`SELECT id, source, path, user_id, limit_bytes, meter FROM quotas`)
+	rows, err := s.db.Query(`SELECT id, source, path, COALESCE(user_id, '') AS user_id, limit_bytes, meter FROM quotas`)
 	if err != nil {
 		return nil, fmt.Errorf("query quotas: %w", err)
 	}
@@ -56,7 +56,7 @@ func (s *SQLStore) GetAllFolderQuotas() ([]quota.FolderQuota, error) {
 func (s *SQLStore) GetFolderQuotaByID(id string) (*quota.FolderQuota, error) {
 	var q quota.FolderQuota
 	var userIDStr string
-	err := s.db.QueryRow(`SELECT id, source, path, user_id, limit_bytes, meter FROM quotas WHERE id = ?`, id).
+	err := s.db.QueryRow(`SELECT id, source, path, COALESCE(user_id, '') AS user_id, limit_bytes, meter FROM quotas WHERE id = ?`, id).
 		Scan(&q.ID, &q.Source, &q.Path, &userIDStr, &q.LimitBytes, &q.Meter)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("quota not found")
@@ -73,7 +73,7 @@ func (s *SQLStore) GetFolderQuotaByID(id string) (*quota.FolderQuota, error) {
 // GetFolderQuotasForSourcePath returns quotas for a source and optional path prefix.
 func (s *SQLStore) GetFolderQuotasForSourcePath(source, path string) ([]quota.FolderQuota, error) {
 	path = strings.TrimSuffix(path, "/")
-	query := `SELECT id, source, path, user_id, limit_bytes, meter FROM quotas WHERE source = ?`
+	query := `SELECT id, source, path, COALESCE(user_id, '') AS user_id, limit_bytes, meter FROM quotas WHERE source = ?`
 	args := []interface{}{source}
 	if path != "" {
 		query += ` AND (path = ? OR path LIKE ?)`

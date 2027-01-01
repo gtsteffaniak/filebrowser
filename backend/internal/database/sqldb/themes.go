@@ -9,19 +9,20 @@ import (
 )
 
 type ThemeRow struct {
-	ID            string
-	Scope         string
-	OwnerID       sql.NullString
-	Bundled       bool
-	Name          string
-	NameKey       string
-	Revision      int64
-	Codec         string
-	RawBytes      int64
-	CSSBlob       []byte
-	PolicyVersion int
-	CreatedAt     int64
-	UpdatedAt     int64
+	ID               string
+	Scope            string
+	OwnerID          sql.NullString
+	Bundled          bool
+	Name             string
+	NameKey          string
+	LegacyConfigName sql.NullString
+	Revision         int64
+	Codec            string
+	RawBytes         int64
+	CSSBlob          []byte
+	PolicyVersion    int
+	CreatedAt        int64
+	UpdatedAt        int64
 }
 
 type ThemeMeta struct {
@@ -38,17 +39,21 @@ type ThemeMeta struct {
 	UpdatedAt     int64
 }
 
+const themeSelectColumns = `id, scope, owner_id, bundled, name, name_key, COALESCE(legacy_config_name, ''), revision, codec, raw_bytes, css_blob, policy_version, created_at, updated_at`
+
 func (s *SQLStore) GetTheme(id string) (*ThemeRow, error) {
-	row := s.db.QueryRow(`
-		SELECT id, scope, owner_id, bundled, name, name_key, revision, codec, raw_bytes, css_blob, policy_version, created_at, updated_at
-		FROM themes WHERE id = ?`, id)
+	row := s.db.QueryRow(`SELECT `+themeSelectColumns+` FROM themes WHERE id = ?`, id)
 	return scanThemeRow(row)
 }
 
 func scanThemeRow(row *sql.Row) (*ThemeRow, error) {
 	var t ThemeRow
 	var bundled int
-	err := row.Scan(&t.ID, &t.Scope, &t.OwnerID, &bundled, &t.Name, &t.NameKey, &t.Revision, &t.Codec, &t.RawBytes, &t.CSSBlob, &t.PolicyVersion, &t.CreatedAt, &t.UpdatedAt)
+	var legacy string
+	err := row.Scan(&t.ID, &t.Scope, &t.OwnerID, &bundled, &t.Name, &t.NameKey, &legacy, &t.Revision, &t.Codec, &t.RawBytes, &t.CSSBlob, &t.PolicyVersion, &t.CreatedAt, &t.UpdatedAt)
+	if legacy != "" {
+		t.LegacyConfigName = sql.NullString{String: legacy, Valid: true}
+	}
 	if err == sql.ErrNoRows {
 		return nil, themes.ErrNotFound
 	}
@@ -123,10 +128,14 @@ func (s *SQLStore) InsertThemeTx(tx *sql.Tx, t *ThemeRow) error {
 	if t.OwnerID.Valid {
 		owner = t.OwnerID.String
 	}
+	var legacy any
+	if t.LegacyConfigName.Valid {
+		legacy = t.LegacyConfigName.String
+	}
 	_, err := tx.Exec(`
-		INSERT INTO themes (id, scope, owner_id, bundled, name, name_key, revision, codec, raw_bytes, css_blob, policy_version, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		t.ID, t.Scope, owner, bundled, t.Name, t.NameKey, t.Revision, t.Codec, t.RawBytes, t.CSSBlob, t.PolicyVersion, t.CreatedAt, t.UpdatedAt)
+		INSERT INTO themes (id, scope, owner_id, bundled, name, name_key, legacy_config_name, revision, codec, raw_bytes, css_blob, policy_version, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.ID, t.Scope, owner, bundled, t.Name, t.NameKey, legacy, t.Revision, t.Codec, t.RawBytes, t.CSSBlob, t.PolicyVersion, t.CreatedAt, t.UpdatedAt)
 	if err != nil {
 		if isUniqueConstraint(err) {
 			return themes.ErrNameConflict
@@ -137,10 +146,14 @@ func (s *SQLStore) InsertThemeTx(tx *sql.Tx, t *ThemeRow) error {
 }
 
 func (s *SQLStore) UpdateThemeTx(tx *sql.Tx, t *ThemeRow, expectedRevision int64) error {
+	var legacy any
+	if t.LegacyConfigName.Valid {
+		legacy = t.LegacyConfigName.String
+	}
 	res, err := tx.Exec(`
-		UPDATE themes SET name = ?, name_key = ?, revision = ?, codec = ?, raw_bytes = ?, css_blob = ?, policy_version = ?, updated_at = ?
+		UPDATE themes SET name = ?, name_key = ?, legacy_config_name = ?, revision = ?, codec = ?, raw_bytes = ?, css_blob = ?, policy_version = ?, updated_at = ?
 		WHERE id = ? AND revision = ?`,
-		t.Name, t.NameKey, t.Revision, t.Codec, t.RawBytes, t.CSSBlob, t.PolicyVersion, t.UpdatedAt, t.ID, expectedRevision)
+		t.Name, t.NameKey, legacy, t.Revision, t.Codec, t.RawBytes, t.CSSBlob, t.PolicyVersion, t.UpdatedAt, t.ID, expectedRevision)
 	if err != nil {
 		if isUniqueConstraint(err) {
 			return themes.ErrNameConflict
@@ -173,9 +186,7 @@ func (s *SQLStore) DeleteThemeTx(tx *sql.Tx, id string, expectedRevision int64) 
 }
 
 func (s *SQLStore) GetThemeTx(tx *sql.Tx, id string) (*ThemeRow, error) {
-	row := tx.QueryRow(`
-		SELECT id, scope, owner_id, bundled, name, name_key, revision, codec, raw_bytes, css_blob, policy_version, created_at, updated_at
-		FROM themes WHERE id = ?`, id)
+	row := tx.QueryRow(`SELECT `+themeSelectColumns+` FROM themes WHERE id = ?`, id)
 	return scanThemeRow(row)
 }
 

@@ -64,6 +64,13 @@ func InitThemes() error {
 	if err = seedBundledThemes(); err != nil {
 		return err
 	}
+	if err = autoImportConfiguredThemesAtStartup(); err != nil {
+		return err
+	}
+	nameMap, err = seedNameMapSetting()
+	if err != nil {
+		return err
+	}
 	var overrides map[uint64]int
 	overrides, err = loadUserThemeLimitOverrides()
 	if err != nil {
@@ -730,7 +737,10 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 		return themes.BundledDefaultID, ""
 	}
 	if forShare {
-		return resolveSystemSelection(shareTheme)
+		return resolveSystemSelection(strings.TrimSpace(shareTheme))
+	}
+	if viewer != nil && viewer.Username != "anonymous" {
+		selection = effectiveUserThemeRef(viewer)
 	}
 	if viewer == nil || viewer.Username == "anonymous" {
 		return resolveSystemSelection("")
@@ -749,7 +759,13 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 }
 
 func resolveSelectionForUser(user *users.User, selection string) (string, string) {
+	if user != nil {
+		selection = effectiveUserThemeRef(user)
+	}
 	id := NormalizeThemeRef(selection)
+	if id == "" {
+		logger.Warningf("user theme selection %q did not resolve; using default", selection)
+	}
 	if id == "" {
 		id = NormalizeThemeRef(GetUserDefaults().UI.CustomTheme)
 	}
@@ -777,6 +793,9 @@ func resolveSelectionForUser(user *users.User, selection string) (string, string
 func resolveSystemSelection(selection string) (string, string) {
 	id := NormalizeThemeRef(selection)
 	if id == "" {
+		if strings.TrimSpace(selection) != "" {
+			logger.Warningf("share or system theme selection %q did not resolve; using default", selection)
+		}
 		id = themes.BundledDefaultID
 	}
 	css, meta, err := compiledCSS(id)
@@ -887,33 +906,8 @@ func validateThemeSelectionLocked(target *users.User, ref string, share bool) (s
 	if strings.TrimSpace(ref) == "" {
 		return "", nil
 	}
-	id := NormalizeThemeRef(ref)
-	if id == "" {
-		return "", themes.ErrNotFound
-	}
-	row, err := sqlDb.GetTheme(id)
-	if err != nil {
-		if err != themes.ErrNotFound {
-			logger.Errorf("theme selection lookup %s: %v", id, err)
-		}
-		return "", themes.ErrNotFound
-	}
-	if share || (target != nil && EffectiveThemeLimit(target.ID) == 0) {
-		if row.Scope != themes.ScopeSystem {
-			return "", themes.ErrForbidden
-		}
-		return id, nil
-	}
-	if row.Scope == themes.ScopeSystem {
-		return id, nil
-	}
-	if target == nil {
-		return "", themes.ErrForbidden
-	}
-	if row.OwnerID.Valid && row.OwnerID.String == strconv.FormatUint(target.ID, 10) {
-		return id, nil
-	}
-	return "", themes.ErrForbidden
+	legacy, _, err := resolveThemeStorage(ref, target, share)
+	return legacy, err
 }
 
 func themeIDInUse(id string, tx *sql.Tx) (bool, error) {
@@ -945,11 +939,7 @@ func themeIDInUse(id string, tx *sql.Tx) (bool, error) {
 }
 
 func CurrentThemePayload(viewer *users.User, shareTheme string, forShare bool) map[string]string {
-	sel := ""
-	if viewer != nil {
-		sel = viewer.CustomTheme
-	}
-	id, css := ResolvedThemeCSS(sel, viewer, shareTheme, forShare)
+	id, css := ResolvedThemeCSS("", viewer, shareTheme, forShare)
 	return map[string]string{"id": id, "css": css}
 }
 

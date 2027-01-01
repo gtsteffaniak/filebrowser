@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-const shareSelectColumns = `hash, alias, user_id, source, path, expire, downloads,
-			  password_hash, user_downloads, share_settings, version`
+const shareSelectColumns = `hash, COALESCE(alias, '') AS alias, user_id, source, path, expire, downloads,
+			  COALESCE(password_hash, '') AS password_hash, user_downloads, share_settings, version`
 
 func sharesTableHasColumn(db *sql.DB, column string) (bool, error) {
 	rows, err := db.Query(`PRAGMA table_info(shares)`)

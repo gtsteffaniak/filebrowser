@@ -17,7 +17,8 @@ const (
 	SettingPrivateLimitDefault = "themes.privateLimitDefault"
 	SettingAggregateBudget     = "themes.aggregateBudgetBytes"
 	SettingNameMap             = "themes.legacyNameMap"
-	SettingImportMarker        = "themes.importCompleted"
+	SettingImportMarker           = "themes.importCompleted"
+	SettingConfigImportFingerprints = "themes.configImportFingerprints"
 
 	DefaultPrivateLimit   = 5
 	DefaultAggregateBudget = 64 * 1024 * 1024
