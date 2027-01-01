@@ -1,19 +1,17 @@
 import { getters, state } from "@/store/index.ts";
-import { getApiPath, getPublicApiPath } from "@/utils/files/url.ts";
+import type { ViewRequest, ViewToken } from "@/types/viewToken.ts";
+import { getApiPath, getPublicApiPath, type QueryParams } from "@/utils/files/url.ts";
 import {
   VIEW_REFRESH_BEFORE_MS,
   msUntilRefresh,
   shouldRefreshBeforeExpiry,
 } from "@/utils/users/auth.ts";
 
-/** @deprecated use VIEW_REFRESH_BEFORE_MS — kept as alias for clarity in this module */
-const REFRESH_BEFORE_MS = VIEW_REFRESH_BEFORE_MS;
-
 let activeScope = "";
-let refreshTimer = null;
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Stable key for the current preview request (source, share, path). */
-export function requestViewIdentity(req) {
+export function requestViewIdentity(req: ViewRequest | null | undefined): string {
   if (!req) {
     return "";
   }
@@ -22,22 +20,22 @@ export function requestViewIdentity(req) {
 }
 
 /** View token attached to the current request object, if any. */
-export function getRequestViewToken(req) {
+export function getRequestViewToken(req: ViewRequest | null | undefined): string | undefined {
   return req?.viewToken;
 }
 
-function viewGrantScope(source) {
+function viewGrantScope(source: string | undefined): string {
   if (getters.isShare()) {
     return state.shareInfo?.hash || "";
   }
   return source || "";
 }
 
-function cacheKeyForScope(scope) {
+function cacheKeyForScope(scope: string): string {
   return scope ? `viewToken:${scope}` : "";
 }
 
-function readCacheForScope(scope) {
+function readCacheForScope(scope: string): ViewToken | null {
   const key = cacheKeyForScope(scope);
   if (!key) {
     return null;
@@ -47,19 +45,17 @@ function readCacheForScope(scope) {
     if (!raw) {
       return null;
     }
-    const parsed = JSON.parse(raw);
-    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
-    if (!parsed?.viewToken || !parsed?.expiresAt) {
+    const parsed = JSON.parse(raw) as Partial<ViewToken> | null;
+    if (!parsed?.viewToken || !parsed.expiresAt) {
       return null;
     }
-    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     return { viewToken: parsed.viewToken, expiresAt: parsed.expiresAt };
   } catch {
     return null;
   }
 }
 
-function writeCacheForScope(scope, viewToken, expiresAt) {
+function writeCacheForScope(scope: string, { viewToken, expiresAt }: ViewToken): void {
   const key = cacheKeyForScope(scope);
   if (!key) {
     return;
@@ -70,11 +66,11 @@ function writeCacheForScope(scope, viewToken, expiresAt) {
       JSON.stringify({ viewToken, expiresAt }),
     );
   } catch {
-    // QuotaExceededError / SecurityError — caching is best-effort only.
+    // QuotaExceededError / SecurityError - caching is best-effort only.
   }
 }
 
-function clearCachedScopeByScope(scope) {
+function clearCacheForScope(scope: string): void {
   try {
     sessionStorage.removeItem(cacheKeyForScope(scope));
   } catch {
@@ -82,8 +78,8 @@ function clearCachedScopeByScope(scope) {
   }
 }
 
-function viewTokenApiPath(source, existingToken) {
-  const params = {};
+function viewTokenApiPath(source: string | undefined, existingToken: string | undefined): string {
+  const params: QueryParams = {};
   if (existingToken) {
     params.viewToken = existingToken;
   }
@@ -96,7 +92,7 @@ function viewTokenApiPath(source, existingToken) {
   return getApiPath("resources/view-token", params);
 }
 
-function scheduleViewGrantRefresh(source, scope) {
+function scheduleViewGrantRefresh(source: string | undefined, scope: string): void {
   if (!scope || scope !== activeScope) {
     return;
   }
@@ -105,7 +101,7 @@ function scheduleViewGrantRefresh(source, scope) {
     return;
   }
   // Same pattern as session keep-alive: refresh before expiry, not on request headers.
-  const delay = msUntilRefresh(cached.expiresAt, REFRESH_BEFORE_MS);
+  const delay = msUntilRefresh(cached.expiresAt, VIEW_REFRESH_BEFORE_MS);
   if (refreshTimer) {
     clearTimeout(refreshTimer);
   }
@@ -118,7 +114,7 @@ function scheduleViewGrantRefresh(source, scope) {
   }, delay);
 }
 
-export function setActiveViewGrantScope(source) {
+export function setActiveViewGrantScope(source: string | undefined): void {
   const scope = viewGrantScope(source);
   if (refreshTimer) {
     clearTimeout(refreshTimer);
@@ -130,32 +126,35 @@ export function setActiveViewGrantScope(source) {
   }
 }
 
-export function getCachedViewToken(source) {
+export function getCachedViewToken(source: string | undefined): string | undefined {
   const scope = viewGrantScope(source);
   const cached = readCacheForScope(scope);
   if (!cached) {
     return undefined;
   }
   if (cached.expiresAt * 1000 <= Date.now()) {
-    clearCachedScopeByScope(scope);
+    clearCacheForScope(scope);
     return undefined;
   }
   return cached.viewToken;
 }
 
-export function rememberViewToken(source, viewToken, expiresAt) {
+export function rememberViewToken(source: string | undefined, viewToken: string, expiresAt: number): void {
   const scope = viewGrantScope(source);
   if (!scope || !viewToken || !expiresAt) {
     return;
   }
-  writeCacheForScope(scope, viewToken, expiresAt);
+  writeCacheForScope(scope, { viewToken, expiresAt });
   if (scope === activeScope) {
     scheduleViewGrantRefresh(source, scope);
   }
 }
 
-/** @returns {Promise<{ viewToken: string, expiresAt: number }>} */
-export async function refreshViewToken(source, existingToken, requestScope = null) {
+export async function refreshViewToken(
+  source: string | undefined,
+  existingToken?: string,
+  requestScope?: string,
+): Promise<ViewToken> {
   const scope = requestScope ?? viewGrantScope(source);
   const url = viewTokenApiPath(source, existingToken);
   const res = await fetch(url, {
@@ -167,26 +166,25 @@ export async function refreshViewToken(source, existingToken, requestScope = nul
   });
   if (!res.ok) {
     if (res.status === 403 || res.status === 401) {
-      clearCachedScopeByScope(scope);
+      clearCacheForScope(scope);
     }
     throw new Error(await res.text());
   }
-  const data = await res.json();
+  const data: ViewToken = await res.json();
   if (scope !== activeScope) {
     return data;
   }
-  writeCacheForScope(scope, data.viewToken, data.expiresAt);
+  writeCacheForScope(scope, data);
   scheduleViewGrantRefresh(source, scope);
   return data;
 }
 
-/** @returns {Promise<string>} */
-export async function ensureViewToken(source) {
+export async function ensureViewToken(source: string | undefined): Promise<string> {
   const scope = viewGrantScope(source);
   const cached = readCacheForScope(scope);
   if (
     cached?.viewToken &&
-    !shouldRefreshBeforeExpiry(cached.expiresAt, REFRESH_BEFORE_MS)
+    !shouldRefreshBeforeExpiry(cached.expiresAt, VIEW_REFRESH_BEFORE_MS)
   ) {
     return cached.viewToken;
   }

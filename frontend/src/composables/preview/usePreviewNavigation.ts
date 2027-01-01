@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, toRaw } from "vue";
 import { resourcesApi } from "@/api/index.ts";
-import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.js";
+import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";

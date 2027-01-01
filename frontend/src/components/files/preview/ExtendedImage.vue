@@ -42,7 +42,7 @@ import { getters, mutations, state } from "@/store/index.ts";
 import { acquireBestCachedThumbnailBlob, getBestCachedImage, releaseThumbnailBlob } from "@/utils/cache/imageCache.ts";
 import { isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { resourcesApi } from "@/api/index.ts";
-import { refreshViewToken, requestViewIdentity } from "@/api/viewToken.js";
+import { refreshViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { throttle } from "@/utils/browser/timing.ts";
 
 export default {

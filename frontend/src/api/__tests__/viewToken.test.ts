@@ -5,7 +5,7 @@ const shareState = vi.hoisted(() => ({
   shareHash: "",
 }));
 
-vi.mock("@/store", () => ({
+vi.mock("@/store/index.ts", () => ({
   getters: {
     isShare: () => shareState.isShare,
   },
@@ -21,8 +21,8 @@ vi.mock("@/store", () => ({
 }));
 
 vi.mock("@/utils/files/url.ts", () => ({
-  getPublicApiPath: (path) => `/public/${path}`,
-  getApiPath: (path) => `/api/${path}`,
+  getPublicApiPath: (path: string) => `/public/${path}`,
+  getApiPath: (path: string) => `/api/${path}`,
 }));
 
 import {
@@ -30,7 +30,7 @@ import {
   refreshViewToken,
   setActiveViewGrantScope,
   getCachedViewToken,
-} from "../viewToken.js";
+} from "../viewToken.ts";
 
 describe(requestViewIdentity, () => {
   it("returns empty string for missing request", () => {
@@ -73,37 +73,30 @@ describe(requestViewIdentity, () => {
   });
 });
 
+const fetchMock = vi.fn<typeof fetch>();
+const tokenResponse = () =>
+  new Response(JSON.stringify({ viewToken: "token-a", expiresAt: Math.floor(Date.now() / 1000) + 3600 }));
+
 describe(refreshViewToken, () => {
   beforeEach(() => {
     sessionStorage.clear();
     shareState.isShare = true;
     shareState.shareHash = "share-a";
     setActiveViewGrantScope("src");
-    vi.stubGlobal("fetch", vi.fn());
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
   });
 
   it("does not cache a token under a new share when scope changes during refresh", async () => {
-    let resolveFetch;
-    fetch.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveFetch = () =>
-            resolve({
-              ok: true,
-              json: async () => ({
-                viewToken: "token-a",
-                expiresAt: Math.floor(Date.now() / 1000) + 3600,
-              }),
-            });
-        }),
-    );
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValue(promise);
 
     const refreshPromise = refreshViewToken("src", undefined, "share-a");
 
     shareState.shareHash = "share-b";
     setActiveViewGrantScope("src");
 
-    resolveFetch();
+    resolve(tokenResponse());
     await refreshPromise;
 
     expect(sessionStorage.getItem("viewToken:share-b")).toBeNull();
@@ -111,13 +104,7 @@ describe(refreshViewToken, () => {
   });
 
   it("caches the token when the request scope is still active", async () => {
-    fetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        viewToken: "token-a",
-        expiresAt: Math.floor(Date.now() / 1000) + 3600,
-      }),
-    });
+    fetchMock.mockResolvedValue(tokenResponse());
 
     await refreshViewToken("src", undefined, "share-a");
 

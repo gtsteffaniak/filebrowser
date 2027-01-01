@@ -1,4 +1,4 @@
-import { setActiveViewGrantScope } from "@/api/viewToken.js";
+import { setActiveViewGrantScope } from "@/api/viewToken.ts";
 import { markRaw, toRaw } from "vue";
 import { resourcesApi, usersApi } from "@/api/index.ts";
 import {

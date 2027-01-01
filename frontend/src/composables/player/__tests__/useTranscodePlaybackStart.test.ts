@@ -14,7 +14,7 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/transcode.ts", () => ({ getTranscodeSessions: vi.fn() }));
-vi.mock("@/api/viewToken.js", () => ({ getCachedViewToken: () => "" }));
+vi.mock("@/api/viewToken.ts", () => ({ getCachedViewToken: () => "" }));
 vi.mock("@/i18n/index.ts", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/notify/index.ts", () => ({ notify: { showError: vi.fn() } }));
 vi.mock("@/router/index.ts", () => ({

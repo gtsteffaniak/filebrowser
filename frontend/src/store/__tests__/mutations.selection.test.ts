@@ -7,7 +7,7 @@ vi.mock("../state.ts", async () => {
   return { state: makeReactive({ selected: [] as unknown[] }) };
 });
 vi.mock("../eventBus.ts", () => ({ emitStateChanged: vi.fn() }));
-vi.mock("@/api/viewToken.js", () => ({ setActiveViewGrantScope: vi.fn() }));
+vi.mock("@/api/viewToken.ts", () => ({ setActiveViewGrantScope: vi.fn() }));
 vi.mock("@/api/index.ts", () => ({ resourcesApi: {}, usersApi: {} }));
 vi.mock("@/api/settings.ts", () => ({
   getEnforcedUserDefaults: vi.fn(),

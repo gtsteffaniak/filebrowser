@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import { getters, state } from "@/store/index.ts";
-import { getCachedViewToken } from "@/api/viewToken.js";
+import { getCachedViewToken } from "@/api/viewToken.ts";
 import { getViewURL } from "@/api/resources.js";
 import { buildItemUrl, getParentDir, resolveRelativePath } from "@/utils/files/url.ts";
 

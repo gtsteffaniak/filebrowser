@@ -67,7 +67,7 @@ import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { state, mutations, getters } from "@/store/index.ts";
 import { resourcesApi } from "@/api/index.ts";
-import { getCachedViewToken, ensureViewToken, requestViewIdentity } from "@/api/viewToken.js";
+import { getCachedViewToken, ensureViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { getObjectProperty } from '@/utils/browser/object.ts';
 import { resolveAssetFilePath, hasSiblingFile } from "@/utils/preview/threeAssetUrl.ts";
 
