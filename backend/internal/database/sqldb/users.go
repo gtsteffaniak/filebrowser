@@ -377,45 +377,108 @@ func (s *SQLStore) UpdateUserUsername(oldName string, user *users.User) error {
 	return s.UpdateUser(user)
 }
 
-// DeleteUserByID deletes a user by stable id (non-zero only).
-func (s *SQLStore) DeleteUserByID(id uint64) error {
+// UserDeleteSummary lists ancillary rows removed with a user (for in-memory cache cleanup).
+type UserDeleteSummary struct {
+	QuotaIDs []string
+}
+
+// DeleteUserAndRelatedData removes a user and SQL rows keyed by that user id in one transaction.
+// Private themes and theme_limits are removed by ON DELETE CASCADE on users.user_id.
+// Share rows are kept (public access is refused when the owner is missing; see share.IsDisabled).
+func (s *SQLStore) DeleteUserAndRelatedData(id uint64) (UserDeleteSummary, error) {
+	var summary UserDeleteSummary
 	if id == 0 {
-		return fmt.Errorf("user not found")
+		return summary, fmt.Errorf("user not found")
 	}
-	query := `DELETE FROM users WHERE user_id = ?`
-	result, err := s.db.Exec(query, userIDDBString(id))
+	uid := userIDDBString(id)
+	principalUID := strconv.FormatUint(id, 10)
+
+	tx, err := s.db.Begin()
 	if err != nil {
-		return fmt.Errorf("failed to delete user: %w", err)
+		return summary, fmt.Errorf("begin delete user transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	quotaRows, err := tx.Query(`SELECT id FROM quotas WHERE user_id = ?`, uid)
+	if err != nil {
+		return summary, fmt.Errorf("list user quotas: %w", err)
+	}
+	for quotaRows.Next() {
+		var qid string
+		if scanErr := quotaRows.Scan(&qid); scanErr != nil {
+			_ = quotaRows.Close()
+			return summary, fmt.Errorf("scan user quota id: %w", scanErr)
+		}
+		summary.QuotaIDs = append(summary.QuotaIDs, qid)
+	}
+	if err := quotaRows.Close(); err != nil {
+		return summary, fmt.Errorf("list user quotas: %w", err)
+	}
+	if err := quotaRows.Err(); err != nil {
+		return summary, fmt.Errorf("list user quotas: %w", err)
 	}
 
+	execs := []struct {
+		label string
+		query string
+		args  []any
+	}{
+		{"hashed tokens", `DELETE FROM hashed_tokens WHERE user_id = ?`, []any{uid}},
+		{"access memberships", `DELETE FROM access_memberships WHERE user_id = ?`, []any{uid}},
+		{"access overrides", `DELETE FROM access_overrides WHERE principal_kind = ? AND principal_id = ?`, []any{"user", principalUID}},
+		{"activity log", `DELETE FROM activity_log WHERE user_id = ?`, []any{uid}},
+		{"policy audit", `DELETE FROM access_policy_audit WHERE actor_user_id = ?`, []any{uid}},
+	}
+	for _, step := range execs {
+		if _, err := tx.Exec(step.query, step.args...); err != nil {
+			return summary, fmt.Errorf("delete user data (%s): %w", step.label, err)
+		}
+	}
+	for _, qid := range summary.QuotaIDs {
+		if _, err := tx.Exec(`DELETE FROM quota_counters WHERE quota_id = ?`, qid); err != nil {
+			return summary, fmt.Errorf("delete user quota counter %s: %w", qid, err)
+		}
+		if _, err := tx.Exec(`DELETE FROM quotas WHERE id = ?`, qid); err != nil {
+			return summary, fmt.Errorf("delete user quota %s: %w", qid, err)
+		}
+	}
+
+	result, err := tx.Exec(`DELETE FROM users WHERE user_id = ?`, uid)
+	if err != nil {
+		return summary, fmt.Errorf("failed to delete user: %w", err)
+	}
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return fmt.Errorf("failed to get rows affected: %w", err)
+		return summary, fmt.Errorf("failed to get rows affected: %w", err)
 	}
-
 	if rowsAffected == 0 {
-		return fmt.Errorf("user not found")
+		return summary, fmt.Errorf("user not found")
 	}
+	if err := tx.Commit(); err != nil {
+		return summary, fmt.Errorf("commit delete user: %w", err)
+	}
+	return summary, nil
+}
 
-	return nil
+// DeleteUserByID deletes a user by stable id (non-zero only).
+func (s *SQLStore) DeleteUserByID(id uint64) error {
+	_, err := s.DeleteUserAndRelatedData(id)
+	return err
 }
 
 // DeleteUserByUsername deletes a user by username
 func (s *SQLStore) DeleteUserByUsername(username string) error {
-	query := `DELETE FROM users WHERE username = ?`
-	result, err := s.db.Exec(query, username)
+	var uidStr string
+	if err := s.db.QueryRow(`SELECT user_id FROM users WHERE username = ?`, username).Scan(&uidStr); err != nil {
+		if err == sql.ErrNoRows {
+			return fmt.Errorf("user not found")
+		}
+		return fmt.Errorf("lookup user for delete: %w", err)
+	}
+	id, err := strconv.ParseUint(uidStr, 10, 64)
 	if err != nil {
-		return fmt.Errorf("failed to delete user: %w", err)
+		return fmt.Errorf("lookup user for delete: invalid user_id %q: %w", uidStr, err)
 	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("failed to get rows affected: %w", err)
-	}
-
-	if rowsAffected == 0 {
-		return fmt.Errorf("user not found")
-	}
-
-	return nil
+	_, err = s.DeleteUserAndRelatedData(id)
+	return err
 }

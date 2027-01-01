@@ -84,6 +84,41 @@ func TestWithBusyTimeoutAppliesToEveryConnection(t *testing.T) {
 	}
 }
 
+// TestWithForeignKeysAppliesToEveryConnection verifies foreign key enforcement is
+// configured at connection-open time, not only on a single pooled connection.
+func TestWithForeignKeysAppliesToEveryConnection(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "fk-pool.db")
+	dsn := WithForeignKeys("file:" + dbPath)
+	db, err := sql.Open(testDriver, dsn)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(2)
+
+	ctx := context.Background()
+	conn1, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatalf("conn1: %v", err)
+	}
+	defer conn1.Close()
+	conn2, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatalf("conn2: %v", err)
+	}
+	defer conn2.Close()
+
+	for i, conn := range []*sql.Conn{conn1, conn2} {
+		var enabled int
+		if err := conn.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&enabled); err != nil {
+			t.Fatalf("conn %d: read foreign_keys: %v", i+1, err)
+		}
+		if enabled != 1 {
+			t.Fatalf("conn %d: foreign_keys = %d, want 1", i+1, enabled)
+		}
+	}
+}
+
 // newGenericError returns a real SQLITE_ERROR (result code 1) from the driver.
 func newGenericError(t *testing.T) error {
 	t.Helper()

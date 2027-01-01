@@ -13,7 +13,7 @@ import (
 // a version older than v2.2.0. Earlier versions used different cache keys.
 // Version 6 adds shares.alias, the optional owner-chosen URL identifier that resolves to shares.hash.
 // Version 7 adds user-authored themes (Theme Studio) stored as compressed CSS blobs.
-const currentSchemaVersion = 7
+const currentSchemaVersion = 8
 
 // Schema creates all tables for the SQLite database
 func createSchema(db *sql.DB) error {
@@ -331,6 +331,10 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 			if err := migrateV7(db); err != nil {
 				return err
 			}
+		case 8:
+			if err := migrateV8(db); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("unknown schema version: %d", v)
 		}
@@ -342,6 +346,20 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 		return fmt.Errorf("failed to update schema version: %w", err)
 	}
 
+	return nil
+}
+
+func migrateV8(db *sql.DB) error {
+	// Orphan theme rows may exist when foreign keys were not enforced on every connection.
+	stmts := []string{
+		`DELETE FROM themes WHERE scope = 'private' AND owner_id IS NOT NULL AND owner_id NOT IN (SELECT user_id FROM users)`,
+		`DELETE FROM theme_limits WHERE user_id NOT IN (SELECT user_id FROM users)`,
+	}
+	for _, q := range stmts {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("migrate v8 cleanup: %w", err)
+		}
+	}
 	return nil
 }
 

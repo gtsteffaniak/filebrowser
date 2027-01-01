@@ -223,11 +223,5 @@ func setDefaultPrivateThemeLimit(v int) error {
 }
 
 func clearThemeLimitForDeletedUser(userID uint64) {
-	if sqlDb == nil || userID == 0 {
-		return
-	}
-	if err := sqlDb.SetThemeLimit(strconv.FormatUint(userID, 10), sql.NullInt64{}); err != nil {
-		logger.Warningf("clear theme limit for deleted user %d: %v", userID, err)
-	}
 	removeResidentUserThemeLimit(userID)
 }
