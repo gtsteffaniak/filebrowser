@@ -11,7 +11,7 @@ vi.mock("@/store", () => ({
   getters: { isShare: () => store.share },
 }));
 vi.mock("@/store/eventBus", () => ({ eventBus: { on: vi.fn(), off: vi.fn() } }));
-vi.mock("@/api", () => ({ resourcesApi: {} }));
+vi.mock("@/api/resources.ts", () => ({}));
 vi.mock("@/utils/ui/buttons", () => ({ default: {} }));
 vi.mock("@/utils/transfer/upload", () => ({ checkConflict: vi.fn() }));
 vi.mock("@/utils/files/url.ts", () => ({ default: {} }));

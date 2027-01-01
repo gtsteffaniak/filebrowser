@@ -21,7 +21,7 @@ function toDirectoryPath(path: string): string {
 }
 
 // GET /api/tools/search
-export async function search(
+export async function searchFiles(
   base: string | null,
   sources: string | string[],
   query: string,

@@ -149,7 +149,8 @@
 import { state, mutations, getters } from "@/store/index.ts";
 import url from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { unarchive } from "@/api/archive.ts";
+import { postPublic, post, fetchFilesPublic, fetchFiles } from "@/api/resources.ts";
 import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
 import FileList from "@/components/files/listing/FileList.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
@@ -246,7 +247,7 @@ export default {
       this.encodingError = false;
       this.filenameEncoding = "";
       try {
-        const result = await resourcesApi.unarchive({
+        const result = await unarchive({
           fromSource: this.itemSource,
           toSource: this.destSource || this.itemSource,
           path: this.itemPath,
@@ -308,15 +309,15 @@ export default {
           ? `${currentPath + this.newDirName}/`
           : `${currentPath}/${this.newDirName}/`;
         if (getters.isShare()) {
-          await resourcesApi.postPublic(state.shareInfo?.hash, fullPath, "", false, undefined, {}, true);
+          await postPublic(state.shareInfo?.hash, fullPath, "", false, undefined, {}, true);
         } else {
-          await resourcesApi.post(currentSource, fullPath, "", false, undefined, {}, true);
+          await post(currentSource, fullPath, "", false, undefined, {}, true);
         }
         if (getters.isShare()) {
-          await resourcesApi.fetchFilesPublic(currentPath, state.shareInfo.hash)
+          await fetchFilesPublic(currentPath, state.shareInfo.hash)
             .then((req) => this.$refs.fileList.fillOptions(req, true));
         } else {
-          await resourcesApi.fetchFiles(currentSource, currentPath)
+          await fetchFiles(currentSource, currentPath)
             .then((req) => this.$refs.fileList.fillOptions(req, true));
         }
         mutations.setReload(true);
@@ -333,7 +334,7 @@ export default {
       this.isLoading = true;
       try {
         const toSource = this.destSource || this.itemSource;
-        await resourcesApi.unarchive({
+        await unarchive({
           fromSource: this.itemSource,
           toSource: toSource !== this.itemSource ? toSource : undefined,
           path: this.itemPath,

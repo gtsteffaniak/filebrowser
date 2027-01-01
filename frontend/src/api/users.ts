@@ -52,7 +52,7 @@ export async function getAllUsers(): Promise<UserObject[]> {
   }
 }
 
-export async function get(username: string): Promise<UserObject> {
+export async function getUser(username: string): Promise<UserObject> {
   try {
     return await fetchJSON<UserObject>(getApiPath("users", { username }));
   } catch (err) {
@@ -62,7 +62,7 @@ export async function get(username: string): Promise<UserObject> {
 }
 
 /** Resolves to the new user's Location header */
-export function create(user: Partial<UserObject>): Promise<string | null> {
+export function createUser(user: Partial<UserObject>): Promise<string | null> {
   const body = JSON.stringify({ which: [], data: user });
   return withActorPassword(async (headers) => {
     const res = await fetchURL(getApiPath("users"), { method: "POST", body, headers });
@@ -73,7 +73,7 @@ export function create(user: Partial<UserObject>): Promise<string | null> {
   });
 }
 
-export async function update(user: Partial<UserObject>, which: string[]): Promise<void> {
+export async function updateUser(user: Partial<UserObject>, which: string[]): Promise<void> {
   if (!Array.isArray(which) || which.length === 0) {
     throw new Error("users.update requires a non-empty which array of field names");
   }
@@ -100,7 +100,7 @@ export async function update(user: Partial<UserObject>, which: string[]): Promis
   });
 }
 
-export async function patchPinnedItem({ source, path, name, action = "add" }: UserPinnedItemPatch): Promise<void> {
+export async function patchUserPinnedItem({ source, path, name, action = "add" }: UserPinnedItemPatch): Promise<void> {
   await fetchURL(getApiPath("users/pinned-items", { action }), {
     method: "PATCH",
     body: JSON.stringify({ source, path, name }),

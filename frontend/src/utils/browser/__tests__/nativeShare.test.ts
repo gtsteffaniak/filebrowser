@@ -2,12 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const showErrorMock = vi.fn<(message: string) => void>();
 
-vi.mock("@/api", () => ({
-  resourcesApi: {
+vi.mock("@/api/resources.ts", () => ({
     getDownloadURL: vi.fn(() => "https://example.com/api/raw/report.xlsx"),
     getDownloadURLPublic: vi.fn(() => "https://example.com/api/public/dl/report.xlsx"),
-  },
-}));
+  }));
 
 vi.mock("@/notify", () => ({
   notify: {

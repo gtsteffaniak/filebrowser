@@ -36,7 +36,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { fetchFilesPublic, fetchFiles, moveCopyPublic, moveCopy } from "@/api/resources.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { encodedPath, joinPath } from "@/utils/files/url.ts";
@@ -287,10 +287,10 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
   let targetDirItems: { name: string }[] = [];
   try {
     if (isShareMove) {
-      const response = await resourcesApi.fetchFilesPublic(targetPath, shareHash);
+      const response = await fetchFilesPublic(targetPath, shareHash);
       targetDirItems = response?.items ?? [];
     } else {
-      const response = await resourcesApi.fetchFiles(source, targetPath);
+      const response = await fetchFiles(source, targetPath);
       targetDirItems = response?.items ?? [];
     }
   } catch (_e) {
@@ -312,9 +312,9 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
 
     try {
       if (isShareMove) {
-        await resourcesApi.moveCopyPublic(shareHash, itemsToMove, "move", overwrite, rename);
+        await moveCopyPublic(shareHash, itemsToMove, "move", overwrite, rename);
       } else {
-        await resourcesApi.moveCopy(itemsToMove, "move", overwrite, rename);
+        await moveCopy(itemsToMove, "move", overwrite, rename);
       }
       notify.showSuccess(t("prompts.moveSuccess"), {
         icon: "folder",

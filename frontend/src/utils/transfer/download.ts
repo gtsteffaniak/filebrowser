@@ -1,4 +1,4 @@
-import { resourcesApi } from "@/api/index.ts";
+import { requestDownload } from "@/api/resources.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { isDirectoryItem } from "@/utils/files/files.ts";
@@ -26,7 +26,7 @@ async function startDownload(
 ): Promise<void> {
   try {
     notify.showSuccessToast("Downloading...");
-    await resourcesApi.download(format, items, hash);
+    await requestDownload(format, items, hash);
   } catch (e) {
     const { name, message } = (e ?? {}) as Partial<Error>;
     if (name === "AbortError" || message?.includes("aborted") || message?.includes("cancelled")) {

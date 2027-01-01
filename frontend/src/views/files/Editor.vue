@@ -26,7 +26,7 @@ import { useI18n } from "@/i18n/index.ts";
 import type { Ace } from "ace-builds";
 import { state, getters, mutations } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { fetchFilesPublic, fetchFiles, putPublic, put } from "@/api/resources.ts";
 import { pathsMatch, removeLastDir } from "@/utils/files/url.ts";
 import { notify } from "@/notify/index.ts";
 import ace, { version as ace_version } from "ace-builds";
@@ -341,9 +341,9 @@ async function updateNavigationForCurrentItem() {
     try {
       let res: { items?: FileListItem[] };
       if (getters.isShare()) {
-        res = await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo.hash);
+        res = await fetchFilesPublic(directoryPath, state.shareInfo.hash);
       } else {
-        res = await resourcesApi.fetchFiles(req.value.source, directoryPath);
+        res = await fetchFiles(req.value.source, directoryPath);
       }
       listing = res.items ?? [];
     } catch (error) {
@@ -504,10 +504,10 @@ async function handleEditorValueRequest() {
   }
   if (getters.isShare()) {
     // Save the file
-    await resourcesApi.putPublic(state.shareInfo.hash, original.path ?? "", content);
+    await putPublic(state.shareInfo.hash, original.path ?? "", content);
   } else {
     // Save the file
-    await resourcesApi.put(original.source, original.path ?? "", content);
+    await put(original.source, original.path ?? "", content);
   }
 
   notify.showSuccessToast(`${original.name} saved successfully.`);

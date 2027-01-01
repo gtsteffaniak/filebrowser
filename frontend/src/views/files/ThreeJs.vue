@@ -66,7 +66,7 @@ import { KMZLoader } from 'three/addons/loaders/KMZLoader.js';
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { state, mutations, getters } from "@/store/index.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { getViewURL } from "@/api/resources.ts";
 import { getCachedViewToken, ensureViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { getObjectProperty } from '@/utils/browser/object.ts';
 import { resolveAssetFilePath, hasSiblingFile } from "@/utils/preview/threeAssetUrl.ts";
@@ -378,7 +378,7 @@ export default {
       const typeHint = filePath.split("/").pop() || filePath;
       let url;
       if (getters.isShare()) {
-        url = resourcesApi.getViewURL(
+        url = getViewURL(
           this.fbdata.source,
           filePath,
           viewToken,
@@ -390,7 +390,7 @@ export default {
           typeHint,
         );
       } else {
-        url = resourcesApi.getViewURL(this.fbdata.source, filePath, viewToken, null, false, typeHint);
+        url = getViewURL(this.fbdata.source, filePath, viewToken, null, false, typeHint);
       }
       return url || "";
     },

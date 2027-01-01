@@ -82,7 +82,8 @@
 </template>
 
 <script>
-import { accessApi, usersApi } from "@/api/index.ts";
+import { getGroupsWithMembers, saveGroup } from "@/api/access.ts";
+import { getAllUsers } from "@/api/users.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
@@ -197,15 +198,15 @@ export default {
       this.loading = true;
       try {
         if (this.kind === "group") {
-          const res = await accessApi.getGroupsWithMembers();
+          const res = await getGroupsWithMembers();
           this.names = res.groups || [];
           this.members = new Map(Object.entries(res.members || {}));
         } else {
-          const users = await usersApi.getAllUsers();
+          const users = await getAllUsers();
           this.names = (users || []).map((u) => u.username).sort((a, b) => a.localeCompare(b));
           // Per-user group counts, mirroring the members meta on groups.
           try {
-            const res = await accessApi.getGroupsWithMembers();
+            const res = await getGroupsWithMembers();
             const counts = new Map();
             for (const members of Object.values(res.members || {})) {
               for (const username of members) {
@@ -299,7 +300,7 @@ export default {
       }
       this.creating = true;
       try {
-        await accessApi.saveGroup(name, [], true);
+        await saveGroup(name, [], true);
         eventBus.emit("groupsChanged");
         if (!this.exclude.includes(name) && !this.isPicked(name)) {
           this.$emit(

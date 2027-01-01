@@ -7,7 +7,7 @@ vi.mock("@/utils/files/url.ts", () => ({
 }));
 vi.mock("../utils", () => ({ fetchURL: vi.fn(), fetchJSON: vi.fn() }));
 
-import { search } from "../tools.ts";
+import { searchFiles } from "../tools.ts";
 import { fetchJSON } from "../utils.ts";
 
 function sentParams(): QueryParams {
@@ -21,7 +21,7 @@ describe("search result limit", () => {
   });
 
   it("passes the selected limit with repeated scopes and terms", async () => {
-    await search(null, ["one", "two"], "", false, {
+    await searchFiles(null, ["one", "two"], "", false, {
       limit: 750,
       terms: ["document"],
       perSourceScopes: [{ source: "one", path: "/docs" }, { source: "two", path: "/" }],
@@ -32,12 +32,12 @@ describe("search result limit", () => {
   });
 
   it("leaves quick search at the server default", async () => {
-    await search("/", "one", "document");
+    await searchFiles("/", "one", "document");
     expect(sentParams()).not.toHaveProperty("limit");
   });
 
   it("preserves the size viewer request", async () => {
-    await search("/", "one", "", true);
+    await searchFiles("/", "one", "", true);
     expect(sentParams()).toMatchObject({ largest: true });
     expect(sentParams()).not.toHaveProperty("limit");
   });

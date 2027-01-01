@@ -188,7 +188,7 @@ import type { FileListItem, FileListItemIndex, ReqObject } from "@/types/files.t
 import type { SearchResult, SearchScope } from "@/types/tools.ts";
 import { type LocationQuery, useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
-import { toolsApi } from "@/api/index.ts";
+import { searchFiles } from "@/api/tools.ts";
 import { router } from "@/router/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
@@ -954,7 +954,7 @@ async function runSearch(options: { silent?: boolean } = {}) {
   const searchRequestKey = searchKey();
   await runSearchRequest(
     async (signal) => {
-      const rows = await toolsApi.search(
+      const rows = await searchFiles(
         null,
         activeSources.value,
         queryPrefix,

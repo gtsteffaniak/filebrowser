@@ -114,7 +114,7 @@ import {
 } from "@/player/playback/playbackQueue.ts";
 import Icon from "@/components/files/listing/Icon.vue";
 import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
-import { resourcesApi } from "@/api/index.ts";
+import { getPreviewURLPublic, getPreviewURL } from "@/api/resources.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { formatDuration, getTypeFromMime, removeExtension } from "@/utils/files/files.ts";
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
@@ -255,9 +255,9 @@ function getThumbnailUrl(item: FileListItem) {
   const path = item.path;
   if (!source || !path) return '';
   if (getters.isShare()) {
-    return resourcesApi.getPreviewURLPublic(path, "small");
+    return getPreviewURLPublic(path, "small");
   }
-  return resourcesApi.getPreviewURL(source, path, item.modified);
+  return getPreviewURL(source, path, item.modified);
 }
 
 function setMode(mode: string) {

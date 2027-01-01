@@ -9,12 +9,9 @@ const { fetchURL, fetchJSON, state, mutations } = vi.hoisted(() => ({
   state: { user: { username: "admin" }, enforcedUserDefaults: {} },
   mutations: { closeTopPrompt: vi.fn() },
 }));
-vi.mock("@/api", async () => ({
-  usersApi: await vi.importActual("@/api/users.ts"),
-  settingsApi: {},
-  authApi: {},
-  accessApi: {},
-}));
+vi.mock("@/api/settings.ts", () => ({}));
+vi.mock("@/api/auth.ts", () => ({}));
+vi.mock("@/api/access.ts", () => ({}));
 vi.mock("@/api/utils.ts", () => ({ fetchURL, fetchJSON }));
 vi.mock("@/router/index.ts", () => ({ router: {} }));
 vi.mock("@/store", () => ({ state, mutations }));
@@ -41,7 +38,7 @@ vi.mock("@/components/settings/UserProfilePreferences.vue", () => ({
   },
 }));
 
-import { get } from "@/api/users.ts";
+import { getUser } from "@/api/users.ts";
 import UserEdit from "../UserEdit.vue";
 import UserEditPreferences from "../UserEditPreferences.vue";
 
@@ -134,7 +131,7 @@ describe("password changes in user edit preferences", () => {
     root.remove();
     // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     fetchJSON.mockResolvedValue({ ...user, ...body.data });
-    openPreferences(await get(user.username));
+    openPreferences(await getUser(user.username));
     await nextTick();
     expect(passwordChangeToggle()?.checked).toBe(!initial);
   });

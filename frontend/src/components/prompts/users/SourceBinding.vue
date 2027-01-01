@@ -68,7 +68,9 @@
 </template>
 
 <script>
-import { accessApi, settingsApi, usersApi } from "@/api/index.ts";
+import { getSources, getGroupsWithMembers, putSourceBinding } from "@/api/access.ts";
+import { getSettingsSources } from "@/api/settings.ts";
+import { getUser } from "@/api/users.ts";
 import { mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
@@ -172,7 +174,7 @@ export default {
   },
   async mounted() {
     try {
-      const catalog = await accessApi.getSources();
+      const catalog = await getSources();
       this.catalogSources = catalog.sources || [];
       if (!this.sourceName && this.catalogSources.length) {
         this.sourceName = this.catalogSources[0].name;
@@ -201,7 +203,7 @@ export default {
       this.membersLoading = true;
       this.membersLoadFailed = false;
       try {
-        const data = await accessApi.getGroupsWithMembers();
+        const data = await getGroupsWithMembers();
         if (this.selectedGroup !== requested) {
           return;
         }
@@ -245,11 +247,11 @@ export default {
         if (this.showMembers) {
           body.members = this.selectedMembers;
         }
-        await accessApi.putSourceBinding(this.sourceName, body);
+        await putSourceBinding(this.sourceName, body);
         eventBus.emit("accessBindingsChanged");
         eventBus.emit("groupsChanged");
         try {
-          const sourceinfo = await settingsApi.sources();
+          const sourceinfo = await getSettingsSources();
           mutations.updateSourceInfo(sourceinfo);
         } catch {
           // Browse catalog may still be empty if this admin is not in the bound group.
@@ -257,7 +259,7 @@ export default {
         try {
           const current = state.user?.username;
           if (current) {
-            const fresh = await usersApi.get(current);
+            const fresh = await getUser(current);
             await mutations.setCurrentUser(fresh);
           }
         } catch {

@@ -220,7 +220,7 @@
 <script>
 import { notify } from "@/notify/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
-import { shareApi } from "@/api/index.ts";
+import { getShares, createShare, removeShare, updateSharePath } from "@/api/share.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { fromNowSeconds } from "@/utils/listing/moment.ts";
 import { buildItemUrl } from "@/utils/files/url.ts";
@@ -237,7 +237,6 @@ import {
 } from "@/utils/users/quotaUnits.ts";
 import { applyShareDefaultsToForm } from "@/utils/users/shareDefaultsForm.ts";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
-//import ViewMode from "@/components/settings/ViewMode.vue";
 
 export default {
   name: "share",
@@ -628,7 +627,7 @@ export default {
     }
     this.linksLoading = true;
     try {
-      const links = await shareApi.get(this.item.path, this.item.source);
+      const links = await getShares(this.item.path, this.item.source);
       this.links = links;
     } catch (err) {
       console.error(err);
@@ -790,7 +789,7 @@ export default {
           payload.enableOnlyOffice = false;
         }
 
-        await shareApi.create(payload);
+        await createShare(payload);
 
         if (this.isEditMode) {
           eventBus.emit('sharesChanged');
@@ -834,7 +833,7 @@ export default {
       if (this.isEditMode) return true;
       this.linksLoading = true;
       try {
-        const links = await shareApi.get(this.item.path, this.item.source);
+        const links = await getShares(this.item.path, this.item.source);
         this.links = links;
         this.sort();
         return true;
@@ -905,7 +904,7 @@ export default {
     async deleteLink(event, link) {
       event.preventDefault();
       try {
-        await shareApi.remove(link.hash);
+        await removeShare(link.hash);
         this.links = this.links.filter((item) => item.hash !== link.hash);
         // emit event to reload shares in settings view
         eventBus.emit('sharesChanged');
@@ -1032,7 +1031,7 @@ export default {
       if (this.isReassigningPath && this.link) {
         // Reassigning path - call API to update
         try {
-          await shareApi.updatePath(this.link.hash, this.tempPath);
+          await updateSharePath(this.link.hash, this.tempPath);
           notify.showSuccessToast(this.$t("messages.pathReassigned"));
           this.savedPath = this.tempPath;
           this.pathExists = true;

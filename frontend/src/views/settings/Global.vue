@@ -14,7 +14,7 @@
 <script>
 import { notify } from "@/notify/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import { settingsApi } from "@/api/index.ts";
+import { getSettings, updateSettings } from "@/api/settings.ts";
 import Errors from "@/views/Errors.vue";
 
 export default {
@@ -37,7 +37,7 @@ export default {
   },
   async created() {
     mutations.setLoading("settings", true);
-    const original = await settingsApi.get();
+    const original = await getSettings();
     mutations.setSettings(original);
     mutations.setLoading("settings", false);
   },
@@ -62,7 +62,7 @@ export default {
     async save() {
       try {
         mutations.setSettings(this.selectedSettings);
-        await settingsApi.update(state.settings);
+        await updateSettings(state.settings);
         notify.showSuccessToast(this.$t("settings.settingsUpdated"));
       } catch (e) {
         console.error(e);

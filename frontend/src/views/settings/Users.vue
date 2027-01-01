@@ -62,7 +62,7 @@
 
 <script>
 import { state, mutations } from "@/store/index.ts";
-import { usersApi } from "@/api/index.ts";
+import { getAllUsers } from "@/api/users.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
 import SettingsButton from "@/components/settings/SettingsButton.vue";
@@ -141,7 +141,7 @@ export default {
     async reloadUsers() {
       this.loading = true;
       try {
-        this.users = await usersApi.getAllUsers();
+        this.users = await getAllUsers();
         this.error = null; // Clear any previous errors
       } catch (e) {
         this.error = e;

@@ -5,10 +5,10 @@ import { createApp, nextTick } from "vue";
 
 const { shareApiMock, storeMock } = vi.hoisted(() => ({
   shareApiMock: {
-    get: vi.fn(),
-    create: vi.fn(),
-    remove: vi.fn(),
-    updatePath: vi.fn(),
+    getShares: vi.fn(),
+    createShare: vi.fn(),
+    removeShare: vi.fn(),
+    updateSharePath: vi.fn(),
   },
   storeMock: {
     state: {
@@ -31,7 +31,7 @@ const { shareApiMock, storeMock } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/store/index.ts", () => storeMock);
-vi.mock("@/api/index.ts", () => ({ shareApi: shareApiMock }));
+vi.mock("@/api/share.ts", () => (shareApiMock));
 vi.mock("@/notify/index.ts", () => ({
   notify: { showError: vi.fn(), showSuccessToast: vi.fn() },
 }));
@@ -84,7 +84,7 @@ function getToggleButton() {
 describe("Share dialog password visibility toggle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    shareApiMock.get.mockResolvedValue([]);
+    shareApiMock.getShares.mockResolvedValue([]);
   });
 
   afterEach(() => {

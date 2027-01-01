@@ -21,8 +21,7 @@ const hoisted = vi.hoisted(() => ({
   listing: null as null | FileListItem[],
 }));
 
-vi.mock("@/api/index.ts", () => ({
-  mediaApi: {
+vi.mock("@/api/media.ts", async () => ({
     getItemMediaMetadata: vi.fn(async () => null),
     getLyrics: vi.fn(async () => {
       await hoisted.gate;
@@ -30,9 +29,8 @@ vi.mock("@/api/index.ts", () => ({
     }),
     getSubtitleContent: vi.fn(async () => "WEBVTT\n\n00:00.000 --> 00:01.000\nhi"),
     getDirectoryMetadataMap: vi.fn(async () => ({})),
-  },
-  resourcesApi: { getViewURL: (_source: string, path: string) => `/raw${path}` },
-}));
+  }));
+vi.mock("@/api/resources.ts", () => ({ getViewURL: (_source: string, path: string) => `/raw${path}` }));
 vi.mock("@/store/index.ts", async () => {
   const { reactive } = await import("vue");
   const storeState = reactive({
@@ -115,7 +113,7 @@ vi.mock("@/components/files/player/VideoPlayer.vue", () => ({
   }),
 }));
 
-import { mediaApi } from "@/api/index.ts";
+import { getLyrics, getSubtitleContent, getDirectoryMetadataMap } from "@/api/media.ts";
 import { mutations, state } from "@/store/index.ts";
 
 const audio = (name: string, extra: Partial<ReqObject> = {}) =>
@@ -210,7 +208,7 @@ describe("MediaPlayer committed source", () => {
 
   it("loads once when a metadata patch for the same file arrives during the load", async () => {
     await mountView(audio("a.mp3"));
-    vi.mocked(mediaApi.getLyrics).mockClear();
+    vi.mocked(getLyrics).mockClear();
     let release = () => {};
     hoisted.gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -221,24 +219,24 @@ describe("MediaPlayer committed source", () => {
     await settle();
     release();
     await settle();
-    expect(mediaApi.getLyrics).toHaveBeenCalledTimes(1);
+    expect(getLyrics).toHaveBeenCalledTimes(1);
     expect(audioStub()?.dataset.raw).toBe("/raw/b.mp3");
     expect(hoisted.audioMounts).toBe(1);
   });
 
   it("does not fetch lyrics again for a re-commit of the same file", async () => {
     await mountView(audio("a.mp3"));
-    vi.mocked(mediaApi.getLyrics).mockClear();
+    vi.mocked(getLyrics).mockClear();
     state.req = { ...state.req, metadata: { hasLyrics: true, title: "patched" } };
     await settle();
-    expect(mediaApi.getLyrics).not.toHaveBeenCalled();
+    expect(getLyrics).not.toHaveBeenCalled();
     expect(audioStub()?.dataset.lyrics).toBe("1");
   });
 
   it("hands the subtitle tracks to the video player without fetching them", async () => {
     await mountView(video("a.mp4"));
     expect(container.querySelector(".video-stub")?.getAttribute("data-subs")).toBe("en.vtt");
-    expect(mediaApi.getSubtitleContent).not.toHaveBeenCalled();
+    expect(getSubtitleContent).not.toHaveBeenCalled();
   });
 
   function holdDirectoryMetadata() {
@@ -247,7 +245,7 @@ describe("MediaPlayer committed source", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    vi.mocked(mediaApi.getDirectoryMetadataMap).mockImplementationOnce(async () => {
+    vi.mocked(getDirectoryMetadataMap).mockImplementationOnce(async () => {
       await gate;
       return new Map();
     });

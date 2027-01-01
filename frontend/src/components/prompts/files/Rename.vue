@@ -53,7 +53,7 @@
   </div>
 </template>
 <script>
-import { resourcesApi } from "@/api/index.ts";
+import { moveCopyPublic, moveCopy } from "@/api/resources.ts";
 import { mutations, state, getters } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { notify } from "@/notify/index.ts";
@@ -246,9 +246,9 @@ export default {
         }];
 
         if (getters.isShare()) {
-          await resourcesApi.moveCopyPublic(state.shareInfo.hash, items, "move");
+          await moveCopyPublic(state.shareInfo.hash, items, "move");
         } else {
-          await resourcesApi.moveCopy(items, "move");
+          await moveCopy(items, "move");
         }
         notify.showSuccessToast(this.$t("prompts.renameSuccess"));
         this.syncSearchResults(newPath);

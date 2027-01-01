@@ -165,7 +165,7 @@
 </template>
 
 <script>
-import { toolsApi } from "@/api/index.ts";
+import { searchFiles } from "@/api/tools.ts";
 import { state, mutations } from "@/store/index.ts";
 import {
   hideInteractiveTooltip,
@@ -301,7 +301,7 @@ export default {
         if (!this.includeFoldersValue) {
           query += " type:file";
         }
-        this.results = await toolsApi.search(
+        this.results = await searchFiles(
           this.searchPath,
           this.selectedSource,
           query,

@@ -25,7 +25,7 @@ import { globalVars } from "@/utils/config/constants.ts";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import { removeLastDir } from "@/utils/files/url.ts";
-import { officeApi } from "@/api/index.ts";
+import { getOfficeConfig } from "@/api/office.ts";
 import { toStandardLocale } from "@/i18n/index.ts";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 
@@ -69,7 +69,7 @@ export default {
 
     // Perform the setup and fetch config from backend
     try {
-      const configData = await officeApi.getConfig(state.req);
+      const configData = await getOfficeConfig(state.req);
       configData.type = getters.isMobile() ? "mobile" : "desktop";
       this.clientConfig = configData;
       console.log("OnlyOffice client config received:", this.clientConfig);

@@ -119,7 +119,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { mutations } from "@/store/index.ts";
-import { accessApi } from "@/api/index.ts";
+import { updateAccessPath, getAccessRule, deleteAccessRule, addAccessRule } from "@/api/access.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import FileList from "@/components/files/listing/FileList.vue";
 import type { SelectionPayload } from "@/components/files/listing/FileList.vue";
@@ -305,7 +305,7 @@ async function confirmPathChange() {
   if (isReassigningPath.value) {
     // Reassigning path - call API to update
     try {
-      await accessApi.updatePath(currentSource.value, originalPath.value, tempPath.value);
+      await updateAccessPath(currentSource.value, originalPath.value, tempPath.value);
       notify.showSuccessToast(t("messages.pathReassigned"));
       originalPath.value = tempPath.value;
       currentPath.value = tempPath.value;
@@ -343,7 +343,7 @@ function startPathReassignment() {
 async function fetchRule() {
   loading.value = true;
   try {
-    const response: AccessRule = await accessApi.get(currentSource.value, currentPath.value);
+    const response: AccessRule = await getAccessRule(currentSource.value, currentPath.value);
     // Handle new API response structure - now sourceDenyDefault is part of the rule
     rule.value = response;
   } catch {
@@ -415,7 +415,7 @@ async function saveChanges() {
   let failed = false;
   try {
     for (const op of pendingDeletes.value.slice()) {
-      await accessApi.del(currentSource.value, currentPath.value, {
+      await deleteAccessRule(currentSource.value, currentPath.value, {
         allow: op.allow,
         ruleCategory: op.ruleCategory,
         value: op.value,
@@ -424,7 +424,7 @@ async function saveChanges() {
       pendingDeletes.value.splice(pendingDeletes.value.indexOf(op), 1);
     }
     for (const op of pendingAdds.value.slice()) {
-      await accessApi.add(currentSource.value, currentPath.value, {
+      await addAccessRule(currentSource.value, currentPath.value, {
         allow: op.allow,
         ruleCategory: op.ruleCategory,
         value: op.value

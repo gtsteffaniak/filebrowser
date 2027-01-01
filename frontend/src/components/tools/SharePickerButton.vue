@@ -25,7 +25,7 @@
 </template>
 
 <script>
-import { shareApi } from "@/api/index.ts";
+import { listShares } from "@/api/share.ts";
 import { mutations } from "@/store/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
 
@@ -128,7 +128,7 @@ export default {
       }
       const requestedHash = hash;
       try {
-        const shares = await shareApi.list();
+        const shares = await listShares();
         if (requestedHash !== this.shareHash) {
           return;
         }

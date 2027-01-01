@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { locales } from "@/i18n/locales.ts";
 
-vi.mock("@/api", () => ({
-  resourcesApi: {
-    post: vi.fn(),
-    postPublic: vi.fn(),
-    signalUploadPause: vi.fn(),
-    listDirectoryEntries: vi.fn(),
-  },
+vi.mock("@/api/resources.ts", () => ({
+  post: vi.fn(),
+  postPublic: vi.fn(),
+  signalUploadPause: vi.fn(),
+  listDirectoryEntries: vi.fn(),
 }));
 vi.mock("@/notify", () => ({ notify: { showSuccessToast: vi.fn() } }));
-vi.mock("@/i18n", () => ({ default: { global: { t: (key: string, params?: { count?: number }) => `${key}:${params?.count}` } } }));
+vi.mock("@/i18n", () => ({ detectLocale: () => "en", setLocale: vi.fn(), default: { global: { t: (key: string, params?: { count?: number }) => `${key}:${params?.count}` } } }));
 vi.mock("@/store", () => ({
   state: {
     req: { source: "test", path: "/base/", items: [] },
@@ -29,7 +27,7 @@ vi.mock("@/notify/appNotifications", async (importOriginal) => {
   };
 });
 
-import { resourcesApi } from "@/api/index.ts";
+import { listDirectoryEntries as listDirectoryEntriesFn, post as postFn, postPublic as postPublicFn } from "@/api/resources.ts";
 import { notify } from "@/notify/index.ts";
 import { mutations, state, getters } from "@/store/index.ts";
 import {
@@ -46,9 +44,9 @@ import {
   type UploadStatus,
 } from "../upload.ts";
 
-const post = vi.mocked(resourcesApi.post);
-const postPublic = vi.mocked(resourcesApi.postPublic);
-const listDirectoryEntries = vi.mocked(resourcesApi.listDirectoryEntries);
+const post = vi.mocked(postFn);
+const postPublic = vi.mocked(postPublicFn);
+const listDirectoryEntries = vi.mocked(listDirectoryEntriesFn);
 const isShare = vi.mocked(getters.isShare);
 
 function uploadItem(overrides: Partial<FileUploadItem> = {}): FileUploadItem {

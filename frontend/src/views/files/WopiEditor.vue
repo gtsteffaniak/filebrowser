@@ -28,7 +28,7 @@
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import { removeLastDir } from "@/utils/files/url.ts";
-import { wopiApi } from "@/api/index.ts";
+import { getWopiSession } from "@/api/wopi.ts";
 import { wopiEditorUrl } from "@/utils/preview/wopiEditorUrl.ts";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 
@@ -72,7 +72,7 @@ export default {
     this.path = state.req.path;
     window.addEventListener("message", this.onMessage);
     try {
-      this.session = await wopiApi.getSession(state.req);
+      this.session = await getWopiSession(state.req);
       await this.$nextTick();
       this.$refs.form.submit();
       setTimeout(() => {

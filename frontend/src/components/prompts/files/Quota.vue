@@ -78,7 +78,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { mutations, state } from "@/store/index.ts";
-import { quotasApi } from "@/api/index.ts";
+import { getQuota, deleteQuota, updateQuota, createQuota } from "@/api/quotas.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import QuotaFolderBar from "@/components/prompts/files/QuotaFolderBar.vue";
@@ -171,7 +171,7 @@ function applySnapshot(data?: QuotaSnapshot) {
 
 async function load() {
   try {
-    const [data] = await quotasApi.get(props.source, displayPath.value);
+    const [data] = await getQuota(props.source, displayPath.value);
     if (!data) return;
     applySnapshot(data);
     if ((data.limitBytes || 0) > 0) {
@@ -199,7 +199,7 @@ async function save() {
   try {
     if (!enabled.value) {
       if (quotaExists.value) {
-        await quotasApi.remove(props.source, displayPath.value);
+        await deleteQuota(props.source, displayPath.value);
       }
       notify.showSuccess(t("general.saved"));
       close();
@@ -210,10 +210,10 @@ async function save() {
       meter: indexingDisabled.value ? "accounted" : meter.value,
     };
     if (quotaExists.value) {
-      const [updated] = await quotasApi.update(props.source, displayPath.value, body);
+      const [updated] = await updateQuota(props.source, displayPath.value, body);
       applySnapshot(updated);
     } else {
-      const [created] = await quotasApi.create({
+      const [created] = await createQuota({
         source: props.source,
         path: displayPath.value,
         ...body,
@@ -231,7 +231,7 @@ async function save() {
 async function removeQuota() {
   if (!quotaExists.value) return;
   try {
-    await quotasApi.remove(props.source, displayPath.value);
+    await deleteQuota(props.source, displayPath.value);
     notify.showSuccess(t("general.removed"));
     close();
   } catch (err) {

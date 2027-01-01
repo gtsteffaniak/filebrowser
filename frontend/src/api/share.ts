@@ -8,7 +8,7 @@ import { fetchJSON, fetchURL } from "./utils.ts";
 // ============================================================================
 
 // List all shares
-export async function list(): Promise<Share[]> {
+export async function listShares(): Promise<Share[]> {
   try {
     return await fetchJSON<Share[]>(getApiPath("share/list"));
   } catch (err) {
@@ -18,7 +18,7 @@ export async function list(): Promise<Share[]> {
 }
 
 // Get the shares of a path
-export async function get(path: string, source: string): Promise<Share[]> {
+export async function getShares(path: string, source: string): Promise<Share[]> {
   try {
     return await fetchJSON<Share[]>(getApiPath("share", { path, source }));
   } catch (err) {
@@ -28,7 +28,7 @@ export async function get(path: string, source: string): Promise<Share[]> {
 }
 
 // Remove/delete a share
-export async function remove(hash: string): Promise<void> {
+export async function removeShare(hash: string): Promise<void> {
   try {
     await fetchURL(getApiPath("share", { hash }), { method: "DELETE" });
   } catch (err) {
@@ -38,7 +38,7 @@ export async function remove(hash: string): Promise<void> {
 }
 
 // Create a new share, or update it when the payload has a hash
-export async function create(payload: SharePayload): Promise<Share> {
+export async function createShare(payload: SharePayload): Promise<Share> {
   try {
     return await fetchJSON<Share>(getApiPath("share"), {
       method: "POST",
@@ -51,7 +51,7 @@ export async function create(payload: SharePayload): Promise<Share> {
 }
 
 // Update share path
-export async function updatePath(hash: string, newPath: string): Promise<Share> {
+export async function updateSharePath(hash: string, newPath: string): Promise<Share> {
   try {
     return await fetchJSON<Share>(getApiPath("share"), {
       method: "PATCH",
@@ -81,7 +81,7 @@ export async function getShareInfoPublic(hash: string, signal?: AbortSignal): Pr
 }
 
 // PATCH /public/api/share/pinned-items (add by default; ?action=remove to unpin)
-export async function patchPinnedItem({ hash, path, name, action = "add" }: PinnedItemPatch): Promise<void> {
+export async function patchSharePinnedItem({ hash, path, name, action = "add" }: PinnedItemPatch): Promise<void> {
   const apiPath = getPublicApiPath("share/pinned-items", { hash, action });
   await fetchURL(apiPath, {
     method: "PATCH",

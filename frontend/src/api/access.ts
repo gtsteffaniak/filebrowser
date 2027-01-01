@@ -16,23 +16,23 @@ import { fetchJSON } from "./utils.ts";
 const sourcePath = (source: string, resource: "bindings" | "home", params: QueryParams = {}) =>
   getApiPath(`access/sources/${encodeURIComponent(source)}/${resource}`, params);
 
-export function get(source: string, path: string): Promise<AccessRule> {
+export function getAccessRule(source: string, path: string): Promise<AccessRule> {
   return fetchJSON<AccessRule>(getApiPath("access", { source, path }));
 }
 
 /** All rules of a source, keyed by path */
-export function getAll(source: string): Promise<Record<string, AccessRule>> {
+export function getAllAccessRules(source: string): Promise<Record<string, AccessRule>> {
   return fetchJSON<Record<string, AccessRule>>(getApiPath("access", { source }));
 }
 
-export function add(source: string, path: string, body: AccessRuleEntry): Promise<AccessMessage> {
+export function addAccessRule(source: string, path: string, body: AccessRuleEntry): Promise<AccessMessage> {
   return fetchJSON<AccessMessage>(getApiPath("access", { source, path }), {
     method: "POST",
     body: JSON.stringify(body),
   });
 }
 
-export function del(source: string, path: string, entry: AccessRuleEntry): Promise<AccessMessage> {
+export function deleteAccessRule(source: string, path: string, entry: AccessRuleEntry): Promise<AccessMessage> {
   const { allow, ruleCategory, value, cascade } = entry;
   const params: QueryParams = { source, path, ruleType: allow ? "allow" : "deny", ruleCategory, value };
   if (cascade) {
@@ -41,7 +41,7 @@ export function del(source: string, path: string, entry: AccessRuleEntry): Promi
   return fetchJSON<AccessMessage>(getApiPath("access", params), { method: "DELETE" });
 }
 
-export function updatePath(source: string, oldPath: string, newPath: string): Promise<AccessMessage> {
+export function updateAccessPath(source: string, oldPath: string, newPath: string): Promise<AccessMessage> {
   return fetchJSON<AccessMessage>(getApiPath("access"), {
     method: "PATCH",
     body: JSON.stringify({ source, oldPath, newPath }),

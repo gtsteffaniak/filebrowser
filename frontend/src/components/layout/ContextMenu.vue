@@ -118,7 +118,9 @@
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, toRaw, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { useRouter } from "vue-router";
-import { resourcesApi, shareApi, usersApi } from "@/api/index.ts";
+import { fetchFilesPublic, fetchFiles, getOpenFileURL } from "@/api/resources.ts";
+import { patchSharePinnedItem } from "@/api/share.ts";
+import { patchUserPinnedItem } from "@/api/users.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem, ReqObject } from "@/types/files.ts";
@@ -528,8 +530,8 @@ async function showInfoPrompt() {
     const itemPath = item.path ?? "";
     try {
       const folder = inShare
-        ? await resourcesApi.fetchFilesPublic(itemPath, shareHash, "", false, false, true)
-        : await resourcesApi.fetchFiles(item.source, itemPath, false, false, true);
+        ? await fetchFilesPublic(itemPath, shareHash, "", false, false, true)
+        : await fetchFiles(item.source, itemPath, false, false, true);
       item = { ...item, size: folder.size, modified: folder.modified, created: folder.created };
     } catch (_e) {
       // info still opens with what is known
@@ -672,7 +674,7 @@ async function togglePin() {
   const action = item.pinned ? "remove" : "add";
   try {
     if (getters.isShare()) {
-      await shareApi.patchPinnedItem({
+      await patchSharePinnedItem({
         hash: state.shareInfo.hash,
         path: directoryPath,
         name: item.name,
@@ -681,7 +683,7 @@ async function togglePin() {
     } else {
       const source = item.source || state.req?.source || state.sources.current;
       if (!source) return;
-      await usersApi.patchPinnedItem({ source, path: directoryPath, name: item.name, action });
+      await patchUserPinnedItem({ source, path: directoryPath, name: item.name, action });
     }
     mutations.setReload(true);
   } catch (e) {
@@ -751,11 +753,11 @@ function goToRaw() {
   const source = state.req?.source || "";
   const path = state.req?.path || "";
   const openUrl = getters.isShare()
-    ? resourcesApi.getOpenFileURL(source, path, {
+    ? getOpenFileURL(source, path, {
         path: state.shareInfo.subPath,
         hash: state.shareInfo.hash,
       })
-    : resourcesApi.getOpenFileURL(source, path);
+    : getOpenFileURL(source, path);
   if (openUrl) window.open(openUrl, "_blank");
   mutations.closeHovers();
 }

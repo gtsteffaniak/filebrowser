@@ -71,7 +71,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { bulkDeletePublic, bulkDelete } from "@/api/resources.ts";
 import buttons from "@/utils/ui/buttons.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -234,8 +234,8 @@ async function submit() {
     }
     // Use bulk delete API for both regular files and shares
     const response = getters.isShare()
-      ? await resourcesApi.bulkDeletePublic(itemsForDelete)
-      : await resourcesApi.bulkDelete(itemsForDelete);
+      ? await bulkDeletePublic(itemsForDelete)
+      : await bulkDelete(itemsForDelete);
 
     const failed = Array.isArray(response?.failed) ? response.failed : [];
     const succeeded = Array.isArray(response?.succeeded) ? response.succeeded : [];

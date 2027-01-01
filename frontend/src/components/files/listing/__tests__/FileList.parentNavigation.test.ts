@@ -14,7 +14,7 @@ const { fetchFiles, state } = vi.hoisted(() => ({
 
 // The virtual composable needs measured DOM (jsdom has none), so it just forwards
 // groups() as all-items — same seam as the real `useListingVirtualization`.
-vi.mock("@/api", () => ({ resourcesApi: { fetchFiles } }));
+vi.mock("@/api/resources.ts", () => ({ fetchFiles }));
 vi.mock("@/i18n/index.ts", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/composables/listing/useListingVirtualization.ts", () => ({
   findScrollParents: () => [],

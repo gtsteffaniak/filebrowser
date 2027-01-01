@@ -64,7 +64,7 @@
 <script>
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
-import { authApi } from "@/api/index.ts";
+import { createApiKey } from "@/api/auth.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import { eventBus } from "@/store/eventBus.ts";
@@ -144,7 +144,7 @@ export default {
           params.permissions = "minimal";
         }
 
-        await authApi.createApiKey(params);
+        await createApiKey(params);
         // Emit event to refresh API keys list
         eventBus.emit('apiKeysChanged');
         notify.showSuccessToast(this.$t("api.createKeySuccess"));

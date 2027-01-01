@@ -12,7 +12,7 @@
 <script>
 import { notify } from "@/notify/index.ts";
 import { mutations } from "@/store/index.ts";
-import { shareApi } from "@/api/index.ts";
+import { createShare } from "@/api/share.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import SidebarLinksEditor from "@/components/sidebar/SidebarLinksEditor.vue";
 
@@ -54,8 +54,7 @@ export default {
               hash,
               sidebarLinks: links,
             };
-
-            await shareApi.create(payload);
+            await createShare(payload);
           }
 
           eventBus.emit("shareSidebarLinksUpdated", {

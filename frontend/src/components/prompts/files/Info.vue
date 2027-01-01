@@ -156,7 +156,9 @@ import { useI18n } from "@/i18n/index.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.ts";
-import { resourcesApi, quotasApi, mediaApi } from "@/api/index.ts";
+import { checksum } from "@/api/resources.ts";
+import { getQuota } from "@/api/quotas.ts";
+import { getItemMediaMetadata, getLyrics, getSubtitleContent } from "@/api/media.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { InfoItem } from "@/types/files.ts";
 import type { QuotaSnapshot } from "@/types/quota.ts";
@@ -308,7 +310,7 @@ async function loadMediaDetails() {
   if (!(isAudio.value || isVideo.value)) return;
   if (item.metadata && (!isVideo.value || item.subtitles)) return;
   try {
-    const data = (await mediaApi.getItemMediaMetadata(filePath.value, { source: source.value })) as InfoItem;
+    const data = (await getItemMediaMetadata(filePath.value, { source: source.value })) as InfoItem;
     if (data && data.type !== "directory") {
       mediaDetails.value = data;
     }
@@ -327,7 +329,7 @@ async function toggleLyrics() {
   if (!lyricsText.value) {
     lyricsLoading.value = true;
     try {
-      const { lyrics } = await mediaApi.getLyrics(source.value, filePath.value);
+      const { lyrics } = await getLyrics(source.value, filePath.value);
       lyricsText.value = lyrics;
     } catch (err) {
       console.warn("Failed to fetch lyrics:", err);
@@ -350,7 +352,7 @@ async function toggleSubtitle(track: SubtitleTrack) {
     return;
   }
   try {
-    const content: string = await mediaApi.getSubtitleContent(source.value, filePath.value, track.name, track.embedded);
+    const content: string = await getSubtitleContent(source.value, filePath.value, track.name, track.embedded);
     if (content) {
       subtitleContent.value[track.name] = content;
     }
@@ -363,7 +365,7 @@ async function loadQuota() {
   quotaFailed.value = false;
   quotaLoaded.value = false;
   try {
-    const [data] = await quotasApi.get(source.value, filePath.value);
+    const [data] = await getQuota(source.value, filePath.value);
     if (!data) return;
     const { usedBytes, reservedBytes, measurementStatus, limitBytes } = data;
     quotaSnapshot.value = { usedBytes, reservedBytes, measurementStatus, limitBytes };
@@ -390,7 +392,7 @@ async function generateHash() {
   hashResult.value = "";
   generatingHash.value = true;
   try {
-    hashResult.value = (await resourcesApi.checksum(source.value, filePath.value, selectedHashAlgo.value)) ?? "";
+    hashResult.value = (await checksum(source.value, filePath.value, selectedHashAlgo.value)) ?? "";
   } catch (err) {
     hashResult.value = t("prompts.errorGeneratingHash");
     notify.showError(err instanceof Error ? err.message : "Error generating hash");

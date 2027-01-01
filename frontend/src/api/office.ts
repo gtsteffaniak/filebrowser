@@ -4,7 +4,7 @@ import { getApiPath, getPublicApiPath } from "@/utils/files/url.ts";
 import { fetchJSON } from "./utils.ts";
 
 // GET /api/office/config or /public/api/office/config
-export async function getConfig(req: OnlyOfficeRequest): Promise<OnlyOfficeConfig> {
+export async function getOfficeConfig(req: OnlyOfficeRequest): Promise<OnlyOfficeConfig> {
   try {
     const params = {
       path: req.path,

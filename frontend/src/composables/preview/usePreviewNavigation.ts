@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, toRaw } from "vue";
-import { resourcesApi } from "@/api/index.ts";
+import { fetchFilesPublic, fetchFiles, getPreviewURL } from "@/api/resources.ts";
 import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
@@ -92,9 +92,9 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
         try {
           let res: { items?: FileListItem[] };
           if (getters.isShare()) {
-            res = await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo?.hash);
+            res = await fetchFilesPublic(directoryPath, state.shareInfo?.hash);
           } else {
-            res = await resourcesApi.fetchFiles(state.req.source, directoryPath);
+            res = await fetchFiles(state.req.source, directoryPath);
           }
           if (
             isInactive() ||
@@ -209,7 +209,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
   function showDeletePrompt() {
     const item = state.req;
     const previewUrl = item.hasPreview
-      ? resourcesApi.getPreviewURL(item.source, item.path ?? "", item.modified)
+      ? getPreviewURL(item.source, item.path ?? "", item.modified)
       : null;
     mutations.showPrompt({
       name: "delete",

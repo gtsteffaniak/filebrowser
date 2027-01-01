@@ -30,7 +30,7 @@ vi.mock("@/i18n/index.ts", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
-vi.mock("@/api", () => ({ resourcesApi: {} }));
+vi.mock("@/api/resources.ts", () => ({}));
 vi.mock("@/router", () => ({ router: {} }));
 vi.mock("@/utils/transfer/upload", () => ({ readAllDirectoryEntries: vi.fn(), checkConflict: vi.fn() }));
 vi.mock("@/utils/browser/timing.ts", () => ({ throttle: (fn: unknown) => fn }));

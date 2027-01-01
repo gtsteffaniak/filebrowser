@@ -4,7 +4,7 @@ vi.mock('@/utils/config/constants', () => {
   return {
     globalVars: {
       baseURL: "unit-testing",
-      name: "Test App",
+      name: "test",
       docPreviewExtensions: ["pdf", "docx"],
       onlyOfficeUrl: "",
       recaptcha: false,
@@ -31,7 +31,7 @@ vi.mock('@/utils/config/constants', () => {
   };
 });
 
-import { adjustedData } from "../utils.ts";
+import { adjustedData, fetchURL } from "../utils.ts";
 import type { ListingResponse } from "@/types/files.ts";
 
 describe(adjustedData, () => {
@@ -128,4 +128,16 @@ describe(adjustedData, () => {
     ]);
   });
 
+});
+
+describe(fetchURL, () => {
+  it.each([
+    ['{"status":403,"message":"source is read-only"}', "403: source is read-only"],
+    ["gateway timeout", "gateway timeout"],
+  ])("rejects the failure body %s with the message %s", async (body, message) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 403 })));
+
+    await expect(fetchURL("/api/resources")).rejects.toMatchObject({ message, status: 403 });
+    vi.unstubAllGlobals();
+  });
 });

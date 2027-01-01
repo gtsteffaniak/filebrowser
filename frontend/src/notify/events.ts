@@ -1,4 +1,4 @@
-import { settingsApi } from "@/api/index.ts"
+import { getSettingsSources } from "@/api/settings.ts";
 import i18n from "@/i18n/index.ts"
 import { notify } from "@/notify/index.ts"
 import { mutations, state } from "@/store/index.ts"
@@ -26,7 +26,7 @@ let sourceInfoRequestSeq = 0
 async function updateSourceInfo(): Promise<void> {
   const seq = ++sourceInfoRequestSeq
   try {
-    const sourceinfo = await settingsApi.sources()
+    const sourceinfo = await getSettingsSources()
     if (seq !== sourceInfoRequestSeq) return
     mutations.updateSourceInfo(sourceinfo)
   } catch (err) {

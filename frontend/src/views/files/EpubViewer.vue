@@ -18,7 +18,7 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import type { Book, Rendition } from "@likecoin/epub-ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { getViewURL } from "@/api/resources.ts";
 import { ensureViewToken, requestViewIdentity, getCachedViewToken, getRequestViewToken } from "@/api/viewToken.ts";
 import { useI18n } from "@/i18n/index.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
@@ -126,7 +126,7 @@ onMounted(async () => {
     }
 
     const epubUrl = getters.isShare()
-      ? resourcesApi.getViewURL(
+      ? getViewURL(
           state.req.source,
           state.req.path ?? "",
           viewToken,
@@ -137,7 +137,7 @@ onMounted(async () => {
           false,
           state.req.type || state.req.name,
         )
-      : resourcesApi.getViewURL(
+      : getViewURL(
           state.req.source,
           state.req.path ?? "",
           viewToken,

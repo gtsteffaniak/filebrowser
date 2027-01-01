@@ -1,6 +1,7 @@
 import { setActiveViewGrantScope } from "@/api/viewToken.ts";
 import { markRaw, toRaw } from "vue";
-import { resourcesApi, usersApi } from "@/api/index.ts";
+import { getViewURL } from "@/api/resources.ts";
+import { updateUser } from "@/api/users.ts";
 import {
   getEnforcedUserDefaults,
   getSharedMediaSettings,
@@ -96,12 +97,6 @@ let navigationSortCache: {
 
 type DarkModePref = "auto" | "dark" | "light";
 
-/**
- * Serialized dark-mode preference syncing for the sidebar quick toggle.
- * Rapid clicks apply the choice optimistically and coalesce into at most one
- * PATCH per settled request, so the saved preference always converges to the
- * displayed one even when requests would otherwise race.
- */
 let darkModeSyncQueue: Promise<void> = Promise.resolve();
 let queuedDarkModeTarget: DarkModePref | null = null;
 let syncedDarkMode: UserObject["darkMode"] | null = null;
@@ -112,7 +107,6 @@ function queueDarkModeUpdate(value: DarkModePref) {
     darkModeSyncQueue = darkModeSyncQueue.then(runQueuedDarkModeSync, runQueuedDarkModeSync);
   }
   queuedDarkModeTarget = value;
-  // Optimistic: show the chosen mode immediately; the queue reconciles the server.
   if (state.user && state.user.darkMode !== value) {
     state.user = { ...state.user, darkMode: value };
   }
@@ -127,24 +121,19 @@ async function runQueuedDarkModeSync() {
       continue;
     }
     try {
-      await usersApi.update(snapshot, ["darkMode"]);
-      // Only clear the queued target if it is still the one we just synced;
-      // a click made while this request was in flight must survive.
+      await updateUser(snapshot, ["darkMode"]);
       if (queuedDarkModeTarget === target) {
         queuedDarkModeTarget = null;
       }
       syncedDarkMode = target;
     } catch (e) {
       if (queuedDarkModeTarget === target) {
-        // No newer click survived this failed request: roll the optimistic
-        // state back to the last value known to be on the server and stop.
         if (state.user && syncedDarkMode !== null && state.user.darkMode !== syncedDarkMode) {
           state.user = { ...state.user, darkMode: syncedDarkMode };
         }
         queuedDarkModeTarget = null;
         notify.showError(e as Error);
       }
-      // A newer click is queued: keep it and let the next iteration try it.
     }
   }
 }
@@ -1015,7 +1004,7 @@ export const mutations = {
       );
       if (updatedProperties.length > 0) {
         try {
-          await usersApi.update(state.user, updatedProperties);
+          await updateUser(state.user, updatedProperties);
         } catch (e) {
           state.user = { ...previousUser };
           if (
@@ -1404,7 +1393,7 @@ export const mutations = {
     const viewToken = item.viewToken;
     const typeHint = item.type || item.name;
     if (getters.isShare()) {
-      return resourcesApi.getViewURL(
+      return getViewURL(
         item.source,
         item.path ?? "",
         viewToken,
@@ -1416,7 +1405,7 @@ export const mutations = {
         typeHint,
       );
     }
-    return resourcesApi.getViewURL(item.source, item.path ?? "", viewToken, null, false, typeHint);
+    return getViewURL(item.source, item.path ?? "", viewToken, null, false, typeHint);
   },
   setNavigationShow: (show: boolean) => {
     if (state.navigation.show === show) {

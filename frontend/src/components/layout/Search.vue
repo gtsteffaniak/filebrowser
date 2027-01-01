@@ -117,7 +117,8 @@ import { useI18n } from "@/i18n/index.ts";
 import { useListingContextMenu } from "@/composables/listing/useListingContextMenu.ts";
 import { useSearchFilters } from "@/composables/search/useSearchFilters.ts";
 import { useSearchRequest } from "@/composables/search/useSearchRequest.ts";
-import { resourcesApi, toolsApi } from "@/api/index.ts";
+import { getPreviewURL } from "@/api/resources.ts";
+import { searchFiles } from "@/api/tools.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import Icon from "@/components/files/listing/Icon.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
@@ -367,7 +368,7 @@ async function submit(event?: Event) {
 
   const succeeded = await runSearchRequest(
     (signal) =>
-      toolsApi.search(scope, sourcesToSearch, searchQuery, false, { ...dateParams, signal }),
+      searchFiles(scope, sourcesToSearch, searchQuery, false, { ...dateParams, signal }),
     (found) => {
       results.value = sortResults(found);
       setSearchResults();
@@ -472,7 +473,7 @@ function getThumbnailUrl(s: SearchResult) {
   }
   try {
     const { source, path } = resultToItem(s);
-    return resourcesApi.getPreviewURL(source, path, s.modified || "");
+    return getPreviewURL(source, path, s.modified || "");
   } catch (_err) {
     return "";
   }

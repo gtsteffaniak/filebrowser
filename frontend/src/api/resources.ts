@@ -28,8 +28,6 @@ import {
   removeDirMetadataItem
 } from '@/utils/cache/metadataCache.ts'
 
-export { fetchPreviewBlob, fetchPreviewImage } from "@/utils/preview/previewRequests.ts"
-
 type ArchiveFormat = "zip" | "tar.gz";
 type QueryValue = LocationQueryValue | LocationQueryValue[] | undefined;
 
@@ -319,19 +317,6 @@ export async function signalUploadPause(source: string | null | undefined, path:
   await fetchURL(apiPath, { method: 'POST' })
 }
 
-/** fetchURL errors carry the raw response body, take the message out of a JSON one */
-function withBodyMessage(error: HttpError): HttpError {
-  try {
-    const data = JSON.parse(error.message) as ApiErrorBody | null;
-    if (data?.message) {
-      return new HttpError(data.message, error.status);
-    }
-  } catch {
-    // plain text body
-  }
-  return error;
-}
-
 // fetchURL throws on non-2xx statuses
 async function resourceAction(source: string, path: string, method: "PUT", content: string | Blob): Promise<Response> {
   try {
@@ -342,9 +327,8 @@ async function resourceAction(source: string, path: string, method: "PUT", conte
     }
     return await fetchURL(apiPath, opts)
   } catch (err) {
-    const error = err instanceof HttpError ? withBodyMessage(err) : (err as Error)
-    notify.showError(error.message || 'Error performing resource action')
-    throw error
+    notify.showError((err as Error).message || 'Error performing resource action')
+    throw err
   }
 }
 
@@ -393,7 +377,7 @@ export async function put(source: string | undefined, path: string, content: str
   return result
 }
 
-export async function download(format: string | null, files: DownloadFile[], shareHash = ""): Promise<void> {
+export async function requestDownload(format: string | null, files: DownloadFile[], shareHash = ""): Promise<void> {
   const downloadChunkSizeMb = state.user?.fileLoading?.downloadChunkSizeMb || 0
   const sizeThreshold = downloadChunkSizeMb * 1024 * 1024
   const isMultiItemArchive =
@@ -1197,8 +1181,6 @@ export function getTextPreviewURL(source: string | undefined, path: string): str
     throw err
   }
 }
-
-export { createArchive, unarchive } from "./archive.ts";
 
 // ============================================================================
 // PUBLIC API ENDPOINTS (hash-based authentication)

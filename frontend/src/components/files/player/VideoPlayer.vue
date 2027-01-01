@@ -149,8 +149,7 @@ import "@videojs/html/video/player";
 import type { VideoPlayerStore } from "@videojs/html";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
-import { getPreviewURL, getPreviewURLPublic } from "@/api/resources.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { getPreviewURL, getPreviewURLPublic, getDownloadURLPublic, getDownloadURL } from "@/api/resources.ts";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import CaptionsOverlay from "@/components/files/player/controls/CaptionsOverlay.vue";
@@ -434,12 +433,12 @@ const offerCheckPending = ref(false);
 const canDownload = computed(() => getters.sourcePermissions().download);
 const downloadUrl = computed(() => {
   if (getters.isShare()) {
-    return resourcesApi.getDownloadURLPublic(
+    return getDownloadURLPublic(
       { path: state.shareInfo.subPath, hash: state.shareInfo.hash },
       [props.req.path as string],
     );
   }
-  return resourcesApi.getDownloadURL(props.req.source, props.req.path);
+  return getDownloadURL(props.req.source, props.req.path);
 });
 const transcodeOfferMessage = computed(() => {
   if (!transcodeOffer.value) {

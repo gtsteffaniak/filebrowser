@@ -4,7 +4,7 @@ const { unarchive, mutations } = vi.hoisted(() => ({
   unarchive: vi.fn(),
   mutations: { closeTopPrompt: vi.fn(), setReload: vi.fn(), updateCurrentUser: vi.fn() },
 }));
-vi.mock("@/api", () => ({ resourcesApi: { unarchive } }));
+vi.mock("@/api/archive.ts", () => ({ unarchive }));
 vi.mock("@/store", () => ({ state: { user: { deleteAfterArchive: true } }, mutations, getters: { canCreateInSource: () => true, isShare: () => false } }));
 vi.mock("@/utils/files/url.ts", () => ({ default: { removeLastDir: () => "" } }));
 vi.mock("@/notify", () => ({ notify: { showSuccess: vi.fn() } }));

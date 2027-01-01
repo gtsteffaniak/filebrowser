@@ -125,7 +125,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
-import { toolsApi } from "@/api/index.ts";
+import { duplicateFinder } from "@/api/tools.ts";
 import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.ts";
@@ -287,15 +287,12 @@ async function fetchData() {
   const requestMinSize = minSizeValue.value;
 
   try {
-    // API now expects minSizeMb directly (in megabytes)
-    // Always use false for checksums due to performance issues
-    const result = await toolsApi.duplicateFinder(
+    const result = await duplicateFinder(
       requestPath,
       requestSource,
       minSizeValue.value,
       false // Checksum disabled
     );
-
     if (
       requestPath !== searchPath.value ||
       requestSource !== selectedSource.value ||
@@ -303,7 +300,6 @@ async function fetchData() {
     ) {
       return;
     }
-
     resultPath.value = requestPath;
     resultSource.value = requestSource;
     duplicateGroups.value = result.groups || [];
@@ -314,7 +310,6 @@ async function fetchData() {
       source: requestSource,
       minSize: requestMinSize,
     };
-
     hasSearched.value = true;
     clearSelection();
     deletedFiles.value.clear();

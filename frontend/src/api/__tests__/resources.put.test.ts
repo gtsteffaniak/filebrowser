@@ -12,7 +12,7 @@ beforeEach(() => {
 
 describe(put, () => {
   it.each([
-    ['{"status":403,"message":"source is read-only"}', "source is read-only"],
+    ['{"status":403,"message":"source is read-only"}', "403: source is read-only"],
     ["gateway timeout", "gateway timeout"],
   ])("reports the failure body %s as %s", async (body, message) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status: 403 })));

@@ -8,7 +8,8 @@ vi.mock("../state.ts", async () => {
 });
 vi.mock("../eventBus.ts", () => ({ emitStateChanged: vi.fn() }));
 vi.mock("@/api/viewToken.ts", () => ({ setActiveViewGrantScope: vi.fn() }));
-vi.mock("@/api/index.ts", () => ({ resourcesApi: {}, usersApi: {} }));
+vi.mock("@/api/resources.ts", () => ({}));
+vi.mock("@/api/users.ts", () => ({}));
 vi.mock("@/api/settings.ts", () => ({
   getEnforcedUserDefaults: vi.fn(),
   getShareDefaultsPolicy: vi.fn(),

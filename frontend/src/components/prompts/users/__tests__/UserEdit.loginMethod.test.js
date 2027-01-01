@@ -9,12 +9,9 @@ const { fetchURL, fetchJSON, state, mutations, notify } = vi.hoisted(() => ({
   mutations: { closeTopPrompt: vi.fn() },
   notify: { showSuccessToast: vi.fn(), showError: vi.fn() },
 }));
-vi.mock("@/api", async () => ({
-  usersApi: await vi.importActual("@/api/users.ts"),
-  settingsApi: {},
-  authApi: {},
-  accessApi: {},
-}));
+vi.mock("@/api/settings.ts", () => ({}));
+vi.mock("@/api/auth.ts", () => ({}));
+vi.mock("@/api/access.ts", () => ({}));
 vi.mock("@/api/utils.ts", () => ({ fetchURL, fetchJSON }));
 vi.mock("@/router/index.ts", () => ({ router: {} }));
 vi.mock("@/store", () => ({ state, mutations }));

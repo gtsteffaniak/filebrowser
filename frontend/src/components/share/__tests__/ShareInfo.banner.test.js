@@ -3,7 +3,7 @@ import { createApp, h } from "vue";
 
 const { mockState } = vi.hoisted(() => ({ mockState: {} }));
 vi.mock("@/store", () => ({ state: mockState, getters: { getTime: () => "" } }));
-vi.mock("@/api", () => ({ resourcesApi: {} }));
+vi.mock("@/api/resources.ts", () => ({}));
 vi.mock("qrcode.vue", () => ({ default: { render: () => null } }));
 import FilesShareInfo from "../ShareInfoBanner.vue";
 import PromptShareInfo from "@/components/prompts/share/ShareInfo.vue";

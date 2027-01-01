@@ -53,7 +53,7 @@
 </template>
 <script>
 import { state } from "@/store/index.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { postPublic, post } from "@/api/resources.ts";
 import { getters, mutations } from "@/store/index.ts"; // Import your custom store
 import { notify } from "@/notify/index.ts";
 import url from "@/utils/files/url.ts";
@@ -191,7 +191,7 @@ export default {
         const newPath = url.joinPath(parentPath, this.name);
 
         if (getters.isShare()) {
-          await resourcesApi.postPublic(state.shareInfo?.hash, newPath, "", overwrite);
+          await postPublic(state.shareInfo?.hash, newPath, "", overwrite);
           state.pendingHighlight = { path: newPath, source: state.shareInfo?.hash };
           mutations.setReload(true);
           mutations.closeTopPrompt();
@@ -200,7 +200,7 @@ export default {
           this.showNotification(state.shareInfo?.hash, newPath);
           return;
         }
-        await resourcesApi.post(source, newPath, "", overwrite);
+        await post(source, newPath, "", overwrite);
         state.pendingHighlight = { path: newPath, source };
         mutations.setReload(true);
         mutations.closeTopPrompt();
@@ -232,7 +232,7 @@ export default {
                       const newPath = url.joinPath(parentPath, newName);
 
                       if (getters.isShare()) {
-                        await resourcesApi.postPublic(state.shareInfo?.hash, newPath, "", false);
+                        await postPublic(state.shareInfo?.hash, newPath, "", false);
                         state.pendingHighlight = { path: newPath, source: state.shareInfo?.hash };
                         mutations.setReload(true);
                         mutations.closeTopPrompt(); // close conflict prompt
@@ -242,7 +242,7 @@ export default {
                         this.showNotification(state.shareInfo?.hash, newPath);
                         return;
                       }
-                      await resourcesApi.post(source, newPath, "", false);
+                      await post(source, newPath, "", false);
                       state.pendingHighlight = { path: newPath, source };
                       mutations.setReload(true);
                       mutations.closeTopPrompt(); // close conflict prompt

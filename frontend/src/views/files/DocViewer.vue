@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import DOMPurify from "dompurify";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { resourcesApi } from "@/api/index.ts";
+import { fetchFilesPublic, fetchFiles, getViewURL } from "@/api/resources.ts";
 import { ensureViewToken, refreshViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import { removeLastDir } from "@/utils/files/url.ts";
@@ -40,8 +40,8 @@ async function resolveListing(req: NonNullable<typeof state.req>, directoryPath:
     // Fetch directory listing (now with '/' for root files)
     try {
       const res = getters.isShare()
-        ? await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo.hash)
-        : await resourcesApi.fetchFiles(req.source, directoryPath);
+        ? await fetchFilesPublic(directoryPath, state.shareInfo.hash)
+        : await fetchFiles(req.source, directoryPath);
       return res.items ?? [];
     } catch (err) {
       console.error("error DocViewer.vue", err);
@@ -100,7 +100,7 @@ async function loadFile() {
     }
 
     const downloadUrl = getters.isShare()
-      ? resourcesApi.getViewURL(
+      ? getViewURL(
           state.req.source,
           state.req.path ?? "",
           viewToken,
@@ -111,7 +111,7 @@ async function loadFile() {
           false,
           state.req.type || state.req.name,
         )
-      : resourcesApi.getViewURL(
+      : getViewURL(
           state.req.source,
           state.req.path ?? "",
           viewToken,
@@ -134,7 +134,7 @@ async function loadFile() {
           mutations.setRequestViewToken(viewToken);
         }
         const retryUrl = getters.isShare()
-          ? resourcesApi.getViewURL(
+          ? getViewURL(
               state.req.source,
               state.req.path ?? "",
               viewToken,
@@ -145,7 +145,7 @@ async function loadFile() {
               false,
               state.req.type || state.req.name,
             )
-          : resourcesApi.getViewURL(
+          : getViewURL(
               state.req.source,
               state.req.path ?? "",
               viewToken,

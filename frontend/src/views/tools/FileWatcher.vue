@@ -94,7 +94,7 @@
 
 <script>
 import { state, getters } from "@/store/index.ts";
-import { toolsApi } from "@/api/index.ts";
+import { fileWatcherSSE, fileWatcher, fileWatcherLatencyCheck } from "@/api/tools.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { formatTimestamp, fromNow } from "@/utils/listing/moment.ts";
 import { notify } from "@/notify/index.ts";
@@ -411,7 +411,7 @@ export default {
       this.startLatencyPing();
 
       // Create EventSource connection using the API
-      this.eventSource = toolsApi.fileWatcherSSE(
+      this.eventSource = fileWatcherSSE(
         this.selectedSource,
         this.filePath,
         this.selectedLines,
@@ -459,7 +459,7 @@ export default {
     async fetchFileContent() {
       const startTime = Date.now();
       try {
-        const data = await toolsApi.fileWatcher(this.selectedSource, this.filePath, this.selectedLines);
+        const data = await fileWatcher(this.selectedSource, this.filePath, this.selectedLines);
 
         const latency = Date.now() - startTime;
         this.currentLatency = latency;
@@ -560,7 +560,7 @@ export default {
     async pingHealthEndpoint() {
       const startTime = Date.now();
       try {
-        await toolsApi.fileWatcherLatencyCheck();
+        await fileWatcherLatencyCheck();
         const roundTripLatency = Date.now() - startTime;
         // Use half of round-trip latency as estimate for one-way latency
         this.currentLatency = Math.round(roundTripLatency / 2);

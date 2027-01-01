@@ -51,7 +51,7 @@
 </template>
 
 <script>
-import { shareApi } from "@/api/index.ts";
+import { listShares } from "@/api/share.ts";
 import SettingsTable from "@/components/ui/Table.vue";
 import Errors from "@/views/Errors.vue";
 import { mutations } from "@/store/index.ts";
@@ -111,7 +111,7 @@ export default {
       this.loading = true;
       this.error = null;
       try {
-        this.shares = await shareApi.list();
+        this.shares = await listShares();
       } catch (e) {
         this.error = e;
         this.shares = [];

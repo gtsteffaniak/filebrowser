@@ -45,7 +45,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
-import { resourcesApi } from "@/api/index.ts";
+import { getPreviewURLPublic, getPreviewURL, getViewURL, getDownloadURLPublic, getDownloadURL } from "@/api/resources.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import PreviewShell from "@/components/files/preview/PreviewShell.vue";
@@ -127,12 +127,12 @@ const raw = computed(() => {
   if (pdfConvertable.value || getRawPreview || getHeicConvertedPreview) {
     if (getters.isShare()) {
       const previewPath = removeTrailingSlash(state.req.path);
-      return resourcesApi.getPreviewURLPublic(previewPath, "original", state.req.viewToken);
+      return getPreviewURLPublic(previewPath, "original", state.req.viewToken);
     }
-    return `${resourcesApi.getPreviewURL(state.req.source, state.req.path ?? "", state.req.modified)}&size=original`;
+    return `${getPreviewURL(state.req.source, state.req.path ?? "", state.req.modified)}&size=original`;
   }
   if (getters.isShare()) {
-    return resourcesApi.getViewURL(
+    return getViewURL(
       state.req.source,
       state.req.path ?? "",
       viewToken,
@@ -144,12 +144,12 @@ const raw = computed(() => {
       typeHint,
     ) ?? undefined;
   }
-  return resourcesApi.getViewURL(state.req.source, state.req.path ?? "", viewToken, null, false, typeHint) ?? undefined;
+  return getViewURL(state.req.source, state.req.path ?? "", viewToken, null, false, typeHint) ?? undefined;
 });
 
 const downloadUrl = computed(() => {
   if (getters.isShare()) {
-    return resourcesApi.getDownloadURLPublic(
+    return getDownloadURLPublic(
       {
         path: state.shareInfo.subPath,
         hash: state.shareInfo.hash,
@@ -157,7 +157,7 @@ const downloadUrl = computed(() => {
       [state.req.path ?? ""],
     );
   }
-  return resourcesApi.getDownloadURL(state.req.source, state.req.path ?? "");
+  return getDownloadURL(state.req.source, state.req.path ?? "");
 });
 
 function openSlideshowOptions() {

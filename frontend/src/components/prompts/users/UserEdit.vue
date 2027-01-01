@@ -229,7 +229,10 @@
 
 <script>
 import { mutations, state } from "@/store/index.ts";
-import { usersApi, settingsApi, authApi, accessApi } from "@/api/index.ts";
+import { getUser, deleteUser, createUser, updateUser } from "@/api/users.ts";
+import { getUserDefaults, getSettings } from "@/api/settings.ts";
+import { beginPasskeyRegistration, isPasskeyActorPasswordCancelled, deletePasskeyCredential } from "@/api/auth.ts";
+import { getSources, getUserGroups, saveUserGroups } from "@/api/access.ts";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import SourceFilePermissions from "@/components/settings/SourceFilePermissions.vue";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
@@ -646,7 +649,7 @@ export default {
       applySectionsToFlatUser(this.user, sectionsFromFlatUser(this.profileUser));
     },
     async fetchExistingUserRecord(username) {
-      return await usersApi.get(username);
+      return await getUser(username);
     },
     defaultPermissions() {
       return {
@@ -811,7 +814,7 @@ export default {
       mutations.setLoading("users", true);
       try {
         if (this.isNew) {
-          const response = await settingsApi.getUserDefaults();
+          const response = await getUserDefaults();
           const defaults = response?.values ?? response;
           this.user = this.normalizeFormUser(defaults, { fromDefaultsTemplate: true });
           this.user.password = "";
@@ -864,7 +867,7 @@ export default {
         this.sourceList = this.user.scopes || [];
       } else {
         try {
-          const catalog = await accessApi.getSources();
+          const catalog = await getSources();
           const sources = catalog.sources || [];
           this.catalogByName = Object.fromEntries(sources.map((source) => [source.name, source]));
           this.sourceList = sources.map((source) => ({
@@ -877,7 +880,7 @@ export default {
           this.catalogByName = {};
         }
         if (!this.sourceList.length) {
-          const sources = await settingsApi.get("sources");
+          const sources = await getSettings("sources");
           this.sourceList = Array.isArray(sources) ? sources : [];
         }
       }
@@ -1213,7 +1216,7 @@ export default {
               label: this.$t("general.delete"),
               action: async () => {
                 try {
-                  await usersApi.deleteUser(this.user.username);
+                  await deleteUser(this.user.username);
                   notify.showSuccessToast(this.$t("settings.userDeleted"));
                   eventBus.emit('usersChanged');
                   mutations.closeTopPrompt(); // close delete user prompt confirmation
@@ -1234,7 +1237,7 @@ export default {
         return;
       }
       try {
-        this.groups = (await accessApi.getUserGroups(this.user.username)).groups || [];
+        this.groups = (await getUserGroups(this.user.username)).groups || [];
         this.originalGroups = [...this.groups];
         this.groupsReady = true;
       } catch (e) {
@@ -1245,7 +1248,7 @@ export default {
       if (!state.user.permissions.admin) return;
       const norm = (g) => JSON.stringify([...(g || [])].sort());
       if (norm(this.groups) === norm(this.originalGroups)) return;
-      await accessApi.saveUserGroups(username, this.groups);
+      await saveUserGroups(username, this.groups);
       this.originalGroups = [...this.groups];
       eventBus.emit("groupsChanged");
     },
@@ -1307,7 +1310,7 @@ export default {
           }
           // Skip creation on a retry after the user was created but a group change failed.
           if (!this.createdUser) {
-            await usersApi.create(payload);
+            await createUser(payload);
             this.createdUser = true;
           }
           await this.saveGroups(payload.username);
@@ -1327,7 +1330,7 @@ export default {
             mutations.closeTopPrompt();
             return;
           }
-          await usersApi.update(payload, fields);
+          await updateUser(payload, fields);
           await this.saveGroups(payload.username);
           if (payload.username === state.user.username) {
             await validateLogin();
@@ -1365,7 +1368,7 @@ export default {
         return;
       }
       try {
-        await usersApi.update(this.user, ["password"]);
+        await updateUser(this.user, ["password"]);
         eventBus.emit("usersChanged");
         notify.showSuccessToast(this.$t("settings.userUpdated"));
       } catch (e) {
@@ -1485,11 +1488,11 @@ export default {
     async addPasskey() {
       this.addingPasskey = true;
       try {
-        await authApi.beginPasskeyRegistration();
+        await beginPasskeyRegistration();
         notify.showSuccessToast(this.$t("profileSettings.passkeyAdded"));
         setTimeout(() => { window.location.reload(); }, 500);
       } catch (err) {
-        if (authApi.isPasskeyActorPasswordCancelled(err)) {
+        if (isPasskeyActorPasswordCancelled(err)) {
           return;
         }
         notify.showError(err.message || this.$t("profileSettings.passkeyAddFailed"));
@@ -1499,11 +1502,11 @@ export default {
     },
     async deletePasskey(id) {
       try {
-        await authApi.deletePasskeyCredential(id);
+        await deletePasskeyCredential(id);
         notify.showSuccessToast(this.$t("profileSettings.passkeyDeleted"));
         setTimeout(() => { window.location.reload(); }, 500);
       } catch (err) {
-        if (authApi.isPasskeyActorPasswordCancelled(err)) {
+        if (isPasskeyActorPasswordCancelled(err)) {
           return;
         }
         notify.showError(err.message || this.$t("profileSettings.passkeyDeleteFailed"));

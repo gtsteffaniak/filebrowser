@@ -54,6 +54,16 @@ export function requestTimeoutSignal(ms = defaultRequestTimeoutMs): AbortSignal 
   return controller.signal;
 }
 
+/** A JSON error body as "status: message" or the body itself */
+function errorMessage(body: string, status: number): string {
+  try {
+    const data = JSON.parse(body) as ApiErrorBody | null;
+    return data?.message ? `${status}: ${data.message}` : body;
+  } catch {
+    return body;
+  }
+}
+
 export async function fetchURL(
   url: string,
   opts?: FetchOptions,
@@ -90,7 +100,7 @@ export async function fetchURL(
 
   // Session JWT renew is handled by utils/auth session keep-alive (not per-request headers).
   if (res.status < 200 || res.status > 299) {
-    throw new HttpError(await res.text(), res.status);
+    throw new HttpError(errorMessage(await res.text(), res.status), res.status);
   }
   return res;
 }

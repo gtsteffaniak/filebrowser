@@ -49,7 +49,7 @@
 </template>
 
 <script>
-import { accessApi } from "@/api/index.ts";
+import { saveGroup } from "@/api/access.ts";
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import { eventBus } from "@/store/eventBus.ts";
@@ -103,7 +103,7 @@ export default {
       if (!this.name || this.nameError || this.saving) return;
       this.saving = true;
       try {
-        await accessApi.saveGroup(this.name.trim(), this.selected, this.isNew);
+        await saveGroup(this.name.trim(), this.selected, this.isNew);
         eventBus.emit("groupsChanged");
         mutations.closeTopPrompt(this.promptId ?? undefined);
       } catch (e) {

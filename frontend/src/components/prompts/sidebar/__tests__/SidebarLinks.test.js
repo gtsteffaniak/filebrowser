@@ -11,11 +11,9 @@ const { shareApiCreate, eventBusEmit, closeTopPrompt, showSuccessToast, showErro
     syncSidebarLinkDefaultsPolicy: vi.fn(),
   }));
 
-vi.mock("@/api", () => ({
-  shareApi: {
-    create: shareApiCreate,
-  },
-}));
+vi.mock("@/api/share.ts", () => ({
+    createShare: shareApiCreate,
+  }));
 
 vi.mock("@/store", () => ({
   mutations: {
@@ -72,7 +70,7 @@ afterEach(() => {
 });
 
 describe("SidebarLinks prompt", () => {
-  it("updates Share Defaults via eventBus without calling shareApi.create", async () => {
+  it("updates Share Defaults via eventBus without calling createShare", async () => {
     const links = [{ name: "Docs", category: "custom", target: "https://example.com" }];
     const instance = mountSidebarLinks({
       context: "share",
@@ -94,7 +92,7 @@ describe("SidebarLinks prompt", () => {
     expect(showError).not.toHaveBeenCalled();
   });
 
-  it("updates unsaved new share via eventBus without calling shareApi.create", async () => {
+  it("updates unsaved new share via eventBus without calling createShare", async () => {
     const links = [{ name: "Docs", category: "custom", target: "https://example.com" }];
     const instance = mountSidebarLinks({
       context: "share",
@@ -116,7 +114,7 @@ describe("SidebarLinks prompt", () => {
     expect(showError).not.toHaveBeenCalled();
   });
 
-  it("persists sidebar links via shareApi.create for an existing share hash", async () => {
+  it("persists sidebar links via createShare for an existing share hash", async () => {
     shareApiCreate.mockResolvedValue({});
     const links = [{ name: "Docs", category: "custom", target: "https://example.com" }];
     const instance = mountSidebarLinks({

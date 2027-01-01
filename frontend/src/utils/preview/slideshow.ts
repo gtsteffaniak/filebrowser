@@ -1,5 +1,5 @@
-import * as toolsApi from "@/api/tools.ts";
-import { resourcesApi } from "@/api/index.ts";
+import { searchFiles } from "@/api/tools.ts";
+import { getPreviewURLPublic, getPreviewURL, getViewURL } from "@/api/resources.ts";
 import { getTypeInfo, getTypeInfoFromExt, isRawImageMimeType } from "@/utils/files/mimetype.ts";
 import { joinPath, removeTrailingSlash } from "@/utils/files/url.ts";
 import { getters, state } from "@/store/index.ts";
@@ -120,7 +120,7 @@ export async function slidesFromSearch(
   const queries = slideshowConfig.includeVideos ? ["type:image", "type:video"] : ["type:image"];
   const responses = await Promise.all(
     queries.map((query) =>
-      toolsApi.search(dirPath, [source], query, false, { limit: maxItems, perSourceScopes }),
+      searchFiles(dirPath, [source], query, false, { limit: maxItems, perSourceScopes }),
     ),
   );
 
@@ -183,12 +183,11 @@ export function slideUrl(slide: SlideshowSlide, viewToken: string | null | undef
   if (slide.kind === "image" && slide.preview) {
     if (isShare) {
       if (!viewToken) return null;
-      return resourcesApi.getPreviewURLPublic(removeTrailingSlash(slide.path), "original", viewToken);
+      return getPreviewURLPublic(removeTrailingSlash(slide.path), "original", viewToken);
     }
-    return `${resourcesApi.getPreviewURL(slide.source, slide.path, slide.modified)}&size=original`;
+    return `${getPreviewURL(slide.source, slide.path, slide.modified)}&size=original`;
   }
-
   if (!viewToken) return null;
   const shareInfo: ShareInfoObject | null = isShare ? state.shareInfo : null;
-  return resourcesApi.getViewURL(slide.source, slide.path, viewToken, shareInfo, false, slide.mime || slide.name);
+  return getViewURL(slide.source, slide.path, viewToken, shareInfo, false, slide.mime || slide.name);
 }
