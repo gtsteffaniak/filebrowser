@@ -114,3 +114,10 @@ export interface UserObject {
     chunkSizeMb?: number;
   };
 }
+
+export interface UserPinnedItemPatch {
+  source: string;
+  path: string;
+  name: string;
+  action?: "add" | "remove";
+}

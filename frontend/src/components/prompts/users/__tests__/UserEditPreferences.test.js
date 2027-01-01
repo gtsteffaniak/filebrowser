@@ -10,7 +10,7 @@ const { fetchURL, fetchJSON, state, mutations } = vi.hoisted(() => ({
   mutations: { closeTopPrompt: vi.fn() },
 }));
 vi.mock("@/api", async () => ({
-  usersApi: await vi.importActual("@/api/users.js"),
+  usersApi: await vi.importActual("@/api/users.ts"),
   settingsApi: {},
   authApi: {},
   accessApi: {},
@@ -41,7 +41,7 @@ vi.mock("@/components/settings/UserProfilePreferences.vue", () => ({
   },
 }));
 
-import { get } from "@/api/users.js";
+import { get } from "@/api/users.ts";
 import UserEdit from "../UserEdit.vue";
 import UserEditPreferences from "../UserEditPreferences.vue";
 

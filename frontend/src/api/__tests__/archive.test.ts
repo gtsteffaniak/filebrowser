@@ -9,7 +9,7 @@ vi.mock("@/utils/files/url.ts", () => ({ getApiPath: (path: string) => `/api/${p
 vi.mock("@/notify/index.ts", () => ({ notify: { showError: vi.fn() } }));
 
 const respond = (data: object) => fetchMock.mockResolvedValue(new Response(JSON.stringify(data)));
-const sentBody = (): object => JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+const sentBody = (): object => JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as object;
 
 describe("ZIP encoding requests", () => {
   beforeEach(() => {

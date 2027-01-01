@@ -10,7 +10,7 @@ const { fetchURL, fetchJSON, state, mutations, notify } = vi.hoisted(() => ({
   notify: { showSuccessToast: vi.fn(), showError: vi.fn() },
 }));
 vi.mock("@/api", async () => ({
-  usersApi: await vi.importActual("@/api/users.js"),
+  usersApi: await vi.importActual("@/api/users.ts"),
   settingsApi: {},
   authApi: {},
   accessApi: {},
