@@ -354,6 +354,10 @@ func migrateV8(db *sql.DB) error {
 	stmts := []string{
 		`DELETE FROM themes WHERE scope = 'private' AND owner_id IS NOT NULL AND owner_id NOT IN (SELECT user_id FROM users)`,
 		`DELETE FROM theme_limits WHERE user_id NOT IN (SELECT user_id FROM users)`,
+		`DELETE FROM quota_counters WHERE quota_id IN (
+			SELECT 'share:' || hash FROM shares WHERE user_id NOT IN (SELECT user_id FROM users)
+		)`,
+		`DELETE FROM shares WHERE user_id NOT IN (SELECT user_id FROM users)`,
 	}
 	for _, q := range stmts {
 		if _, err := db.Exec(q); err != nil {

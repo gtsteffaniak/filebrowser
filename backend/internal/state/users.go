@@ -853,6 +853,14 @@ func commitUserDeleteLocked(user *users.User) error {
 			return fmt.Errorf("remove user quota %s: %w", qid, err)
 		}
 	}
+	for _, hash := range summary.ShareHashes {
+		if err := DeleteShareQuotaCounter(hash); err != nil {
+			return fmt.Errorf("remove share quota for %s: %w", hash, err)
+		}
+		if err := purgeShareAfterUserDelete(hash); err != nil {
+			return err
+		}
+	}
 	if err := SyncAdministratorsMembership(user.ID, false); err != nil {
 		return err
 	}

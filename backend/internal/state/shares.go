@@ -369,6 +369,35 @@ func DeleteShare(identifier string) error {
 	return nil
 }
 
+// purgeShareAfterUserDelete removes a share from runtime indexes after its SQL row was deleted.
+func purgeShareAfterUserDelete(hash string) error {
+	if strings.TrimSpace(hash) == "" {
+		return fmt.Errorf("purge share after delete: empty hash")
+	}
+	sharesMux.Lock()
+	defer sharesMux.Unlock()
+	link, exists := sharesByHash[hash]
+	if !exists {
+		return nil
+	}
+	delete(sharesByHash, hash)
+	if link.Alias != "" {
+		delete(sharesByAlias, link.Alias)
+	}
+	pathKey := makePathKey(link.SourcePath, link.Path)
+	hashes := sharesByPath[pathKey]
+	for i, h := range hashes {
+		if h == hash {
+			sharesByPath[pathKey] = append(hashes[:i], hashes[i+1:]...)
+			break
+		}
+	}
+	if len(sharesByPath[pathKey]) == 0 {
+		delete(sharesByPath, pathKey)
+	}
+	return nil
+}
+
 // UpdateSharePath updates the path for a specific share
 func UpdateSharePath(identifier, newPath string) error {
 	sharesMux.Lock()

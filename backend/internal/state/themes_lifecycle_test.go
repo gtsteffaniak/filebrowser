@@ -289,12 +289,14 @@ func TestCreateShareRejectsPrivateTheme(t *testing.T) {
 	}
 }
 
-func TestUpdateShareClearsThemeWithoutOwner(t *testing.T) {
+func TestDeleteUserRemovesOwnedShare(t *testing.T) {
 	openThemeTestDB(t)
 	admin := createThemeTestUser(t, "share-owner", true)
+	const hash = "share-owned-del"
 	link := &share.Share{
-		ShareColumns: share.ShareColumns{Hash: "shareclear"},
+		ShareColumns: share.ShareColumns{Hash: hash},
 		UserID:       admin.ID,
+		SourcePath:   "/src",
 	}
 	if err := CreateShare(link); err != nil {
 		t.Fatal(err)
@@ -302,11 +304,8 @@ func TestUpdateShareClearsThemeWithoutOwner(t *testing.T) {
 	if err := DeleteUser(admin.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := UpdateShare(link.Hash, func(s *share.Share) error {
-		s.ShareTheme = ""
-		return nil
-	}); err != nil {
-		t.Fatalf("clearing stale share theme without owner: %v", err)
+	if _, err := GetShareForManagement(hash); err == nil {
+		t.Fatal("share should be deleted with owner")
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/quota"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
@@ -379,12 +380,14 @@ func (s *SQLStore) UpdateUserUsername(oldName string, user *users.User) error {
 
 // UserDeleteSummary lists ancillary rows removed with a user (for in-memory cache cleanup).
 type UserDeleteSummary struct {
-	QuotaIDs []string
+	QuotaIDs    []string
+	ShareHashes []string
 }
 
 // DeleteUserAndRelatedData removes a user and SQL rows keyed by that user id in one transaction.
 // Private themes and theme_limits are removed by ON DELETE CASCADE on users.user_id.
-// Share rows are kept (public access is refused when the owner is missing; see share.IsDisabled).
+// Audit tables (activity_log, access_policy_audit) keep historical rows; actor user_id values
+// remain as opaque references after the user row is gone.
 func (s *SQLStore) DeleteUserAndRelatedData(id uint64) (UserDeleteSummary, error) {
 	var summary UserDeleteSummary
 	if id == 0 {
@@ -418,6 +421,35 @@ func (s *SQLStore) DeleteUserAndRelatedData(id uint64) (UserDeleteSummary, error
 		return summary, fmt.Errorf("list user quotas: %w", err)
 	}
 
+	shareRows, err := tx.Query(`SELECT hash FROM shares WHERE user_id = ?`, uid)
+	if err != nil {
+		return summary, fmt.Errorf("list user shares: %w", err)
+	}
+	for shareRows.Next() {
+		var hash string
+		if scanErr := shareRows.Scan(&hash); scanErr != nil {
+			_ = shareRows.Close()
+			return summary, fmt.Errorf("scan share hash: %w", scanErr)
+		}
+		summary.ShareHashes = append(summary.ShareHashes, hash)
+	}
+	if err := shareRows.Close(); err != nil {
+		return summary, fmt.Errorf("list user shares: %w", err)
+	}
+	if err := shareRows.Err(); err != nil {
+		return summary, fmt.Errorf("list user shares: %w", err)
+	}
+	for _, hash := range summary.ShareHashes {
+		if _, err := tx.Exec(`DELETE FROM quota_counters WHERE quota_id = ?`, quota.ShareQuotaID(hash)); err != nil {
+			return summary, fmt.Errorf("delete share quota counter for %s: %w", hash, err)
+		}
+	}
+	if len(summary.ShareHashes) > 0 {
+		if _, err := tx.Exec(`DELETE FROM shares WHERE user_id = ?`, uid); err != nil {
+			return summary, fmt.Errorf("delete user shares: %w", err)
+		}
+	}
+
 	execs := []struct {
 		label string
 		query string
@@ -426,8 +458,6 @@ func (s *SQLStore) DeleteUserAndRelatedData(id uint64) (UserDeleteSummary, error
 		{"hashed tokens", `DELETE FROM hashed_tokens WHERE user_id = ?`, []any{uid}},
 		{"access memberships", `DELETE FROM access_memberships WHERE user_id = ?`, []any{uid}},
 		{"access overrides", `DELETE FROM access_overrides WHERE principal_kind = ? AND principal_id = ?`, []any{"user", principalUID}},
-		{"activity log", `DELETE FROM activity_log WHERE user_id = ?`, []any{uid}},
-		{"policy audit", `DELETE FROM access_policy_audit WHERE actor_user_id = ?`, []any{uid}},
 	}
 	for _, step := range execs {
 		if _, err := tx.Exec(step.query, step.args...); err != nil {

@@ -57,6 +57,11 @@ func createLegacySharesDB(t *testing.T) *SQLStore {
 	if err != nil {
 		t.Fatalf("insert legacy share: %v", err)
 	}
+	// Schema v8 removes shares whose owner user_id is missing; keep this fixture referentially valid.
+	if _, err = store.db.Exec(`INSERT OR IGNORE INTO users (user_id, username, perm_api, perm_admin, perm_realtime, user_data)
+		VALUES ('1', 'legacy-share-owner', 0, 0, 0, '{}')`); err != nil {
+		t.Fatalf("insert legacy share owner user: %v", err)
+	}
 
 	// Open() always runs the idempotent alias step after migrations; mirror that here so the
 	// legacy-shaped table is writable with the current share columns.
