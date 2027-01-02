@@ -453,7 +453,7 @@ function openResult(event: MouseEvent, index: number) {
     path: item.path,
     returnTo: state.route.fullPath,
   });
-  url.goToItem(item.source, item.path, null, false, getters.isShare());
+  url.goToItem(item.source, item.path, null);
 }
 
 function clearContext(event?: Event) {

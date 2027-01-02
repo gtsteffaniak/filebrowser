@@ -526,7 +526,7 @@ useListingKeyboard({
       path: item.path,
       returnTo: route.fullPath,
     });
-    goToItem(item.source, item.path, null, false, getters.isShare());
+    goToItem(item.source, item.path, null);
   },
 });
 

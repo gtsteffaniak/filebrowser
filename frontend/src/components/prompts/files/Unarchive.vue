@@ -345,8 +345,7 @@ export default {
                 goToItemNotificationButton(
                   this.$t("buttons.goToItem"),
                   destSource || state.shareInfo?.hash,
-                  destPath,
-                  getters.isShare()
+                  destPath
                 ),
               ]
             : undefined,

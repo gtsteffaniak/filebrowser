@@ -425,11 +425,11 @@ export default {
           const next = state.navigation.nextItem;
           const prev = state.navigation.previousItem;
           if (next) {
-            url.goToItem(getters.shareHash() || next.source, next.path, undefined, false, getters.isShare());
+            url.goToItem(next.source, next.path);
           } else if (prev) {
-            url.goToItem(getters.shareHash() || prev.source, prev.path, undefined, false, getters.isShare());
+            url.goToItem(prev.source, prev.path);
           } else {
-            url.goToItem(getters.shareHash() || state.req.source, url.removeLastDir(state.req.path), {}, false, getters.isShare());
+            url.goToItem(state.req.source, url.removeLastDir(state.req.path), {});
           }
         } else {
           // Only close prompts and reload on success (or partial success)
@@ -451,8 +451,7 @@ export default {
                     goToItemNotificationButton(
                       this.$t("buttons.goToItem"),
                       destSource || getters.shareHash(),
-                      destPath,
-                      getters.isShare()
+                      destPath
                     ),
                   ]
                 : undefined,

@@ -385,8 +385,8 @@ export default {
         return "";
       }
       // getTextPreviewURL throws without a source; return "" so the icon falls back.
-      const source = this.source || state.req?.source;
-      return source || getters.isShare() ? getTextPreviewURL(source, previewPath) : "";
+      const source = getters.shareHash() || this.source || state.req?.source;
+      return source ? getTextPreviewURL(source, previewPath) : "";
     },
     isClickable() {
       return this.clickable;
@@ -707,8 +707,7 @@ export default {
               goToItemNotificationButton(
                 this.$t("buttons.goToItem"),
                 this.source,
-                this.path,
-                getters.isShare()
+                this.path
               ),
             ],
           };
@@ -914,7 +913,7 @@ export default {
           };
         }
       }
-      url.goToItem(this.source, this.path, null, false, getters.isShare());
+      url.goToItem(this.source, this.path, null);
     },
   },
 };

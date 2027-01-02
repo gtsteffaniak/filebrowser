@@ -323,8 +323,7 @@ export default {
                 goToItemNotificationButton(
                   this.$t("buttons.goToItem"),
                   destSource,
-                  archivePath,
-                  getters.isShare()
+                  archivePath
                 ),
               ]
             : undefined,

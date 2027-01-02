@@ -309,7 +309,7 @@ export function navigatePlaybackQueue(direction: number): boolean {
 
   // Trigger navigation
   mutations.setNavigationTransitioning(true);
-  url.goToItem(item.source || state.req.source, item.path, undefined, false, getters.isShare());
+  url.goToItem(item.source || state.req.source, item.path);
 
   return true;
 }

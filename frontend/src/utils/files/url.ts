@@ -204,13 +204,21 @@ export function encodedPath(path: string | undefined): string {
   return path === undefined ? "" : encodePath(path).replace(/\/{2,}/g, "/");
 }
 
-// assume non-encoded input path and source
+/**
+ * Navigates to a file or folder in a source or share.
+ * A `returnTo` on `previousHistoryItem` takes priority over `source` and `path`, unless `newTab` is set.
+ *
+ * @param source - Source name, replaced by the route's hash in a share.
+ * @param path - Unencoded path.
+ * @param previousHistoryItem - Omit to replace the current history entry instead of adding one.
+ * @param isShare - Defaults to whether the current route is a share.
+ */
 export function goToItem(
   source: string | null | undefined,
   path: string | null | undefined,
-  previousHistoryItem: HistoryItem | null | undefined,
+  previousHistoryItem?: HistoryItem | null,
   newTab = false,
-  isShare = false,
+  isShare = getters.isShare(),
 ): void {
   if (previousHistoryItem?.returnTo && !newTab) {
     let returnTo = previousHistoryItem.returnTo;
@@ -235,7 +243,9 @@ export function goToItem(
   }
   const newPath = encodedPath(path ?? "");
   const route = isShare ? "public/share" : "files";
-  const fullPath = `/${route}/${encodeURIComponent(source ?? "")}${newPath}`;
+  // in a share, the URL is addressed by the share hash instead of a source
+  const root = (isShare && getters.shareHash()) || source;
+  const fullPath = `/${route}/${encodeURIComponent(root ?? "")}${newPath}`;
   if (newTab) {
     // Use absolute URL for new tab to ensure proper navigation
     const absoluteUrl = `${window.location.origin}${globalVars.baseURL}${removeLeadingSlash(fullPath)}`;

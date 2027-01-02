@@ -317,7 +317,7 @@ function navigateToIndex(index: number) {
 }
 
 function triggerNavigation(item: FileListItem) {
-  url.goToItem(item.source || state.req.source, item.path, undefined, false, getters.isShare());
+  url.goToItem(item.source || state.req.source, item.path);
 }
 
 async function scrollToCurrentItem() {

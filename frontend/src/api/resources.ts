@@ -41,7 +41,8 @@ type FetchFilesOptions = {
   skipExtendedAttrs?: boolean;
   signal?: AbortSignal;
   password?: string;
-  isShare?: boolean;
+  /** List this share instead of the one in the route, eg: to browse it from FileList */
+  shareHash?: string | null;
 };
 
 const VIEW_TOKEN_TTL_SECONDS = 15 * 60;
@@ -247,9 +248,9 @@ function cacheViewTokenFromListing(data: ResourceResponse): void {
 export async function fetchFiles(
   source: string | null | undefined,
   path: string,
-  { content = false, metadata = false, skipExtendedAttrs = false, signal, password = "", isShare = false }: FetchFilesOptions = {},
+  { content = false, metadata = false, skipExtendedAttrs = false, signal, password = "", shareHash }: FetchFilesOptions = {},
 ): Promise<ResourceResponse> {
-  const hash = getters.shareHash() || (isShare ? source : "")
+  const hash = shareHash || getters.shareHash()
   if (hash) {
     const apiPath = getPublicApiPath("resources", {
       path: path,

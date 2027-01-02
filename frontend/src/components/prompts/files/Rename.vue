@@ -266,8 +266,7 @@ export default {
 
           if (isCurrentItem) {
             // Navigate to the renamed file
-            const source = getters.shareHash() || this.item.source;
-            url.goToItem(source, newPath, undefined, false, getters.isShare()); // When undefined will not create browser history
+            url.goToItem(this.item.source, newPath); // Without a history item, no browser history is created
           } else {
             mutations.setReload(true);
           }

@@ -320,12 +320,7 @@ watch(pickerSort, async () => {
 onMounted(async () => {
   if (props.fileList) {
     fillFromList();
-  } else if (props.browseShare || getters.isShare()) {
-    const hash = props.browseShare || getters.shareHash();
-    const startPath = props.browseShare ? "/" : path.value;
-    void withLoading(() => fetchFiles(hash, startPath, { isShare: true }).then(fillOptions));
   } else {
-    // Normal browse mode: fetch files
     const sourceToUse = currentSource.value;
     const pathToUse = path.value; // Use the path initialized above which respects browsePath
     const initialReq = {
@@ -333,9 +328,9 @@ onMounted(async () => {
       source: sourceToUse,
       path: pathToUse,
     };
-    // Fetch the initial data for the source
-    if (currentSource.value !== state.req.source || props.browsePath) {
-      void withLoading(() => fetchFiles(sourceToUse, pathToUse).then(fillOptions));
+    // Reuse the current listing unless browsing somewhere else
+    if (props.browseShare || sourceToUse !== state.req.source || props.browsePath) {
+      void withLoading(() => fetchFiles(sourceToUse, pathToUse, { shareHash: props.browseShare }).then(fillOptions));
     } else {
       const pending = fillOptions(initialReq);
       if (pending) void withLoading(() => pending);
@@ -422,7 +417,7 @@ function resetToShare(newHash: string) {
   selected.value = null;
   selectedSource.value = null;
   selectedType.value = null;
-  void withLoading(() => fetchFiles(newHash, "/", { isShare: true }).then(fillOptions));
+  void withLoading(() => fetchFiles(source.value, "/", { shareHash: newHash }).then(fillOptions));
 }
 
 function fillOptions(req: { source?: string; type?: string; items?: FileListItem[] }): Promise<unknown> | undefined {
@@ -436,10 +431,7 @@ function fillOptions(req: { source?: string; type?: string; items?: FileListItem
       selectEntry(filePath);
       return pending;
     };
-    if (!props.browseSource && (props.browseShare || getters.isShare())) {
-      return fetchFiles(props.browseShare || getters.shareHash(), parent, { isShare: true }).then(showParent);
-    }
-    return fetchFiles(source.value ?? currentSource.value, parent).then(showParent);
+    return fetchFiles(source.value ?? currentSource.value, parent, { shareHash: props.browseShare }).then(showParent);
   }
   // Sets the current path and resets the current items.
   // Use path (the path we're browsing) instead of req.path (which may be relative)
@@ -536,20 +528,8 @@ function next(itemPath: string) {
   selected.value = null;
   selectedSource.value = null;
   selectedType.value = null;
-
-  // Priority: browseSource > browseShare > isShare
-  if (props.browseSource) {
-    // Explicitly browsing a source - use files API
-    source.value = sourceToUse;
-    void withLoading(() => fetchFiles(sourceToUse, itemPath).then(fillOptions));
-  } else if (props.browseShare || getters.isShare()) {
-    // Browsing a share - use public API
-    const hashToUse = props.browseShare || getters.shareHash();
-    void withLoading(() => fetchFiles(hashToUse, itemPath, { isShare: true }).then(fillOptions));
-  } else {
-    source.value = sourceToUse;
-    void withLoading(() => fetchFiles(sourceToUse, itemPath).then(fillOptions));
-  }
+  source.value = sourceToUse || source.value;
+  void withLoading(() => fetchFiles(sourceToUse, itemPath, { shareHash: props.browseShare }).then(fillOptions));
 }
 
 function handleItemClick(item: ListEntry, _index: number, event: MouseEvent) {
@@ -561,41 +541,28 @@ function handleItemClick(item: ListEntry, _index: number, event: MouseEvent) {
     navigateToItem(item);
     return;
   }
-  // Picker #3355: the ".." row is the parent-folder shortcut; a single click
-  // navigates to it so the copy/move destination picker can go up a level.
-  // `event.detail > 1` swallows the second half of a double-click, and the
-  // path check swallows clicks on a stale row that was replaced.
   if (item.name === "..") {
     if (event.detail > 1 || path.value === item.path) return;
     select(item.path);
     next(item.path);
     return;
   }
-  // "Single-click to open files": a click on a folder opens it, like the main
-  // listing does. `event.detail > 1` swallows the second half of a double-click
-  // so the folder is not opened twice, and so a row that replaced it (a file or
-  // another folder) is not selected or opened by the same double-click.
   if (state.user?.singleClick) {
     if (event.detail > 1) return;
     if (item.type === "directory") {
-      // Like the ".." row, emit the clicked folder as the destination right away so
-      // Move/Copy never keeps the previous folder while the listing is loading.
       select(item.path);
       next(item.path);
       return;
     }
   }
-  // Browse mode: single click selects only, emit selected, do not navigate
   select(item.path);
 }
 
 function handleItemDblClick(item: ListEntry, _index: number, event: MouseEvent) {
   event.preventDefault();
   event.stopPropagation();
-  // In browse mode ".." is the single-click parent shortcut; a double-click on it
-  // navigates nothing extra (main's `if (.. && (!fileList || path === item.path)) return`).
+
   if (item.name === ".." && (!props.fileList || path.value === item.path)) return;
-  // In single-click mode the click already opened the folder.
   if (state.user?.singleClick && !props.fileList && item.type === "directory") return;
 
   next(item.path);
@@ -659,12 +626,7 @@ function jumpTo(jumpSource: string, jumpPath: string | null) {
   selected.value = null;
   selectedSource.value = null;
   selectedType.value = null;
-  if (props.browseShare || getters.isShare()) {
-    const hashToUse = props.browseShare || getters.shareHash();
-    void withLoading(() => fetchFiles(hashToUse, p, { isShare: true }).then(fillOptions));
-  } else {
-    void withLoading(() => fetchFiles(jumpSource, p).then(fillOptions));
-  }
+  void withLoading(() => fetchFiles(jumpSource, p, { shareHash: props.browseShare }).then(fillOptions));
 }
 
 function fillFromList() {
@@ -760,9 +722,7 @@ function followCurrentItem() {
 function navigateToItem(item: ListEntry) {
   mutations.closeTopPrompt();
   mutations.setNavigationTransitioning(true);
-  const isShare = !!props.browseShare || getters.isShare();
-  const itemSource = isShare ? state.shareInfo?.hash : item.source || state.req.source;
-  url.goToItem(itemSource, item.path, undefined, false, isShare);
+  url.goToItem(item.source || state.req.source, item.path);
 }
 
 defineExpose({ items, path, source, fillOptions, jumpTo });
@@ -775,7 +735,6 @@ defineExpose({ items, path, source, fillOptions, jumpTo });
   --listing-col-modified: 8.5rem;
 }
 
-/* a bit of padding after the column inset */
 .sticky-header :deep(.listing-item-header.desktop-view) {
   padding-right: calc(var(--listing-col-gap) + 0.5em);
 }
@@ -785,23 +744,19 @@ defineExpose({ items, path, source, fillOptions, jumpTo });
   margin-left: 0.1em;
 }
 
-/* File picker specific: make non-link items interactive */
 .listing-items :deep(.listing-item.clickable) {
   cursor: pointer;
 }
 
-/* Current file (quick jump) */
 .listing-items :deep(.listing-item.current-item) {
   background: var(--primaryColor) !important;
   color: #fff !important;
 }
 
-/* Item that opened the context menu */
 .listing-items :deep(.listing-item.context-item) {
   background: color-mix(in srgb, var(--primaryColor) 25%, transparent) !important;
 }
 
-/* Highlight selected items with primary color */
 .listing-items :deep(.listing-item.activebutton) {
   background: var(--primaryColor) !important;
   color: #fff !important;
@@ -839,7 +794,6 @@ defineExpose({ items, path, source, fillOptions, jumpTo });
   font-size: 2.2em;
 }
 
-/* Loading spinner (not part of listing.css) */
 .loading-spinner-wrapper {
   display: flex;
   align-items: center;

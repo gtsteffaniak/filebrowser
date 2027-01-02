@@ -526,10 +526,9 @@ async function showInfoPrompt() {
   mutations.closeHovers();
   if (item && needsDetails) {
     const startedAt = { prompt: state.promptIdCounter, route: router.currentRoute.value.fullPath };
-    const shareHash = inShare ? state.shareInfo.hash : "";
     const itemPath = item.path ?? "";
     try {
-      const folder = await fetchFiles(shareHash || item.source, itemPath, { skipExtendedAttrs: true });
+      const folder = await fetchFiles(item.source, itemPath, { skipExtendedAttrs: true });
       item = { ...item, size: folder.size, modified: folder.modified, created: folder.created };
     } catch (_e) {
       // info still opens with what is known
@@ -547,7 +546,7 @@ async function showInfoPrompt() {
 function navToItem() {
   const item = firstSelected.value;
   if (!item) return;
-  goToItem(item.source, item.path, {}, true, getters.isShare());
+  goToItem(item.source, item.path, {}, true);
   mutations.closeHovers();
 }
 
