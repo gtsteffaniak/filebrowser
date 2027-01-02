@@ -133,7 +133,7 @@ export default {
         case '#edit': return true;
         case '#preview': return false;
       }
-      return !!state.user.preferEditorForMarkdown;
+      return !!state.user?.preferEditorForMarkdown;
     },
     showSaveBeforeExitPrompt(onConfirmAction: { (): void; (): void; }) {
       mutations.showPrompt({

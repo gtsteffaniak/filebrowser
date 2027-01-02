@@ -13,7 +13,7 @@ type ArchiveFormat = "zip" | "tar.gz";
 
 function resolveItems(selection: DownloadSelection): DownloadTarget[] {
   return selection.flatMap((entry) => {
-    const item = typeof entry === "number" ? state.req.items.at(entry) : entry;
+    const item = typeof entry === "number" ? state.req?.items.at(entry) : entry;
     return item ? [item] : [];
   });
 }

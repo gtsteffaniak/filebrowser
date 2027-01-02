@@ -64,6 +64,11 @@ import {
 } from "../htmlPreview.ts";
 import { state } from "@/store/index.ts";
 
+function loadedReq() {
+  if (!state.req) throw new Error("expected a loaded request");
+  return state.req;
+}
+
 describe("HTML_PREVIEW_SANDBOX constant", () => {
   it("uses same-origin without scripts so the session cookie reaches subresources", () => {
     expect(HTML_PREVIEW_SANDBOX).toContain("allow-same-origin");
@@ -127,8 +132,8 @@ describe(buildPreviewResourceUrl, () => {
   });
 
   it("does not match sibling tokens from a different directory", () => {
-    const original = state.req.parentDirItems;
-    state.req.parentDirItems = [
+    const original = loadedReq().parentDirItems;
+    loadedReq().parentDirItems = [
       { name: "app.js", path: "/other/app.js", viewToken: "wrong-token" },
     ];
     try {
@@ -136,7 +141,7 @@ describe(buildPreviewResourceUrl, () => {
       expect(url).toBe("app.js");
       expect(url).not.toContain("wrong-token");
     } finally {
-      state.req.parentDirItems = original;
+      loadedReq().parentDirItems = original;
     }
   });
 

@@ -28,14 +28,16 @@ function copyCut(event: KeyboardEvent, key: string) {
   if ((event.target as HTMLElement).tagName.toLowerCase() === "input") {
     return;
   }
+  const req = state.req;
+  if (!req) return;
 
   const clipboardItems = (state.selected as number[])
     .map((i): ClipboardEntry | null => {
-      const item = state.req.items.at(i);
+      const item = req.items.at(i);
       if (!item) return null;
       return {
         from: item.path,
-        fromSource: (item.source || state.req.source) as string,
+        fromSource: (item.source || req.source) as string,
         name: item.name,
         isDir: item.type === "directory",
       };
@@ -73,14 +75,16 @@ async function handleInternalPaste() {
   }
 
   // Construct destination path properly (without URL prefix)
-  const reqPath = state.req.path as string;
+  const req = state.req;
+  if (!req?.path) return;
+  const reqPath = req.path;
   const destPath = reqPath.endsWith("/") ? reqPath : `${reqPath}/`;
 
   const items = clipboard.items.map((item) => ({
     from: item.from,
     fromSource: item.fromSource,
     to: destPath + item.name,
-    toSource: state.req.source,
+    toSource: req.source,
     name: item.name,
     isDir: item.isDir,
   }));
@@ -114,7 +118,7 @@ async function handleInternalPaste() {
             return;
           }
 
-          const conflict = checkConflict(items, state.req.items);
+          const conflict = checkConflict(items, state.req?.items ?? []);
 
           if (conflict) {
             mutations.showPrompt({

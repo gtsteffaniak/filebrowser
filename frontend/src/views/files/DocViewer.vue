@@ -73,6 +73,7 @@ let loadSeq = 0;
 async function loadFile() {
   const seq = ++loadSeq;
   try {
+    if (!state.req) return;
     const filename = state.req.name;
     // Check if the filename is valid and ends with .docx
     if (!filename?.toLowerCase().endsWith(".docx")) {
@@ -90,12 +91,13 @@ async function loadFile() {
     let viewToken: string | undefined = state.req.viewToken;
     try {
       viewToken = await ensureViewToken(state.req.source);
-      if (requestViewIdentity(state.req) === viewIdentity) {
+      if (state.req && requestViewIdentity(state.req) === viewIdentity) {
         mutations.setRequestViewToken(viewToken);
       }
     } catch (err) {
       console.warn("Failed to refresh view token for DOCX preview:", err);
     }
+    if (!state.req) return;
     const downloadUrl = getViewURL(
           state.req.source,
           state.req.path ?? "",
@@ -113,6 +115,7 @@ async function loadFile() {
       try {
         const refreshed = await refreshViewToken(state.req.source, viewToken);
         viewToken = refreshed.viewToken;
+        if (!state.req) return;
         if (requestViewIdentity(state.req) === viewIdentity) {
           mutations.setRequestViewToken(viewToken);
         }
@@ -154,7 +157,7 @@ async function loadFile() {
   }
 }
 
-watch(() => state.req.path, () => { void loadFile() }, { immediate: true });
+watch(() => state.req?.path, () => { void loadFile() }, { immediate: true });
 
 watch(() => state.req, (newReq) => {
   if (newReq?.path && newReq.name) {
@@ -189,6 +192,7 @@ watch(() => state.req, (newReq) => {
 
 onMounted(() => {
   mutations.resetSelected();
+  if (!state.req) return;
   mutations.addSelected({
     name: state.req.name ?? "",
     path: state.req.path ?? "",

@@ -5,6 +5,8 @@ import type { ClipboardEntry, FileListItem, ReqObject, Sorting } from "@/types/f
 import type { NotificationHistoryEntry } from "@/notify/message.ts";
 import type { ShareInfoObject } from "@/types/shares.ts";
 import type { SourceInfo } from "@/types/sources.ts";
+import type { SearchResult } from "@/types/tools.ts";
+import type { SearchFilters } from "@/composables/search/useSearchFilters.ts";
 import type { DisplayPreferences, UserObject } from "@/types/users.ts";
 import type {
   GlobalSettings,
@@ -14,6 +16,15 @@ import type {
   ToolAccessDefaults,
   UserDefaultsEnforcement,
 } from "@/types/settings.ts";
+
+export interface QuickSearchForm extends SearchFilters {
+  value: string;
+  results: SearchResult[];
+  noneMessage: string;
+  selectedSource: string;
+  showPreviewImages: boolean;
+  advancedOptionsExpanded: boolean;
+}
 
 /** Prompt handlers can differ per prompt */
 export type PromptHandler = (...args: never[]) => unknown;
@@ -67,7 +78,7 @@ export interface StoreState {
     kind: "quick" | "advanced";
     key?: string;
     items: FileListItem[];
-    form?: Record<string, unknown>;
+    form?: QuickSearchForm;
     sorting?: Sorting;
     focus?: { source?: string; path: string };
   } | null;
@@ -132,8 +143,8 @@ export interface StoreState {
     info: Record<string, SourceInfo>;
     defaultSource?: string;
   };
-  user: UserObject;
-  req: ReqObject;
+  user: UserObject | null;
+  req: ReqObject | null;
   listing: {
     category: string;
     letter: string;

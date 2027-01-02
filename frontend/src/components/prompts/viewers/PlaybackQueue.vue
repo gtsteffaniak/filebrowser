@@ -260,10 +260,12 @@ function getThumbnailUrl(item: FileListItem) {
 function setMode(mode: string) {
   if (mode !== "single" && mode !== "sequential" && mode !== "shuffle") return;
   if (mode === playbackMode.value) return;
-  const listing = state.navigation.listing || state.req?.parentDirItems || [];
+  const currentItem = state.req;
+  if (!currentItem) return;
+  const listing = state.navigation.listing || currentItem.parentDirItems || [];
   cyclePlaybackModes(playbackMode.value, {
     listing,
-    currentItem: state.req,
+    currentItem,
     isShare: getters.isShare(),
     targetMode: mode
   });
@@ -317,7 +319,7 @@ function navigateToIndex(index: number) {
 }
 
 function triggerNavigation(item: FileListItem) {
-  url.goToItem(item.source || state.req.source, item.path);
+  url.goToItem(item.source || state.req?.source, item.path);
 }
 
 async function scrollToCurrentItem() {

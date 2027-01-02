@@ -112,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, useTemplateRef, watch, type Ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { useListingContextMenu } from "@/composables/listing/useListingContextMenu.ts";
 import { useSearchFilters } from "@/composables/search/useSearchFilters.ts";
@@ -128,6 +128,7 @@ import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
+import type { QuickSearchForm } from "@/store/types.ts";
 import type { SearchResult } from "@/types/tools.ts";
 import url from "@/utils/files/url.ts";
 import { globalVars } from "@/utils/config/constants.ts";
@@ -156,10 +157,6 @@ let restoring = false;
 const debouncedSubmit = debounce(() => submit(), 250);
 const { filters, buildRequest, toRouteQuery } = useSearchFilters({ onChange: () => void submitNow() });
 const { isRunning, run: runSearchRequest, abort: abortSearch } = useSearchRequest();
-
-const formRefs: Record<string, Ref<unknown>> = {
-  value, results, noneMessage, selectedSource, ...toRefs(filters), showPreviewImages, advancedOptionsExpanded,
-};
 
 const eventTheme = computed(() => getters.eventTheme());
 const disableSearchOptions = computed(() => state.user?.disableSearchOptions);
@@ -412,21 +409,39 @@ function setSearchResults() {
   };
 }
 
-function getSearchForm() {
-  return Object.fromEntries(Object.entries(formRefs).map(([key, field]) => [key, field.value]));
+function getSearchForm(): QuickSearchForm {
+  return {
+    ...filters,
+    value: value.value,
+    results: results.value,
+    noneMessage: noneMessage.value,
+    selectedSource: selectedSource.value,
+    showPreviewImages: showPreviewImages.value,
+    advancedOptionsExpanded: advancedOptionsExpanded.value,
+  };
 }
 
 async function restoreSearchResults() {
   const search = state.searchResults;
   if (!search?.form) return;
-  const { results: savedResults, ...fields } = search.form as { results: SearchResult[] };
+  const {
+    results: savedResults,
+    value: savedValue,
+    noneMessage: savedNoneMessage,
+    selectedSource: savedSource,
+    showPreviewImages: savedShowPreviewImages,
+    advancedOptionsExpanded: savedAdvancedOptionsExpanded,
+    ...savedFilters
+  } = search.form;
   const focus = search.focus;
   search.focus = undefined;
   restoring = true;
-  for (const [key, field] of Object.entries(fields)) {
-    const target = formRefs[key];
-    if (target) target.value = field;
-  }
+  value.value = savedValue;
+  noneMessage.value = savedNoneMessage;
+  selectedSource.value = savedSource;
+  Object.assign(filters, savedFilters);
+  showPreviewImages.value = savedShowPreviewImages;
+  advancedOptionsExpanded.value = savedAdvancedOptionsExpanded;
   await nextTick();
   restoring = false;
   results.value = savedResults.filter((s) => search.items.some((i) => url.isSameItem(i, resultToItem(s))));

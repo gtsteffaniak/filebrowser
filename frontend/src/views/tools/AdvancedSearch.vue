@@ -418,7 +418,7 @@ const isAdvancedSearchRoute = computed(() => (route.path || "") === "/tools/adva
 const shareInfo = computed(() => state.shareInfo);
 /** Keys from `state.sources.info`, sorted (sidebar catalogue). */
 const sourceNameList = computed(() => Object.keys(state.sources.info || {}).sort());
-const disableSearchOptions = computed(() => state.user.disableSearchOptions);
+const disableSearchOptions = computed(() => state.user?.disableSearchOptions);
 const termJoinDividerLabel = computed(() => {
   const raw = termsJoinAnd.value
     ? t("general.and")
@@ -510,7 +510,7 @@ useListingKeyboard({
   // Results come from several sources and each with its own permissions
   canModify: () =>
     (state.selected as number[]).every(
-      (index) => !!getters.sourcePermissions(state.req.items.at(index)?.source).modify,
+      (index) => !!getters.sourcePermissions(state.req?.items.at(index)?.source).modify,
     ),
   ignoreEditableTargets: true,
   parentNavigation: false,
@@ -880,7 +880,7 @@ function listingItemKey(item: FileListItem) {
 
 function selectedItemKeys() {
   return (state.selected as number[])
-    .map((index) => state.req.items.at(index))
+    .map((index) => state.req?.items.at(index))
     .filter((item): item is FileListItem => !!item)
     .map(listingItemKey);
 }
@@ -889,7 +889,7 @@ function selectedItemKeys() {
 function restoreSelection(keys: string[]) {
   const known = new Set(keys);
   mutations.setSelected(
-    (state.req.items as FileListItemIndex[])
+    ((state.req?.items ?? []) as FileListItemIndex[])
       .filter((item) => known.has(listingItemKey(item)))
       .map((item) => item.index),
   );

@@ -258,8 +258,8 @@ const virtual = useListingVirtualization<{ file: UploadItem; index: number }>({
 });
 
 const uploadSettingsDescription = computed(() => {
-  const maxConcurrentUpload = state.user.fileLoading?.maxConcurrentUpload;
-  const uploadChunkSizeMb = state.user.fileLoading?.uploadChunkSizeMb;
+  const maxConcurrentUpload = state.user?.fileLoading?.maxConcurrentUpload;
+  const uploadChunkSizeMb = state.user?.fileLoading?.uploadChunkSizeMb;
   if (uploadChunkSizeMb === 0) {
     return t("prompts.uploadSettingsNoChunk", { maxConcurrentUpload });
   }
@@ -267,16 +267,17 @@ const uploadSettingsDescription = computed(() => {
 });
 
 // Upload settings
-const maxConcurrentUpload = ref(state.user.fileLoading?.maxConcurrentUpload);
-const uploadChunkSizeMb = ref(state.user.fileLoading?.uploadChunkSizeMb);
-const clearAll = ref(state.user.fileLoading?.clearAll || false);
+const maxConcurrentUpload = ref(state.user?.fileLoading?.maxConcurrentUpload);
+const uploadChunkSizeMb = ref(state.user?.fileLoading?.uploadChunkSizeMb);
+const clearAll = ref(state.user?.fileLoading?.clearAll || false);
 
 async function updateUploadSettings() {
+  if (!state.user) return;
   try {
     const data = {
       ...state.user,
       fileLoading: {
-        ...state.user.fileLoading,
+        ...state.user?.fileLoading,
         maxConcurrentUpload: maxConcurrentUpload.value,
         uploadChunkSizeMb: uploadChunkSizeMb.value,
         clearAll: clearAll.value,
@@ -341,7 +342,7 @@ function showRenamePrompt() {
 async function renameUploadFolder(oldName: string, newName: string) {
   try {
     // Check if the new name already exists
-    const existingItems = new Set(((state.req.items ?? []) as { name: string }[]).map((i) => i.name));
+    const existingItems = new Set(((state.req?.items ?? []) as { name: string }[]).map((i) => i.name));
     if (existingItems.has(newName)) {
       notify.showError(new Error(`A folder named "${newName}" already exists`));
       return;
@@ -460,7 +461,7 @@ watch(isUploading, (active) => {
 });
 
 const hasClearable = computed(() => {
-  if (state.user.fileLoading?.clearAll) {
+  if (state.user?.fileLoading?.clearAll) {
     // For "clear all" mode: check for completed, error, conflict, or paused uploads
     return files.value.some(
       (file) =>
@@ -486,7 +487,7 @@ function handleVisibilityChange() {
 
 // Helper to get the destination path (from prop or fallback to current request)
 function getDestinationPath(): string {
-  return props.targetPath || state.req.path || "";
+  return props.targetPath || state.req?.path || "";
 }
 
 const isFile = (item: unknown): item is File => item instanceof File;

@@ -4,7 +4,7 @@ import { getVirtualListing } from "@/utils/listing/virtualListingRegistry.ts";
 
 /** Selects the item at `index` in the current listing and scrolls it into view. False when its element isn't rendered yet. */
 export function selectAndScrollToIndex(index: number, replaceSelection = false): boolean {
-  const item = state.req.items.at(index);
+  const item = state.req?.items.at(index);
   if (item === undefined) return false;
   if (replaceSelection) {
     mutations.resetSelected();

@@ -298,11 +298,11 @@ watch(activeTab, (tab) => {
 });
 
 function formatDate(date?: string) {
-  return date ? formatTimestamp(date, state.user.locale) : "";
+  return date ? formatTimestamp(date, state.user?.locale) : "";
 }
 
 function relativeDate(date?: string) {
-  return date ? fromNow(date, state.user.locale) : "";
+  return date ? fromNow(date, state.user?.locale) : "";
 }
 
 async function loadMediaDetails() {

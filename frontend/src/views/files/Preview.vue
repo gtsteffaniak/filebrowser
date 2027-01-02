@@ -27,7 +27,7 @@
         allow="web-share"
         class="pdf"
         :src="raw"
-        :title="req.name || 'PDF'"
+        :title="req?.name || 'PDF'"
       ></iframe>
     </div>
     <PreviewNotice
@@ -77,15 +77,15 @@ const showSlideshowButton = computed(
 );
 
 const previewType = computed(() => {
-  if (getters.fileViewingDisabled(state.req.name ?? "")) {
+  if (getters.fileViewingDisabled(state.req?.name ?? "")) {
     return "preview";
   }
   return getters.previewType();
 });
 
 const pdfConvertable = computed(() => {
-  const ext = `.${(state.req.name ?? "").split(".").pop()?.toLowerCase()}`;
-  if (state.user.disableViewingExt?.includes(ext)) {
+  const ext = `.${(state.req?.name ?? "").split(".").pop()?.toLowerCase()}`;
+  if (state.user?.disableViewingExt?.includes(ext)) {
     return false;
   }
   const list: string[] = globalVars.docPreviewExtensions || [];
@@ -96,13 +96,13 @@ const pdfConvertable = computed(() => {
 const isHeicAndViewable = computed(() => state.isSafari || Boolean(state.req?.hasPreview));
 
 const showImage = computed(() => {
-  if (getters.fileViewingDisabled(state.req.name ?? "")) {
+  if (getters.fileViewingDisabled(state.req?.name ?? "")) {
     return false;
   }
-  if (state.req.type === "image/heic" || state.req.type === "image/heif") {
+  if (state.req?.type === "image/heic" || state.req?.type === "image/heif") {
     return isHeicAndViewable.value;
   }
-  if (isRawImageMimeType(state.req.type)) {
+  if (isRawImageMimeType(state.req?.type)) {
     return true;
   }
   return previewType.value === "image" || pdfConvertable.value;
@@ -110,33 +110,33 @@ const showImage = computed(() => {
 
 const isPdf = computed(
   () =>
-    !getters.fileViewingDisabled(state.req.name ?? "") &&
-    (state.req.type?.toLowerCase() === "application/pdf" || state.req.name?.toLowerCase().endsWith(".pdf") === true),
+    !getters.fileViewingDisabled(state.req?.name ?? "") &&
+    (state.req?.type?.toLowerCase() === "application/pdf" || state.req?.name?.toLowerCase().endsWith(".pdf") === true),
 );
 // Skip in-app PDF iframe on mobile Chromium; show open/download fallback instead.
 const usePdfPreviewFallback = computed(() => isPdf.value && getters.isMobile() && isChromiumBasedBrowser());
 
 const raw = computed(() => {
-  const viewToken = state.req.viewToken;
-  const typeHint = state.req.type || state.req.name;
-  const isHeicOrHeif = state.req.type === "image/heic" || state.req.type === "image/heif";
+  const viewToken = state.req?.viewToken;
+  const typeHint = state.req?.type || state.req?.name;
+  const isHeicOrHeif = state.req?.type === "image/heic" || state.req?.type === "image/heif";
 
-  const getRawPreview = isRawImageMimeType(state.req.type);
+  const getRawPreview = isRawImageMimeType(state.req?.type);
   // HEIC/HEIF at size=original for non-Safari; Safari full size is resolved in ExtendedImage.
   const getHeicConvertedPreview = isHeicOrHeif && !state.isSafari && state.req?.hasPreview;
   if (pdfConvertable.value || getRawPreview || getHeicConvertedPreview) {
-    const previewPath = getters.isShare() ? removeTrailingSlash(state.req.path) : state.req.path ?? "";
-    return getPreviewURL(state.req.source, previewPath, { modified: state.req.modified, size: "original" });
+    const previewPath = getters.isShare() ? removeTrailingSlash(state.req?.path) : state.req?.path ?? "";
+    return getPreviewURL(state.req?.source, previewPath, { modified: state.req?.modified, size: "original" });
   }
-  return getViewURL(state.req.source, state.req.path ?? "", viewToken, false, typeHint) ?? undefined;
+  return getViewURL(state.req?.source, state.req?.path ?? "", viewToken, false, typeHint) ?? undefined;
 });
 
-const downloadUrl = computed(() => getDownloadURL(state.req.source, state.req.path ?? ""));
+const downloadUrl = computed(() => getDownloadURL(state.req?.source, state.req?.path ?? ""));
 
 function openSlideshowOptions() {
   mutations.showPrompt({
     name: "SlideshowOptions",
-    props: { startName: state.req.name },
+    props: { startName: state.req?.name },
   });
 }
 
@@ -147,13 +147,13 @@ async function loadPreviewForReq() {
     return;
   }
   const owner = ++loadOwner;
-  const path = state.req.path;
+  const path = state.req?.path;
   await loadListingContext();
 
-  if (owner !== loadOwner || state.req.path !== path) {
+  if (owner !== loadOwner || state.req?.path !== path) {
     return;
   }
-  await updatePreview(() => owner !== loadOwner || state.req.path !== path);
+  await updatePreview(() => owner !== loadOwner || state.req?.path !== path);
   if (owner !== loadOwner) {
     return;
   }

@@ -224,18 +224,19 @@ export function goToItem(
     let returnTo = previousHistoryItem.returnTo;
     const search = state.searchResults;
     mutations.resetAll();
-    if (search?.focus) {
+    const req = state.req;
+    if (search?.focus && req) {
       // if not in search results go to its parent folder instead
-      const inResults = search.items.some((i) => isSameItem(i, state.req));
-      search.focus = inResults ? { source: state.req.source, path: state.req.path ?? "" } : undefined;
-      if (!inResults) returnTo = buildItemUrl(state.req.source, getParentDir(state.req.path));
+      const inResults = search.items.some((i) => isSameItem(i, req));
+      search.focus = inResults ? { source: req.source, path: req.path ?? "" } : undefined;
+      if (!inResults) returnTo = buildItemUrl(req.source, getParentDir(req.path));
     }
     mutations.setPreviousHistoryItem(search?.focus ? (previousHistoryItem as StoredHistoryItem) : null);
     void router.push(returnTo);
     return;
   }
   const cv = getters.currentView();
-  if (source === state.sources.current && path === state.req.path && cv === "listingView") {
+  if (source === state.sources.current && path === state.req?.path && cv === "listingView") {
     return;
   }
   if (!newTab && previousHistoryItem && cv === "listingView") {

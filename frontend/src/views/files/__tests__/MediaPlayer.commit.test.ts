@@ -116,6 +116,11 @@ vi.mock("@/components/files/player/VideoPlayer.vue", () => ({
 import { getLyrics, getSubtitleContent, getDirectoryMetadataMap } from "@/api/media.ts";
 import { mutations, state } from "@/store/index.ts";
 
+function loadedReq() {
+  if (!state.req) throw new Error("expected a loaded request");
+  return state.req;
+}
+
 const audio = (name: string, extra: Partial<ReqObject> = {}) =>
   ({
     name,
@@ -215,7 +220,7 @@ describe("MediaPlayer committed source", () => {
     });
     state.req = audio("b.mp3");
     await settle();
-    state.req = { ...state.req, metadata: { hasLyrics: true, title: "patched" } };
+    state.req = { ...loadedReq(), metadata: { hasLyrics: true, title: "patched" } };
     await settle();
     release();
     await settle();
@@ -227,7 +232,7 @@ describe("MediaPlayer committed source", () => {
   it("does not fetch lyrics again for a re-commit of the same file", async () => {
     await mountView(audio("a.mp3"));
     vi.mocked(getLyrics).mockClear();
-    state.req = { ...state.req, metadata: { hasLyrics: true, title: "patched" } };
+    state.req = { ...loadedReq(), metadata: { hasLyrics: true, title: "patched" } };
     await settle();
     expect(getLyrics).not.toHaveBeenCalled();
     expect(audioStub()?.dataset.lyrics).toBe("1");

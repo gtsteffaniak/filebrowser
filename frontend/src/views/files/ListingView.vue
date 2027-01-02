@@ -77,7 +77,7 @@
                 :index="item.index"
                 :name="item.name"
                 :isDir="item.type === 'directory'"
-                :source="req.source"
+                :source="req?.source"
                 :modified="item.modified"
                 :created="item.created"
                 :type="item.type"
@@ -205,7 +205,7 @@ const loading = computed(() => getters.isLoading());
 const containerStyles = computed(() => {
   // Dynamic padding-top: applied to the entire container (loading spinner + listing items)
   const isEmpty = numDirs.value + numFiles.value + numPinned.value === 0;
-  const isRootPath = state.req.path === "/" || !state.req.path;
+  const isRootPath = state.req?.path === "/" || !state.req?.path;
   if (isEmpty) {
     return { "padding-top": "4.1em" }; // Empty - no files or folders
   } else if (isRootPath) {
@@ -478,7 +478,7 @@ async function handlePaste(event: ClipboardEvent) {
           name: "upload",
           props: {
             initialItems: itemsFromClipboard,
-            targetPath: state.req.path,
+            targetPath: state.req?.path,
           },
         });
       }

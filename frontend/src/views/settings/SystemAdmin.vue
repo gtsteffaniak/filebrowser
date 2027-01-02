@@ -36,7 +36,7 @@ import type { MediaSettings } from "@/types/media.ts";
 
 const { t } = useI18n();
 
-const disableUpdateNotifications = ref(state.user.disableUpdateNotifications ?? false);
+const disableUpdateNotifications = ref(state.user?.disableUpdateNotifications ?? false);
 const analyticsEnabled = ref(false);
 const publishSupported = ref(false);
 const analyticsLoading = ref(false);

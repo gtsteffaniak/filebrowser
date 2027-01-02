@@ -2,8 +2,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from "vue"
 import { state, getters } from "@/store/index.ts";
 import { throttle } from "@/utils/browser/timing.ts";
 
+const userGallerySize = () => state.user?.gallerySize ?? 3;
+
 export function useListingLayout(options: { container?: Ref<HTMLElement | null> } = {}) {
-  const columnWidth = ref(250 + state.user.gallerySize * 50);
+  const columnWidth = ref(250 + userGallerySize() * 50);
   const width = ref(window.innerWidth);
 
   const numColumns = computed(() => {
@@ -16,7 +18,7 @@ export function useListingLayout(options: { container?: Ref<HTMLElement | null> 
       return 1;
     }
     if (getters.viewMode() === "icons") {
-      const containerSize = 70 + state.user.gallerySize * 15;
+      const containerSize = 70 + userGallerySize() * 15;
       let columns = Math.floor(elem.offsetWidth / containerSize);
       if (columns === 0) {
         columns = 1;
@@ -35,7 +37,7 @@ export function useListingLayout(options: { container?: Ref<HTMLElement | null> 
   const itemStyles = computed(() => {
     const viewMode = getters.viewMode();
     const styles: Record<string, string> = {};
-    const size = state.user.gallerySize;
+    const size = userGallerySize();
 
     if (viewMode === "icons") {
       const baseSize = 20 + (size * 15); // 35px to 155px
@@ -95,9 +97,9 @@ export function useListingLayout(options: { container?: Ref<HTMLElement | null> 
   });
 
   watch(
-    () => state.user.gallerySize,
+    userGallerySize,
     () => {
-      columnWidth.value = 250 + state.user.gallerySize * 50;
+      columnWidth.value = 250 + userGallerySize() * 50;
     },
   );
 

@@ -305,7 +305,7 @@ class UploadManager {
         dirPaths.slice(i, i + listBatchSize).map(async (dirPath) => {
           listings.set(
             dirPath,
-            await listDirectoryEntries(state.req.source ?? "", dirPath)
+            await listDirectoryEntries(state.req?.source ?? "", dirPath)
           );
         })
       );
@@ -417,7 +417,7 @@ class UploadManager {
 
       if (topLevelDirs.size > 0) {
         // First try using state.req.items if available (regular uploads)
-        const existingItems = new Set((state.req.items || []).map((i) => i.name));
+        const existingItems = new Set((state.req?.items || []).map((i) => i.name));
         let conflictingDirs = [...topLevelDirs.intersection(existingItems)];
         let probedDirs = new Set<string>();
 
@@ -471,7 +471,7 @@ class UploadManager {
       // against the current listing (renaming is only offered for folders).
       const currentDir = state.req?.path?.endsWith("/") ? state.req.path : `${state.req?.path}/`;
       if (!getters.isShare() && currentDir === basePath) {
-        const existingNames = new Set((state.req.items || []).map((i) => i.name));
+        const existingNames = new Set((state.req?.items || []).map((i) => i.name));
         const hasLooseConflict = Array.from(items).some(
           (item) => !item.relativePath?.includes("/") && existingNames.has(item.file.name)
         );
@@ -506,6 +506,10 @@ class UploadManager {
         this.probedDirs.clear();
         return [];
       }
+    }
+    const destination = state.req;
+    if (!destination) {
+      throw new Error("Cannot upload: no folder is loaded");
     }
 
     const effectiveOverwrite = this.overwriteAll || overwrite;
@@ -550,7 +554,7 @@ class UploadManager {
           type: "directory",
           isToplevelDir: pathParts.length === 1,
           path: `${basePath}${dir}`,
-          source: state.req.source,
+          source: destination.source,
           // Existing folders are merged into when skipping existing files.
           overwrite: effectiveOverwrite || skipExisting,
         };
@@ -576,7 +580,7 @@ class UploadManager {
         status: "pending", // pending, uploading, paused, completed, error
         xhr: null,
         path: destinationPath, // Full destination path
-        source: state.req.source,
+        source: destination.source,
         overwrite: effectiveOverwrite || item.overwriteExisting === true,
         lastProgressTime: null, // Track when progress was last updated
         connectionIssue: false, // Flag for connection-related issues
@@ -612,7 +616,7 @@ class UploadManager {
     }
     // An aborted batch still needs the bookkeeping below, only no new uploads are scheduled
     if (!this.quotaBatchAborted) {
-      const maxConcurrent = state.user.fileLoading?.maxConcurrentUpload || 3;
+      const maxConcurrent = state.user?.fileLoading?.maxConcurrentUpload || 3;
       const queue = toRaw(this.queue);
       // Directories stay open until completed
       const openDirs = new Set(
@@ -727,7 +731,7 @@ class UploadManager {
     upload.status = "uploading";
 
     // Default to 5 MB when unset; explicit 0 disables chunking (single-shot upload).
-    const chunkSizeMb = state.user.fileLoading?.uploadChunkSizeMb ?? 5;
+    const chunkSizeMb = state.user?.fileLoading?.uploadChunkSizeMb ?? 5;
     const chunkSize = chunkSizeMb * 1024 * 1024;
 
     // Single-shot upload when chunking is disabled or file is smaller than chunk size.
@@ -833,7 +837,7 @@ class UploadManager {
   }
 
   chunkSizeBytes(): number {
-    const chunkSizeMb = state.user.fileLoading?.uploadChunkSizeMb ?? 5;
+    const chunkSizeMb = state.user?.fileLoading?.uploadChunkSizeMb ?? 5;
     return chunkSizeMb * 1024 * 1024;
   }
 
@@ -1039,7 +1043,7 @@ class UploadManager {
         this.queue.splice(i, 1);
         hadCompleted = true;
       }
-      if (state.user.fileLoading?.clearAll) {
+      if (state.user?.fileLoading?.clearAll) {
         if (status === "error" || status === "conflict" || status === "paused") {
           if (status === "paused") {
             this.abortUpload(upload);

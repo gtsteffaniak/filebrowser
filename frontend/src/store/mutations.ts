@@ -174,7 +174,7 @@ export const mutations = {
     state.disableEventThemes = true;
     syncEventTheme(false);
     // Set theme color back to user's preference or default
-    if (state.user.themeColor) {
+    if (state.user?.themeColor) {
       document.documentElement.style.setProperty("--primaryColor", state.user.themeColor);
     } else {
       // Remove the override to use the default CSS variable
@@ -273,6 +273,7 @@ export const mutations = {
     state.showOverflowMenu = !state.showOverflowMenu;
   },
   setWatchDirChangeAvailable() {
+    if (!state.req) return;
     state.req.hasUpdate = true;
   },
   setPreviewSource: (value: string) => {
@@ -449,7 +450,7 @@ export const mutations = {
     state.sources = sources;
   },
   setGallerySize: (value: number) => {
-    if (value === state.user.gallerySize) {
+    if (!state.user || value === state.user.gallerySize) {
       return;
     }
     state.user.gallerySize = value
@@ -652,7 +653,7 @@ export const mutations = {
     try {
       // If value is null or undefined, emit state change and exit early
       if (!value) {
-        state.user = null as unknown as UserObject;
+        state.user = null;
         state.enforcedUserDefaults = {};
         state.sidebarLinkDefaultsPolicy = { items: [] };
         state.shareDefaultsPolicy = { values: {}, enforced: {} };
@@ -903,10 +904,11 @@ export const mutations = {
     mutations.setMultiple(false);
   },
   selectAllItems: (options = { multiple: true }) => {
-    if (state.req?.items?.length > 0) {
+    const items = state.req?.items;
+    if (items?.length) {
       // Close hovers
       mutations.closeHovers();
-      mutations.setSelected(state.req.items.map((_item, index) => index));
+      mutations.setSelected(items.map((_item, index) => index));
       if (options.multiple) {
         mutations.setMultiple(true);
       }
@@ -1158,7 +1160,7 @@ export const mutations = {
   clearRequest: () => {
     // Set req to null to prevent API calls with empty paths
     // Components should check for null req before accessing
-    state.req = null as unknown as ReqObject;
+    state.req = null;
     state.selected = rawList([]);
     mutations.setMultiple(false);
   },
@@ -1169,6 +1171,7 @@ export const mutations = {
     state.route = value;
   },
   updateListingSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
+    if (!state.user) return;
     if (!state.user.sorting) {
       state.user.sorting = {} as Sorting;
     }
@@ -1189,6 +1192,7 @@ export const mutations = {
     }
   },
   updateListingItems: () => {
+    if (!state.req) return;
     mutations.replaceRequest(state.req);
   },
   updateClipboard: (value: StoreState['clipboard']) => {
@@ -1243,6 +1247,7 @@ export const mutations = {
     state.tooltip.pointerEvents = false;
   },
   setMaxConcurrentUpload: (value: number) => {
+    if (!state.user) return;
     if (!state.user.fileLoading) {
       state.user.fileLoading = {};
     }
@@ -1273,10 +1278,10 @@ export const mutations = {
     prefs = setObjectProperty(prefs, source, newSourceLevel);
     state.displayPreferences = prefs;
 
-    const isAnonymous = state.user.username === 'anonymous';
-    if (!isAnonymous) {
+    const username = state.user?.username;
+    if (username !== undefined && username !== 'anonymous') {
       let allPrefs = JSON.parse(localStorage.getItem("displayPreferences") || "{}");
-      allPrefs = setObjectProperty(allPrefs, state.user.username, prefs);
+      allPrefs = setObjectProperty(allPrefs, username, prefs);
       localStorage.setItem("displayPreferences", JSON.stringify(allPrefs));
     }
   },

@@ -119,7 +119,7 @@ const editorContent = computed(() => {
   if (!isStateSynced.value) {
     return ""; // Show blank content until synced
   }
-  return req.value.content === "empty-file-x6OlSil" ? "" : (req.value.content || "");
+  return req.value?.content === "empty-file-x6OlSil" ? "" : (req.value?.content || "");
 });
 // Editor mode/language
 const editorLanguageMode = computed(() => {
@@ -146,7 +146,7 @@ const editorReadOnly = computed(() => {
   if (!isStateSynced.value) {
     return true; // Read-only until synced
   }
-  return req.value.type === "textImmutable";
+  return req.value?.type === "textImmutable";
 });
 const isMarkdownFile = computed(() => {
   if (props.viewerMode) return false;
@@ -185,7 +185,7 @@ watch(() => state.navigation.isTransitioning, (isTransitioning) => {
 
 // Update originalReq and lock saves when req changes during navigation
 watch(req, (newReq, oldReq) => {
-  if (!props.viewerMode && newReq && (newReq.path !== oldReq?.path || newReq.source !== oldReq.source)) {
+  if (!props.viewerMode && newReq && (newReq.path !== oldReq?.path || newReq.source !== oldReq?.source)) {
     // Update originalReq to the new file
     originalReq.value = newReq;
     isDirty = false; // Reset dirty flag for new file

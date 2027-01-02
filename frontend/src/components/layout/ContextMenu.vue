@@ -191,7 +191,7 @@ const providedItems = computed<MenuItem[]>(() => {
   }
   const selected = state.selected;
   if (selected.length === 0) return [];
-  const reqItems = state.req.items;
+  const reqItems = state.req?.items ?? [];
   const result: MenuItem[] = [];
   for (const entry of selected) {
     const item = typeof entry === "number" ? reqItems.at(entry) : entry;
@@ -217,7 +217,7 @@ const selectedCount = computed(() =>
 const firstSelected = computed<MenuItem | null>(() => {
   if (hasExplicitItems.value) return props.items?.[0] ?? null;
   const entry = state.selected[0];
-  return (typeof entry === "number" ? state.req.items.at(entry) : entry) ?? null;
+  return (typeof entry === "number" ? state.req?.items.at(entry) : entry) ?? null;
 });
 
 /** Distinct sources of the selection, without building the item list. */
@@ -227,7 +227,7 @@ const selectionSources = computed<string[]>(() => {
   if (hasExplicitItems.value) {
     for (const item of props.items ?? []) seen.add(item.source || fallback);
   } else if (state.selected.length > 0) {
-    const reqItems = state.req.items;
+    const reqItems = state.req?.items ?? [];
     for (const entry of state.selected) {
       const item = typeof entry === "number" ? reqItems.at(entry) : entry;
       if (item != null) seen.add(item.source || fallback);
@@ -446,7 +446,7 @@ const isPreview = computed(() => getters.isPreviewView());
 
 const showWatch = computed(() => {
   if (isMediaRequest(state.req)) return false;
-  return hasDownload.value && !state.req.isDir && !getters.isShare();
+  return hasDownload.value && !state.req?.isDir && !getters.isShare();
 });
 
 const showGoToRaw = computed(() => {
@@ -471,16 +471,16 @@ const showEditButton = computed(() => {
   if (getters.isSplitViewActive() || getters.currentView() === "editor") return false;
   const allowEdit =
     permissions.value.modify || (getters.isShare() && state.shareInfo?.allowModify);
-  return isRichTextPreviewMimeType(state.req.type) && !!allowEdit;
+  return isRichTextPreviewMimeType(state.req?.type) && !!allowEdit;
 });
 
 const showPreviewButton = computed(() => {
   if (getters.isSplitViewActive()) return false;
   if (getters.currentView() !== "editor") return false;
-  return isRichTextPreviewMimeType(state.req.type);
+  return isRichTextPreviewMimeType(state.req?.type);
 });
 
-const showParentFolderInPreview = computed(() => isPreview.value && state.req.path !== "/");
+const showParentFolderInPreview = computed(() => isPreview.value && state.req?.path !== "/");
 
 // The header overflow button only exists outside the listing and advanced search views.
 const hasOverflowItems = computed(
@@ -556,8 +556,8 @@ function showAccessPrompt() {
   mutations.showPrompt({
     name: "access",
     props: {
-      sourceName: item?.source || state.req.source,
-      path: item?.path || state.req.path,
+      sourceName: item?.source || state.req?.source,
+      path: item?.path || state.req?.path,
     },
   });
 }
@@ -565,12 +565,13 @@ function showAccessPrompt() {
 function showQuotaPrompt() {
   mutations.closeHovers();
   const target = firstSelected.value || state.req;
+  if (!target) return;
   mutations.showPrompt({
     name: "Quota",
     props: {
       item: target,
-      source: target?.source || state.req.source,
-      path: target?.path || state.req.path,
+      source: target?.source || state.req?.source,
+      path: target?.path || state.req?.path,
     },
   });
 }
@@ -621,7 +622,7 @@ function showUploadPrompt() {
   const target = item && isFolderItem(item) ? item : state.req;
   mutations.showPrompt({
     name: "upload",
-    props: { targetPath: target.path, targetSource: target.source },
+    props: { targetPath: target?.path, targetSource: target?.source },
   });
 }
 
@@ -701,7 +702,7 @@ const copyUrlToClipboard = () =>
 const copyWebdavUrlToClipboard = () => {
   const item = firstSelected.value;
   return copyAndClose(
-    `${window.location.origin}${buildWebDavUrl(item?.source || state.req.source, item?.path || "/")}`,
+    `${window.location.origin}${buildWebDavUrl(item?.source || state.req?.source, item?.path || "/")}`,
   );
 };
 
@@ -710,15 +711,15 @@ function showArchivePrompt() {
   const items = providedItems.value.map((item) => ({
     path: item.path,
     name: item.name,
-    source: item.source || state.req.source,
+    source: item.source || state.req?.source,
   }));
   if (items.length === 0) return;
   mutations.showPrompt({
     name: "archive",
     props: {
       items,
-      source: state.req.source,
-      currentPath: state.req.path || "/",
+      source: state.req?.source,
+      currentPath: state.req?.path || "/",
     },
   });
 }
@@ -731,7 +732,7 @@ function showUnarchivePrompt(item: MenuItem | ReqObject | null = firstSelected.v
     props: {
       item: {
         path: item.path || (item as MenuItem).from,
-        source: item.source || state.req.source,
+        source: item.source || state.req?.source,
         name: item.name,
       },
     },

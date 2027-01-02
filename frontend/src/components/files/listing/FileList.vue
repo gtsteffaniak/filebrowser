@@ -172,15 +172,15 @@ const root = useTemplateRef<HTMLElement>("root");
 const list = useTemplateRef<HTMLElement>("list");
 
 const fallbackModified = new Date().toISOString();
-const initialSource = props.browseSource || state.req.source;
+const initialSource = props.browseSource || state.req?.source;
 // If browsePath is provided, use it; otherwise use current path or root
 let initialPath: string;
 if (props.browsePath) {
   initialPath = props.browsePath;
-} else if ((props.browseSource && props.browseSource !== state.req.source) || props.browseShare) {
+} else if ((props.browseSource && props.browseSource !== state.req?.source) || props.browseShare) {
   initialPath = "/";
 } else {
-  initialPath = state.req.path ?? "/";
+  initialPath = state.req?.path ?? "/";
 }
 
 const items = ref<ListEntry[]>([]);
@@ -222,7 +222,7 @@ const promptCount = computed(() => state.prompts.length);
 const sourcePath = computed(() => ({ source: source.value, path: path.value }));
 const availableSources = computed(() =>
   // Get all available sources from state.sources.info
-  state.sources.info ? Object.keys(state.sources.info) : [state.req.source]
+  state.sources.info ? Object.keys(state.sources.info) : [state.req?.source]
 );
 const sourceOptions = computed(() => availableSources.value.map((value) => ({ value, label: value })));
 const showSourceSelector = computed(() => {
@@ -329,7 +329,7 @@ onMounted(async () => {
       path: pathToUse,
     };
     // Reuse the current listing unless browsing somewhere else
-    if (props.browseShare || sourceToUse !== state.req.source || props.browsePath) {
+    if (props.browseShare || sourceToUse !== state.req?.source || props.browsePath) {
       void withLoading(() => fetchFiles(sourceToUse, pathToUse, { shareHash: props.browseShare }).then(fillOptions));
     } else {
       const pending = fillOptions(initialReq);
@@ -398,7 +398,7 @@ function isFileTypeAllowed(itemType?: string) {
 
 function resetToSource(newSource: string) {
   // Use current path if browsing the same source as current, otherwise start at root
-  const newPath = (newSource === state.req.source ? state.req.path : "/") ?? "/";
+  const newPath = (newSource === state.req?.source ? state.req?.path : "/") ?? "/";
   // Reset to the appropriate path for the new source
   path.value = newPath;
   source.value = newSource;
@@ -722,7 +722,7 @@ function followCurrentItem() {
 function navigateToItem(item: ListEntry) {
   mutations.closeTopPrompt();
   mutations.setNavigationTransitioning(true);
-  url.goToItem(item.source || state.req.source, item.path);
+  url.goToItem(item.source || state.req?.source, item.path);
 }
 
 defineExpose({ items, path, source, fillOptions, jumpTo });

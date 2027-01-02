@@ -86,7 +86,7 @@ export async function validateLogin(isPublicRoute = false): Promise<void> {
   await mutations.syncToolAccessDefaultsPolicy();
   await mutations.syncShareDefaultsPolicy();
   // Public share/static routes use the public API; proxy session cookie login is protected-only.
-  if (state.user.loginMethod === "proxy" && !isPublicRoute) {
+  if (state.user?.loginMethod === "proxy" && !isPublicRoute) {
     const loginPath = getApiPath("auth/login")
     const loginRes = await fetch(loginPath, {
       method: "POST",

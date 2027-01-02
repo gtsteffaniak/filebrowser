@@ -43,6 +43,16 @@ import {
   type UploadStatus,
 } from "../upload.ts";
 
+function loadedReq() {
+  if (!state.req) throw new Error("expected a loaded request");
+  return state.req;
+}
+
+function loadedUser() {
+  if (!state.user) throw new Error("expected a logged-in user");
+  return state.user;
+}
+
 const post = vi.mocked(postFn);
 const listDirectoryEntries = vi.mocked(listDirectoryEntriesFn);
 const isShare = vi.mocked(getters.isShare);
@@ -106,7 +116,7 @@ afterEach(() => {
 describe("directory upload ordering", () => {
   it("waits for each directory before starting its children", async () => {
     // A populated listing avoids the separate top-level directory probe.
-    state.req.items = [listed("unrelated.txt", 1)];
+    loadedReq().items = [listed("unrelated.txt", 1)];
     const parent = deferred();
     post.mockReturnValueOnce(parent.promise).mockResolvedValue("");
 
@@ -120,7 +130,7 @@ describe("directory upload ordering", () => {
     expect(post.mock.calls.map((call) => call[1])).toEqual([
       "/base/folder/", "/base/folder/child/", "/base/folder/child/a.txt",
     ]);
-    state.req.items = [];
+    loadedReq().items = [];
   });
 });
 
@@ -395,13 +405,13 @@ describe("conflicts on loose files", () => {
   const looseItem = (name: string, size: number) => ({ file: { name, size } as File, relativePath: name });
 
   afterEach(() => {
-    state.req.items = [];
+    loadedReq().items = [];
     uploadManager.setOnConflict(() => {});
     uploadManager.overwriteAll = null;
   });
 
   it("asks what to do when a loose file already exists in the current folder, without offering rename", async () => {
-    state.req.items = [listed("done.mov", 100)];
+    loadedReq().items = [listed("done.mov", 100)];
     const onConflict = vi.fn();
     uploadManager.setOnConflict(onConflict);
 
@@ -413,7 +423,7 @@ describe("conflicts on loose files", () => {
   });
 
   it("uploads only the missing files after choosing to skip existing ones", async () => {
-    state.req.items = [listed("done.mov", 4096)];
+    loadedReq().items = [listed("done.mov", 4096)];
     listDirectoryEntries.mockResolvedValue(
       new Map([["done.mov", { size: 4096, type: "video/quicktime" }]])
     );
@@ -433,9 +443,9 @@ describe("conflicts on loose files", () => {
     const onConflict = vi.fn();
     uploadManager.setOnConflict(onConflict);
 
-    state.req.items = [listed("other.mov", 1)];
+    loadedReq().items = [listed("other.mov", 1)];
     await uploadManager.add("/base/", [looseItem("new.mov", 5)]);
-    state.req.items = [listed("new.mov", 1)];
+    loadedReq().items = [listed("new.mov", 1)];
     await uploadManager.add("/elsewhere/", [looseItem("new.mov", 5)]);
 
     expect(onConflict).not.toHaveBeenCalled();
@@ -472,13 +482,13 @@ describe("hasOngoingUploads", () => {
   });
 
   it("clears isUploading when clearAll removes the last paused upload", () => {
-    Object.assign(state.user.fileLoading ?? {}, { clearAll: true });
+    Object.assign(loadedUser().fileLoading ?? {}, { clearAll: true });
     addUpload("paused");
     uploadManager.activeUploads = 0;
     vi.mocked(mutations.setIsUploading).mockClear();
     uploadManager.clearCompleted();
     expect(mutations.setIsUploading).toHaveBeenCalledWith(false);
-    Object.assign(state.user.fileLoading ?? {}, { clearAll: false });
+    Object.assign(loadedUser().fileLoading ?? {}, { clearAll: false });
   });
 });
 

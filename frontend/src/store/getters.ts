@@ -122,7 +122,7 @@ export const getters = {
     }
     let path = state.route.path ?? "";
 
-    if (state.req.type && state.req.type !== "directory") {
+    if (state.req?.type && state.req?.type !== "directory") {
       path = path.slice(0, path.lastIndexOf("/") + 1) || "/";
     }
 
@@ -170,7 +170,7 @@ export const getters = {
   },
   /** Sort used by nextPrevious and quick jump */
   navigationSorting: () => {
-    const searchSorting = getters.searchNavigationItems(state.req) ? state.searchResults?.sorting : undefined;
+    const searchSorting = state.req && getters.searchNavigationItems(state.req) ? state.searchResults?.sorting : undefined;
     return state.navigation.sorting || searchSorting || getters.sorting();
   },
   searchNavigationItems: (item: Partial<FileListItem>) => {
@@ -185,7 +185,7 @@ export const getters = {
   pickerSorting: () => {
     return state.pickerSorting || { by: "name", asc: true };
   },
-  previewType: () => getTypeInfo(state.req.type).simpleType,
+  previewType: () => getTypeInfo(state.req?.type).simpleType,
   /** Audio/video preview uses folder listing nav links unless a multi-item playback queue is active. */
   isPreviewPlaybackQueueNavMode: () => {
     const previewType = getters.previewType();
@@ -242,7 +242,7 @@ export const getters = {
       }
       return defaultDarkMode(state.systemDark)
     }
-    return resolveDarkMode(state.user.darkMode, defaultDarkMode(state.systemDark), state.systemDark)
+    return resolveDarkMode(state.user?.darkMode, defaultDarkMode(state.systemDark), state.systemDark)
   },
   isLoggedIn: () => {
     if (state.user === null) {
@@ -267,14 +267,14 @@ export const getters = {
     }
     return false
   },
-  isAdmin: () => state.user.permissions?.admin === true,
+  isAdmin: () => state.user?.permissions?.admin === true,
   isFiles: () => (state.route.path ?? '').startsWith('/files'),
-  isListing: () => getters.isFiles() || (getters.isShare() && state.req.type === 'directory'),
+  isListing: () => getters.isFiles() || (getters.isShare() && state.req?.type === 'directory'),
   selectedCount: () =>
     Array.isArray(state.selected) ? state.selected.length : 0,
   getFirstSelected: () => {
     const first = state.selected[0];
-    return typeof first === 'number' ? state.req.items[first] : first;
+    return typeof first === 'number' ? state.req?.items[first] : first;
   },
   isSingleFileSelected: () =>
     getters.selectedCount() === 1 &&
@@ -287,11 +287,11 @@ export const getters = {
       return buildItemUrl(first.source, first.path)
     }
     const first = state.selected[0] as number;
-    const item = state.req.items[first];
+    const item = state.req?.items[first];
     return item ? buildItemUrl(item.source, item.path) : "";
   },
   reqNumDirs: () => {
-    if (!state.req.items) {
+    if (!state.req?.items) {
       return 0
     }
     let dirCount = 0
@@ -306,7 +306,7 @@ export const getters = {
     return dirCount
   },
   reqNumFiles: () => {
-    if (!state.req.items) {
+    if (!state.req?.items) {
       return 0
     }
     let fileCount = 0
@@ -436,24 +436,25 @@ export const getters = {
     if (pathname.startsWith(`/settings`)) return 'settings';
     if (pathname.startsWith(`/tools`)) return 'tools';
 
-    if (state.req.type !== undefined) {
-      const reqName = state.req.name ?? "";
+    const req = state.req;
+    if (req?.type !== undefined) {
+      const reqName = req.name ?? "";
       const ext = `.${reqName.split(".").pop()?.toLowerCase() ?? ""}`;
       if (state.user.disableViewingExt?.includes(ext)) return 'preview';
-      if (state.req.type === 'directory') {
+      if (req.type === 'directory') {
         // ?slideshow=1 on a folder shows the fullscreen slideshow view.
         const query = state.route?.query as Record<string, string | undefined> | undefined;
         return query?.slideshow === '1' ? 'slideshow' : 'listingView';
       }
       if (getters.isWopiFile(reqName) && !getters.isShare()) return 'wopiEditor';
-      if (state.req.onlyOfficeId && !getters.officeViewingDisabled(reqName)) return 'onlyOfficeEditor';
-      if (getTypeInfo(state.req.type).simpleType === '3d-model') return 'threeJsViewer';
+      if (req.onlyOfficeId && !getters.officeViewingDisabled(reqName)) return 'onlyOfficeEditor';
+      if (getTypeInfo(req.type).simpleType === '3d-model') return 'threeJsViewer';
 
-      if ('content' in state.req && isRichTextPreviewMimeType(state.req.type)) {
+      if ('content' in req && isRichTextPreviewMimeType(req.type)) {
         const hash = window.location.hash;
-        const isHtml = isHtmlMimeType(state.req.type);
+        const isHtml = isHtmlMimeType(req.type);
         const preferEditor = isHtml ? state.user.preferEditorForHtml : state.user.preferEditorForMarkdown;
-        const isMarkdown = state.req.type === 'text/markdown' || state.req.type === 'text/x-markdown';
+        const isMarkdown = req.type === 'text/markdown' || req.type === 'text/x-markdown';
 
         const canEdit = getters.sourcePermissions().modify || (getters.isShare() && state.shareInfo?.allowModify);
         if (isMarkdown && state.editor.markdownSplitView && !getters.isMobile() && canEdit) {
@@ -467,10 +468,10 @@ export const getters = {
         return 'markdownViewer';
       }
 
-      if ('content' in state.req) return 'editor';
-      if (state.req.type.startsWith('application/epub')) return 'epubViewer';
-      if (state.req.type.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) return 'docViewer';
-      const simpleType = getTypeInfo(state.req.type).simpleType;
+      if ('content' in req) return 'editor';
+      if (req.type.startsWith('application/epub')) return 'epubViewer';
+      if (req.type.startsWith('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) return 'docViewer';
+      const simpleType = getTypeInfo(req.type).simpleType;
       if ((simpleType === 'audio' || simpleType === 'video') && !getters.fileViewingDisabled(reqName)) return 'mediaPlayer';
       return 'preview';
     }
@@ -510,7 +511,7 @@ export const getters = {
       }
     }
     const ext = ` ${getFileExtension(filename)}`;
-    if (state.user.disableViewingExt) {
+    if (state.user?.disableViewingExt) {
       const disabledExts = ` ${state.user.disableViewingExt.toLowerCase()}`;
       if (disabledExts.includes(ext.toLowerCase())) {
         return true
@@ -518,9 +519,6 @@ export const getters = {
     }
     return false
   },
-  // isWopiFile reports whether a file opens in the WOPI editor: the office
-  // editor is Collabora, its discovery declares the extension, and the user
-  // has not disabled office viewing for it.
   isWopiFile: (filename: string) => {
     if (globalVars.officeProduct !== 'collabora') return false
     const name = filename || ''
@@ -533,7 +531,7 @@ export const getters = {
   },
   officeViewingDisabled: (filename: string) => {
     const ext = ` ${getFileExtension(filename)}`;
-    const disabledList = state.user.disableOnlyOfficeExt || ''
+    const disabledList = state.user?.disableOnlyOfficeExt || ''
     if (disabledList === '*') {
       return true
     }
@@ -609,7 +607,7 @@ export const getters = {
     const isSidebarVisible = getters.isSidebarVisible()
     if (isSidebarVisible) {
       if (cv === "tools") {
-        if (state.user.stickySidebar) {
+        if (state.user?.stickySidebar) {
           return "menu";
         }
         return "back";

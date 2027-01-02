@@ -3,7 +3,7 @@ import { fetchFiles, getPreviewURL } from "@/api/resources.ts";
 import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import type { FileListItem } from "@/types/files.ts";
+import type { FileListItem, ReqObject } from "@/types/files.ts";
 import { navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import { goToItem, removeLastDir } from "@/utils/files/url.ts";
 
@@ -24,7 +24,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
   function listingContextKey(directoryPath: string): string {
     return getters.isShare()
       ? `share:${state.shareInfo?.hash || ""}:${directoryPath}`
-      : `source:${state.req.source || ""}:${directoryPath}`;
+      : `source:${state.req?.source || ""}:${directoryPath}`;
   }
 
   /**
@@ -33,6 +33,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
    * came with the request, if any.
    */
   async function loadListingContext(isStale?: () => boolean) {
+    if (!state.req) return;
     const currentDirectoryPath = removeLastDir(state.req.path) || "/";
     const currentListingKey = listingContextKey(currentDirectoryPath);
     if (listingKey.value !== currentListingKey) {
@@ -44,14 +45,14 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
       const viewIdentity = requestViewIdentity(state.req);
       try {
         const viewToken = await ensureViewToken(state.req.source);
-        if (viewToken && requestViewIdentity(state.req) === viewIdentity) {
+        if (viewToken && state.req && requestViewIdentity(state.req) === viewIdentity) {
           mutations.setRequestViewToken(viewToken);
         }
       } catch (err) {
         console.warn("Failed to refresh view token for preview:", err);
       }
     }
-    if (unmounted || isStale?.()) return;
+    if (unmounted || isStale?.() || !state.req) return;
     const parentItems = state.req.parentDirItems;
     const hasNewParentItems = Boolean(parentItems) && toRaw(parentItems) !== adoptedParentItems;
     if (!listing.value || listingIsFailureFallback.value || hasNewParentItems) {
@@ -73,6 +74,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
 
   /** Loads the folder listing if needed and sets up prev/next navigation for the current file. */
   async function updatePreview(isStale?: () => boolean) {
+    if (!state.req) return;
     const generation = ++previewGeneration;
     const isInactive = () => unmounted || generation !== previewGeneration || !!isStale?.();
     const expectedPath = state.req.path;
@@ -93,6 +95,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
           const res: { items?: FileListItem[] } = await fetchFiles(state.req.source, directoryPath);
           if (
             isInactive() ||
+            !state.req ||
             state.req.path !== expectedPath ||
             listingContextKey(directoryPath) !== expectedListingKey
           ) {
@@ -103,6 +106,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
         } catch (error) {
           if (
             isInactive() ||
+            !state.req ||
             state.req.path !== expectedPath ||
             listingContextKey(directoryPath) !== expectedListingKey
           ) {
@@ -133,6 +137,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
 
   function selectCurrentItem() {
     mutations.resetSelected();
+    if (!state.req) return;
     mutations.addSelected({
       name: state.req.name,
       path: state.req.path,
@@ -196,13 +201,14 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
       exitPreviewFromImageGesture();
       return;
     }
-    mutations.replaceRequest({} as typeof state.req); // Reset request data
+    mutations.replaceRequest({} as ReqObject); // Reset request data
     const uri = `${removeLastDir(state.route.path)}/`;
     router.push({ path: uri });
   }
 
   function showDeletePrompt() {
     const item = state.req;
+    if (!item) return;
     const previewUrl = item.hasPreview
       ? getPreviewURL(item.source, item.path ?? "", { modified: item.modified })
       : null;

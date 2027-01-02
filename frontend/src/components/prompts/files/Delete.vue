@@ -126,17 +126,19 @@ const itemsToDelete = computed<DeleteItem[]>(() => {
     return props.items;
   }
   // Otherwise, compute from state (backward compatibility)
+  const req = state.req;
+  if (!req) return [];
   let selectedItems: FileListItem[];
   if (state.isSearchActive || getters.currentView() === "preview" || getters.currentView() === "mediaPlayer") {
     const selected = state.selected[0] as number | FileListItem;
-    selectedItems = [(typeof selected === "number" ? state.req.items?.at(selected) : selected) as FileListItem];
+    selectedItems = [(typeof selected === "number" ? req.items?.at(selected) : selected) as FileListItem];
   } else if (!getters.isListing()) {
-    selectedItems = [state.req.items.at(state.selected[0] as number) as FileListItem];
+    selectedItems = [req.items.at(state.selected[0] as number) as FileListItem];
   } else {
-    selectedItems = state.selected.map((index) => state.req.items.at(index as number) as FileListItem);
+    selectedItems = state.selected.map((index) => req.items.at(index as number) as FileListItem);
   }
   return selectedItems.map((item) => ({
-    source: item.source || state.req.source,
+    source: item.source || req.source,
     path: item.path,
     type: item.type,
     size: item.size,
@@ -164,7 +166,7 @@ const virtual = useListingVirtualization({
 watch(failedItems, () => void virtual.refresh());
 
 onMounted(() => {
-  if (itemsToDelete.value.length === 1 && state.user.deleteWithoutConfirming) {
+  if (itemsToDelete.value.length === 1 && state.user?.deleteWithoutConfirming) {
     void submit();
   }
 });
@@ -291,7 +293,7 @@ async function submit() {
         // If someone deletes the current folder (from fileTree) that they're viewing, navigate to parent directory
         if (!getters.isPreviewView() && toDelete.length === 1) {
           const deletedItem = toDelete[0] as DeleteItem;
-          if (deletedItem.type === 'directory' && deletedItem.path === state.req.path) {
+          if (deletedItem.type === 'directory' && deletedItem.path === state.req?.path) {
             const parentPath = url.removeLastDir(deletedItem.path);
             url.goToItem(deletedItem.source, parentPath, {});
             deleting.value = false;

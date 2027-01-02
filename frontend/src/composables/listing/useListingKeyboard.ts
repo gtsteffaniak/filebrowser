@@ -42,15 +42,17 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
   const { copyCut } = useListingClipboard();
 
   function showDeletePrompt() {
+    const req = state.req;
+    if (!req) return;
     const promptItems = [];
     for (const index of state.selected as number[]) {
-      const item = state.req.items.at(index);
+      const item = req.items.at(index);
       if (!item) continue;
       const previewUrl = item.hasPreview
-        ? getPreviewURL(item.source || state.req.source, item.path, { modified: item.modified })
+        ? getPreviewURL(item.source || req.source, item.path, { modified: item.modified })
         : null;
       promptItems.push({
-        source: item.source || state.req.source,
+        source: item.source || req.source,
         path: item.path,
         type: item.type,
         size: item.size,
@@ -277,12 +279,14 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
         if (options.parentNavigation === false) break;
         event.preventDefault();
         // get current path and its parent
-        const currentPath = state.req.path || "/";
+        const req = state.req;
+        if (!req) return;
+        const currentPath = req.path || "/";
         const parentPath = url.removeLastDir(currentPath);
         if (parentPath === currentPath) {
           return;
         }
-        const source = getters.shareHash() || state.req.source;
+        const source = getters.shareHash() || req.source;
         const newPath = url.buildItemUrl(source, parentPath);
         void router.push({ path: newPath });
         break;

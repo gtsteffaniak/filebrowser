@@ -99,7 +99,7 @@ const {
 
 const isDarkMode = computed(() => getters.isDarkMode());
 const previewType = computed(() => {
-  if (getters.fileViewingDisabled(state.req.name ?? "")) {
+  if (getters.fileViewingDisabled(state.req?.name ?? "")) {
     return "preview";
   }
   return getters.previewType();
@@ -110,9 +110,11 @@ const autoPlay = computed(
 );
 
 function buildRaw(): string {
-  const viewToken = state.req.viewToken;
-  const typeHint = state.req.type || state.req.name;
-  return getViewURL(state.req.source, state.req.path ?? "", viewToken, false, typeHint) ?? "";
+  const req = state.req;
+  if (!req) return "";
+  const viewToken = req.viewToken;
+  const typeHint = req.type || req.name;
+  return getViewURL(req.source, req.path ?? "", viewToken, false, typeHint) ?? "";
 }
 
 onBeforeUnmount(() => {
@@ -129,7 +131,7 @@ watch(
 
 function mediaIdentity(): string {
   const shareHash = getters.isShare() ? state.shareInfo.hash : "";
-  return `${shareHash}|${state.req.source ?? ""}|${state.req.path ?? ""}`;
+  return `${shareHash}|${state.req?.source ?? ""}|${state.req?.path ?? ""}`;
 }
 
 async function attachDirMediaMetadata(
@@ -139,8 +141,8 @@ async function attachDirMediaMetadata(
 ) {
   if (!dirListing?.length) return;
   try {
-    const metaMap = await getDirectoryMetadataMap(dirPath, { source: state.req.source });
-    if (isStale() || listing.value !== dirListing) return;
+    const metaMap = await getDirectoryMetadataMap(dirPath, { source: state.req?.source });
+    if (isStale() || listing.value !== dirListing || !state.req) return;
     mutations.patchListingMetadata(dirListing, metaMap, state.req.path);
     mutations.setupNavigation({
       listing: dirListing,
@@ -189,7 +191,7 @@ async function loadMediaForReq() {
 
 async function loadAndCommit(identity: string, isStale: () => boolean) {
   await loadListingContext(isStale);
-  if (isStale()) {
+  if (isStale() || !state.req) {
     return;
   }
 
@@ -230,7 +232,7 @@ async function loadAndCommit(identity: string, isStale: () => boolean) {
   const reuseLyrics = reuse?.lyricsInputs === lyricsInputs ? reuse : null;
   const lyricsOutcome = { failed: false };
   const loadedLyrics = reuseLyrics ? reuseLyrics.lyrics : kind === "audio" ? await loadLyrics(lyricsOutcome) : [];
-  if (isStale()) {
+  if (isStale() || !state.req) {
     return;
   }
   committed.value = {
@@ -249,7 +251,7 @@ async function loadAndCommit(identity: string, isStale: () => boolean) {
 }
 
 async function loadLyrics(outcome: { failed: boolean }): Promise<LyricLines> {
-  if (!state.req.metadata?.hasLyrics) {
+  if (!state.req?.metadata?.hasLyrics) {
     return [];
   }
   try {
@@ -271,6 +273,9 @@ async function enrichAvFromMediaApi(isStale: () => boolean): Promise<boolean> {
     return false;
   }
   const currentReq = state.req;
+  if (!currentReq) {
+    return false;
+  }
   try {
     const enriched = await getItemMediaMetadata(currentReq.path as string, {
       source: currentReq.source,

@@ -309,7 +309,7 @@ export function navigatePlaybackQueue(direction: number): boolean {
 
   // Trigger navigation
   mutations.setNavigationTransitioning(true);
-  url.goToItem(item.source || state.req.source, item.path);
+  url.goToItem(item.source || state.req?.source, item.path);
 
   return true;
 }
@@ -348,10 +348,10 @@ export function renameInPlaybackQueue(target: { source?: string; path: string },
 }
 
 /** Clears the queue, keeping only the current item. */
-export function clearPlaybackQueue(currentItem: PartialItem = state.req): void {
+export function clearPlaybackQueue(currentItem: PartialItem | null = state.req): void {
   mutations.setPlaybackQueue({
-    queue: isQueueItem(currentItem) ? [currentItem] : [],
-    currentIndex: isQueueItem(currentItem) ? 0 : -1,
+    queue: currentItem && isQueueItem(currentItem) ? [currentItem] : [],
+    currentIndex: currentItem && isQueueItem(currentItem) ? 0 : -1,
     mode: 'single',
     loop: state.playbackQueue.loop
   });

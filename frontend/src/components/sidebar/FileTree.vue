@@ -628,7 +628,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
 
     items.push({
       from: item.path,
-      fromSource: item.source || state.req.source,
+      fromSource: item.source || state.req?.source,
       to: joinPath(node.path, item.name),
       toSource: node.source || treeSource.value || undefined,
       name: item.name,
@@ -639,7 +639,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
   if (items.length === 0) return;
 
   const targetDir = normalizePath(node.path);
-  const sourceDir = normalizePath(state.req.path);
+  const sourceDir = normalizePath(state.req?.path);
   if (targetDir === sourceDir) {
     notify.showErrorToast(t("files.sameFolder"));
     return;

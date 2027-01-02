@@ -258,14 +258,14 @@ const splitViewActionLabel = computed(() => {
 });
 
 const isHtml = computed(() => {
-  return isHtmlMimeType(state.req.type);
+  return isHtmlMimeType(state.req?.type);
 });
 
 const htmlPreview = computed(() => {
   if (!isHtml.value) {
     return { srcdoc: "" };
   }
-  return buildHtmlPreview(content.value, state.req.path ?? "", state.req.source ?? "");
+  return buildHtmlPreview(content.value, state.req?.path ?? "", state.req?.source ?? "");
 });
 
 const htmlPreviewLoader = createHtmlPreviewLoader();
@@ -288,7 +288,7 @@ watch(htmlPreview, async () => {
 
 const renderedContent = computed(() => {
   void mathReady.value;
-  return parseMarkdown(content.value, state.req.path ?? "", state.req.source ?? "");
+  return parseMarkdown(content.value, state.req?.path ?? "", state.req?.source ?? "");
 });
 
 const spaceForStatusBar = computed(() => {
@@ -748,6 +748,7 @@ function updateEditorStats() {
 }
 
 function reinit() {
+  if (!state.req) return;
   mutations.resetEditorScrollRatio(state.req.path ?? "");
   mutations.resetSelected();
   mutations.addSelected({

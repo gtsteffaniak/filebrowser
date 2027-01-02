@@ -61,7 +61,7 @@ const { t } = useI18n();
 const dragOverItem = ref<BreadcrumbLink | null>(null); // Track which breadcrumb is being dragged over
 
 const base = computed(() =>
-  getters.isShare() ? getters.sharePathBase() : `/files/${state.req.source}/`,
+  getters.isShare() ? getters.sharePathBase() : `/files/${state.req?.source ?? ""}/`,
 );
 const isDroppable = computed(() => !!getters.sourcePermissions().modify);
 
@@ -74,7 +74,7 @@ const homeLink = computed<BreadcrumbLink>(() => ({
 
 const items = computed<BreadcrumbLink[]>(() => {
   const req = state.req;
-  if (!req.path) return [];
+  if (!req?.path) return [];
   const originalParts = req.path.split("/");
   const encodedParts = encodedPath(req.path).split("/");
   // Remove empty strings from both arrays
@@ -144,14 +144,14 @@ const selectedKeys = computed(() => {
 });
 
 function isSelected(link: BreadcrumbLink): boolean {
-  return selectedKeys.value.has(selectionKey(state.req.source || state.sources?.current, link.path));
+  return selectedKeys.value.has(selectionKey(state.req?.source || state.sources?.current, link.path));
 }
 
 function openMenu(event: MouseEvent, link: BreadcrumbLink) {
   if (getters.currentPromptName() === "ContextMenu") return;
   mutations.resetSelected();
-  const source = state.req.source || state.sources?.current || "";
-  const isCurrent = normalizePath(link.path) === normalizePath(state.req.path);
+  const source = state.req?.source || state.sources?.current || "";
+  const isCurrent = normalizePath(link.path) === normalizePath(state.req?.path);
   mutations.showPrompt({
     name: "ContextMenu",
     props: {
@@ -167,9 +167,9 @@ function openMenu(event: MouseEvent, link: BreadcrumbLink) {
           type: "directory",
           isDir: true,
           ...(isCurrent && {
-            size: state.req.size,
-            modified: state.req.modified,
-            created: state.req.created,
+            size: state.req?.size,
+            modified: state.req?.modified,
+            created: state.req?.created,
           }),
         },
       ],
@@ -234,7 +234,9 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
 
   // Get the target path for this breadcrumb
   const targetPath = link.path;
-  const currentPath = state.req.path;
+  const req = state.req;
+  if (!req) return;
+  const currentPath = req.path;
 
   if (normalizePath(targetPath) === normalizePath(currentPath)) {
     notify.showErrorToast(t("files.sameFolder"));
@@ -242,19 +244,19 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
     return;
   }
 
-  const source = state.req.source ?? "";
+  const source = req.source ?? "";
   const isShareMove = getters.isShare();
   const shareHash = getters.shareHash();
 
   // Build list of items to move from selected items
   let itemsToMove: MoveItem[] = [];
   for (const i of state.selected) {
-    if (typeof i !== "number" || i < 0 || i >= state.req.items.length) continue;
+    if (typeof i !== "number" || i < 0 || i >= req.items.length) continue;
 
-    const selectedItem = state.req.items.at(i);
+    const selectedItem = req.items.at(i);
     if (!selectedItem) continue;
 
-    const fromPath = selectedItem.path || joinPath(state.req.path, selectedItem.name);
+    const fromPath = selectedItem.path || joinPath(req.path, selectedItem.name);
 
     itemsToMove.push({
       from: fromPath,

@@ -99,6 +99,7 @@ watch(() => getters.isDarkMode(), () => { applyTheme() }, { flush: "post" });
 
 onMounted(async () => {
   mutations.resetSelected();
+  if (!state.req) return;
   mutations.addSelected({
     name: state.req.name ?? "",
     path: state.req.path ?? "",
@@ -117,13 +118,14 @@ onMounted(async () => {
       const refreshed = await ensureViewToken(state.req.source ?? "");
       if (refreshed) {
         viewToken = refreshed;
-        if (requestViewIdentity(state.req) === viewIdentity) {
+        if (state.req && requestViewIdentity(state.req) === viewIdentity) {
           mutations.setRequestViewToken(refreshed);
         }
       }
     } catch (err) {
       console.warn("Failed to refresh view token for EPUB preview:", err);
     }
+    if (!state.req) return;
     const epubUrl = getViewURL(
           state.req.source,
           state.req.path ?? "",
