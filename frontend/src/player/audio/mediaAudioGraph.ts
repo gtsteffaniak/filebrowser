@@ -105,7 +105,7 @@ export function resumeMediaAudioGraph(): void {
   const context = current?.context;
   if (!context || context.state === "running" || context.state === "closed") return;
   try {
-    context.resume()?.catch((err: unknown) => console.warn("Audio graph resume failed:", err));
+    context.resume()?.catch((err: Error) => console.warn("Audio graph resume failed:", err));
   } catch (err) {
     console.warn("Audio graph resume failed:", err);
   }
@@ -190,7 +190,7 @@ export function setMediaPitchRatio(element: HTMLMediaElement, ratio: number | nu
       applyWantedRatio(graph);
     } else if (!graph.shifterLoading) {
       graph.shifterLoading = true;
-      loadShifter(graph).catch((err: unknown) => console.warn("Pitch shifter failed:", err));
+      loadShifter(graph).catch((err: Error) => console.warn("Pitch shifter failed:", err));
     }
     resumeMediaAudioGraph();
   } catch (err) {

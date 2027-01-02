@@ -1,6 +1,6 @@
-import type { DefineComponent } from "vue";
+import type { DefineComponent, HTMLAttributes } from "vue";
 
-type CustomElement = DefineComponent<Record<string, unknown>>;
+type CustomElement = DefineComponent<HTMLAttributes>;
 
 declare module "vue" {
   interface GlobalComponents {

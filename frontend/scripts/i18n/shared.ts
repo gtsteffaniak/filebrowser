@@ -15,12 +15,18 @@ export type Messages = Record<string, string>;
 /** Tests t/$t with throwaway keys */
 export const isTestFile = (file: string) => /\.test\.[jt]s$/.test(file);
 export const rel = (file: string) => path.relative(root, file);
-export const readJson = (file: string): unknown => JSON.parse(fs.readFileSync(file, "utf8"));
+export type Json = string | number | boolean | null | Json[] | Tree;
+export type Tree = { [key: string]: Json };
+
+export const readJson = (file: string): Json => {
+  const data: Json = JSON.parse(fs.readFileSync(file, "utf8"));
+  return data;
+};
 
 /** Flat nested messages into `{ "a.b.c": "message" }`; null counts as empty message. */
-export function flatten(tree: unknown, prefix = ""): Messages {
+export function flatten(tree: Json, prefix = ""): Messages {
   const result: Messages = {};
-  for (const [key, value] of Object.entries(tree as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(tree as Tree)) {
     const fullKey = prefix + key;
     if (typeof value === "string") {
       result[fullKey] = value;
@@ -166,7 +172,7 @@ interface Span {
 
 interface TemplateNode {
   type: number;
-  content?: unknown;
+  content?: Span;
   props?: { exp?: Span }[];
   children?: TemplateNode[];
 }
@@ -190,11 +196,11 @@ export function maskSource(file: string, text: string, strings = false): string 
   if (descriptor.template) mask(descriptor.template.loc, (code) => code.replace(/<!--[\s\S]*?-->/g, blank));
   if (strings && descriptor.template?.ast) {
     const walk = (node: TemplateNode) => {
-      if (node.type === INTERPOLATION) mask((node.content as Span).loc, (code) => maskJs(code, true));
+      if (node.type === INTERPOLATION && node.content) mask(node.content.loc, (code) => maskJs(code, true));
       for (const prop of node.props ?? []) if (prop.exp) mask(prop.exp.loc, (code) => maskJs(code, true));
       for (const child of node.children ?? []) walk(child);
     };
-    walk(descriptor.template.ast as unknown as TemplateNode);
+    walk(descriptor.template.ast as TemplateNode);
   }
   return out;
 }

@@ -1,3 +1,4 @@
+import type { LocationQueryValue } from "vue-router";
 import { reactive, watch } from "vue";
 import { utcStartOfDaySecondsFromDateInput } from "@/utils/listing/moment.ts";
 import type { LocationQuery } from "vue-router";
@@ -16,7 +17,9 @@ export interface SearchFilters {
 const entryTypeValues = new Set(["type:file", "type:folder"]);
 const mediaTypeValues = new Set(["type:image", "type:audio", "type:video", "type:doc", "type:archive"]);
 
-function queryTruthy(v: unknown) {
+type QueryInput = LocationQueryValue | LocationQueryValue[] | number | boolean | undefined;
+
+function queryTruthy(v: QueryInput) {
   if (v === undefined || v === null || v === "") {
     return false;
   }
@@ -27,7 +30,7 @@ function queryTruthy(v: unknown) {
   return s === "1" || s === "true" || s === "yes";
 }
 
-function routeString(raw: unknown) {
+function routeString(raw: QueryInput) {
   return raw !== undefined && raw !== null ? String(raw).trim() : "";
 }
 

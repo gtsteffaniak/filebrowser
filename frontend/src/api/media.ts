@@ -5,7 +5,7 @@ import { getApiPath, getPublicApiPath } from "@/utils/files/url.ts";
 import { adjustedData, fetchURL } from "./utils.ts";
 import { cachedDirectory, cachedItem, type DirMetadataMap, type MetadataScope } from "@/utils/cache/metadataCache.ts";
 
-function errorMessage(err: unknown): string {
+function errorMessage(err: Error): string {
   return err instanceof Error ? err.message : "";
 }
 
@@ -39,7 +39,7 @@ export function getSubtitleContent(source: string, path: string, subtitleName: s
       });
       return await res.text();
     } catch (err) {
-      notify.showError(errorMessage(err) || `Error fetching subtitle ${subtitleName}`);
+      notify.showError(errorMessage(err as Error) || `Error fetching subtitle ${subtitleName}`);
       throw err;
     }
   });
@@ -90,7 +90,7 @@ export function getDirectoryMetadataMap(path: string, { source }: { source?: str
     async () => {
       const payload = await fetchMetadata(scope, path);
       const withMetadata = (payload.items ?? []).filter((i) => i.metadata);
-      return new Map(withMetadata.map((i) => [i.name, i.metadata as object]));
+      return new Map(withMetadata.map((i) => [i.name, i.metadata as MediaMetadata]));
     },
     async (name) => {
       const payload = await fetchMetadata(scope, `${base}/${name}`);

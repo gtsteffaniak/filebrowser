@@ -27,8 +27,13 @@ export interface NotificationHistoryEntry {
 export type NotificationType = NotificationHistoryEntry["type"];
 export type ToastType = "success" | "error" | "info" | "warning";
 
+export interface ApiErrorBody {
+  status?: number | string;
+  message?: string;
+}
+
 /** Anything callers report: text, a thrown error or an API error body */
-export type NotificationMessage = Error | string | number | boolean | object | null | undefined;
+export type NotificationMessage = Error | ApiErrorBody | string | number | boolean | null | undefined;
 
 export interface NotificationButton extends Omit<NotificationHistoryButton, "_action"> {
   action?: () => void;
@@ -122,7 +127,7 @@ function parseMessage(message: NotificationMessage): string {
       : (JSON.stringify(message) ?? String(message))
 
   try {
-    const body: { status?: number | string; message?: string } | null = JSON.parse(text.replace(/^Error:\s*/, ""))
+    const body: ApiErrorBody | null = JSON.parse(text.replace(/^Error:\s*/, ""))
     if (body && typeof body === "object" && Object.hasOwn(body, "status") && Object.hasOwn(body, "message")) {
       return `${body.status}: ${body.message}`
     }

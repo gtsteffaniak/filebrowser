@@ -305,11 +305,13 @@ export const mutations = {
     }
     // Assign only the fields that changed instead of replacing the object, so components
     // reading aren't invalidated by a scrollRatio update.
-    const listing = state.listing as unknown as Record<string, unknown>;
-    for (const [key, next] of Object.entries(value)) {
-      if (!Object.is(listing[key], next)) {
-        listing[key] = next;
+    const assign = <K extends keyof StoreState['listing']>(key: K) => {
+      if (!Object.is(state.listing[key], value[key])) {
+        state.listing[key] = value[key];
       }
+    };
+    for (const key of Object.keys(value) as (keyof StoreState['listing'])[]) {
+      assign(key);
     }
   },
   setCurrentSource: (value: string) => {
@@ -586,9 +588,7 @@ export const mutations = {
         onCancel();
       }
     }
-    // Pre-existing: no top-level state.stickySidebar (only state.user.stickySidebar), so this
-    // is always truthy-negated. Left as-is; see PR description.
-    if (state.prompts.length === 0 && !(state as unknown as { stickySidebar?: boolean }).stickySidebar) {
+    if (state.prompts.length === 0) {
       state.showSidebar = false;
     }
   },

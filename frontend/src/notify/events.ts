@@ -2,6 +2,7 @@ import { getSettingsSources } from "@/api/settings.ts";
 import i18n from "@/i18n/index.ts"
 import { notify } from "@/notify/index.ts"
 import { mutations, state } from "@/store/index.ts"
+import type { JsonValue } from "@/types/settings.ts"
 import type { SourceInfoUpdate } from "@/types/sources.ts"
 import { getObjectProperty } from "@/utils/browser/object.ts"
 import { globalVars } from "@/utils/config/constants.ts"
@@ -10,7 +11,7 @@ const RECONNECT_DELAY_MS = 5000
 const SHUTDOWN_MESSAGE = 'the server is shutting down'
 
 /** A string for most events, already an object for some. */
-type EventPayload = string | object
+type EventPayload = string | Record<string, JsonValue>
 
 interface ServerEvent {
   eventType: string
@@ -213,7 +214,7 @@ function eventRouter(eventType: string, message: EventPayload): void {
 
     case 'fileWatch':
       try {
-        const detail: object = typeof message === 'string' ? JSON.parse(message) : message
+        const detail: EventPayload = typeof message === 'string' ? JSON.parse(message) : message
         window.dispatchEvent(new CustomEvent('fileWatchEvent', { detail }))
       } catch (error) {
         console.error('Error dispatching file watch event:', error)

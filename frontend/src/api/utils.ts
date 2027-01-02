@@ -105,7 +105,7 @@ export async function fetchURL(
   return res;
 }
 
-export async function fetchJSON<T = unknown>(url: string, opts?: FetchOptions): Promise<T> {
+export async function fetchJSON<T>(url: string, opts?: FetchOptions): Promise<T> {
   opts = opts || {};
   if (opts.body && !opts.headers?.["Content-Type"] && !opts.headers?.["content-type"]) {
     opts.headers = {

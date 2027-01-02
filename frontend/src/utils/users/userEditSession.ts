@@ -1,4 +1,5 @@
 import { reactive } from "vue";
+import type { JsonValue } from "@/types/settings.ts";
 import type { UserObject, UserScope } from "@/types/users.ts";
 
 export interface UserEditDraft {
@@ -6,7 +7,7 @@ export interface UserEditDraft {
   user: Partial<UserObject> | null;
   profileUser: Partial<UserObject> | null;
   selectedSources: UserScope[];
-  originalSnapshot: object | null;
+  originalSnapshot: Record<string, JsonValue> | null;
 }
 
 type UserEditListener = (session: UserEditSession) => void;

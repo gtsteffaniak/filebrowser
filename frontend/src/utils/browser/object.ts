@@ -4,7 +4,7 @@
 
 type Key = string | number;
 /** A property read from an object whose shape isn't known. Narrow it before use. */
-type PropertyValue = object | string | number | boolean | null | undefined;
+export type PropertyValue = object | string | number | boolean | null | undefined;
 /** Anything can be passed as a key: whatever isn't a string or number reads as missing. */
 type MaybeKey = PropertyValue;
 

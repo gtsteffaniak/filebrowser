@@ -18,7 +18,7 @@ const DIRECTIVE = 7;
 interface TemplateNode {
   type: number;
   tag?: string;
-  content?: unknown;
+  content?: string | { content?: string };
   props?: {
     type?: number;
     name?: string;
@@ -110,7 +110,7 @@ export function checkRawText(): string[] {
         else if (child.type === ELEMENT || child.type === INTERPOLATION || (child.type === TEXT && String(child.content).trim())) skip = false;
       }
     };
-    if (ast) walk(ast as unknown as TemplateNode);
+    if (ast) walk(ast as TemplateNode);
   }
   return problems;
 }

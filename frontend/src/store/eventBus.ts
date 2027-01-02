@@ -1,19 +1,19 @@
-type EventCallback = (data?: unknown) => void;
+type EventCallback = (data: never) => void;
 
 class EventBus extends EventTarget {
   private listeners = new Map<EventCallback, Map<string, EventListener>>();
 
-  emit(event: string, data?: unknown) {
+  emit<T>(event: string, data?: T) {
     this.dispatchEvent(new CustomEvent(event, { detail: data }));
   }
 
-  on<T = unknown>(event: string, typedCallback: (data: T) => void) {
-    const callback = typedCallback as EventCallback;
+  on<T>(event: string, typedCallback: (data: T) => void) {
+    const callback: EventCallback = typedCallback;
     if (this.listeners.get(callback)?.has(event)) {
       return;
     }
 
-    const wrapper = (e: Event) => callback((e as CustomEvent).detail);
+    const wrapper = (e: Event) => callback((e as CustomEvent<never>).detail);
 
     // Store the wrapper so we can remove it later
     let eventMap = this.listeners.get(callback);
@@ -26,8 +26,8 @@ class EventBus extends EventTarget {
     this.addEventListener(event, wrapper);
   }
 
-  off<T = unknown>(event: string, typedCallback: (data: T) => void) {
-    const callback = typedCallback as EventCallback;
+  off<T>(event: string, typedCallback: (data: T) => void) {
+    const callback: EventCallback = typedCallback;
     const eventMap = this.listeners.get(callback);
     const wrapper = eventMap?.get(event);
     if (eventMap && wrapper) {

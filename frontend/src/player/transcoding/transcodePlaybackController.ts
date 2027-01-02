@@ -304,24 +304,13 @@ export class TranscodePlaybackController {
       }
 
       // Every session serves the full-length on-demand playlist, so an initial
-      // load must target the fragment containing the seek. Do not gate this on
-      // `session.vodPlaylist` (production session responses never set it): the
-      // post-buffer `applyStartPosition` seek is not a substitute, since it warms
-      // up from zero and only then seeks, forcing an extra producer reposition.
+      // load must target the fragment containing the seek.
       const vodStart = startSec !== undefined && Number.isFinite(startSec) && startSec > 0 ? clampStart(startSec) : -1;
-
-      // One overall budget covers every attach attempt: retries share it rather
-      // than each getting a fresh seek-scaled deadline, so two attempts cannot
-      // consume 2x the allowed latency.
       const attachBudgetMs = attachDeadlineMs(vodStart);
       const attachDeadlineAt = performance.now() + attachBudgetMs;
 
-      // An attach timeout is a timing race against producer warm-up, not a
-      // format problem: the same session serves the fragment moments later.
-      // Retry the attach a bounded number of times before giving up, so a slow
-      // first fragment does not force a fallback that cannot decode the source.
       let hlsAttach: HlsAttachment | null = null;
-      let lastAttachErr: unknown = null;
+      let lastAttachErr: PlayerError | null = null;
       for (let attachAttempt = 0; attachAttempt <= MAX_ATTACH_RETRIES; attachAttempt += 1) {
         const remainingMs = attachDeadlineAt - performance.now();
         if (attachAttempt > 0 && remainingMs <= 0) {
@@ -392,7 +381,7 @@ export class TranscodePlaybackController {
           if (!retryable) {
             throw attachErr;
           }
-          lastAttachErr = attachErr;
+          lastAttachErr = attachErr as PlayerError;
           transcodeWarn("HLS attach failed before ready — reattaching", {
             sessionId: session.id,
             attachAttempt,

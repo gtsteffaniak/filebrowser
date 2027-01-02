@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/types/settings.ts";
 import { reactive } from 'vue';
 import { getObjectProperty } from "../browser/object.ts";
 
@@ -39,18 +40,13 @@ function load(): EditorConfig {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored) return { ...DEFAULTS };
-    const parsed = JSON.parse(stored) as unknown;
-    if (!parsed || typeof parsed !== 'object') return { ...DEFAULTS };
+    const parsed: JsonValue = JSON.parse(stored);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return { ...DEFAULTS };
 
-    const validEntries: [string, unknown][] = [];
-    for (const key of Object.keys(DEFAULTS)) {
-      const value = getObjectProperty(parsed as Record<string, unknown>, key);
-      const fallback = getObjectProperty(DEFAULTS, key);
-      if (typeof value === typeof fallback) {
-        validEntries.push([key, value]);
-      }
-    }
-    return { ...DEFAULTS, ...Object.fromEntries(validEntries) } as unknown as EditorConfig;
+    const validEntries = Object.entries(parsed).filter(
+      ([key, value]) => Object.hasOwn(DEFAULTS, key) && typeof value === typeof getObjectProperty(DEFAULTS, key),
+    );
+    return { ...DEFAULTS, ...Object.fromEntries(validEntries) } as EditorConfig;
   } catch (_) {
     return { ...DEFAULTS };
   }

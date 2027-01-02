@@ -24,7 +24,7 @@ interface MouseSelectionOptions {
   // Positioned ancestor of the selection overlay; the rectangle is measured against it
   bounds: Ref<HTMLElement | null>;
   // Changes whenever the items do, so the cached item boxes are measured again
-  items: () => unknown;
+  items: () => readonly object[] | number;
   isActive: () => boolean;
   /** With virtual scrolling most items have no element to measure: this finds the items under the rectangle (relative to `bounds`) without them */
   hitTest?: (rect: ItemRectArea, listingRect: DOMRect) => number[] | null;
@@ -67,7 +67,7 @@ export function useMouseSelection(options: MouseSelectionOptions) {
     if (!options.isActive()) {
       return;
     }
-    const targetClasses: unknown = (event.target as Element).className;
+    const targetClasses: string | SVGAnimatedString = (event.target as HTMLElement | SVGElement).className;
 
     if (typeof targetClasses === "string" && targetClasses.includes("listing-item")) {
       return;

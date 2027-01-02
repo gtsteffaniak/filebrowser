@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DeepLClient, type TargetLanguageCode, type TranslateTextOptions } from "deepl-node";
-import { localesDir, readJson, readLocale, translationFiles } from "./shared.ts";
+import { type Json, type Tree, localesDir, readJson, readLocale, translationFiles } from "./shared.ts";
 
-type Tree = Record<string, unknown>;
 
 const MASTER_LANGUAGE = "en";
 
@@ -24,7 +23,7 @@ const DEEPL_LANGUAGES: Record<string, string> = {
 
 let translator: DeepLClient | null = null;
 
-const isTree = (value: unknown): value is Tree => typeof value === "object" && value !== null && !Array.isArray(value);
+const isTree = (value: Json | undefined): value is Tree => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Reports what syncTranslations would change */
 export function checkTranslations(): string[] {
@@ -104,11 +103,11 @@ async function translateText(text: string, targetLanguage: string, keyPath: stri
 }
 
 /** Reorders `value` to match the key order of `master`, dropping keys `master` lacks */
-function reorderObject(value: unknown, master: unknown): unknown {
+function reorderObject(value: Json, master: Json | undefined): Json {
   if (!isTree(value) || !isTree(master)) return value;
   const ordered: Tree = {};
   for (const key of Object.keys(master)) {
-    if (Object.hasOwn(value, key)) ordered[key] = reorderObject(value[key], master[key]);
+    if (Object.hasOwn(value, key)) ordered[key] = reorderObject(value[key] as Json, master[key]);
   }
   return ordered;
 }
@@ -165,7 +164,7 @@ async function processKeys(
         }
       } else if (!Object.hasOwn(target, key)) {
         console.log(`Key "${keyPath}" (non-string) missing in ${lang}.json. Copying from English.`);
-        target[key] = masterValue;
+        target[key] = masterValue as Json;
         changed = true;
       }
     }

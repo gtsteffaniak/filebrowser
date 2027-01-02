@@ -192,8 +192,8 @@ export const state: StoreState = reactive({
 function loadNotificationHistory(): NotificationHistoryEntry[] {
   try {
     const stored = sessionStorage.getItem('notificationHistory');
-    const parsed: unknown = stored ? JSON.parse(stored) : [];
-    return Array.isArray(parsed) ? (parsed as NotificationHistoryEntry[]) : [];
+    const parsed: NotificationHistoryEntry[] = stored ? JSON.parse(stored) : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch (error) {
     console.error('Failed to load notification history:', error);
     return [];
@@ -228,7 +228,7 @@ function eventTheme() {
   return disableEventThemes === "true"
 }
 
-function normalizePlaybackMode(mode: unknown): 'single' | 'sequential' | 'shuffle' {
+function normalizePlaybackMode(mode: string | undefined): 'single' | 'sequential' | 'shuffle' {
   if (mode === 'sequential' || mode === 'shuffle' || mode === 'single') {
     return mode;
   }
@@ -272,7 +272,7 @@ function loadPlaybackQueue(): StoreState['playbackQueue'] {
   try {
     const storedQueue = sessionStorage.getItem('playbackQueue');
     if (!storedQueue) return fallback;
-    const playback: Partial<Record<keyof StoreState['playbackQueue'], unknown>> = JSON.parse(storedQueue);
+    const playback: Partial<StoreState['playbackQueue']> = JSON.parse(storedQueue);
     if (Array.isArray(playback.queue) && typeof playback.currentIndex === 'number' && typeof playback.mode === 'string') {
       const loop = playback.loop === 'all' || playback.loop === 'single' ? playback.loop : 'off';
       return {

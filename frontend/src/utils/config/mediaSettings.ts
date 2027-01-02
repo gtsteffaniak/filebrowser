@@ -1,5 +1,6 @@
 /** Shared shapes/defaults for the runtime media settings (settings/media + prompts). */
 
+import type { PropertyValue } from "@/utils/browser/object.ts";
 import { patchMediaSettings } from '@/api/settings.ts';
 import type { TranscodeProfile } from '@/types/transcode.ts';
 import i18n from '@/i18n/index.ts';
@@ -53,7 +54,7 @@ export function emptyMediaSettings(): MediaSettings {
 }
 
 /** Producer pacing is always throttled: unset or non-positive values fall back to 2x. */
-export function normalizeTranscodeReadRate(value: unknown): number {
+export function normalizeTranscodeReadRate(value: number | string | null | undefined): number {
   const rate = Number(value);
   return Number.isFinite(rate) && rate > 0 ? rate : 2;
 }
@@ -149,7 +150,7 @@ export function stripLockedMediaPaths<T extends object | null | undefined>(patch
 }
 
 /** True when a (possibly nested) patch still carries at least one leaf value. */
-function hasPatchContent(value: unknown): boolean {
+function hasPatchContent(value: PropertyValue): boolean {
   if (value === null || typeof value !== 'object') {
     return true;
   }

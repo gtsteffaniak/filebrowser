@@ -19,7 +19,7 @@ export function useSearchRequest() {
   async function run<T>(
     task: (signal: AbortSignal) => Promise<T>,
     apply: (value: T) => void,
-    onError?: (error: unknown) => void,
+    onError?: (error: Error) => void,
   ) {
     abort();
     const controller = new AbortController();
@@ -34,7 +34,7 @@ export function useSearchRequest() {
       return true;
     } catch (error) {
       if (current === controller) {
-        onError?.(error);
+        onError?.(error as Error);
       }
       return false;
     } finally {

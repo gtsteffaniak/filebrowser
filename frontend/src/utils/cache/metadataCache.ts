@@ -1,4 +1,5 @@
 import { state } from "@/store/index.ts";
+import type { Lyrics, MediaMetadata, MediaResource } from "@/types/media.ts";
 
 /** Which source (or share) a path belongs to */
 export interface MetadataScope {
@@ -8,15 +9,15 @@ export interface MetadataScope {
 }
 
 /** metadata by file name */
-export type DirMetadataMap = Map<string, object>;
-
+export type DirMetadataMap = Map<string, MediaMetadata>;
+type CacheValue = DirMetadataMap | MediaResource | Lyrics | string;
 type Change = "removed" | "changed";
 
 interface Entry {
   scope: string;
   /** normalized path of the folder or file */
   path: string;
-  promise: Promise<unknown>;
+  promise: Promise<CacheValue>;
   time: number;
   /** items in a folder entry, they count against MAX_FOLDER_ITEMS */
   size: number;
@@ -140,7 +141,7 @@ function lookup(key: string): Entry | null {
   return entry;
 }
 
-function add(key: string, scope: MetadataScope, path: string, promise: Promise<unknown>, changes?: Map<string, Change>): Entry {
+function add(key: string, scope: MetadataScope, path: string, promise: Promise<CacheValue>, changes?: Map<string, Change>): Entry {
   const entry: Entry = { scope: scopePart(scope), path: normalizePath(path), promise, time: Date.now(), size: 0, changes };
   cache.set(key, entry);
   track(key, entry, true);
@@ -151,7 +152,7 @@ function add(key: string, scope: MetadataScope, path: string, promise: Promise<u
  * Runs once per file and kind within the TTL, so the info prompt, the preview and repeated opens share one request. Failed or empty results are not kept.
  * Entries go when the file, or a sidecar with its name, changes.
  */
-export function cachedItem<T>(scope: MetadataScope, path: string, kind: string, fetcher: () => Promise<T>): Promise<T> {
+export function cachedItem<T extends CacheValue>(scope: MetadataScope, path: string, kind: string, fetcher: () => Promise<T>): Promise<T> {
   checkUser();
   const key = keyOf(scope, path, kind);
   const hit = lookup(key);
@@ -163,7 +164,7 @@ async function applyChanges(
   base: Promise<DirMetadataMap>,
   changes: Map<string, Change>,
   fetchAll: () => Promise<DirMetadataMap>,
-  fetchOne: (name: string) => Promise<object | null>,
+  fetchOne: (name: string) => Promise<MediaMetadata | null>,
 ): Promise<DirMetadataMap> {
   const map = new Map(await base);
   const toRefresh = new Set<string>();
@@ -215,7 +216,7 @@ export function cachedDirectory(
   scope: MetadataScope,
   path: string,
   fetchAll: () => Promise<DirMetadataMap>,
-  fetchOne: (name: string) => Promise<object | null>,
+  fetchOne: (name: string) => Promise<MediaMetadata | null>,
 ): Promise<DirMetadataMap> {
   checkUser();
   const key = keyOf(scope, path, DIR);

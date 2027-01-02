@@ -21,15 +21,17 @@ export type PlainMessageKey = {
   [K in MessageKey]: [RequiredParams<K>] extends [never] ? K : never;
 }[MessageKey];
 
+type MessageValue = string | number | undefined;
+
 type MessageArgs<K extends MessageKey> = MessageKey extends K
   ? [named?: never]
   : [MessageParams[K]] extends [never]
   ? []
   : [RequiredParams<K>] extends [never]
-    ? [named?: Partial<Record<MessageParams[K], unknown>>]
+    ? [named?: Partial<Record<MessageParams[K], MessageValue>>]
     : [
-        named: Record<RequiredParams<K>, unknown> &
-          Partial<Record<Extract<MessageParams[K], OptionalParam>, unknown>>,
+        named: Record<RequiredParams<K>, MessageValue> &
+          Partial<Record<Extract<MessageParams[K], OptionalParam>, MessageValue>>,
       ];
 
 type ExactKey<K extends MessageKey> = MessageKey extends K ? never : K;
@@ -44,7 +46,7 @@ type StrictComposer = Omit<Composer, 't'> & { t: StrictTranslate };
 
 /** vue-i18n's `useI18n()`, with a `t()` that type-checks keys and params. */
 export function useI18n(): StrictComposer {
-  return useVueI18n() as unknown as StrictComposer;
+  return useVueI18n() as StrictComposer;
 }
 
 const tagOf = (id: string) => locales[id]?.tag ?? id;
@@ -149,6 +151,6 @@ const detected = detectLocale();
 if (detected !== 'en') void setLocale(detected);
 
 // The default export exposes the strict `t()`: `i18n.global.t(key, params)`
-export default i18n as unknown as Omit<typeof i18n, 'global'> & {
+export default i18n as Omit<typeof i18n, 'global'> & {
   global: Omit<typeof i18n.global, 't'> & { t: StrictTranslate };
 };
