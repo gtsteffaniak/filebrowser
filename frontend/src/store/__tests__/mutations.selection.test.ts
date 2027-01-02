@@ -33,7 +33,7 @@ vi.mock("../getters.ts", () => ({ getters: {} }));
 import { state } from "../state.ts";
 import { mutations } from "../mutations.ts";
 
-const selected = () => state.selected as unknown[];
+const selected = () => state.selected;
 
 describe("mutations.removeSelected", () => {
   beforeEach(() => {

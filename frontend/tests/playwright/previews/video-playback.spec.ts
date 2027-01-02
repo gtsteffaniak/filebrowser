@@ -135,7 +135,7 @@ test("transcode mode menu is shown when the server enables transcoding", async (
 async function tagPlayerElements(page: import("@playwright/test").Page) {
   await nativeVideo(page).evaluate((el: HTMLVideoElement) => {
     el.dataset.reuseProbe = "1";
-    (el.closest("video-player") as HTMLElement | null)?.setAttribute("data-reuse-probe", "1");
+    (el.closest("video-player"))?.setAttribute("data-reuse-probe", "1");
   });
 }
 

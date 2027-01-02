@@ -77,7 +77,7 @@ function withEntry<T>(list: readonly T[], value: T): T[] {
 
 /** The list without `value` as a raw array to assign, or null when it is not in it. Objects match by raw identity */
 function withoutEntry<T>(list: readonly T[], value: T): T[] | null {
-  const plain = toRaw(list) as readonly T[];
+  const plain = toRaw(list);
   let at = plain.indexOf(value);
   if (at === -1 && typeof value === "object" && value !== null) {
     const target = toRaw(value);
@@ -132,7 +132,7 @@ async function runQueuedDarkModeSync() {
           state.user = { ...state.user, darkMode: syncedDarkMode };
         }
         queuedDarkModeTarget = null;
-        notify.showError(e as Error);
+        notify.showError(e instanceof Error ? e : String(e));
       }
     }
   }
@@ -323,7 +323,7 @@ export const mutations = {
   },
   updateSource: (sourcename: string, value: SourceInfo) => {
     if (getObjectProperty(state.sources.info, sourcename)) {
-      state.sources.info = setObjectProperty(state.sources.info, sourcename, value) as Record<string, SourceInfo>;
+      state.sources.info = setObjectProperty(state.sources.info, sourcename, value);
     }
   },
   updateSourceInfo: (value: Record<string, SourceInfoUpdate> | "error") => {
@@ -331,13 +331,13 @@ export const mutations = {
       state.realtimeActive = false;
       let info = state.sources.info;
       for (const k of Object.keys(info)) {
-        info = setObjectProperty(info, k, { ...(getObjectProperty(info, k) as SourceInfo), status: "error" }) as Record<string, SourceInfo>;
+        info = setObjectProperty(info, k, { ...(getObjectProperty(info, k) as SourceInfo), status: "error" });
       }
       state.sources.info = info;
     } else {
       let info = state.sources.info;
       for (const [k, source] of Object.entries(value)) {
-        const existing = getObjectProperty(info, k) as SourceInfo | undefined;
+        const existing = getObjectProperty(info, k);
         if (existing) {
           const used = Number(source.used) || 0;
           const total = Number(source.total) || 0;
@@ -365,7 +365,7 @@ export const mutations = {
             indexingDisabled: source.indexingDisabled || false,
             scopeQuota: source.scopeQuota,
           };
-          info = setObjectProperty(info, k, updated) as Record<string, SourceInfo>;
+          info = setObjectProperty(info, k, updated);
         }
       }
       state.sources.info = info;
@@ -505,7 +505,7 @@ export const mutations = {
       return;
     }
     const order = ["auto", "light", "dark"] as const;
-    const current = normalizeDarkMode(state.user?.darkMode) as (typeof order)[number];
+    const current = normalizeDarkMode(state.user?.darkMode);
     const next = order[(order.indexOf(current) + 1) % order.length] as (typeof order)[number];
     queueDarkModeUpdate(next);
   },
@@ -1016,7 +1016,7 @@ export const mutations = {
               localStorage.removeItem("userLocale");
             }
           }
-          notify.showError(e as Error);
+          notify.showError(e instanceof Error ? e : String(e));
           throw e;
         }
       }
@@ -1261,10 +1261,10 @@ export const mutations = {
 
     let prefs = state.displayPreferences || {};
 
-    let sourceLevel = getObjectProperty(prefs, source) as DisplayPreferences[string] | undefined;
+    let sourceLevel = getObjectProperty(prefs, source);
     if (!sourceLevel) sourceLevel = {};
 
-    let pathLevel = getObjectProperty(sourceLevel, path) as DisplayPreference | undefined;
+    let pathLevel = getObjectProperty(sourceLevel, path);
     if (!pathLevel) pathLevel = {};
 
     const newPathLevel = { ...pathLevel, ...payload };
@@ -1319,7 +1319,7 @@ export const mutations = {
 
     // Sort listing according to sorting preferences
     const sorting = getters.navigationSorting();
-    const items = getSortedNavigationItems(listing as Partial<FileListItem>[], sorting.by, sorting.asc);
+    const items = getSortedNavigationItems(listing, sorting.by, sorting.asc);
 
     // Find current item index in the listing
     const trimSlash = (p?: string) => (p || "").replace(/\/+$/, "");

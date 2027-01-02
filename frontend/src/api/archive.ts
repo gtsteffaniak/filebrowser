@@ -40,7 +40,7 @@ export async function createArchive(opts: CreateArchiveOptions): Promise<Archive
     }
     return response.json();
   } catch (err) {
-    notify.showError((err as Error).message || "Error creating archive");
+    notify.showError((err instanceof Error && err.message) || "Error creating archive");
     throw err;
   }
 }
@@ -77,7 +77,7 @@ export async function unarchive(opts: UnarchiveOptions): Promise<EncodingPreview
     }
     return response.json();
   } catch (err) {
-    notify.showError((err as Error).message || "Error extracting archive");
+    notify.showError((err instanceof Error && err.message) || "Error extracting archive");
     throw err;
   }
 }

@@ -84,7 +84,7 @@ function mount(items: unknown[] = [], path = "/child/", props: Record<string, un
 function row(name: string): HTMLElement | undefined {
   return Array.from(root?.querySelectorAll("button") ?? []).find(
     (button) => button.textContent === name,
-  ) as HTMLElement | undefined;
+  );
 }
 
 /** Assert-and-return: every spec clicks a row that must exist after mount. */

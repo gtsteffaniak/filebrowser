@@ -86,7 +86,7 @@ export async function logout(): Promise<void> {
   try {
     await fetchURL(getApiPath("auth/logout"), { method: "POST" });
   } catch (err) {
-    notify.showError((err as Error).message || "Failed to logout");
+    notify.showError((err instanceof Error && err.message) || "Failed to logout");
     throw err;
   }
 }
@@ -125,7 +125,7 @@ export async function generateOTP(username: string, password: string): Promise<G
     }
     return (await res.json()) as GenerateOtpResponse;
   } catch (err) {
-    notify.showError((err as Error).message || "Failed to generate OTP");
+    notify.showError((err instanceof Error && err.message) || "Failed to generate OTP");
     throw err;
   }
 }
@@ -145,7 +145,7 @@ export async function verifyOTP(username: string, password: string, otp: string)
       throw new Error(await readJsonError(res, "Failed to verify OTP"));
     }
   } catch (err) {
-    notify.showError((err as Error).message || "Failed to verify OTP");
+    notify.showError((err instanceof Error && err.message) || "Failed to verify OTP");
     throw err;
   }
 }
@@ -155,7 +155,7 @@ export async function renew(): Promise<void> {
   try {
     await fetchURL(getApiPath("auth/renew"), { method: "POST" });
   } catch (err) {
-    notify.showError((err as Error).message || "Failed to renew token");
+    notify.showError((err instanceof Error && err.message) || "Failed to renew token");
     throw err;
   }
 }
@@ -166,8 +166,8 @@ export async function getApiKeys(): Promise<ApiToken[]> {
     return await fetchJSON<ApiToken[]>(getApiPath("auth/token/list"));
   } catch (err) {
     // 404 means there are no tokens yet, so don't show an error for it
-    if ((err as HttpError).status !== 404) {
-      notify.showError((err as Error).message || "Failed to get API tokens");
+    if (!(err instanceof HttpError && err.status === 404)) {
+      notify.showError((err instanceof Error && err.message) || "Failed to get API tokens");
     }
     throw err;
   }
@@ -178,7 +178,7 @@ export async function createApiKey(params: CreateApiTokenParams): Promise<void> 
   try {
     await fetchURL(getApiPath("auth/token", params), { method: "POST" });
   } catch (err) {
-    notify.showError((err as Error).message || "Failed to create API token");
+    notify.showError((err instanceof Error && err.message) || "Failed to create API token");
     throw err;
   }
 }
@@ -188,7 +188,7 @@ export async function deleteApiKey(params: DeleteApiTokenParams): Promise<void> 
   try {
     await fetchURL(getApiPath("auth/token", params), { method: "DELETE" });
   } catch (err) {
-    notify.showError((err as Error).message || "Failed to delete API token");
+    notify.showError((err instanceof Error && err.message) || "Failed to delete API token");
     throw err;
   }
 }

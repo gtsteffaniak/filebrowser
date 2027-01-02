@@ -46,7 +46,7 @@ function load(): EditorConfig {
     const validEntries = Object.entries(parsed).filter(
       ([key, value]) => Object.hasOwn(DEFAULTS, key) && typeof value === typeof getObjectProperty(DEFAULTS, key),
     );
-    return { ...DEFAULTS, ...Object.fromEntries(validEntries) } as EditorConfig;
+    return { ...DEFAULTS, ...Object.fromEntries(validEntries) };
   } catch (_) {
     return { ...DEFAULTS };
   }

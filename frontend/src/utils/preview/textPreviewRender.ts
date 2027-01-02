@@ -99,7 +99,7 @@ DOMPurify.addHook("afterSanitizeAttributes", (node: Element) => {
 export function sanitizeTileHtml(html: string): string {
   tileMode = true;
   try {
-    return withImagePolicy(() => DOMPurify.sanitize(html, TILE_SANITIZE_CONFIG) as string);
+    return withImagePolicy(() => DOMPurify.sanitize(html, TILE_SANITIZE_CONFIG));
   } finally {
     tileMode = false;
   }
@@ -117,6 +117,6 @@ const markdown = new Marked({ gfm: true });
 
 /** Renders markdown the same way the viewer does (GFM), then sanitizes for a thumbnail tile. */
 export function renderMarkdownTile(source: string): string {
-  const html = markdown.parse(source, { async: false }) as string;
+  const html = markdown.parse(source, { async: false });
   return sanitizeTileHtml(html);
 }

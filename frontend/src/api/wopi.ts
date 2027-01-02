@@ -9,7 +9,7 @@ export async function getWopiSession(req: { source: string; path: string }): Pro
     const apiPath = getApiPath("wopi/session", { source: req.source, path: req.path });
     return await fetchJSON<WopiSession>(apiPath);
   } catch (err) {
-    notify.showError((err as Error).message || "Error opening the document editor");
+    notify.showError((err instanceof Error && err.message) || "Error opening the document editor");
     throw err;
   }
 }

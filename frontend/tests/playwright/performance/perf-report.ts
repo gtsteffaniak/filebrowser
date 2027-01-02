@@ -464,7 +464,7 @@ export function buildAnalysisTable(parsed: PerfResultFile[]): AnalysisTableRow[]
     const { browser, scenario, scale } = raw;
 
     // Typed scalar metrics from the registry-normalized bag.
-    const normalized = extractBaselineMetrics(raw) as unknown as Record<string, number>;
+    const normalized = extractBaselineMetrics(raw);
     for (const [metric, value] of Object.entries(normalized)) {
       rows.push({ browser, scale, scenario, metric, value });
     }

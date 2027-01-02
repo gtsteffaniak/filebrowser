@@ -172,7 +172,7 @@ export async function writeFinalArtifacts(opts: {
     .map((r) => ({
       scale: r.scale,
       scenario: r.scenario,
-      metrics: extractBaselineMetrics(r) as unknown as Record<string, number>,
+      metrics: extractBaselineMetrics(r),
     }));
 
   const baseline = await loadBaseline(baselinePath());
@@ -184,7 +184,7 @@ export async function writeFinalArtifacts(opts: {
   // ---- Trace analysis (chromium only) ------------------------------------
   const traceAnalyses: Record<string, TraceAnalysis> = {};
   for (const run of aggregated) {
-    const tracePath = (run.metrics as { chromeTracePath?: unknown })
+    const tracePath = (run.metrics)
       .chromeTracePath;
     if (typeof tracePath === "string") {
       const analysis = await analyzeTrace(tracePath).catch(() => null);

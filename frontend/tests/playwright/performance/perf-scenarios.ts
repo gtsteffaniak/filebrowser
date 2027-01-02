@@ -362,7 +362,7 @@ export async function runScrollScenario(
       frames: frames.frames,
       frameStats: frames,
       chromeTracePath: traceValue,
-    } as ScenarioPayload,
+    },
     iteration,
   );
 }
@@ -433,7 +433,7 @@ export async function runResizeScenario(
       avgFps: frames.effectiveFps,
       frames: frames.frames,
       chromeTracePath: traceValue,
-    } as ScenarioPayload,
+    },
     iteration,
   );
 }
@@ -512,7 +512,7 @@ export async function runSelectScenario(
       avgFps: frames.effectiveFps,
       frames: frames.frames,
       chromeTracePath: traceValue,
-    } as ScenarioPayload,
+    },
     iteration,
   );
 }

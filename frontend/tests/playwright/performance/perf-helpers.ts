@@ -391,7 +391,7 @@ export function aggregateIterations(results: ParsedResult[]): ParsedResult[] {
     for (const key of keys) {
       const values: number[] = [];
       for (const r of list) {
-        const bag = extractBaselineMetrics(r) as unknown as Record<string, number>;
+        const bag = extractBaselineMetrics(r);
         const v = bag[key];
         if (typeof v === "number" && Number.isFinite(v)) values.push(v);
       }
@@ -476,7 +476,7 @@ export async function buildBaselineFromResults(
   const metrics: Record<string, BaselineRunEntry> = {};
 
   for (const r of chromium) {
-    const bag = extractBaselineMetrics(r) as unknown as Record<string, number>;
+    const bag = extractBaselineMetrics(r);
     const samples =
       (r.metrics as { __samples?: Record<string, number[]> }).__samples ?? {};
     const entry: Record<string, BaselineMetricEntry> = {};

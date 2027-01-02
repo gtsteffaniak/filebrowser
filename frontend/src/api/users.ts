@@ -47,7 +47,7 @@ export async function getAllUsers(): Promise<UserObject[]> {
   try {
     return await fetchJSON<UserObject[]>(getApiPath("users"));
   } catch (err) {
-    notify.showError((err as Error).message || "Failed to fetch users");
+    notify.showError((err instanceof Error && err.message) || "Failed to fetch users");
     throw err;
   }
 }
@@ -56,7 +56,7 @@ export async function getUser(username: string): Promise<UserObject> {
   try {
     return await fetchJSON<UserObject>(getApiPath("users", { username }));
   } catch (err) {
-    notify.showError((err as Error).message || `Failed to fetch user: ${username}`);
+    notify.showError((err instanceof Error && err.message) || `Failed to fetch user: ${username}`);
     throw err;
   }
 }

@@ -46,7 +46,7 @@ type StrictComposer = Omit<Composer, 't'> & { t: StrictTranslate };
 
 /** vue-i18n's `useI18n()`, with a `t()` that type-checks keys and params. */
 export function useI18n(): StrictComposer {
-  return useVueI18n() as StrictComposer;
+  return useVueI18n();
 }
 
 const tagOf = (id: string) => locales[id]?.tag ?? id;
@@ -151,6 +151,4 @@ const detected = detectLocale();
 if (detected !== 'en') void setLocale(detected);
 
 // The default export exposes the strict `t()`: `i18n.global.t(key, params)`
-export default i18n as Omit<typeof i18n, 'global'> & {
-  global: Omit<typeof i18n.global, 't'> & { t: StrictTranslate };
-};
+export default i18n;

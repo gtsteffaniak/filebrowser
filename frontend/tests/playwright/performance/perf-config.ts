@@ -80,7 +80,7 @@ export async function loadPerfConfig(): Promise<PerfConfig> {
       ...parsed,
       scenarios: { ...DEFAULT_CONFIG.scenarios, ...(parsed.scenarios ?? {}) },
       thresholds: { ...DEFAULT_CONFIG.thresholds, ...(parsed.thresholds ?? {}) },
-    } as PerfConfig;
+    };
   } catch {
     configCache = DEFAULT_CONFIG;
   }
@@ -206,7 +206,7 @@ export function runtimeEnvSnapshot(): Record<string, string> {
   ];
   const out: Record<string, string> = {};
   for (const k of keys) {
-    if (process.env[k]) out[k] = process.env[k] as string;
+    if (process.env[k]) out[k] = process.env[k];
   }
   return out;
 }

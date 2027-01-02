@@ -331,7 +331,7 @@ export function buildPerfResultsDocument(input: {
       const trace = traceForRun(r);
       const rootCause = buildRootCauseParagraph(r, trace);
       const iteration =
-        (r as PerfResultFile & { iteration?: number }).iteration ?? 1;
+        (r).iteration ?? 1;
       return {
         browser: r.browser,
         scale: r.scale,
@@ -341,7 +341,7 @@ export function buildPerfResultsDocument(input: {
         durationMs: durationMs(r.metrics, r.scenario),
         baselineEligible: r.browser === "chromium",
         metrics: r.metrics,
-        normalized: extractBaselineMetrics(r) as unknown as Record<string, number>,
+        normalized: extractBaselineMetrics(r),
         thresholds,
         rootCause,
         rootCauseLines: rootCause.split("\n"),

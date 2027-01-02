@@ -63,9 +63,9 @@ export async function searchFiles(
     return await fetchJSON<SearchResult[]>(apiPath, signal ? { signal } : undefined);
   } catch (err) {
     // Aborted/superseded searches are expected; don't surface them as errors.
-    const aborted = signal?.aborted || (err as Error).name === "AbortError";
+    const aborted = signal?.aborted || (err instanceof Error && err.name === "AbortError");
     if (!aborted && !suppressNotify) {
-      notify.showError((err as Error).message || "Error occurred during search");
+      notify.showError((err instanceof Error && err.message) || "Error occurred during search");
     }
     throw err;
   }
@@ -92,7 +92,7 @@ export async function duplicateFinder(
       reason: data.reason ?? "",
     };
   } catch (err) {
-    notify.showError((err as Error).message || "Error occurred while finding duplicates");
+    notify.showError((err instanceof Error && err.message) || "Error occurred while finding duplicates");
     throw err;
   }
 }
@@ -102,7 +102,7 @@ export async function fileWatcherLatencyCheck(): Promise<void> {
   try {
     await fetchURL(getApiPath("tools/file-watcher", { latencyCheck: true }));
   } catch (err) {
-    notify.showError((err as Error).message || "Error occurred while checking latency");
+    notify.showError((err instanceof Error && err.message) || "Error occurred while checking latency");
     throw err;
   }
 }
@@ -112,7 +112,7 @@ export async function fileWatcher(source: string, path: string, lines: number): 
   try {
     return await fetchJSON<FileWatchResponse>(getApiPath("tools/file-watcher", { source, path, lines }));
   } catch (err) {
-    notify.showError((err as Error).message || "Error watching files");
+    notify.showError((err instanceof Error && err.message) || "Error watching files");
     throw err;
   }
 }
@@ -136,7 +136,7 @@ export function fileWatcherSSE(
     };
     return eventSource;
   } catch (err) {
-    notify.showError((err as Error).message || "Error establishing file watch connection");
+    notify.showError((err instanceof Error && err.message) || "Error establishing file watch connection");
     throw err;
   }
 }

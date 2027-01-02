@@ -26,7 +26,7 @@ export async function getOfficeConfig(req: OnlyOfficeRequest): Promise<OnlyOffic
 
     return await fetchJSON<OnlyOfficeConfig>(apiPath, { headers });
   } catch (err) {
-    notify.showError((err as Error).message || "Error fetching OnlyOffice configuration");
+    notify.showError((err instanceof Error && err.message) || "Error fetching OnlyOffice configuration");
     throw err;
   }
 }

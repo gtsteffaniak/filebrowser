@@ -11,7 +11,7 @@ function rect(box: Box): DOMRect {
     right: box.left + box.width,
     bottom: box.top + box.height,
     toJSON: () => ({}),
-  } as DOMRect;
+  };
 }
 
 function place(el: HTMLElement, box: Box) {

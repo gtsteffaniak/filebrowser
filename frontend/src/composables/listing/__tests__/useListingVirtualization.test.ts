@@ -24,7 +24,7 @@ let scrollTop = 0;
 
 const num = (value: string) => Number.parseFloat(value) || 0;
 const rect = (left: number, top: number, width: number, height: number) =>
-  ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+  ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
 
 function itemsOf(target: HTMLElement) {
   return target.querySelectorAll(":scope > .listing-item").length;
@@ -69,7 +69,7 @@ function installLayout() {
 }
 
 function item(index: number): FileListItemIndex {
-  return { index, name: `item-${index}`, path: `/item-${index}`, type: "file", source: "data" } as FileListItemIndex;
+  return { index, name: `item-${index}`, path: `/item-${index}`, type: "file", source: "data" };
 }
 const range = (from: number, count: number) => Array.from({ length: count }, (_, i) => item(from + i));
 

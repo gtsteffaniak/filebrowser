@@ -65,7 +65,7 @@ export async function stripPlaybackTimeFromUrl(): Promise<void> {
 /** The source/path a player instance mounts for; used to detect a route change away from it. */
 export function resolveMountedFileKey(source?: string, path?: string): MountedFileKey {
   return {
-    source: source || (state.sources?.current as string | undefined) || "",
+    source: source || (state.sources?.current) || "",
     path: path ? (path.startsWith("/") ? path : `/${path}`) : "",
   };
 }

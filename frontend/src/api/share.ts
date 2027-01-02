@@ -12,7 +12,7 @@ export async function listShares(): Promise<Share[]> {
   try {
     return await fetchJSON<Share[]>(getApiPath("share/list"));
   } catch (err) {
-    notify.showError((err as Error).message || "Error listing shares");
+    notify.showError((err instanceof Error && err.message) || "Error listing shares");
     throw err;
   }
 }
@@ -22,7 +22,7 @@ export async function getShares(path: string, source: string): Promise<Share[]> 
   try {
     return await fetchJSON<Share[]>(getApiPath("share", { path, source }));
   } catch (err) {
-    notify.showError((err as Error).message || "Error fetching data");
+    notify.showError((err instanceof Error && err.message) || "Error fetching data");
     throw err;
   }
 }
@@ -32,7 +32,7 @@ export async function removeShare(hash: string): Promise<void> {
   try {
     await fetchURL(getApiPath("share", { hash }), { method: "DELETE" });
   } catch (err) {
-    notify.showError((err as Error).message || "Error deleting share");
+    notify.showError((err instanceof Error && err.message) || "Error deleting share");
     throw err;
   }
 }
@@ -45,7 +45,7 @@ export async function createShare(payload: SharePayload): Promise<Share> {
       body: JSON.stringify(payload),
     });
   } catch (err) {
-    notify.showError((err as Error).message || "Error creating share");
+    notify.showError((err instanceof Error && err.message) || "Error creating share");
     throw err;
   }
 }
@@ -58,7 +58,7 @@ export async function updateSharePath(hash: string, newPath: string): Promise<Sh
       body: JSON.stringify({ hash, path: newPath }),
     });
   } catch (err) {
-    notify.showError((err as Error).message || "Error updating share path");
+    notify.showError((err instanceof Error && err.message) || "Error updating share path");
     throw err;
   }
 }
@@ -73,8 +73,8 @@ export async function getShareInfoPublic(hash: string, signal?: AbortSignal): Pr
     const response = await fetch(apiPath, signal ? { signal } : undefined);
     return response.json();
   } catch (err) {
-    if ((err as Error).name !== "AbortError") {
-      notify.showError((err as Error).message || "Error getting share info");
+    if (!(err instanceof Error && err.name === "AbortError")) {
+      notify.showError((err instanceof Error && err.message) || "Error getting share info");
     }
     throw err;
   }

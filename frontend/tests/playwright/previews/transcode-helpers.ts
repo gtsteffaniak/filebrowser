@@ -49,7 +49,7 @@ export async function enableTranscodeUi(page: Page) {
     Document.prototype.querySelector = function patchedQuerySelector(this: Document, selector: string) {
       const el = originalQuerySelector.call(this, selector) as HTMLElement | null;
       return selector === "#app-config" ? patchAppConfig(el) : el;
-    } as typeof Document.prototype.querySelector;
+    };
   });
 
   await page.route("**/api/settings/media", async (route) => {

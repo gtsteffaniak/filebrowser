@@ -37,7 +37,7 @@ test("public share info JSON (no banner, canEditShare false for anonymous)", asy
   // fetch("/public/...") hits http://host:8080/public/... and MISSES the /testing prefix. Build URL from
   // project baseURL instead.
   const rawBase =
-    (testInfo.project.use as { baseURL?: string }).baseURL ?? "http://127.0.0.1/";
+    (testInfo.project.use).baseURL ?? "http://127.0.0.1/";
   const baseNorm = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
   const infoUrl = new URL(
     `public/api/share/info?hash=${encodeURIComponent(shareHash)}`,
@@ -181,7 +181,7 @@ test("anonymous visitor can stream video from myfolder share", async ({ page, ch
   expect([200, 206]).toContain(stream.status());
 
   const rawBase =
-    (testInfo.project.use as { baseURL?: string }).baseURL ?? "http://127.0.0.1/";
+    (testInfo.project.use).baseURL ?? "http://127.0.0.1/";
   const baseNorm = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
   const viewTokenUrl = new URL(
     `public/api/resources/view-token?hash=${encodeURIComponent(shareHash)}`,

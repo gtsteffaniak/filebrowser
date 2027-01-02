@@ -302,8 +302,8 @@ export async function fetchFiles(
     cacheViewTokenFromListing(adjusted)
     return adjusted
   } catch (err) {
-    if ((err as Error).name !== 'AbortError') {
-      notify.showError((err as Error).message || 'Error fetching data')
+    if (!(err instanceof Error && err.name === 'AbortError')) {
+      notify.showError((err instanceof Error && err.message) || 'Error fetching data')
     }
     throw err
   }
@@ -392,7 +392,7 @@ export async function bulkDelete(items: BulkDeleteItem[]): Promise<BulkDeleteRes
     }
     // 500 responses carry per item results, which the caller shows
     if (!(err instanceof HttpError && err.status === 500)) {
-      notify.showError((err as Error).message || 'Error performing bulk delete')
+      notify.showError((err instanceof Error && err.message) || 'Error performing bulk delete')
     }
     throw err
   }
@@ -416,7 +416,7 @@ export async function put(source: string | undefined, path: string, content: str
     markDirMetadataItemChanged(hash ? { isShare: true, hash } : { source }, path)
     return response
   } catch (err) {
-    notify.showError((err as Error).message || 'Error performing resource action')
+    notify.showError((err instanceof Error && err.message) || 'Error performing resource action')
     throw err
   }
 }
@@ -700,7 +700,7 @@ async function chunkedRangeDownloadToBlob(
       }
     } catch (readError) {
       const currentDownload = downloadManager.findById(downloadId)
-      if ((readError as Error).name === 'AbortError' || (currentDownload?.status === 'cancelled')) {
+      if ((readError instanceof Error && readError.name === 'AbortError') || (currentDownload?.status === 'cancelled')) {
         downloadManager.setStatus(downloadId, 'cancelled')
         return null
       }
@@ -770,7 +770,7 @@ async function runChunkedDownload(entry: DownloadItem, baseUrl: string, fileSize
     downloadManager.updateProgress(id, finalSize, finalSize)
     notifyDownloadComplete(name, finalSize)
   } catch (error) {
-    if ((error as Error).name === 'AbortError' || downloadManager.findById(id)?.status === 'cancelled') {
+    if ((error instanceof Error && error.name === 'AbortError') || downloadManager.findById(id)?.status === 'cancelled') {
       downloadManager.setStatus(id, 'cancelled')
       return
     }
@@ -979,7 +979,7 @@ export function post(
     };
     return uploadPromise;
   } catch (err) {
-    notify.showError((err as Error).message || "Error posting resource");
+    notify.showError((err instanceof Error && err.message) || "Error posting resource");
     // We are returning a promise, so we should return a rejected promise on error.
     return Promise.reject(err);
   }
@@ -1062,7 +1062,7 @@ export async function moveCopy(
         console.error(err.message || 'Error moving/copying resources')
       }
     } else if (!(err instanceof HttpError && err.status === 500)) {
-      notify.showError((err as Error).message || 'Error moving/copying resources')
+      notify.showError((err instanceof Error && err.message) || 'Error moving/copying resources')
     }
     throw err
   }
@@ -1096,7 +1096,7 @@ export async function checksum(source: string | undefined, path: string, algo: s
     const data = (await res.json()) as ResourceResponse
     return getObjectProperty(data.checksums, algo)
   } catch (err) {
-    notify.showError((err as Error).message || 'Error fetching checksum')
+    notify.showError((err instanceof Error && err.message) || 'Error fetching checksum')
     throw err
   }
 }
@@ -1128,7 +1128,7 @@ function getRawViewURL(source: string | undefined, path: string, viewToken: stri
     const apiPath = hash ? getPublicApiPath('resources/view', params) : getApiPath('resources/view', params)
     return window.origin + apiPath
   } catch (err) {
-    notify.showError((err as Error).message || 'Error getting view URL')
+    notify.showError((err instanceof Error && err.message) || 'Error getting view URL')
     throw err
   }
 }
@@ -1173,7 +1173,7 @@ export function getDownloadURL(source: string | undefined, path: string, inline 
     }
     return window.origin + apiPath
   } catch (err) {
-    notify.showError((err as Error).message || 'Error getting download URL')
+    notify.showError((err instanceof Error && err.message) || 'Error getting download URL')
     throw err
   }
 }
@@ -1202,7 +1202,7 @@ export function getPreviewURL(
     const apiPath = hash ? getPublicApiPath('resources/preview', params) : getApiPath('resources/preview', params)
     return window.origin + apiPath
   } catch (err) {
-    notify.showError((err as Error).message || 'Error getting preview URL')
+    notify.showError((err instanceof Error && err.message) || 'Error getting preview URL')
     throw err
   }
 }
@@ -1225,7 +1225,7 @@ export function getTextPreviewURL(source: string | undefined, path: string, view
     const apiPath = hash ? getPublicApiPath('resources/preview/text', params) : getApiPath('resources/preview/text', params)
     return window.origin + apiPath
   } catch (err) {
-    notify.showError((err as Error).message || 'Error getting text preview URL')
+    notify.showError((err instanceof Error && err.message) || 'Error getting text preview URL')
     throw err
   }
 }

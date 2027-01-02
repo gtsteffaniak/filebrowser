@@ -194,10 +194,10 @@ export function buildPlaybackQueryPatch(query: PlaybackQuery = {}, patch: Playba
     }
   }
   if (timeValue !== undefined) {
-    next = setObjectProperty<QueryValue>(next, PLAYBACK_TIME_QUERY_KEY, timeValue) as PlaybackQuery;
+    next = setObjectProperty<QueryValue>(next, PLAYBACK_TIME_QUERY_KEY, timeValue);
   }
   if (transcodeValue !== undefined) {
-    next = setObjectProperty<QueryValue>(next, PLAYBACK_TRANSCODE_QUERY_KEY, transcodeValue) as PlaybackQuery;
+    next = setObjectProperty<QueryValue>(next, PLAYBACK_TRANSCODE_QUERY_KEY, transcodeValue);
   }
   return next;
 }

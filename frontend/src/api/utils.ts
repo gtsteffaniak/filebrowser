@@ -115,7 +115,7 @@ export async function fetchJSON<T>(url: string, opts?: FetchOptions): Promise<T>
   }
   const res = await fetchURL(url, opts);
   if (res.status < 300) {
-    return res.json() as Promise<T>;
+    return res.json();
   } else {
     throw new Error(String(res.status));
   }
