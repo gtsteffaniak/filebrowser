@@ -113,17 +113,17 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
             return;
           }
           console.error("error Preview.vue", error);
-          listing.value = [state.req as FileListItem];
+          listing.value = [state.req];
           listingIsFailureFallback.value = true;
         }
       } else {
-        listing.value = [state.req as FileListItem];
+        listing.value = [state.req];
         listingIsFailureFallback.value = false;
       }
     }
     if (isInactive()) return;
     if (!listing.value) {
-      listing.value = [state.req as FileListItem];
+      listing.value = [state.req];
     }
     listingKey.value = listingContextKey(directoryPath);
 
@@ -147,7 +147,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
       modified: state.req.modified,
       created: state.req.created,
       hasPreview: state.req.hasPreview,
-    } as FileListItem);
+    });
   }
 
   function navigatePrevious() {

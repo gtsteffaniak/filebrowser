@@ -1,3 +1,4 @@
+import { UploadError } from "@/api/utils.ts";
 import type { UploadRequest } from "@/types/resources.ts";
 import { reactive, toRaw } from "vue";
 import { listDirectoryEntries, post, signalUploadPause } from "@/api/resources.ts";
@@ -433,7 +434,7 @@ class UploadManager {
                 return { dirName, conflict: false, probed: true };
               } catch (err) {
                 // 409 means conflict
-                if ((err as RequestError)?.response?.status === 409) {
+                if (err instanceof UploadError && err.response.status === 409) {
                   return { dirName, conflict: true, probed: false };
                 }
                 // Other errors are actual failures, treat as no conflict for now
@@ -718,7 +719,7 @@ class UploadManager {
     } catch (err) {
       upload.awaitingServer = false;
       this.clearProgressTimeout(upload.id);
-      await this.handleUploadError(upload, err as RequestError);
+      await this.handleUploadError(upload, err instanceof Error ? err : new Error(String(err)));
     } finally {
       this.activeUploads--;
       void this.processQueue();
@@ -762,7 +763,7 @@ class UploadManager {
       } catch (err) {
         upload.awaitingServer = false;
         this.clearProgressTimeout(upload.id);
-        await this.handleUploadError(upload, err as RequestError);
+        await this.handleUploadError(upload, err instanceof Error ? err : new Error(String(err)));
       } finally {
         this.activeUploads--;
         upload.xhr = null;
@@ -813,7 +814,7 @@ class UploadManager {
       } catch (err) {
         upload.awaitingServer = false;
         this.clearProgressTimeout(upload.id);
-        await this.handleUploadError(upload, err as RequestError);
+        await this.handleUploadError(upload, err instanceof Error ? err : new Error(String(err)));
         break; // Exit loop on error or pause
       }
     }

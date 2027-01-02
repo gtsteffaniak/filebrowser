@@ -17,7 +17,7 @@
 import { onBeforeUnmount, useTemplateRef } from "vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
-import { errorName, type PlayerError } from "@/player/playerErrors.ts";
+import { errorName, toPlayerError } from "@/player/playerErrors.ts";
 import { getters } from "@/store/index.ts";
 import { formatDuration } from "@/utils/files/files.ts";
 import { fetchPreviewImage } from "@/utils/preview/previewRequests.ts";
@@ -567,7 +567,7 @@ function bind(media: HTMLMediaElement, slider: HTMLElement): (() => void) | null
       }
     } catch (err) {
       // Aborts and preview failures are expected while scrubbing quickly.
-      if (errorName(err as PlayerError) !== "AbortError") {
+      if (errorName(toPlayerError(err)) !== "AbortError") {
         lastFailedPercent = percentInt;
         if (pendingPercent === percentInt) {
           setLoading(true);

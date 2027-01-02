@@ -194,7 +194,7 @@ watch(req, (newReq, oldReq) => {
     mutations.resetEditorScrollRatio(newReq.path ?? "");
     // Lock saves temporarily
     saveLocked = true;
-    currentReqPath = newReq.path ?? null;
+    currentReqPath = newReq.path || null;
     // Unlock after content loads
     scheduleSaveUnlock(500);
   }
@@ -722,7 +722,7 @@ onMounted(async () => {
   }
 
   originalReq.value = req.value;
-  currentReqPath = req.value?.path ?? null;
+  currentReqPath = req.value?.path || null;
   if (isMarkdownFile.value && req.value?.path) {
     mutations.resetEditorScrollRatio(req.value.path);
   }

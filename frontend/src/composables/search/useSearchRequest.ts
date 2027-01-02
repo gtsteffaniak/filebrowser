@@ -34,7 +34,7 @@ export function useSearchRequest() {
       return true;
     } catch (error) {
       if (current === controller) {
-        onError?.(error as Error);
+        onError?.(error instanceof Error ? error : new Error(String(error)));
       }
       return false;
     } finally {

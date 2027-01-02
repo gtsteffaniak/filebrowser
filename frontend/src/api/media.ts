@@ -39,7 +39,7 @@ export function getSubtitleContent(source: string, path: string, subtitleName: s
       });
       return await res.text();
     } catch (err) {
-      notify.showError(errorMessage(err as Error) || `Error fetching subtitle ${subtitleName}`);
+      notify.showError(errorMessage(err instanceof Error ? err : new Error(String(err))) || `Error fetching subtitle ${subtitleName}`);
       throw err;
     }
   });

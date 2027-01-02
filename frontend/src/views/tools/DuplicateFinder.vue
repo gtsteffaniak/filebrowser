@@ -315,7 +315,7 @@ async function fetchData() {
     deletedFiles.value.clear();
     failedFiles.value.clear();
   } catch (err) {
-    error.value = (err as Error).message || "Failed to find duplicates";
+    error.value = (err instanceof Error && err.message) || "Failed to find duplicates";
     duplicateGroups.value = [];
     isIncomplete.value = false;
     incompleteReason.value = "";

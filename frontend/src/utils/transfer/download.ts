@@ -28,7 +28,7 @@ async function startDownload(
     notify.showSuccessToast("Downloading...");
     await requestDownload(format, items, hash);
   } catch (e) {
-    const { name, message } = (e ?? {}) as Partial<Error>;
+    const { name, message } = e instanceof Error ? e : new Error(String(e));
     if (name === "AbortError" || message?.includes("aborted") || message?.includes("cancelled")) {
       return;
     }

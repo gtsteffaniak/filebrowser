@@ -42,10 +42,10 @@ export interface ReqObject {
   numFiles: number;
 
   // File-specific properties (added dynamically)
-  name?: string;
-  path?: string;
+  name: string;
+  path: string;
   size?: number;
-  type?: string;
+  type: string;
   source?: string;
   content?: string;
   modified?: string;

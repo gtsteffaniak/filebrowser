@@ -8,6 +8,7 @@ import {
   NativeHlsError,
   type PlayerError,
   TranscodeRecoverError,
+  toPlayerError,
 } from "@/player/playerErrors.ts";
 import { transcodeError, transcodeLog, transcodeVerbose, transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 import { state } from "@/store/index.ts";
@@ -355,7 +356,7 @@ function attachNativeHls({
       try {
         video.currentTime = initialStart;
       } catch (err) {
-        transcodeWarn("native hls start seek failed", { message: errorMessage(err as PlayerError) });
+        transcodeWarn("native hls start seek failed", { message: errorMessage(toPlayerError(err)) });
         seekPending = false;
       }
     }
@@ -614,7 +615,7 @@ export function attachHlsToVideo({
           onFirstBuffered?.(video);
         } catch (err) {
           cleanup();
-          rejectOnce(err as PlayerError);
+          rejectOnce(toPlayerError(err));
           return;
         }
         startApplied = true;
@@ -807,7 +808,7 @@ export function attachHlsToVideo({
               attempt: appendRecoveryAttempts,
             });
           } catch (err) {
-            transcodeWarn("hls recoverMediaError failed", { message: errorMessage(err as PlayerError) });
+            transcodeWarn("hls recoverMediaError failed", { message: errorMessage(toPlayerError(err)) });
           }
         }
         return;
@@ -846,7 +847,7 @@ export function attachHlsToVideo({
         try {
           hls.startLoad(Number.isFinite(resumeAt) && resumeAt >= 0 ? resumeAt : -1);
         } catch (err) {
-          transcodeWarn("hls startLoad retry after 503 failed", { message: errorMessage(err as PlayerError) });
+          transcodeWarn("hls startLoad retry after 503 failed", { message: errorMessage(toPlayerError(err)) });
         }
         return;
       }
@@ -856,7 +857,7 @@ export function attachHlsToVideo({
         try {
           hls.recoverMediaError();
         } catch (err) {
-          transcodeWarn("hls recoverMediaError failed", { message: errorMessage(err as PlayerError) });
+          transcodeWarn("hls recoverMediaError failed", { message: errorMessage(toPlayerError(err)) });
         }
         return;
       }

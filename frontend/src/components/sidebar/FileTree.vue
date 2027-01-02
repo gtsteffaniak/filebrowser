@@ -93,7 +93,6 @@ import { buildItemUrl, goToItem, joinPath } from "@/utils/files/url.ts";
 import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
 import { notify } from "@/notify/index.ts";
 import { notifyMoveCopyFailure } from "@/notify/appNotifications.ts";
-import type { MoveCopyError } from "@/notify/appNotifications.ts";
 import { getObjectProperty } from '@/utils/browser/object.ts';
 import { sortedItems } from '@/utils/listing/sort.ts';
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
@@ -219,7 +218,7 @@ async function loadRoot() {
   } catch (err) {
     if (request !== rootRequest) return;
     console.error('Failed to load tree root:', err);
-    error.value = (err as Error).message || 'Failed to load';
+    error.value = (err instanceof Error && err.message) || 'Failed to load';
     rootNodes.value = [];
   } finally {
     if (request === rootRequest) loading.value = false;
@@ -283,7 +282,7 @@ async function toggleExpand(node: TreeNode, skipNavigate = false) {
     } catch (err) {
       console.error('Failed to load children for', node.path, err);
       node.children = [];
-      node.childrenError = (err as Error).message || 'Failed to load';
+      node.childrenError = (err instanceof Error && err.message) || 'Failed to load';
     } finally {
       node.loading = false;
     }
@@ -686,7 +685,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
       mutations.setReload(true);
     } catch (err) {
       mutations.closeTopPrompt();
-      notifyMoveCopyFailure(err as MoveCopyError);
+      notifyMoveCopyFailure(err instanceof Error ? err : String(err));
     }
   };
   if (conflict) {
@@ -701,7 +700,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
         try {
           await performAction(overwrite, rename);
         } catch (err) {
-          notifyMoveCopyFailure(err as MoveCopyError);
+          notifyMoveCopyFailure(err instanceof Error ? err : String(err));
         }
       },
     });
@@ -710,7 +709,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
   try {
     await performAction(false, false);
   } catch (err) {
-    notifyMoveCopyFailure(err as MoveCopyError);
+    notifyMoveCopyFailure(err instanceof Error ? err : String(err));
   }
 }
 

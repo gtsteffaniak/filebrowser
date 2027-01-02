@@ -151,7 +151,7 @@ async function loadFile() {
     docxHtml.value = DOMPurify.sanitize(result.value);
   } catch (e) {
     if (seq !== loadSeq) return;
-    error.value = (e as Error).message || "An unknown error occurred.";
+    error.value = (e instanceof Error && e.message) || "An unknown error occurred.";
   } finally {
     if (seq === loadSeq) loading.value = false;
   }

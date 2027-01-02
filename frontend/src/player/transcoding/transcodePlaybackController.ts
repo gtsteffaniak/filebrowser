@@ -7,7 +7,7 @@ import {
   type HlsFatalData,
 } from "@/player/transcoding/hlsAdapter.ts";
 import { continuePlay, type PlayPrime } from "@/player/playback/playbackIntent.ts";
-import { errorFields, type PlayerError } from "@/player/playerErrors.ts";
+import { errorFields, type PlayerError, toPlayerError } from "@/player/playerErrors.ts";
 import { transcodeError, transcodeLog, transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 import { isTranscodeHlsMode, type TranscodeHlsMode, type TranscodeMode } from "@/player/transcoding/transcodeMode.ts";
 import { TranscodeSessionController } from "@/player/transcoding/transcodeSession.ts";
@@ -262,7 +262,7 @@ export class TranscodePlaybackController {
           currentTime: video.currentTime,
         });
       } catch (err) {
-        transcodeWarn("failed to apply resume position", { target, message: errorFields(err as PlayerError).message });
+        transcodeWarn("failed to apply resume position", { target, message: errorFields(toPlayerError(err)).message });
       }
     };
 
@@ -373,7 +373,7 @@ export class TranscodePlaybackController {
           });
           break;
         } catch (attachErr) {
-          const { name } = errorFields(attachErr as PlayerError);
+          const { name } = errorFields(toPlayerError(attachErr));
           const retryable =
             (name === "AttachTimeoutError" || name === "NativeHlsError") &&
             attachAttempt < MAX_ATTACH_RETRIES &&
@@ -381,7 +381,7 @@ export class TranscodePlaybackController {
           if (!retryable) {
             throw attachErr;
           }
-          lastAttachErr = attachErr as PlayerError;
+          lastAttachErr = toPlayerError(attachErr);
           transcodeWarn("HLS attach failed before ready — reattaching", {
             sessionId: session.id,
             attachAttempt,
@@ -405,7 +405,7 @@ export class TranscodePlaybackController {
 
       return { ok: true, mode, session };
     } catch (caught) {
-      const err = caught as PlayerError;
+      const err = toPlayerError(caught);
       const { name, message, status, type, details } = errorFields(err);
       if (name === "AbortError" || !this.isCurrentAttempt(attempt)) {
         transcodeLog("transcode playback attempt cancelled");

@@ -850,7 +850,7 @@ async function downloadChunked(file: DownloadFile, shareHash: string): Promise<v
       fileSize = serverLen
     }
   } catch (error) {
-    const { name, message } = error as Error
+    const { name, message } = error instanceof Error ? error : new Error(String(error))
     if (name !== 'AbortError') {
       notifyDownloadError(fileName, message || 'Could not determine file size for chunked download')
     }

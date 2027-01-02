@@ -4,6 +4,15 @@ import type { HttpError } from "@/api/utils.ts";
 /** What the player code catches or gets a promise rejected with */
 export type PlayerError = Error | HttpError | ErrorData;
 
+function isHlsError(value: unknown): value is ErrorData {
+  return typeof value === "object" && value !== null && "type" in value && "details" in value;
+}
+
+/** A caught value as a `PlayerError` */
+export function toPlayerError(value: unknown): PlayerError {
+  return value instanceof Error || isHlsError(value) ? value : new Error(String(value));
+}
+
 export interface ErrorFields {
   name?: string;
   message?: string;

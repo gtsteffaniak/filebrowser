@@ -1,6 +1,6 @@
 import { heartbeatTranscodeSession, startTranscodeSession, stopTranscodeSession } from "@/api/transcode.ts";
 import type { TranscodeProfile, TranscodeSession } from "@/types/transcode.ts";
-import { errorMessage, httpStatusOf, type PlayerError } from "@/player/playerErrors.ts";
+import { errorMessage, httpStatusOf, type PlayerError, toPlayerError } from "@/player/playerErrors.ts";
 import { transcodeLog, transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 
 /** A session-start request that has not answered by then is abandoned */
@@ -54,7 +54,7 @@ export class TranscodeSessionController {
       return await this.startOnce({ replaceSessionId, startSec });
     } catch (err) {
       // The session we were told to replace is already gone so retry without it.
-      if (httpStatusOf(err as PlayerError) === 404 && replaceSessionId) {
+      if (httpStatusOf(toPlayerError(err)) === 404 && replaceSessionId) {
         if (generation !== this.startGeneration) {
           throw new DOMException("Session start cancelled", "AbortError");
         }

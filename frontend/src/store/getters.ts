@@ -434,7 +434,7 @@ export const getters = {
     if (pathname.startsWith(`/tools`)) return 'tools';
 
     const req = state.req;
-    if (req?.type !== undefined) {
+    if (req?.type) {
       const reqName = req.name ?? "";
       const ext = `.${reqName.split(".").pop()?.toLowerCase() ?? ""}`;
       if (state.user.disableViewingExt?.includes(ext)) return 'preview';

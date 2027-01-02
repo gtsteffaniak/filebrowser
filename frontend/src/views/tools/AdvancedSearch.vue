@@ -183,13 +183,14 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import type { FileListItem, FileListItemIndex, ReqObject } from "@/types/files.ts";
+import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
 import type { SearchResult, SearchScope } from "@/types/tools.ts";
 import { type LocationQuery, useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
 import { searchFiles } from "@/api/tools.ts";
 import { router } from "@/router/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
+import { emptyRequest } from "@/store/state.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
@@ -685,12 +686,13 @@ function restoreSearchResults() {
 function showResults(listingItems: FileListItem[]) {
   headerHidden.value = false;
   mutations.replaceRequest({
+    ...emptyRequest(),
     type: "directory",
     path: "/",
     name: t("tools.advancedSearch.resultsTitle"),
     source: "",
     items: listingItems,
-  } as ReqObject);
+  });
   didApplySearchListing = true;
   resultsEmpty.value = listingItems.length === 0;
   void highlightPending();

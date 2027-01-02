@@ -180,7 +180,7 @@ if (props.browsePath) {
 } else if ((props.browseSource && props.browseSource !== state.req?.source) || props.browseShare) {
   initialPath = "/";
 } else {
-  initialPath = state.req?.path ?? "/";
+  initialPath = state.req?.path || "/";
 }
 
 const items = ref<ListEntry[]>([]);

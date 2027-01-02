@@ -1,4 +1,4 @@
-import { errorFields, type PlayerError } from "@/player/playerErrors.ts";
+import { errorFields, type PlayerError, toPlayerError } from "@/player/playerErrors.ts";
 import { transcodeLog, transcodeWarn } from "@/player/transcoding/transcodeDebug.ts";
 
 /**
@@ -186,7 +186,7 @@ export async function continuePlay(
     try {
       await settleWithin(playPromise, isCancelled);
     } catch (err) {
-      primedError = err as PlayerError;
+      primedError = toPlayerError(err);
     }
     if (isCancelled?.()) {
       transcodeLog("continuePlay cancelled after primed promise");

@@ -184,6 +184,9 @@ export const state: StoreState = reactive({
 /** A request with nothing loaded */
 export function emptyRequest(): ReqObject {
   return {
+    name: '',
+    path: '',
+    type: '',
     sorting: { by: 'name', asc: true },
     items: [],
     numDirs: 0,

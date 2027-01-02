@@ -433,7 +433,7 @@ async function saveChanges() {
     }
   } catch (e) {
     failed = true;
-    notify.showError(e as Error);
+    notify.showError(e instanceof Error ? e : String(e));
     console.error(e);
   }
   await fetchRule();
