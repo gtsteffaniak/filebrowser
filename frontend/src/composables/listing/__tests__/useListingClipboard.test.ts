@@ -40,6 +40,7 @@ vi.mock("@/store", () => ({
   mutations,
   getters: {
     isShare: () => store.share,
+    selectedItems: () => store.selected.flatMap((index) => store.items[index] ?? []),
     sourcePermissions: (source?: string) =>
       store.permissions[(source ?? store.current) as keyof typeof store.permissions],
   },

@@ -502,8 +502,8 @@ export default {
     },
     url() {
       if (state.isSearchActive) {
-        const file = /** @type {import("@/types/files.ts").FileListItem} */ (this.selected[0]);
-        return buildItemUrl(file.source, file.path);
+        const file = getters.getFirstSelected();
+        return file ? buildItemUrl(file.source, file.path) : "";
       }
       if (!this.req) return "";
       if (!this.isListing) {
@@ -513,8 +513,7 @@ export default {
         // selecting current view image
         return this.req.path;
       }
-      const index = /** @type {number} */ (this.selected[0]);
-      const item = this.req.items.at(index);
+      const item = getters.getFirstSelected();
       if (!item) return this.req.path;
       return buildItemUrl(item.source, item.path);
     },

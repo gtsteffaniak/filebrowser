@@ -128,15 +128,9 @@ const itemsToDelete = computed<DeleteItem[]>(() => {
   // Otherwise, compute from state (backward compatibility)
   const req = state.req;
   if (!req) return [];
-  let selectedItems: FileListItem[];
-  if (state.isSearchActive || getters.currentView() === "preview" || getters.currentView() === "mediaPlayer") {
-    const selected = state.selected[0] as number | FileListItem;
-    selectedItems = [(typeof selected === "number" ? req.items?.at(selected) : selected) as FileListItem];
-  } else if (!getters.isListing()) {
-    selectedItems = [req.items.at(state.selected[0] as number) as FileListItem];
-  } else {
-    selectedItems = state.selected.map((index) => req.items.at(index as number) as FileListItem);
-  }
+  const onlyFirst = state.isSearchActive || getters.currentView() === "preview" || getters.currentView() === "mediaPlayer" || !getters.isListing();
+  const selected = getters.selectedItems();
+  const selectedItems = onlyFirst ? selected.slice(0, 1) : selected;
   return selectedItems.map((item) => ({
     source: item.source || req.source,
     path: item.path,

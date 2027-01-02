@@ -45,9 +45,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
     const req = state.req;
     if (!req) return;
     const promptItems = [];
-    for (const index of state.selected as number[]) {
-      const item = req.items.at(index);
-      if (!item) continue;
+    for (const item of getters.selectedItems()) {
       const previewUrl = item.hasPreview
         ? getPreviewURL(item.source || req.source, item.path, { modified: item.modified })
         : null;
@@ -160,7 +158,8 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
 
     // Not every item is rendered with virtual scrolling, so the grid maths decide where we go
     if (options.virtual?.isActive()) {
-      const target = options.virtual.moveVertical(selectedIndex as number, arrowKey === "ArrowUp" ? -1 : 1);
+      if (typeof selectedIndex !== "number") return;
+      const target = options.virtual.moveVertical(selectedIndex, arrowKey === "ArrowUp" ? -1 : 1);
       if (target !== null) {
         mutations.resetSelected();
         mutations.addSelected(target);
@@ -335,7 +334,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
 
   function alphanumericKeyPress(key: string) {
     const selectedIndex = state.selected.length === 1 ? state.selected[0] : null;
-    const { matches, nextPos } = processTypeAheadKey(key, options.items(), selectedIndex as number | null);
+    const { matches, nextPos } = processTypeAheadKey(key, options.items(), typeof selectedIndex === "number" ? selectedIndex : null);
     if (matches.length === 0) {
       return;
     }

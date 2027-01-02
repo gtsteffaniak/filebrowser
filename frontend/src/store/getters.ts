@@ -276,18 +276,15 @@ export const getters = {
     const first = state.selected[0];
     return typeof first === 'number' ? state.req?.items[first] : first;
   },
+  selectedItems: (): FileListItem[] =>
+    state.selected.flatMap((entry) => (typeof entry === 'number' ? (state.req?.items?.at(entry) ?? []) : entry)),
   isSingleFileSelected: () =>
     getters.selectedCount() === 1 &&
     getters.getFirstSelected()?.type !== 'directory',
   selectedDownloadUrl () {
     if (!state.selected || state.selected.length === 0) return "";
 
-    if (state.isSearchActive) {
-      const first = state.selected[0] as FileListItem;
-      return buildItemUrl(first.source, first.path)
-    }
-    const first = state.selected[0] as number;
-    const item = state.req?.items[first];
+    const item = getters.getFirstSelected();
     return item ? buildItemUrl(item.source, item.path) : "";
   },
   reqNumDirs: () => {

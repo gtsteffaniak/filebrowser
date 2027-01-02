@@ -509,9 +509,7 @@ useListingKeyboard({
   isActive: () => isAdvancedSearchRoute.value,
   // Results come from several sources and each with its own permissions
   canModify: () =>
-    (state.selected as number[]).every(
-      (index) => !!getters.sourcePermissions(state.req?.items.at(index)?.source).modify,
-    ),
+    getters.selectedItems().every((item) => !!getters.sourcePermissions(item.source).modify),
   ignoreEditableTargets: true,
   parentNavigation: false,
   virtual: virtual.handle,
@@ -879,10 +877,7 @@ function listingItemKey(item: FileListItem) {
 }
 
 function selectedItemKeys() {
-  return (state.selected as number[])
-    .map((index) => state.req?.items.at(index))
-    .filter((item): item is FileListItem => !!item)
-    .map(listingItemKey);
+  return getters.selectedItems().map(listingItemKey);
 }
 
 // Indexes change when the results do so the selection follows the items

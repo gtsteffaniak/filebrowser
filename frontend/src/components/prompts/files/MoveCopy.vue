@@ -190,31 +190,16 @@ export default {
         name: item.name,
         isDir: item.type === 'directory',
       }));
-    } else if (state.isSearchActive) {
-      // Add null checks to prevent undefined values
-      if (state.selected[0]?.path) {
-        this.localItems = [
-          {
-            from: state.selected[0].path,
-            fromSource: state.selected[0].source,
-            name: state.selected[0].name,
-            isDir: state.selected[0].type === 'directory',
-          },
-        ];
-      }
     } else {
-      if (state.selected && state.req?.items) {
-        for (const item of state.selected) {
-          const reqItem = state.req.items.at(item);
-          if (reqItem?.path) {
-            this.localItems.push({
-              from: reqItem.path,
-              fromSource: state.req.source,
-              name: reqItem.name,
-              isDir: reqItem.type === 'directory',
-            });
-          }
-        }
+      const selected = getters.selectedItems();
+      for (const item of state.isSearchActive ? selected.slice(0, 1) : selected) {
+        if (!item.path) continue;
+        this.localItems.push({
+          from: item.path,
+          fromSource: item.source || state.req?.source,
+          name: item.name,
+          isDir: item.type === 'directory',
+        });
       }
     }
     if (this.operationInProgress) {

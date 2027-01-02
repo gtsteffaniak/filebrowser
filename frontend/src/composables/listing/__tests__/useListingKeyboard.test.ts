@@ -24,6 +24,7 @@ const { state, mutations, getters, router, typeAhead } = vi.hoisted(() => ({
     isShare: () => false,
     shareHash: () => "",
     getFirstSelected: vi.fn(),
+    selectedItems: vi.fn((): { source: string }[] => []),
   },
   router: { push: vi.fn() },
 }));
@@ -179,6 +180,7 @@ describe(useListingKeyboard, () => {
   it("asks for confirmation on Delete only when the selection can be modified", () => {
     state.selected = [0];
     state.req.items = [{ path: "/a", source: "data", type: "file", size: 1, modified: "", created: "", hasPreview: false }];
+    getters.selectedItems.mockReturnValue([{ source: "data" }]);
     mount({ canModify: () => false });
     press("Delete");
     expect(mutations.showPrompt).not.toHaveBeenCalled();

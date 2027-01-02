@@ -33,6 +33,7 @@ vi.mock("@/store", () => ({
   mutations,
   getters: {
     isShare: () => store.share,
+    selectedItems: () => [{ name: "a.txt", path: "/a.txt", type: "file" }],
     isLoading: () => false,
     reqItems: () => ({ pinned: [], dirs: [], files: [] }),
     hasDuration: () => false,

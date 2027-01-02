@@ -31,18 +31,12 @@ function copyCut(event: KeyboardEvent, key: string) {
   const req = state.req;
   if (!req) return;
 
-  const clipboardItems = (state.selected as number[])
-    .map((i): ClipboardEntry | null => {
-      const item = req.items.at(i);
-      if (!item) return null;
-      return {
-        from: item.path,
-        fromSource: (item.source || req.source) as string,
-        name: item.name,
-        isDir: item.type === "directory",
-      };
-    })
-    .filter((entry): entry is ClipboardEntry => entry !== null);
+  const clipboardItems = getters.selectedItems().map((item): ClipboardEntry => ({
+      from: item.path,
+      fromSource: (item.source || req.source) as string,
+      name: item.name,
+      isDir: item.type === "directory",
+    }));
 
   if (clipboardItems.length === 0) {
     return;
