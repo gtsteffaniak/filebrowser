@@ -23,7 +23,7 @@ const { stateMock, gettersMock, mutationsMock, routerMock, navigatePlaybackQueue
     clearNavigation: vi.fn(),
     closeHovers: vi.fn(),
     setPreviousHistoryItem: vi.fn(),
-    replaceRequest: vi.fn(),
+    resetRequest: vi.fn(),
     showPrompt: vi.fn(),
   },
   routerMock: { push: vi.fn(), replace: vi.fn() },

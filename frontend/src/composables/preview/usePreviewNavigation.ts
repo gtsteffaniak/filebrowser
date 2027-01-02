@@ -3,7 +3,7 @@ import { fetchFiles, getPreviewURL } from "@/api/resources.ts";
 import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
-import type { FileListItem, ReqObject } from "@/types/files.ts";
+import type { FileListItem } from "@/types/files.ts";
 import { navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import { goToItem, removeLastDir } from "@/utils/files/url.ts";
 
@@ -201,7 +201,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
       exitPreviewFromImageGesture();
       return;
     }
-    mutations.replaceRequest({} as ReqObject); // Reset request data
+    mutations.resetRequest();
     const uri = `${removeLastDir(state.route.path)}/`;
     router.push({ path: uri });
   }

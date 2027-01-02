@@ -3,6 +3,7 @@ import { detectLocale } from "@/i18n/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { normalizeDarkMode, systemPrefersDark } from "@/utils/ui/theme.ts";
 import type { NotificationHistoryEntry } from "@/notify/message.ts";
+import type { ReqObject } from "@/types/files.ts";
 import type { StoreState } from "./types.ts";
 
 export const state: StoreState = reactive({
@@ -107,15 +108,7 @@ export const state: StoreState = reactive({
       preserveModTime: false
     }
   },
-  req: {
-    sorting: {
-      by: 'name', // Initial sorting field
-      asc: true,  // Initial sorting order
-    },
-    items: [],
-    numDirs: 0,
-    numFiles: 0,
-  },
+  req: emptyRequest(),
   listing: {
     category: "folders",
     letter: "A",
@@ -187,6 +180,16 @@ export const state: StoreState = reactive({
     maxWidth: 48, // in em
   },
 });
+
+/** A request with nothing loaded */
+export function emptyRequest(): ReqObject {
+  return {
+    sorting: { by: 'name', asc: true },
+    items: [],
+    numDirs: 0,
+    numFiles: 0,
+  };
+}
 
 /** Load notification history from sessionStorage */
 function loadNotificationHistory(): NotificationHistoryEntry[] {

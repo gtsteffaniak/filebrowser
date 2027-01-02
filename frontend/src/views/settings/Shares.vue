@@ -118,9 +118,9 @@ export default {
     ActivityViewerButton,
   },
   data: () => ({
-    /** @type {any} */
+    /** @type {(Error & { status?: number }) | null} */
     error: null,
-    /** @type {any[]} */
+    /** @type {import("@/types/shares.ts").Share[]} */
     links: [],
     /** Local fetch state; avoids global Settings overlay spinner (table shows its own). */
     loading: true,
@@ -245,8 +245,8 @@ export default {
       });
     },
     /**
-     * @param {any} event
-     * @param {any} item
+     * @param {Event} _event
+     * @param {import("@/types/shares.ts").Share} item
      */
     async deleteLink(_event, item) {
       mutations.showPrompt({
@@ -274,13 +274,13 @@ export default {
       });
     },
     /**
-     * @param {any} time
+     * @param {number} time
      */
     humanTime(time) {
       return fromNowSeconds(time);
     },
     /**
-     * @param {any} share
+     * @param {import("@/types/shares.ts").Share} share
      */
     buildLink(share) {
       return share.shareURL;

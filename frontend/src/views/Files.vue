@@ -259,7 +259,7 @@ export default {
     window.removeEventListener("keydown", this.keyEvent);
   },
   unmounted() {
-    mutations.replaceRequest({}); // Use mutation
+    mutations.resetRequest();
   },
   methods: {
     selectAndScroll(name, replaceSelection = false) {
@@ -334,7 +334,7 @@ export default {
           if (isStale()) return;
           this.error = e;
           this.loadingProgress = 0;
-          mutations.replaceRequest({});
+          mutations.resetRequest();
           mutations.setLoading("share", false);
           return;
         }
@@ -538,7 +538,7 @@ export default {
           if (result.source === "") {
             // No sources available - show a more graceful message instead of error popup
             this.error = { message: $t("index.noSources") };
-            mutations.replaceRequest({});
+            mutations.resetRequest();
             return;
           }
           mutations.resetSelected();
@@ -621,7 +621,7 @@ export default {
           deleteCachedListing(cacheKey);
         }
         this.error = e;
-        mutations.replaceRequest({});
+        mutations.resetRequest();
         this.loadingProgress = 0;
 
         // Keep the user on the current files/share URL and show <errors> inline.

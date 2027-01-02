@@ -123,7 +123,7 @@ export default {
       }
     },
     close() {
-      mutations.replaceRequest({});
+      mutations.resetRequest();
       const uri = `${removeLastDir(state.route.path)}/`;
       const filename = this.path.split("/").pop() || "";
       void router.push({ path: uri, hash: `#${filename}` });

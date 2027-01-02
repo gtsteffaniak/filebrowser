@@ -25,7 +25,7 @@ import {
   hasCloseWithActiveUploadsPrompt,
 } from "@/utils/transfer/uploadNavigationGuard.ts";
 import { getters } from "./getters.ts";
-import { state } from "./state.ts";
+import { emptyRequest, state } from "./state.ts";
 
 /** Monotonic id so stale syncMediaSettings responses cannot overwrite newer state. */
 let mediaSettingsSyncGeneration = 0;
@@ -669,9 +669,7 @@ export const mutations = {
       }
       await setLocale(value.locale);
       state.user = value as UserObject;
-      state.user.sorting = {} as Sorting;
-      state.user.sorting.by = "name";
-      state.user.sorting.asc = true;
+      state.user.sorting = { by: "name", asc: true };
 
       // Ensure fileLoading defaults are set
       if (!state.user.fileLoading) {
@@ -930,10 +928,7 @@ export const mutations = {
     // Ensure the input is a valid object
     if (typeof value !== "object" || value === null) return;
 
-    // Initialize state.user if it's null
-    if (!state.user) {
-      state.user = {} as UserObject;
-    }
+    if (!state.user) return;
     // Store previous state for comparison
     const previousUser = { ...state.user };
 
@@ -1057,6 +1052,9 @@ export const mutations = {
     state.req = value;
     setActiveViewGrantScope(value?.source ?? "");
   },
+  resetRequest: () => {
+    mutations.replaceRequest(emptyRequest());
+  },
   patchListingMetadata: (items: FileListItem[] | undefined, metadataMap: Map<string, MediaMetadata> | undefined, mergeForPath: string | null = null) => {
     if (!items?.length || !metadataMap?.size) {
       return;
@@ -1172,11 +1170,7 @@ export const mutations = {
   },
   updateListingSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {
     if (!state.user) return;
-    if (!state.user.sorting) {
-      state.user.sorting = {} as Sorting;
-    }
-    state.user.sorting.by = field;
-    state.user.sorting.asc = asc;
+    state.user.sorting = { by: field, asc };
     mutations.updateDisplayPreferences({ sorting: { by: field, asc: asc } });
   },
   updateNavigationSortConfig: ({ field, asc }: { field: string; asc: boolean }) => {

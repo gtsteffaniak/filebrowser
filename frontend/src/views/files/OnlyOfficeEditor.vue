@@ -100,7 +100,7 @@ export default {
   methods: {
     close() {
       const { path, source } = state.req;
-      mutations.replaceRequest({});
+      mutations.resetRequest();
       if (path) {
         state.pendingHighlight = { path, source };
       }

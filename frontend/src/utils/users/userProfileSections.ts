@@ -93,7 +93,7 @@ export function applySectionsToFlatUser(
     return;
   }
   if (!user.preview) {
-    user.preview = {} as UserObject["preview"];
+    user.preview = { video: true, audio: true, image: true, models: true, popup: true };
   }
   const s = sections;
   const sidebar = s.sidebar || {};

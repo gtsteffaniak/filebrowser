@@ -119,11 +119,11 @@ export default {
   },
   methods: {
     /**
-     * @param {any} setting
+     * @param {import("@/utils/config/constants.ts").SettingsSection} setting
      */
     shouldShow(setting) {
       const perm = setting?.permissions || {};
-      const userPermissions = /** @type {Record<string, boolean>} */ (state.user.permissions || {});
+      const userPermissions = /** @type {Record<string, boolean>} */ (state.user?.permissions || {});
       const permitted = Object.keys(perm).every((key) => getObjectProperty(userPermissions, key));
       return permitted;
     },

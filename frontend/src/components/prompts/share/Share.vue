@@ -276,7 +276,7 @@ export default {
     return {
       time: "",
       unit: "hours",
-      /** @type {Share[]} */
+      /** @type {import("@/types/shares.ts").Share[]} */
       links: [],
       password: "",
       customHash: "",
@@ -320,7 +320,7 @@ export default {
       quotaCustomUnit: "gb",
       quotaUsedBytes: 0,
       quotaReservedBytes: 0,
-      /** @type {Share | null} */
+      /** @type {import("@/types/shares.ts").Share | null} */
       editingLink: null,
       isEditingPath: false,
       isReassigningPath: false,
@@ -465,10 +465,10 @@ export default {
       ];
     },
     req() {
-      return /** @type {FilebrowserRequest} */ (/** @type {unknown} */ (state.req));
+      return state.req;
     },
     selected() {
-      return /** @type {(number | FilebrowserFile)[]} */ (state.selected);
+      return state.selected;
     },
     selectedCount() {
       return state.selected.length; // Compute selectedCount directly from state
@@ -502,9 +502,10 @@ export default {
     },
     url() {
       if (state.isSearchActive) {
-        const file = /** @type {FilebrowserFile} */ (this.selected[0]);
+        const file = /** @type {import("@/types/files.ts").FileListItem} */ (this.selected[0]);
         return buildItemUrl(file.source, file.path);
       }
+      if (!this.req) return "";
       if (!this.isListing) {
         return this.req.path;
       }
@@ -845,7 +846,7 @@ export default {
       }
     },
     /**
-     * @param {Share} link
+     * @param {import("@/types/shares.ts").Share} link
      */
     editLink(link) {
       this.listing = false;
@@ -899,7 +900,7 @@ export default {
     },
     /**
      * @param {Event} event
-     * @param {Share} link
+     * @param {import("@/types/shares.ts").Share} link
      */
     async deleteLink(event, link) {
       event.preventDefault();
