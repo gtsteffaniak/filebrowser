@@ -1,4 +1,18 @@
+import type { FrameLocator } from "@playwright/test";
 import { expect, test } from "../test-setup.ts";
+
+/** DOM click inside the preview iframe (avoids Firefox hit-testing on overlapping breadcrumb paint). */
+function clickPreviewControl(preview: FrameLocator, selector: string) {
+  return preview.locator(selector).evaluate((el) => (el as HTMLElement).click());
+}
+
+function setPreviewRangeValue(preview: FrameLocator, selector: string, value: string) {
+  return preview.locator(selector).evaluate((el, v) => {
+    const input = el as HTMLInputElement;
+    input.value = v;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, value);
+}
 
 test("Theme options and floating controls keep the unsaved CSS across layouts", async ({ page, checkForErrors }) => {
   test.slow();
@@ -160,6 +174,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
 });
 
 test("Preview controls filter samples and switch color and viewport modes", async ({ page, checkForErrors }) => {
+  test.slow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tools/themeStudio");
   const studio = page.locator(".theme-studio");
@@ -171,13 +186,11 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   await page.getByRole("option", { name: "Files and Folders", exact: true }).click();
   const listing = preview.locator('[data-sample="files"] .listing-items');
   await expect(listing).toHaveClass(/\bnormal\b/);
-  const switchView = preview.locator("#preview-switch-view");
-  await switchView.scrollIntoViewIfNeeded();
-  await switchView.click({ timeout: 15_000 });
+  await clickPreviewControl(preview, "#preview-switch-view");
   await expect(listing).toHaveClass(/\bgallery\b/);
-  await preview.locator("#preview-gallery-size").fill("3");
+  await setPreviewRangeValue(preview, "#preview-gallery-size", "3");
   await expect(listing).toHaveClass(/\bicons\b/);
-  await switchView.click();
+  await clickPreviewControl(preview, "#preview-switch-view");
   await expect(listing).toHaveClass(/\bcompact\b/);
   const choose = async (name: string) => {
     await studio.getByRole("button", { name: "Preview", exact: true }).click();

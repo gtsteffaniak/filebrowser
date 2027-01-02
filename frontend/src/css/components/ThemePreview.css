@@ -54,10 +54,15 @@ body {
 .header {
   position: relative;
   flex-wrap: nowrap;
+  gap: 0.75em;
 }
 
-.header > .action {
+.header-listing-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .preview-gallery-size {
@@ -67,11 +72,9 @@ body {
   flex-shrink: 0;
 }
 
-.header #preview-switch-view,
-.header .preview-gallery-size {
-  position: relative;
-  z-index: 3;
-  flex-shrink: 0;
+/* Breadcrumb chevrons overlap via negative margins; keep that paint inside the trail column. */
+.header #breadcrumbs ul li a {
+  margin-right: 0;
 }
 
 .preview-gallery-size .size-label {
@@ -86,8 +89,6 @@ body {
 #breadcrumbs {
   flex: 1;
   min-width: 0;
-  position: relative;
-  z-index: 1;
   overflow: hidden;
 }
 
