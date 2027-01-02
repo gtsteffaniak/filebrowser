@@ -449,12 +449,12 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		}
 	}
 
-	if state.FieldListIncludes(req.Which, "customTheme") {
-		normalized, themeErr := state.ValidateThemeSelection(&uValue, req.User.CustomTheme, false)
+	if state.FieldListIncludes(req.Which, "customThemeId") {
+		normalized, themeErr := state.ValidateThemeSelection(&uValue, req.User.CustomThemeID, false)
 		if themeErr != nil {
 			return http.StatusBadRequest, fmt.Errorf("invalid theme selection")
 		}
-		req.User.CustomTheme = normalized
+		req.User.CustomThemeID = normalized
 	}
 
 	if state.FieldListIncludes(req.Which, "maxConcurrentTranscodes") {

@@ -26,6 +26,7 @@ func setupExtractAccessPolicyTest(t *testing.T) (destDir, sourceRoot, sourceName
 	lockWebGlobals(t)
 	tempDir := t.TempDir()
 	dbPath := filepath.Join(tempDir, "access.sqlite")
+	suppressQuickSetupAdmin(t)
 	if _, err := state.Initialize(dbPath); err != nil {
 		t.Fatal(err)
 	}

@@ -57,44 +57,32 @@ func InitThemes() error {
 	if sqlDb == nil {
 		return fmt.Errorf("sqlDb not initialized")
 	}
-	defaultLimit, budget, nameMap, err := seedThemeSettings()
+	defaultLimit, budget, err := seedThemeSettings()
 	if err != nil {
 		return err
 	}
 	if err = seedBundledThemes(); err != nil {
 		return err
 	}
-	if err = autoImportConfiguredThemesAtStartup(); err != nil {
-		return err
-	}
-	nameMap, err = seedNameMapSetting()
+	overrides, err := loadUserThemeLimitOverrides()
 	if err != nil {
 		return err
 	}
-	var overrides map[uint64]int
-	overrides, err = loadUserThemeLimitOverrides()
-	if err != nil {
-		return err
-	}
-	publishThemeSettings(defaultLimit, budget, nameMap, overrides)
+	publishThemeSettings(defaultLimit, budget, overrides)
 	themeRuntimeCache.clear()
 	return nil
 }
 
-func seedThemeSettings() (int, int64, map[string]string, error) {
+func seedThemeSettings() (int, int64, error) {
 	defaultLimit, err := seedIntSetting(themes.SettingPrivateLimitDefault, themes.DefaultPrivateLimit)
 	if err != nil {
-		return 0, 0, nil, err
+		return 0, 0, err
 	}
 	budget, err := seedInt64Setting(themes.SettingAggregateBudget, int64(themes.DefaultAggregateBudget))
 	if err != nil {
-		return 0, 0, nil, err
+		return 0, 0, err
 	}
-	nameMap, err := seedNameMapSetting()
-	if err != nil {
-		return 0, 0, nil, err
-	}
-	return defaultLimit, budget, nameMap, nil
+	return defaultLimit, budget, nil
 }
 
 func seedIntSetting(key string, seed int) (int, error) {
@@ -123,21 +111,6 @@ func seedInt64Setting(key string, seed int64) (int64, error) {
 		return 0, err
 	}
 	return unmarshalInt64Setting(raw, key)
-}
-
-func seedNameMapSetting() (map[string]string, error) {
-	raw, err := sqlDb.GetSetting(themes.SettingNameMap)
-	if errors.Is(err, sqldb.ErrSettingNotFound) {
-		seed := defaultNameMap()
-		if saveErr := sqlDb.SaveSetting(themes.SettingNameMap, seed); saveErr != nil {
-			return nil, saveErr
-		}
-		return copyStringMap(seed), nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return unmarshalNameMapSetting(raw)
 }
 
 func seedBundledThemes() error {
@@ -740,7 +713,7 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 		return resolveShareThemeSelection(strings.TrimSpace(shareTheme))
 	}
 	if viewer != nil && viewer.Username != "anonymous" {
-		selection = effectiveUserThemeRef(viewer)
+		selection = EffectiveUserThemeRef(viewer)
 	}
 	if viewer == nil || viewer.Username == "anonymous" {
 		return resolveSystemSelection("")
@@ -753,21 +726,21 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 				return meta.ID, css
 			}
 		}
-		return resolveSystemSelection(GetUserDefaults().UI.CustomTheme)
+		return resolveSystemSelection(GetUserDefaults().UI.CustomThemeID)
 	}
 	return resolveSelectionForUser(viewer, selection)
 }
 
 func resolveSelectionForUser(user *users.User, selection string) (string, string) {
 	if user != nil {
-		selection = effectiveUserThemeRef(user)
+		selection = EffectiveUserThemeRef(user)
 	}
 	id := NormalizeThemeRef(selection)
 	if id == "" {
 		logger.Warningf("user theme selection %q did not resolve; using default", selection)
 	}
 	if id == "" {
-		id = NormalizeThemeRef(GetUserDefaults().UI.CustomTheme)
+		id = NormalizeThemeRef(GetUserDefaults().UI.CustomThemeID)
 	}
 	if id == "" {
 		id = themes.BundledDefaultID
@@ -823,35 +796,10 @@ func resolveShareThemeSelection(themeID string) (string, string) {
 
 func NormalizeThemeRef(ref string) string {
 	ref = strings.TrimSpace(ref)
-	if ref == "" {
-		return ""
-	}
 	if themes.IsThemeID(ref) {
 		return ref
 	}
-	themeSettingsState.mu.RLock()
-	m := themeSettingsState.nameMap
-	if id, ok := m[ref]; ok {
-		themeSettingsState.mu.RUnlock()
-		return id
-	}
-	if id, ok := m[themes.NameKey(ref)]; ok {
-		themeSettingsState.mu.RUnlock()
-		return id
-	}
-	themeSettingsState.mu.RUnlock()
-	return mapLegacyName(ref)
-}
-
-func mapLegacyName(name string) string {
-	switch themes.NameKey(name) {
-	case themes.LegacyNameDefault:
-		return themes.BundledDefaultID
-	case themes.LegacyNameAlternative:
-		return themes.BundledReduceCornersID
-	default:
-		return ""
-	}
+	return ""
 }
 
 func compiledCSS(id string) (string, *compiledTheme, error) {
@@ -926,25 +874,22 @@ func validateThemeSelectionLocked(target *users.User, ref string, share bool) (s
 			mode = themeResolveForShareOwner
 		}
 	}
-	_, themeID, err := resolveThemeStorage(ref, target, mode)
-	return themeID, err
+	return resolveThemeID(ref, target, mode)
 }
 
 func themeIDInUse(id string, tx *sql.Tx) (bool, error) {
-	if GetUserDefaults().UI.CustomTheme != "" {
-		if NormalizeThemeRef(GetUserDefaults().UI.CustomTheme) == id {
-			return true, nil
-		}
+	if ref := strings.TrimSpace(GetUserDefaults().UI.CustomThemeID); ref == id {
+		return true, nil
 	}
 	if strings.TrimSpace(GetShareDefaults().ShareThemeID) == id {
 		return true, nil
 	}
-	refs, err := sqlDb.ListUserCustomThemesTx(tx)
+	refs, err := sqlDb.ListUserCustomThemeIDsTx(tx)
 	if err != nil {
 		return false, fmt.Errorf("list users for theme in-use: %w", err)
 	}
 	for _, ref := range refs {
-		if NormalizeThemeRef(ref) == id {
+		if ref == id {
 			return true, nil
 		}
 	}

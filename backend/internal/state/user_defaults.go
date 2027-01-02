@@ -233,12 +233,12 @@ func PatchUserDefaults(patchJSON []byte) error {
 	if mergeErr != nil {
 		return mergeErr
 	}
-	if strings.TrimSpace(merged.UI.CustomTheme) != "" {
-		normalized, themeErr := validateThemeSelectionLocked(nil, merged.UI.CustomTheme, true)
+	if strings.TrimSpace(merged.UI.CustomThemeID) != "" {
+		normalized, themeErr := validateThemeSelectionLocked(nil, merged.UI.CustomThemeID, true)
 		if themeErr != nil {
 			return themeErr
 		}
-		merged.UI.CustomTheme = normalized
+		merged.UI.CustomThemeID = normalized
 	}
 	if saveErr := sqlDb.SaveSetting(userDefaultsDefaultSettingKey, merged); saveErr != nil {
 		return fmt.Errorf("save user defaults: %w", saveErr)

@@ -39,7 +39,7 @@ var userJSONFieldEnforcementPaths = map[string]string{
 	"disableOfficePreviewExt":    "fileViewer.disableOnlyOfficeExt",
 	"darkMode":                   "ui.darkMode",
 	"themeColor":                 "ui.themeColor",
-	"customTheme":                "ui.customTheme",
+	"customThemeId":              "ui.customThemeId",
 	"locale":                     "ui.locale",
 	"lockPassword":               "account.lockPassword",
 	"disableSettings":            "account.disableSettings",

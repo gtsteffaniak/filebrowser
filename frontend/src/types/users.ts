@@ -59,6 +59,7 @@ export interface UserObject {
   quickDownload?: boolean;
   promptRightCloseButton?: boolean;
   customTheme?: string;
+  customThemeId?: string;
   loginMethod?: string;
   scopes: UserScope[];
   permissions: Permissions;

@@ -62,10 +62,10 @@ func ProfileFromUser(u *users.User) UserProfile {
 			DisableOptions: u.DisableSearchOptions,
 		},
 		UI: UserDefaultsUI{
-			DarkMode:    u.DarkMode,
-			ThemeColor:  u.ThemeColor,
-			CustomTheme: u.CustomTheme,
-			Locale:      u.Locale,
+			DarkMode:      u.DarkMode,
+			ThemeColor:    u.ThemeColor,
+			CustomThemeID: u.CustomThemeID,
+			Locale:        u.Locale,
 		},
 		FileLoading: u.FileLoading,
 		Account: UserDefaultsAccount{
@@ -151,7 +151,7 @@ func ExpandProfileIntoUser(u *users.User, p UserProfile) {
 
 	u.DarkMode = p.UI.DarkMode.Or(users.DarkModeDark)
 	u.ThemeColor = p.UI.ThemeColor
-	u.CustomTheme = p.UI.CustomTheme
+	u.CustomThemeID = p.UI.CustomThemeID
 	u.Locale = p.UI.Locale
 
 	u.FileLoading = p.FileLoading

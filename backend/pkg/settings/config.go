@@ -321,8 +321,7 @@ func setupFrontend(generate bool) {
 			logger.Warning(err.Error())
 		}
 	}
-	// Theme CSS is stored in SQLite (Theme Studio). Config customThemes entries
-	// are kept as import sources only — they are not read at startup.
+	// Theme CSS is stored in SQLite (Theme Studio). Config customThemes is ignored at runtime.
 	Config.Frontend.Styling.CustomThemeOptions = map[string]CustomTheme{}
 	if Config.Frontend.Styling.CustomThemes == nil {
 		Config.Frontend.Styling.CustomThemes = map[string]CustomTheme{}
@@ -993,7 +992,7 @@ func SetDefaults(generate bool) Settings {
 			UI: UserDefaultsUI{
 				DarkMode:    users.DarkModeDark,
 				ThemeColor:  "var(--blue)",
-				CustomTheme: "",
+				CustomThemeID: "",
 				Locale:      "en",
 			},
 			FileLoading: users.FileLoading{

@@ -274,7 +274,7 @@ export const mutations = {
     state.themeStudio.dirty = value;
   },
   setSavedCustomTheme: (id: string) => {
-    if (state.user) state.user = { ...state.user, customTheme: id };
+    if (state.user) state.user = { ...state.user, customThemeId: id };
   },
   setThemeCatalog: (catalog: StoreState["themeCatalog"]) => {
     state.themeCatalog = catalog;
@@ -1036,7 +1036,7 @@ export const mutations = {
         "locale",
         "dateFormat",
         "themeColor",
-        "customTheme",
+        "customThemeId",
         "quickDownload",
         "preview",
         "stickySidebar",

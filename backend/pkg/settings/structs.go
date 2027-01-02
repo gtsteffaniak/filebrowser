@@ -433,7 +433,7 @@ type StylingConfig struct {
 	CustomCSSRaw            string                 `json:"-"`                  // The css raw content to use for the custom css.
 	LightBackground         string                 `json:"lightBackground"`    // specify a valid CSS color property value to use as the background color in light mode
 	DarkBackground          string                 `json:"darkBackground"`     // Specify a valid CSS color property value to use as the background color in dark mode
-	CustomThemes            map[string]CustomTheme `json:"customThemes"`       // Legacy config theme CSS; imported into SQLite on startup. Runtime themes live in SQLite.
+	CustomThemes            map[string]CustomTheme `json:"customThemes"`       // Deprecated v2.2.x config section; ignored at runtime (themes live in SQLite).
 	// In-memory (not exposed to config)
 	CustomThemeOptions map[string]CustomTheme `json:"-"` // not exposed
 }
@@ -520,8 +520,9 @@ type UserDefaultsSearch struct {
 type UserDefaultsUI struct {
 	DarkMode    users.DarkMode `json:"darkMode"`    // theme preference: "auto" (follow system), "dark", or "light"
 	ThemeColor  string         `json:"themeColor"`  // theme color to use: eg. #ff0000, or var(--red), var(--purple), etc
-	CustomTheme string         `json:"customTheme"` // Name of theme to use chosen from custom themes config
-	Locale      string         `json:"locale"`      // language to use: eg. de, en, or fr
+	CustomTheme   string `json:"customTheme,omitempty"`   // v2.2.x rollback only; not used in v2.3.0+
+	CustomThemeID string `json:"customThemeId,omitempty"` // Theme Studio id for new-user default theme
+	Locale        string `json:"locale"`                  // language to use: eg. de, en, or fr
 
 }
 

@@ -161,7 +161,7 @@ func bootstrapSelectedTheme(d *requestContext) (id string, css string) {
 		return state.ResolvedThemeCSS("", nil, shareTheme, true)
 	}
 	if d.User != nil && d.User.Username != "anonymous" {
-		return state.ResolvedThemeCSS(d.User.CustomTheme, d.User, "", false)
+		return state.ResolvedThemeCSS(state.EffectiveUserThemeRef(d.User), d.User, "", false)
 	}
 	if d.ShareValid && d.Share.Hash != "" {
 		return state.ResolvedThemeCSS("", nil, themes.BundledDefaultID, true)

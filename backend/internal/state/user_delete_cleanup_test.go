@@ -26,11 +26,11 @@ func TestDeleteUserRemovesRelatedSQLAndCaches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := compiledCSS(priv.ID); err != nil {
-		t.Fatal(err)
+	if _, _, cssErr := compiledCSS(priv.ID); cssErr != nil {
+		t.Fatal(cssErr)
 	}
-	if err := sqlDb.SaveHashedToken("cleanup-token-hash", user.ID, false, 0); err != nil {
-		t.Fatal(err)
+	if tokenErr := sqlDb.SaveHashedToken("cleanup-token-hash", user.ID, false, 0); tokenErr != nil {
+		t.Fatal(tokenErr)
 	}
 	gid, err := sqlDb.EnsureAccessGroup(access.AccessGroup{
 		Name:        "cleanup-group",

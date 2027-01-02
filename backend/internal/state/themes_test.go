@@ -47,11 +47,8 @@ func TestSeededBundledThemes(t *testing.T) {
 
 func TestNormalizeThemeRef(t *testing.T) {
 	openThemeTestDB(t)
-	if got := NormalizeThemeRef("default"); got != themes.BundledDefaultID {
-		t.Fatalf("default -> %s", got)
-	}
-	if got := NormalizeThemeRef("alternative"); got != themes.BundledReduceCornersID {
-		t.Fatalf("alternative -> %s", got)
+	if got := NormalizeThemeRef("default"); got != "" {
+		t.Fatalf("legacy name rejected: %s", got)
 	}
 	if got := NormalizeThemeRef(themes.BundledDefaultID); got != themes.BundledDefaultID {
 		t.Fatalf("id passthrough %s", got)

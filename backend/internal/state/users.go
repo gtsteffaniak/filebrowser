@@ -322,8 +322,10 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 		user.ID = nid
 	}
 
-	if themeErr := applyUserThemeSelection(user, user.CustomTheme); themeErr != nil {
-		return themeErr
+	if ref := strings.TrimSpace(user.CustomThemeID); ref != "" {
+		if themeErr := applyUserThemeSelection(user, ref); themeErr != nil {
+			return themeErr
+		}
 	}
 
 	if err := sqlDb.CreateUser(user); err != nil {
@@ -379,7 +381,7 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 		return err
 	}
 
-	patchingTheme := FieldListIncludes(fields, "customTheme")
+	patchingTheme := FieldListIncludes(fields, "customThemeId")
 	if patchingTheme {
 		themeWriteMu.Lock()
 		defer themeWriteMu.Unlock()
@@ -461,11 +463,7 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 	}
 
 	if patchingTheme {
-		ref := existingUser.CustomTheme
-		if strings.TrimSpace(existingUser.CustomThemeID) != "" {
-			ref = existingUser.CustomThemeID
-		}
-		if themeErr := applyUserThemeSelection(existingUser, ref); themeErr != nil {
+		if themeErr := applyUserThemeSelection(existingUser, existingUser.CustomThemeID); themeErr != nil {
 			return themeErr
 		}
 	}

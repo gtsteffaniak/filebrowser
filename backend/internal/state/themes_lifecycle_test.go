@@ -2,7 +2,6 @@ package state
 
 import (
 	"database/sql"
-	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -109,20 +108,17 @@ func TestThemeSettingsCloseReopenDifferentDB(t *testing.T) {
 
 func TestThemeResolutionDoesNotQuerySettings(t *testing.T) {
 	openThemeTestDB(t)
-	if _, err := sqlDb.DB().Exec(`DELETE FROM settings WHERE key IN (?, ?)`, themes.SettingNameMap, themes.SettingPrivateLimitDefault); err != nil {
+	if _, err := sqlDb.DB().Exec(`DELETE FROM settings WHERE key = ?`, themes.SettingPrivateLimitDefault); err != nil {
 		t.Fatal(err)
 	}
-	if got := NormalizeThemeRef("default"); got != themes.BundledDefaultID {
-		t.Fatalf("name map from memory: %s", got)
-	}
-	if got := NormalizeThemeRef("alternative"); got != themes.BundledReduceCornersID {
-		t.Fatalf("legacy alternative: %s", got)
+	if got := NormalizeThemeRef("default"); got != "" {
+		t.Fatalf("legacy names are not resolved: %s", got)
 	}
 	if got := EffectiveThemeLimit(0); got != themes.DefaultPrivateLimit {
 		t.Fatalf("quota from memory: %d", got)
 	}
 	for i := 0; i < 20; i++ {
-		_ = NormalizeThemeRef("default")
+		_ = NormalizeThemeRef(themes.BundledDefaultID)
 		_ = EffectiveThemeLimit(0)
 	}
 }
@@ -162,69 +158,6 @@ func TestCreatePrivateThemeVsQuotaChange(t *testing.T) {
 	t.Fatalf("inconsistent quota race: createErr=%v used=%d limit=%d", createErr, used, limit)
 }
 
-func TestImportConfiguredThemesDoesNotDeadlock(t *testing.T) {
-	openThemeTestDB(t)
-	user := createThemeTestUser(t, "import-user", false)
-	user.CustomTheme = "default"
-	if err := UpdateUser(&user, "", "customTheme"); err != nil {
-		t.Fatal(err)
-	}
-	cssPath := filepath.Join(t.TempDir(), "import.css")
-	if err := os.WriteFile(cssPath, []byte("body { color: green; }\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	prev := settings.Config.Frontend.Styling.CustomThemes
-	settings.Config.Frontend.Styling.CustomThemes = map[string]settings.CustomTheme{
-		"imported-green": {Description: "green", CSS: cssPath},
-	}
-	t.Cleanup(func() { settings.Config.Frontend.Styling.CustomThemes = prev })
-
-	done := make(chan error, 1)
-	go func() {
-		_, err := ImportConfiguredThemes(false)
-		done <- err
-	}()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("import: %v", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("themes import deadlocked")
-	}
-	got, err := GetUserByUsername(user.Username)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if NormalizeThemeRef(got.CustomTheme) != themes.BundledDefaultID {
-		t.Fatalf("migrated selection %q", got.CustomTheme)
-	}
-}
-
-func TestImportDryRunHasNoSideEffects(t *testing.T) {
-	openThemeTestDB(t)
-	cssPath := filepath.Join(t.TempDir(), "import.css")
-	if err := os.WriteFile(cssPath, []byte("body { color: green; }\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	prev := settings.Config.Frontend.Styling.CustomThemes
-	settings.Config.Frontend.Styling.CustomThemes = map[string]settings.CustomTheme{
-		"dry-green": {CSS: cssPath},
-	}
-	t.Cleanup(func() { settings.Config.Frontend.Styling.CustomThemes = prev })
-	before := CountStoredThemes()
-	report, err := ImportConfiguredThemes(true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !report.DryRun || len(report.Imported) == 0 {
-		t.Fatalf("report %+v", report)
-	}
-	if CountStoredThemes() != before {
-		t.Fatal("dry run persisted themes")
-	}
-}
-
 func TestSelectionAndDeletionAreConsistent(t *testing.T) {
 	openThemeTestDB(t)
 	admin := createThemeTestUser(t, "sel-admin", true)
@@ -246,7 +179,7 @@ func TestSelectionAndDeletionAreConsistent(t *testing.T) {
 		<-start
 		user.CustomThemeID = sys.ID
 		user.CustomTheme = ""
-		updateErr = UpdateUser(&user, "", "customTheme")
+		updateErr = UpdateUser(&user, "", "customThemeId")
 	}()
 	go func() {
 		defer wg.Done()
@@ -285,8 +218,8 @@ func TestCreateShareAcceptsOwnerPrivateTheme(t *testing.T) {
 		UserID:       admin.ID,
 	}
 	link.ShareThemeID = priv.ID
-	if err := CreateShare(link); err != nil {
-		t.Fatal(err)
+	if createErr := CreateShare(link); createErr != nil {
+		t.Fatal(createErr)
 	}
 	got, err := GetShareForManagement("sharepriv")
 	if err != nil {
@@ -462,38 +395,6 @@ func TestOverlappingShareDefaultsPatchesBothSurvive(t *testing.T) {
 	got := GetShareDefaults()
 	if got.ShareType != "upload" || !got.AllowCreate {
 		t.Fatalf("lost disjoint patch: shareType=%q allowCreate=%v", got.ShareType, got.AllowCreate)
-	}
-}
-
-func TestCreateUserNormalizesLegacyTheme(t *testing.T) {
-	openThemeTestDB(t)
-	user := &users.User{FrontendUser: users.FrontendUser{Username: "legacy-theme"}}
-	user.CustomTheme = "alternative"
-	if err := CreateUserKeepingProfile(user, ""); err != nil {
-		t.Fatal(err)
-	}
-	got, err := GetUserByUsername("legacy-theme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.CustomTheme != "alternative" || got.CustomThemeID != themes.BundledReduceCornersID {
-		t.Fatalf("legacy alternative stored as customTheme=%q id=%q", got.CustomTheme, got.CustomThemeID)
-	}
-}
-
-func TestUpdateUserNormalizesLegacyTheme(t *testing.T) {
-	openThemeTestDB(t)
-	user := createThemeTestUser(t, "legacy-update", false)
-	user.CustomTheme = "alternative"
-	if err := UpdateUser(&user, "", "customTheme"); err != nil {
-		t.Fatal(err)
-	}
-	got, err := GetUserByUsername(user.Username)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.CustomTheme != "alternative" || got.CustomThemeID != themes.BundledReduceCornersID {
-		t.Fatalf("legacy alternative stored as customTheme=%q id=%q", got.CustomTheme, got.CustomThemeID)
 	}
 }
 

@@ -72,7 +72,8 @@ export interface UserDefaultsSearch {
 export interface UserDefaultsUI {
   darkMode: DarkMode;
   themeColor: string;
-  customTheme: string;
+  customTheme?: string;
+  customThemeId?: string;
   locale: string;
 }
 

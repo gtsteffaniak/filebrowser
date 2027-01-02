@@ -31,6 +31,7 @@ func setupAccessHTTPTest(t *testing.T) {
 		src.Config.DefaultPermissions = nil
 	}
 	dbPath := filepath.Join(t.TempDir(), "access-http-test.sqlite")
+	suppressQuickSetupAdmin(t)
 	if _, err := state.Initialize(dbPath); err != nil {
 		t.Fatal(err)
 	}

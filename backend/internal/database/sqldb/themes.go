@@ -254,28 +254,28 @@ func (s *SQLStore) ListThemeLimits() (map[string]int64, error) {
 	return out, rows.Err()
 }
 
-func (s *SQLStore) ListUserCustomThemes() ([]string, error) {
+func (s *SQLStore) ListUserCustomThemeIDs() ([]string, error) {
 	rows, err := s.db.Query(`SELECT user_data FROM users`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return scanUserCustomThemes(rows)
+	return scanUserCustomThemeIDs(rows)
 }
 
-func (s *SQLStore) ListUserCustomThemesTx(tx *sql.Tx) ([]string, error) {
+func (s *SQLStore) ListUserCustomThemeIDsTx(tx *sql.Tx) ([]string, error) {
 	if tx == nil {
-		return s.ListUserCustomThemes()
+		return s.ListUserCustomThemeIDs()
 	}
 	rows, err := tx.Query(`SELECT user_data FROM users`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return scanUserCustomThemes(rows)
+	return scanUserCustomThemeIDs(rows)
 }
 
-func scanUserCustomThemes(rows *sql.Rows) ([]string, error) {
+func scanUserCustomThemeIDs(rows *sql.Rows) ([]string, error) {
 	var out []string
 	for rows.Next() {
 		var raw []byte
@@ -283,12 +283,12 @@ func scanUserCustomThemes(rows *sql.Rows) ([]string, error) {
 			return nil, err
 		}
 		var data struct {
-			CustomTheme string `json:"customTheme"`
+			CustomThemeID string `json:"customThemeId"`
 		}
-		if json.Unmarshal(raw, &data) != nil || data.CustomTheme == "" {
+		if json.Unmarshal(raw, &data) != nil || strings.TrimSpace(data.CustomThemeID) == "" {
 			continue
 		}
-		out = append(out, data.CustomTheme)
+		out = append(out, strings.TrimSpace(data.CustomThemeID))
 	}
 	return out, rows.Err()
 }

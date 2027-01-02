@@ -8,7 +8,7 @@ const {
 } = vi.hoisted(() => ({
   stateMock: {
     route: { name: "Files" } as { name: string },
-    user: { customTheme: "" } as { customTheme: string },
+    user: { customThemeId: "" } as { customThemeId: string },
   },
   gettersMock: {
     shareHash: vi.fn(() => ""),
@@ -71,7 +71,7 @@ describe("mutations.syncAppliedTheme", () => {
     applyUserThemeCSSMock.mockReset();
     gettersMock.shareHash.mockReturnValue("");
     stateMock.route.name = "Files";
-    stateMock.user.customTheme = "";
+    stateMock.user.customThemeId = "";
   });
 
   it("lets the latest route CSS win when an earlier request finishes last", async () => {

@@ -165,15 +165,15 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   const studio = page.locator(".theme-studio");
   await studio.getByRole("row", { name: /Reduce rounded corners/ }).click();
   const frame = studio.locator("iframe");
-  const preview = frame.contentFrame();
+  const preview = studio.frameLocator("iframe");
   await expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
   await studio.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("option", { name: "Files and Folders", exact: true }).click();
   const listing = preview.locator('[data-sample="files"] .listing-items');
   await expect(listing).toHaveClass(/\bnormal\b/);
-  await studio.getByRole("button", { name: "Switch view" }).click();
+  await preview.getByRole("button", { name: "Switch view" }).click();
   await expect(listing).toHaveClass(/\bgallery\b/);
-  await studio.getByRole("slider", { name: "Size" }).fill("3");
+  await preview.getByRole("slider", { name: "Size" }).fill("3");
   await expect(listing).toHaveClass(/\bicons\b/);
   await preview.getByRole("button", { name: "Switch view" }).click();
   await expect(listing).toHaveClass(/\bcompact\b/);

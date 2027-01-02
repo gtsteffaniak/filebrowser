@@ -128,7 +128,7 @@ export function useThemeDraft() {
         }
       }
       await mutations.syncThemeCatalog();
-      if ((action === "save" || action === "rename" || action === "delete") && id === state.user.customTheme) {
+      if ((action === "save" || action === "rename" || action === "delete") && id === state.user.customThemeId) {
         await mutations.syncAppliedTheme();
       }
       if (reopenGeneration === generation) {

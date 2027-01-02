@@ -774,7 +774,7 @@ export default {
       const system = this.systemThemes.map((theme) => ({
         value: theme.id,
         label: theme.name,
-        group: this.includeUserThemes && this.userThemes.length > 0 ? this.$t("profileSettings.systemThemes", "System") : undefined,
+        group: this.includeUserThemes && this.userThemes.length > 0 ? this.$t("tools.themeStudio.systemThemes") : undefined,
       }));
       if (!this.includeUserThemes || this.userThemes.length === 0) {
         return [...inherit, ...system];
@@ -782,7 +782,7 @@ export default {
       const mine = this.userThemes.map((theme) => ({
         value: theme.id,
         label: theme.name,
-        group: this.$t("profileSettings.myThemes", "My themes"),
+        group: this.$t("tools.themeStudio.myThemes"),
       }));
       return [...inherit, ...system, ...mine];
     },

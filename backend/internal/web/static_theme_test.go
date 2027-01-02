@@ -15,9 +15,16 @@ import (
 func openStaticThemeTestDB(t *testing.T) {
 	t.Helper()
 	lockWebGlobals(t)
+	configBefore := settings.Config
+	isPlaywrightBefore := settings.Env.IsPlaywright
 	settings.Initialize("../../../_docker/src/noauth/backend/config.yaml")
 	settings.Env.IsPlaywright = true
+	t.Cleanup(func() {
+		settings.SwapConfigForTest(configBefore)
+		settings.Env.IsPlaywright = isPlaywrightBefore
+	})
 	dbPath := filepath.Join(t.TempDir(), "filebrowser.sqlite")
+	suppressQuickSetupAdmin(t)
 	if _, err := state.Initialize(dbPath); err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +41,7 @@ func TestResolvedThemeCSSEmptyNameUsesBundledDefault(t *testing.T) {
 func TestBootstrapSelectedTheme(t *testing.T) {
 	openStaticThemeTestDB(t)
 	viewer := &users.User{FrontendUser: users.FrontendUser{
-		NonAdminEditable: users.NonAdminEditable{CustomTheme: "thm_user_private"},
+		NonAdminEditable: users.NonAdminEditable{CustomThemeID: "thm_user_private"},
 		Username:         "bob",
 	}}
 

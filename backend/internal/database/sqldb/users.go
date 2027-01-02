@@ -414,11 +414,11 @@ func (s *SQLStore) DeleteUserAndRelatedData(id uint64) (UserDeleteSummary, error
 		}
 		summary.QuotaIDs = append(summary.QuotaIDs, qid)
 	}
-	if err := quotaRows.Close(); err != nil {
-		return summary, fmt.Errorf("list user quotas: %w", err)
+	if closeErr := quotaRows.Close(); closeErr != nil {
+		return summary, fmt.Errorf("list user quotas: %w", closeErr)
 	}
-	if err := quotaRows.Err(); err != nil {
-		return summary, fmt.Errorf("list user quotas: %w", err)
+	if rowErr := quotaRows.Err(); rowErr != nil {
+		return summary, fmt.Errorf("list user quotas: %w", rowErr)
 	}
 
 	shareRows, err := tx.Query(`SELECT hash FROM shares WHERE user_id = ?`, uid)
@@ -433,20 +433,20 @@ func (s *SQLStore) DeleteUserAndRelatedData(id uint64) (UserDeleteSummary, error
 		}
 		summary.ShareHashes = append(summary.ShareHashes, hash)
 	}
-	if err := shareRows.Close(); err != nil {
-		return summary, fmt.Errorf("list user shares: %w", err)
+	if closeErr := shareRows.Close(); closeErr != nil {
+		return summary, fmt.Errorf("list user shares: %w", closeErr)
 	}
-	if err := shareRows.Err(); err != nil {
-		return summary, fmt.Errorf("list user shares: %w", err)
+	if rowErr := shareRows.Err(); rowErr != nil {
+		return summary, fmt.Errorf("list user shares: %w", rowErr)
 	}
 	for _, hash := range summary.ShareHashes {
-		if _, err := tx.Exec(`DELETE FROM quota_counters WHERE quota_id = ?`, quota.ShareQuotaID(hash)); err != nil {
-			return summary, fmt.Errorf("delete share quota counter for %s: %w", hash, err)
+		if _, execErr := tx.Exec(`DELETE FROM quota_counters WHERE quota_id = ?`, quota.ShareQuotaID(hash)); execErr != nil {
+			return summary, fmt.Errorf("delete share quota counter for %s: %w", hash, execErr)
 		}
 	}
 	if len(summary.ShareHashes) > 0 {
-		if _, err := tx.Exec(`DELETE FROM shares WHERE user_id = ?`, uid); err != nil {
-			return summary, fmt.Errorf("delete user shares: %w", err)
+		if _, execErr := tx.Exec(`DELETE FROM shares WHERE user_id = ?`, uid); execErr != nil {
+			return summary, fmt.Errorf("delete user shares: %w", execErr)
 		}
 	}
 
@@ -460,16 +460,16 @@ func (s *SQLStore) DeleteUserAndRelatedData(id uint64) (UserDeleteSummary, error
 		{"access overrides", `DELETE FROM access_overrides WHERE principal_kind = ? AND principal_id = ?`, []any{"user", principalUID}},
 	}
 	for _, step := range execs {
-		if _, err := tx.Exec(step.query, step.args...); err != nil {
-			return summary, fmt.Errorf("delete user data (%s): %w", step.label, err)
+		if _, execErr := tx.Exec(step.query, step.args...); execErr != nil {
+			return summary, fmt.Errorf("delete user data (%s): %w", step.label, execErr)
 		}
 	}
 	for _, qid := range summary.QuotaIDs {
-		if _, err := tx.Exec(`DELETE FROM quota_counters WHERE quota_id = ?`, qid); err != nil {
-			return summary, fmt.Errorf("delete user quota counter %s: %w", qid, err)
+		if _, execErr := tx.Exec(`DELETE FROM quota_counters WHERE quota_id = ?`, qid); execErr != nil {
+			return summary, fmt.Errorf("delete user quota counter %s: %w", qid, execErr)
 		}
-		if _, err := tx.Exec(`DELETE FROM quotas WHERE id = ?`, qid); err != nil {
-			return summary, fmt.Errorf("delete user quota %s: %w", qid, err)
+		if _, execErr := tx.Exec(`DELETE FROM quotas WHERE id = ?`, qid); execErr != nil {
+			return summary, fmt.Errorf("delete user quota %s: %w", qid, execErr)
 		}
 	}
 

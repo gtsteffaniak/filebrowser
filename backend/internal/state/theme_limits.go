@@ -19,7 +19,6 @@ type themeSettings struct {
 	loaded              bool
 	defaultPrivateLimit int
 	aggregateBudget     int64
-	nameMap             map[string]string
 	userLimits          map[uint64]int
 }
 
@@ -31,14 +30,10 @@ func clearThemeSettings() {
 	themeSettingsState.loaded = false
 	themeSettingsState.defaultPrivateLimit = 0
 	themeSettingsState.aggregateBudget = 0
-	themeSettingsState.nameMap = nil
 	themeSettingsState.userLimits = nil
 }
 
-func publishThemeSettings(defaultLimit int, budget int64, nameMap map[string]string, userLimits map[uint64]int) {
-	if nameMap == nil {
-		nameMap = map[string]string{}
-	}
+func publishThemeSettings(defaultLimit int, budget int64, userLimits map[uint64]int) {
 	if userLimits == nil {
 		userLimits = map[uint64]int{}
 	}
@@ -47,29 +42,7 @@ func publishThemeSettings(defaultLimit int, budget int64, nameMap map[string]str
 	themeSettingsState.loaded = true
 	themeSettingsState.defaultPrivateLimit = defaultLimit
 	themeSettingsState.aggregateBudget = budget
-	themeSettingsState.nameMap = nameMap
 	themeSettingsState.userLimits = userLimits
-}
-
-func publishNameMap(nameMap map[string]string) {
-	copied := copyStringMap(nameMap)
-	themeSettingsState.mu.Lock()
-	defer themeSettingsState.mu.Unlock()
-	themeSettingsState.nameMap = copied
-}
-
-func copyStringMap(in map[string]string) map[string]string {
-	out := make(map[string]string, len(in))
-	for k, v := range in {
-		out[k] = v
-	}
-	return out
-}
-
-func copyNameMap() map[string]string {
-	themeSettingsState.mu.RLock()
-	defer themeSettingsState.mu.RUnlock()
-	return copyStringMap(themeSettingsState.nameMap)
 }
 
 func residentAggregateBudget() int64 {
@@ -157,13 +130,6 @@ func loadUserThemeLimitOverrides() (map[uint64]int, error) {
 	return out, nil
 }
 
-func defaultNameMap() map[string]string {
-	return map[string]string{
-		themes.LegacyNameDefault:     themes.BundledDefaultID,
-		themes.LegacyNameAlternative: themes.BundledReduceCornersID,
-	}
-}
-
 func unmarshalIntSetting(raw []byte, key string) (int, error) {
 	var v int
 	if err := json.Unmarshal(raw, &v); err != nil {
@@ -178,17 +144,6 @@ func unmarshalInt64Setting(raw []byte, key string) (int64, error) {
 		return 0, fmt.Errorf("malformed %s: %w", key, err)
 	}
 	return v, nil
-}
-
-func unmarshalNameMapSetting(raw []byte) (map[string]string, error) {
-	var m map[string]string
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, fmt.Errorf("malformed %s: %w", themes.SettingNameMap, err)
-	}
-	if m == nil {
-		m = map[string]string{}
-	}
-	return m, nil
 }
 
 // SetThemeLimit persists a per-user private-theme quota override, then updates memory.
@@ -222,6 +177,3 @@ func setDefaultPrivateThemeLimit(v int) error {
 	return nil
 }
 
-func clearThemeLimitForDeletedUser(userID uint64) {
-	removeResidentUserThemeLimit(userID)
-}

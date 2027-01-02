@@ -66,7 +66,7 @@ func TestApplyUserDefaults_copiesUserDefaultsOntoUser(t *testing.T) {
 			UI: UserDefaultsUI{
 				DarkMode:    users.DarkModeLight,
 				ThemeColor:  "var(--red)",
-				CustomTheme: "Night",
+				CustomThemeID: "thm_bundled_default",
 				Locale:      "de",
 			},
 			FileLoading: users.FileLoading{
@@ -127,7 +127,7 @@ func TestApplyUserDefaults_copiesUserDefaultsOntoUser(t *testing.T) {
 				DisableUpdateNotifications: true,
 				DisableOfficePreviewExt:    ".x", // deprecated: mapped to DisableOnlyOfficeExt
 				DisableOnlyOfficeExt:       ".x",
-				CustomTheme:                "Night",
+				CustomThemeID:              "thm_bundled_default",
 				ShowSelectMultiple:         true,
 				ShowTypeColumn:             true,
 				ShowCreationDateColumn:     true,

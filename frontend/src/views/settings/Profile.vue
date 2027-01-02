@@ -50,7 +50,7 @@ export default {
         showAdvancedProfile: false,
         showToolsInSidebar: true,
         themeColor: "",
-        customTheme: "",
+        customThemeId: "",
       },
     };
   },
@@ -141,7 +141,7 @@ export default {
         );
       }
       try {
-        const themeChanged = state.user.customTheme !== this.localuser.customTheme;
+        const themeChanged = state.user.customThemeId !== this.localuser.customThemeId;
         await mutations.updateCurrentUser(this.localuser);
         this.localuser = cloneUser(state.user);
         notify.showSuccessToast(this.$t("settings.settingsUpdated"));

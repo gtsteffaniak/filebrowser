@@ -28,6 +28,7 @@ func setupPutQuotaTestAt(t *testing.T, downloadsPath string) string {
 	}
 
 	dbPath := filepath.Join(t.TempDir(), "quota-http-test.sqlite")
+	suppressQuickSetupAdmin(t)
 	if _, err := state.Initialize(dbPath); err != nil {
 		t.Fatal(err)
 	}

@@ -270,7 +270,7 @@ const PROFILE_SNAPSHOT_FIELDS = [
   "locale",
   "dateFormat",
   "themeColor",
-  "customTheme",
+  "customThemeId",
   "quickDownload",
   "preview",
   "stickySidebar",

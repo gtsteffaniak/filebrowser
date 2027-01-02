@@ -190,13 +190,13 @@ func themeResetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int,
 		return http.StatusUnauthorized, nil
 	}
 	u := *d.User
-	u.CustomTheme = themes.BundledDefaultID
+	u.CustomThemeID = themes.BundledDefaultID
 	settings.ApplyEnforcedDefaultsFrom(&u, state.EffectiveUserDefaults(), state.EffectiveEnforced())
-	if err := state.UpdateUser(&u, "", "customTheme"); err != nil {
+	if err := state.UpdateUser(&u, "", "customThemeId"); err != nil {
 		return http.StatusInternalServerError, err
 	}
 	payload := state.CurrentThemePayload(&u, "", false)
-	payload["selection"] = u.CustomTheme
+	payload["selection"] = u.CustomThemeID
 	return RenderJSON(w, r, payload)
 }
 

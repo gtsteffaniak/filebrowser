@@ -1036,7 +1036,7 @@ export default {
         if (this.halloweenSeason && getters.eventTheme() === "halloween") {
           return "halloween";
         }
-        return this.sections.ui?.customTheme || "";
+        return this.sections.ui?.customThemeId || "";
       },
       set(value) {
         if (value === "halloween") {
@@ -1046,7 +1046,7 @@ export default {
         if (getters.eventTheme() === "halloween") {
           mutations.disableEventThemes();
         }
-        const next = { ...this.sections, ui: { ...(this.sections.ui || {}), customTheme: value } };
+        const next = { ...this.sections, ui: { ...(this.sections.ui || {}), customThemeId: value } };
         this.sections = next;
       },
     },
@@ -1263,7 +1263,7 @@ export default {
       if (value === "halloween") {
         return;
       }
-      this.emitSectionChange("ui", "customTheme");
+      this.emitSectionChange("ui", "customThemeId");
     },
     onLocaleChange(locale) {
       const next = { ...this.sections, ui: { ...(this.sections.ui || {}), locale } };
