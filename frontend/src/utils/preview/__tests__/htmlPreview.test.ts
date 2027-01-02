@@ -33,12 +33,10 @@ vi.mock("@/store", () => ({
 vi.mock("@/api/resources", () => ({
   getDownloadURL: (_source: string, path: string) =>
     `http://localhost/api/resources/download?file=${encodeURIComponent(path)}&inline=true`,
-  getDownloadURLPublic: () => "http://localhost/public/download",
   getViewURL: (
     _source: string,
     path: string,
     viewToken: string | undefined,
-    _share: null,
     allowDownloadFallback: boolean,
   ) => {
     if (viewToken) {

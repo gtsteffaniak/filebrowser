@@ -140,7 +140,10 @@
 </template>
 
 <script>
-import { accessApi } from "@/api/index.js";
+import {
+  getSources, getSourceBindings, getSourceHome,
+  patchSourceHome, deleteSourceBinding, getAllAccessRules
+} from "@/api/access.ts";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import { state, mutations } from "@/store/index.ts";
@@ -282,7 +285,7 @@ export default {
       this.loading = true;
       this.catalogError = "";
       try {
-        const catalog = await accessApi.getSources();
+        const catalog = await getSources();
         if (gen !== this.loadGen) {
           return;
         }
@@ -317,7 +320,7 @@ export default {
       }
       this.loading = true;
       try {
-        const resp = await accessApi.getSourceBindings(source);
+        const resp = await getSourceBindings(source);
         if (source !== this.selectedSource || gen !== this.loadGen) {
           return;
         }
@@ -359,7 +362,7 @@ export default {
         return;
       }
       try {
-        const home = await accessApi.getSourceHome(source);
+        const home = await getSourceHome(source);
         if (source !== this.selectedSource) {
           return;
         }
@@ -384,7 +387,7 @@ export default {
       }
       this.homeSaving = true;
       try {
-        const saved = await accessApi.patchSourceHome(source, {
+        const saved = await patchSourceHome(source, {
           createUserDir: this.createUserDir,
           defaultUserScope: this.defaultUserScope || "/",
         });
@@ -446,7 +449,7 @@ export default {
         return;
       }
       try {
-        await accessApi.deleteSourceBinding(this.selectedSource, row.group, row.id);
+        await deleteSourceBinding(this.selectedSource, row.group, row.id);
         eventBus.emit("accessBindingsChanged");
       } catch (e) {
         notify.showError(e);
@@ -463,7 +466,7 @@ export default {
       this.error = null;
       this.accessPath = state.req.path || '/';
       try {
-        const rules = await accessApi.getAll(source);
+        const rules = await getAllAccessRules(source);
         if (source !== this.selectedSource) {
           return;
         }

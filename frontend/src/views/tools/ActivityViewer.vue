@@ -308,7 +308,8 @@ import {
   Tooltip,
   Filler,
 } from "chart.js";
-import { toolsApi, usersApi } from "@/api/index.js";
+import { activityList, activityGrouped, activityExportUrl } from "@/api/tools.ts";
+import { getAllUsers } from "@/api/users.ts";
 import ActivityDetailsInfo from "@/components/tools/ActivityDetailsInfo.vue";
 import ActivityTableValueCell from "@/components/tools/ActivityTableValueCell.vue";
 import SettingsTable from "@/components/ui/Table.vue";
@@ -1193,7 +1194,7 @@ export default {
         this.users = [];
         return Promise.resolve();
       }
-      return usersApi.getAllUsers()
+      return getAllUsers()
         .then((users) => {
           this.users = users;
         })
@@ -1571,7 +1572,7 @@ export default {
       this.error = null;
       try {
         if (this.viewType === "table") {
-          const listRes = await toolsApi.activityList(this.filterParams);
+          const listRes = await activityList(this.filterParams);
           if (requestId !== this.loadRequestId) return;
           this.items = (listRes.items || []).map((row) => {
             const normalized = normalizeActivityTableRow(row);
@@ -1585,7 +1586,7 @@ export default {
           this.currentPage = listRes.page || this.currentPage;
           this.statsBuckets = [];
         } else {
-          const statsRes = await toolsApi.activityGrouped(this.filterParams);
+          const statsRes = await activityGrouped(this.filterParams);
           if (requestId !== this.loadRequestId) return;
           this.statsBuckets = statsRes.buckets || [];
           this.items = [];
@@ -1615,7 +1616,7 @@ export default {
       if (rows) {
         params.rows = rows;
       }
-      const url = toolsApi.activityExportUrl(params);
+      const url = activityExportUrl(params);
       const a = document.createElement("a");
       a.href = url;
       a.download = "";

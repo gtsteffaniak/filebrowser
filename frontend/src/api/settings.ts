@@ -29,14 +29,14 @@ import { fetchJSON, fetchURL, HttpError, requestTimeoutSignal } from "./utils.ts
 
 const analyticsRequestTimeoutMs = 5000;
 
-export function get(): Promise<GlobalSettings>;
-export function get<P extends keyof GlobalSettingsProperties>(property: P): Promise<GlobalSettingsProperties[P]>;
-export function get(property = ""): Promise<GlobalSettings | GlobalSettingsProperties[keyof GlobalSettingsProperties]> {
+export function getSettings(): Promise<GlobalSettings>;
+export function getSettings<P extends keyof GlobalSettingsProperties>(property: P): Promise<GlobalSettingsProperties[P]>;
+export function getSettings(property = ""): Promise<GlobalSettings | GlobalSettingsProperties[keyof GlobalSettingsProperties]> {
   const path = getApiPath("settings", { property });
   return fetchJSON<GlobalSettings | GlobalSettingsProperties[keyof GlobalSettingsProperties]>(path);
 }
 
-export async function update(settings: GlobalSettings): Promise<void> {
+export async function updateSettings(settings: GlobalSettings): Promise<void> {
   await fetchURL("api/settings", {
     method: "PUT",
     body: JSON.stringify(settings),
@@ -51,7 +51,7 @@ export function config(showFull = false, showComments = false): Promise<Response
   return fetchURL(path);
 }
 
-export async function sources(): Promise<Record<string, SourceInfoUpdate>> {
+export async function getSettingsSources(): Promise<Record<string, SourceInfoUpdate>> {
   try {
     const apiPath = getApiPath('settings/sources')
     const res = await fetchURL(apiPath)

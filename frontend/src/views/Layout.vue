@@ -43,7 +43,8 @@ import Tooltip from "@/components/ui/tooltip/Tooltip.vue";
 import NextPrevious from "@/components/files/preview/nextPrevious.vue";
 import PopupPreview from "@/components/files/preview/PopupPreview.vue";
 import Shelf from "@/components/layout/Shelf.vue";
-import { accessApi, settingsApi } from "@/api/index.js";
+import { getSources } from "@/api/access.ts";
+import { getSettingsSources } from "@/api/settings.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { router } from "@/router/index.ts";
 import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
@@ -222,7 +223,7 @@ export default {
       }
       let sources = [];
       try {
-        const catalog = await accessApi.getSources();
+        const catalog = await getSources();
         sources = catalog.sources || [];
       } catch (e) {
         console.error(e);
@@ -337,7 +338,7 @@ export default {
       if (getters.isShare()) {
         return;
       }
-      const sourceinfo = await settingsApi.sources();
+      const sourceinfo = await getSettingsSources();
       mutations.updateSourceInfo(sourceinfo);
       syncEventTheme(getters.eventTheme() === "halloween");
       if (state.user.permissions.realtime) {

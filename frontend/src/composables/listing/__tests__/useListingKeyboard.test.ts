@@ -22,6 +22,7 @@ const { state, mutations, getters, router, typeAhead } = vi.hoisted(() => ({
     currentPromptName: () => "",
     isCardView: vi.fn(() => false),
     isShare: () => false,
+    shareHash: () => "",
     getFirstSelected: vi.fn(),
   },
   router: { push: vi.fn() },
@@ -32,7 +33,7 @@ vi.mock("@/utils/files/url.ts", () => ({
   default: { removeLastDir: () => "/a", buildItemUrl: (source: string, path: string) => `/files/${source}${path}` },
 }));
 vi.mock("@/utils/transfer/download", () => ({ default: vi.fn() }));
-vi.mock("@/api", () => ({ resourcesApi: { getPreviewURL: vi.fn() } }));
+vi.mock("@/api/resources.ts", () => ({ getPreviewURL: vi.fn() }));
 vi.mock("@/utils/listing/listingTypeAhead.ts", () => ({
   isTypeAheadSessionActive: () => false,
   processTypeAheadKey: () => typeAhead.process(),

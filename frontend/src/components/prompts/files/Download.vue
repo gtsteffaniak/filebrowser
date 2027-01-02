@@ -93,7 +93,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { getters } from "@/store/index.ts";
 import { downloadManager } from "@/utils/transfer/downloadManager.ts";
 import type { DownloadItem } from "@/utils/transfer/downloadManager.ts";
-import { resourcesApi } from "@/api/index.js";
+import { requestDownload } from "@/api/resources.ts";
 import ProgressBar from "@/components/ui/feedback/ProgressBar.vue";
 import { findScrollParents, useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 
@@ -177,9 +177,9 @@ async function retryDownload(id: number) {
       Array.isArray(download.archiveFiles) &&
       download.archiveFiles.length > 0
     ) {
-      await resourcesApi.download(download.archiveFormat, download.archiveFiles, download.shareHash || "");
+      await requestDownload(download.archiveFormat, download.archiveFiles, download.shareHash || "");
     } else {
-      await resourcesApi.download(null, [download.file], download.shareHash);
+      await requestDownload(null, [download.file], download.shareHash);
     }
   } catch (err) {
     console.error("Retry download failed:", err);

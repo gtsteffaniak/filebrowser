@@ -101,7 +101,7 @@ import { isTextPreviewableType } from "@/utils/preview/textPreview.ts";
 import { hasCachedThumbnailBlob } from "@/utils/cache/imageCache.ts";
 import { formatDuration, getHumanReadableFilesize } from "@/utils/files/files.ts";
 import { getObjectProperty } from '@/utils/browser/object.ts';
-import { resourcesApi } from "@/api/index.js";
+import { getPreviewURL, getTextPreviewURL, fetchFiles, moveCopy } from "@/api/resources.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import url from "@/utils/files/url.ts";
@@ -140,7 +140,7 @@ function hasCachedThumbnail(item) {
   if (!item.hasPreview || !item.path || !globalVars.enableThumbs) {
     return false;
   }
-  const source = getters.isShare() ? state.shareInfo?.hash : (item.source || state.req?.source);
+  const source = getters.shareHash() || item.source || state.req?.source;
   const modified = item.modified || state.req?.modified || "";
   const size = viewModeValue.value === "gallery" ? "large" : "small";
   return hasCachedThumbnailBlob(source, item.path, modified, size);
@@ -260,10 +260,6 @@ export default {
       type: Boolean,
       default: true,
     },
-    forceFilesApi: {
-      type: Boolean,
-      default: false,
-    },
     showLimitedOptions: {
       type: Boolean,
       default: false,
@@ -367,16 +363,7 @@ export default {
       } else {
         return "";
       }
-
-      // If forceFilesApi is true, always use authenticated files API
-      if (this.forceFilesApi) {
-        return resourcesApi.getPreviewURL(this.source || state.req?.source, previewPath, this.modified);
-      }
-
-      if (getters.isShare()) {
-        return resourcesApi.getPreviewURLPublic(previewPath);
-      }
-      return resourcesApi.getPreviewURL(this.source || state.req?.source, previewPath, this.modified);
+      return getPreviewURL(this.source, previewPath, { modified: this.modified });
     },
     textPreviewUrl() {
       // The text preview endpoint is JSON, not an image, so it needs its own URL.
@@ -398,14 +385,8 @@ export default {
         return "";
       }
       // getTextPreviewURL throws without a source; return "" so the icon falls back.
-      const source = this.source || state.req?.source;
-      if (this.forceFilesApi) {
-        return source ? resourcesApi.getTextPreviewURL(source, previewPath) : "";
-      }
-      if (getters.isShare()) {
-        return resourcesApi.getTextPreviewURLPublic(previewPath);
-      }
-      return source ? resourcesApi.getTextPreviewURL(source, previewPath) : "";
+      const source = getters.shareHash() || this.source || state.req?.source;
+      return source ? getTextPreviewURL(source, previewPath) : "";
     },
     isClickable() {
       return this.clickable;
@@ -699,11 +680,7 @@ export default {
       }
 
       const checkAction = async () => {
-        if (getters.isShare()) {
-          return await resourcesApi.fetchFilesPublic(this.path, state.shareInfo.hash);
-        } else {
-          return await resourcesApi.fetchFiles(this.source, this.path);
-        }
+        return await fetchFiles(this.source, this.path);
       }
       const response = await checkAction();
       const conflict = checkConflict(items, response?.items || [] );
@@ -722,11 +699,7 @@ export default {
         });
 
         try {
-          if (getters.isShare()) {
-            await resourcesApi.moveCopyPublic(state.shareInfo.hash, items, "move", overwrite, rename);
-          } else {
-            await resourcesApi.moveCopy(items, "move", overwrite, rename);
-          }
+          await moveCopy(items, "move", overwrite, rename);
           // Notification to move into the folder
           const buttonProps = {
             icon: "folder",
@@ -734,8 +707,7 @@ export default {
               goToItemNotificationButton(
                 this.$t("buttons.goToItem"),
                 this.source,
-                this.path,
-                getters.isShare()
+                this.path
               ),
             ],
           };
@@ -941,7 +913,7 @@ export default {
           };
         }
       }
-      url.goToItem(this.source, this.path, null, false, getters.isShare());
+      url.goToItem(this.source, this.path, null);
     },
   },
 };

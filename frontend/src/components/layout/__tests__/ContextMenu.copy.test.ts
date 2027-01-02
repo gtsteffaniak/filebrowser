@@ -52,7 +52,9 @@ vi.mock("@/i18n/index.ts", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("@/api", () => ({ resourcesApi: {}, shareApi: {}, usersApi: {} }));
+vi.mock("@/api/resources.ts", () => ({}));
+vi.mock("@/api/share.ts", () => ({}));
+vi.mock("@/api/users.ts", () => ({}));
 vi.mock("@/notify", () => ({ notify: {} }));
 vi.mock("@/utils/ui/tooltipHelp.ts", () => ({ hideInteractiveTooltip: vi.fn(), showHoverTooltip: vi.fn() }));
 vi.mock("@/utils/files/url.ts", () => ({ default: {} }));

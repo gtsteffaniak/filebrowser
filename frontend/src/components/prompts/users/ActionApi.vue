@@ -75,7 +75,7 @@
 <script>
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
-import { authApi } from "@/api/index.js";
+import { deleteApiKey } from "@/api/auth.ts";
 import { eventBus } from "@/store/eventBus.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 
@@ -120,7 +120,7 @@ export default {
     async deleteApi() {
       // Dummy delete function, to be filled in later
       try {
-        await authApi.deleteApiKey({ name: this.name });
+        await deleteApiKey({ name: this.name });
         // Emit event to refresh API tokens list
         setTimeout(() => {
           eventBus.emit('apiKeysChanged');

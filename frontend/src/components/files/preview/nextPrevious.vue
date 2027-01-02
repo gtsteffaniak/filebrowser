@@ -109,7 +109,7 @@ import { useFullscreen } from "@/composables/preview/useFullscreen.ts";
 import { throttle } from "@/utils/browser/timing.ts";
 import { previewViews } from "@/utils/config/constants.ts";
 import url from "@/utils/files/url.ts";
-import { resourcesApi } from "@/api/index.js";
+import { fetchFiles } from "@/api/resources.ts";
 import { navigatePlaybackQueue } from "@/player/playback/playbackQueue.ts";
 import {
   isInLeftNavHoverZone,
@@ -462,12 +462,7 @@ export default {
       } else if (directoryPath !== state.req.path) {
         // Fetch directory listing (now with '/' for root files)
         try {
-          let res;
-          if (getters.isShare()) {
-            res = await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo.hash);
-          } else {
-            res = await resourcesApi.fetchFiles(state.req.source, directoryPath);
-          }
+          const res = await fetchFiles(state.req.source, directoryPath);
           listing = res.items;
         } catch (_e) {
           if (gen !== this.navigationSetupGeneration) {

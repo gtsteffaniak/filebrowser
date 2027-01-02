@@ -84,7 +84,7 @@ export function useSearchFilters(options: { onChange?: () => void } = {}) {
     return parts.length > 0 ? `${parts.join(" ")} ` : "";
   }
 
-  /** What `toolsApi.search` needs: the query prefix (everything but the search term) and the extra params. */
+  /** What `searchFiles` in api/tools.ts needs: the query prefix (everything but the search term) and the extra params. */
   function buildRequest() {
     let prefix = typesPrefix();
     if (filters.largerThan !== "") {

@@ -52,7 +52,7 @@
 <script>
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
-import { authApi } from "@/api/index.js";
+import { changeRequiredPassword } from "@/api/auth.ts";
 import { initAuth } from "@/utils/users/auth.ts";
 import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
 import { globalVars } from "@/utils/config/constants.ts";
@@ -153,7 +153,7 @@ export default {
       }
       this.submitInFlight = true;
       try {
-        await authApi.changeRequiredPassword(this.username, this.password, this.newPassword, this.otp);
+        await changeRequiredPassword(this.username, this.password, this.newPassword, this.otp);
         await initAuth();
         const path = this.redirect !== "" ? this.redirect : "/files/";
         notify.queueToastForNextPage("success", this.$t("login.requirePasswordChangeSuccess"));

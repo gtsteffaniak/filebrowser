@@ -125,7 +125,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "@/i18n/index.ts";
-import { toolsApi } from "@/api/index.js";
+import { duplicateFinder } from "@/api/tools.ts";
 import { router } from "@/router/index.ts";
 import { state, mutations } from "@/store/index.ts";
 import { getHumanReadableFilesize } from "@/utils/files/files.ts";
@@ -134,24 +134,9 @@ import ListingItem from "@/components/files/listing/ListingItem.vue";
 import PathPickerButton from "@/components/files/listing/PathPickerButton.vue";
 import { useListingVirtualization } from "@/composables/listing/useListingVirtualization.ts";
 import { globalVars } from "@/utils/config/constants.ts";
+import type { DuplicateGroup, SearchResult } from "@/types/tools.ts";
 
 defineOptions({ name: "DuplicateFinder" });
-
-interface DuplicateFile {
-  path: string;
-  type?: string;
-  size?: number;
-  modified?: string;
-  created?: string;
-  source?: string;
-  hasPreview?: boolean;
-}
-
-interface DuplicateGroup {
-  size: number;
-  count: number;
-  files: DuplicateFile[];
-}
 
 interface BulkDeleteEntry {
   source: string;
@@ -219,7 +204,7 @@ const virtual = useListingVirtualization({
       key: `g${groupIndex}`,
       count: group.files.length,
       at: (fileIndex: number) => ({
-        file: group.files.at(fileIndex) as DuplicateFile,
+        file: group.files.at(fileIndex) as SearchResult,
         index: getUniqueIndex(groupIndex, fileIndex),
       }),
     })),
@@ -302,15 +287,12 @@ async function fetchData() {
   const requestMinSize = minSizeValue.value;
 
   try {
-    // API now expects minSizeMb directly (in megabytes)
-    // Always use false for checksums due to performance issues
-    const result = await toolsApi.duplicateFinder(
+    const result = await duplicateFinder(
       requestPath,
       requestSource,
       minSizeValue.value,
       false // Checksum disabled
     );
-
     if (
       requestPath !== searchPath.value ||
       requestSource !== selectedSource.value ||
@@ -318,7 +300,6 @@ async function fetchData() {
     ) {
       return;
     }
-
     resultPath.value = requestPath;
     resultSource.value = requestSource;
     duplicateGroups.value = result.groups || [];
@@ -329,7 +310,6 @@ async function fetchData() {
       source: requestSource,
       minSize: requestMinSize,
     };
-
     hasSearched.value = true;
     clearSelection();
     deletedFiles.value.clear();
@@ -413,7 +393,7 @@ function getUniqueIndex(groupIndex: number, fileIndex: number) {
   return groupIndex * GROUP_STRIDE + fileIndex;
 }
 
-function getFileKey(file: DuplicateFile) {
+function getFileKey(file: SearchResult) {
   // Create a unique key for the file based on source and path
   return `${resultSource.value}::${getFullPath(file.path)}`;
 }
@@ -445,11 +425,11 @@ function clearSelection() {
   eventBus.emit('duplicateFinderSelectionChanged', 0);
 }
 
-function isDeleted(file: DuplicateFile) {
+function isDeleted(file: SearchResult) {
   return deletedFiles.value.has(getFileKey(file));
 }
 
-function isFailed(file: DuplicateFile) {
+function isFailed(file: SearchResult) {
   return failedFiles.value.has(getFileKey(file));
 }
 

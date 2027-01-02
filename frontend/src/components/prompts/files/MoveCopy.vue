@@ -81,7 +81,7 @@
 <script>
 import { mutations, state, getters } from "@/store/index.ts";
 import FileList from "@/components/files/listing/FileList.vue";
-import { resourcesApi } from "@/api/index.js";
+import { post, fetchFiles, moveCopy } from "@/api/resources.ts";
 import buttons from "@/utils/ui/buttons.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import url from "@/utils/files/url.ts";
@@ -264,19 +264,10 @@ export default {
         const currentPath = this.$refs.fileList.path;
         const currentSource = this.$refs.fileList.source;
         const fullPath = currentPath.endsWith('/') ? `${currentPath + this.newDirName}/` : `${currentPath}/${this.newDirName}/`;
-        if (getters.isShare()) {
-          await resourcesApi.postPublic(getters.shareHash(), fullPath, "", false, undefined, {}, true);
-        } else {
-          await resourcesApi.post(currentSource, fullPath, "", false, undefined, {}, true);
-        }
+        await post(currentSource, fullPath, "", false, undefined, {}, true);
         // Refresh the file list while keeping the current navigation that we did in the prompt
-        if (getters.isShare()) {
-          await resourcesApi.fetchFilesPublic(currentPath, getters.shareHash())
-            .then((req) => this.$refs.fileList.fillOptions(req, true));
-        } else {
-          await resourcesApi.fetchFiles(currentSource, currentPath)
-            .then((req) => this.$refs.fileList.fillOptions(req, true));
-        }
+        await fetchFiles(currentSource, currentPath)
+          .then((req) => this.$refs.fileList.fillOptions(req, true));
         // Clicking create will also return the buttons to their normal state
         mutations.setReload(true);
         this.showNewDirInput = false;
@@ -324,21 +315,12 @@ export default {
         // Define the action function
         const action = async (shouldOverwrite, shouldRename) => {
           buttons.loading(this.operation);
-          let result;
-          if (getters.isShare()) {
-            result = await resourcesApi.moveCopyPublic(getters.shareHash(), itemsToProcess, this.operation, shouldOverwrite, shouldRename);
-          } else {
-            result = await resourcesApi.moveCopy(itemsToProcess, this.operation, shouldOverwrite, shouldRename);
-          }
+          const result = await moveCopy(itemsToProcess, this.operation, shouldOverwrite, shouldRename);
           return result; // Return the result to check for failures
         };
         let conflict = false;
         let dstResp = null;
-        if (getters.isShare()) {
-          dstResp = await resourcesApi.fetchFilesPublic(this.destPath, getters.shareHash());
-        } else {
-          dstResp = await resourcesApi.fetchFiles(this.destSource, this.destPath);
-        }
+        dstResp = await fetchFiles(this.destSource, this.destPath);
         conflict = checkConflict(itemsToProcess, dstResp.items);
         let overwrite = false;
         let rename = false;
@@ -443,11 +425,11 @@ export default {
           const next = state.navigation.nextItem;
           const prev = state.navigation.previousItem;
           if (next) {
-            url.goToItem(getters.isShare() ? getters.shareHash() : next.source, next.path, undefined, false, getters.isShare());
+            url.goToItem(next.source, next.path);
           } else if (prev) {
-            url.goToItem(getters.isShare() ? getters.shareHash() : prev.source, prev.path, undefined, false, getters.isShare());
+            url.goToItem(prev.source, prev.path);
           } else {
-            url.goToItem(getters.isShare() ? getters.shareHash() : state.req.source, url.removeLastDir(state.req.path), {}, false, getters.isShare());
+            url.goToItem(state.req.source, url.removeLastDir(state.req.path), {});
           }
         } else {
           // Only close prompts and reload on success (or partial success)
@@ -469,8 +451,7 @@ export default {
                     goToItemNotificationButton(
                       this.$t("buttons.goToItem"),
                       destSource || getters.shareHash(),
-                      destPath,
-                      getters.isShare()
+                      destPath
                     ),
                   ]
                 : undefined,

@@ -149,8 +149,7 @@ import "@videojs/html/video/player";
 import type { VideoPlayerStore } from "@videojs/html";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
-import { getPreviewURL, getPreviewURLPublic } from "@/api/resources.js";
-import { resourcesApi } from "@/api/index.js";
+import { getPreviewURL, getDownloadURL } from "@/api/resources.ts";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import CaptionsOverlay from "@/components/files/player/controls/CaptionsOverlay.vue";
@@ -280,9 +279,7 @@ const thumbnailEnabled = computed(() => {
 const artworkUrl = computed(() => {
   if (albumArtUrl.value) return albumArtUrl.value;
   if (!thumbnailEnabled.value) return undefined;
-  return getters.isShare()
-    ? getPreviewURLPublic(props.req.path ?? "", "original")
-    : `${getPreviewURL(props.req.source, props.req.path, props.req.modified)}&size=original`;
+  return getPreviewURL(props.req.source, props.req.path, { modified: props.req.modified, size: "original" });
 });
 
 const { applyCaptionSize } = useCaptionSize({ getContainer: () => getContainerElement(), getSize: () => captionSize.value });
@@ -432,15 +429,7 @@ function onCaptions(value: string): void {
 /** True while the pre-mount "does this need transcoding?" check runs, so the player is not flashed first. */
 const offerCheckPending = ref(false);
 const canDownload = computed(() => getters.sourcePermissions().download);
-const downloadUrl = computed(() => {
-  if (getters.isShare()) {
-    return resourcesApi.getDownloadURLPublic(
-      { path: state.shareInfo.subPath, hash: state.shareInfo.hash },
-      [props.req.path as string],
-    );
-  }
-  return resourcesApi.getDownloadURL(props.req.source, props.req.path);
-});
+const downloadUrl = computed(() => getDownloadURL(props.req.source, props.req.path));
 const transcodeOfferMessage = computed(() => {
   if (!transcodeOffer.value) {
     return "";
@@ -825,9 +814,7 @@ function getPlaybackDuration(): number {
 }
 
 function buildScrubPreviewUrl(atPercentage: number): string {
-  const base = getters.isShare()
-    ? getPreviewURLPublic(props.req.path ?? "", "large")
-    : `${getPreviewURL(props.req.source, props.req.path, props.req.modified)}&size=large`;
+  const base = getPreviewURL(props.req.source, props.req.path, { modified: props.req.modified, size: "large" });
   return `${base}&atPercentage=${atPercentage}`;
 }
 

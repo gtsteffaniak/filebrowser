@@ -14,7 +14,7 @@ const { fetchFiles, state } = vi.hoisted(() => ({
 
 // The virtual composable needs measured DOM (jsdom has none), so it just forwards
 // groups() as all-items — same seam as the real `useListingVirtualization`.
-vi.mock("@/api", () => ({ resourcesApi: { fetchFiles } }));
+vi.mock("@/api/resources.ts", () => ({ fetchFiles }));
 vi.mock("@/i18n/index.ts", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/composables/listing/useListingVirtualization.ts", () => ({
   findScrollParents: () => [],
@@ -115,7 +115,7 @@ describe("file picker parent navigation", () => {
     mustRow("..").click();
     expect(selection).toHaveBeenLastCalledWith(expect.objectContaining({ path: "/", source: "data" }));
     expect(fetchFiles).toHaveBeenCalledTimes(1);
-    expect(fetchFiles).toHaveBeenCalledWith("data", "/");
+    expect(fetchFiles).toHaveBeenCalledWith("data", "/", { shareHash: null });
     await vi.waitFor(() => expect(row("sibling")).toBeDefined());
   });
 
@@ -127,7 +127,7 @@ describe("file picker parent navigation", () => {
     expect(fetchFiles).not.toHaveBeenCalled();
     mustRow("nested").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(fetchFiles).toHaveBeenCalledTimes(1);
-    expect(fetchFiles).toHaveBeenCalledWith("data", "/child/nested/");
+    expect(fetchFiles).toHaveBeenCalledWith("data", "/child/nested/", { shareHash: null });
   });
 
   it("does not fetch the parent again when the same row receives a double-click", async () => {
@@ -139,7 +139,7 @@ describe("file picker parent navigation", () => {
     parent.click();
     parent.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     expect(fetchFiles).toHaveBeenCalledTimes(1);
-    expect(fetchFiles).toHaveBeenCalledWith("data", "/");
+    expect(fetchFiles).toHaveBeenCalledWith("data", "/", { shareHash: null });
   });
 
   it("ignores the rest of a double-click on a replacement parent row", async () => {
@@ -161,14 +161,14 @@ describe("file picker parent navigation", () => {
     const nextParent = mustRow("..");
     nextParent.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
     nextParent.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }));
-    expect(fetchFiles.mock.calls).toEqual([["data", "/parent/"]]);
+    expect(fetchFiles.mock.calls).toEqual([["data", "/parent/", { shareHash: null }]]);
 
     // A fresh single click on the still-mounted `..` row navigates up again,
     // to root.
     nextParent.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     expect(fetchFiles.mock.calls).toEqual([
-      ["data", "/parent/"],
-      ["data", "/"],
+      ["data", "/parent/", { shareHash: null }],
+      ["data", "/", { shareHash: null }],
     ]);
   });
 });
@@ -184,7 +184,7 @@ describe("file picker with single-click to open files enabled", () => {
     await nextTick();
     mustRow("nested").click();
     expect(fetchFiles).toHaveBeenCalledTimes(1);
-    expect(fetchFiles).toHaveBeenCalledWith("data", "/child/nested/");
+    expect(fetchFiles).toHaveBeenCalledWith("data", "/child/nested/", { shareHash: null });
     await vi.waitFor(() => expect(row("inner")).toBeDefined());
   });
 
@@ -208,7 +208,7 @@ describe("file picker with single-click to open files enabled", () => {
     nested.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     nested.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
     nested.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, detail: 2 }));
-    expect(fetchFiles.mock.calls).toEqual([["data", "/child/nested/"]]);
+    expect(fetchFiles.mock.calls).toEqual([["data", "/child/nested/", { shareHash: null }]]);
   });
 
   it("ignores the second click of a double-click that lands on a file after navigation", async () => {

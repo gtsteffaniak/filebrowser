@@ -118,7 +118,9 @@
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, toRaw, watch } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { useRouter } from "vue-router";
-import { resourcesApi, shareApi, usersApi } from "@/api/index.js";
+import { fetchFiles, getOpenFileURL } from "@/api/resources.ts";
+import { patchSharePinnedItem } from "@/api/share.ts";
+import { patchUserPinnedItem } from "@/api/users.ts";
 import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem, ReqObject } from "@/types/files.ts";
@@ -524,12 +526,9 @@ async function showInfoPrompt() {
   mutations.closeHovers();
   if (item && needsDetails) {
     const startedAt = { prompt: state.promptIdCounter, route: router.currentRoute.value.fullPath };
-    const shareHash = inShare ? state.shareInfo.hash : "";
     const itemPath = item.path ?? "";
     try {
-      const folder = inShare
-        ? await resourcesApi.fetchFilesPublic(itemPath, shareHash, "", false, false, true)
-        : await resourcesApi.fetchFiles(item.source, itemPath, false, false, true);
+      const folder = await fetchFiles(item.source, itemPath, { skipExtendedAttrs: true });
       item = { ...item, size: folder.size, modified: folder.modified, created: folder.created };
     } catch (_e) {
       // info still opens with what is known
@@ -547,7 +546,7 @@ async function showInfoPrompt() {
 function navToItem() {
   const item = firstSelected.value;
   if (!item) return;
-  goToItem(item.source, item.path, {}, true, getters.isShare());
+  goToItem(item.source, item.path, {}, true);
   mutations.closeHovers();
 }
 
@@ -672,7 +671,7 @@ async function togglePin() {
   const action = item.pinned ? "remove" : "add";
   try {
     if (getters.isShare()) {
-      await shareApi.patchPinnedItem({
+      await patchSharePinnedItem({
         hash: state.shareInfo.hash,
         path: directoryPath,
         name: item.name,
@@ -681,7 +680,7 @@ async function togglePin() {
     } else {
       const source = item.source || state.req?.source || state.sources.current;
       if (!source) return;
-      await usersApi.patchPinnedItem({ source, path: directoryPath, name: item.name, action });
+      await patchUserPinnedItem({ source, path: directoryPath, name: item.name, action });
     }
     mutations.setReload(true);
   } catch (e) {
@@ -750,12 +749,7 @@ function openParentFolder() {
 function goToRaw() {
   const source = state.req?.source || "";
   const path = state.req?.path || "";
-  const openUrl = getters.isShare()
-    ? resourcesApi.getOpenFileURL(source, path, {
-        path: state.shareInfo.subPath,
-        hash: state.shareInfo.hash,
-      })
-    : resourcesApi.getOpenFileURL(source, path);
+  const openUrl = getOpenFileURL(source, path);
   if (openUrl) window.open(openUrl, "_blank");
   mutations.closeHovers();
 }

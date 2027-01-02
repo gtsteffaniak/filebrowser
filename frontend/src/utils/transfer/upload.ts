@@ -1,5 +1,6 @@
+import type { UploadRequest } from "@/types/resources.ts";
 import { reactive, toRaw } from "vue";
-import { resourcesApi } from "@/api/index.js";
+import { listDirectoryEntries, post, signalUploadPause } from "@/api/resources.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
 import i18n from "@/i18n/index.ts";
@@ -13,11 +14,6 @@ import { rejectUploadIfQuotaExceeded, isQuotaExceededError, extractQuotaErrorMes
 export type UploadStatus = "pending" | "uploading" | "paused" | "completed" | "error" | "conflict";
 
 /** A request from the API with the XMLHttpRequest, so it can be aborted */
-export type UploadRequest = Promise<void> & {
-  xhr?: XMLHttpRequest | null;
-  abort?: () => void;
-};
-
 export interface UploadItem {
   id: number;
   sessionId: string;
@@ -309,7 +305,7 @@ class UploadManager {
         dirPaths.slice(i, i + listBatchSize).map(async (dirPath) => {
           listings.set(
             dirPath,
-            await resourcesApi.listDirectoryEntries(state.req.source, dirPath)
+            await listDirectoryEntries(state.req.source ?? "", dirPath)
           );
         })
       );
@@ -432,13 +428,8 @@ class UploadManager {
             [...topLevelDirs].map(async (dirName) => {
               try {
                 const testPath = `${basePath}${dirName}`;
-                if (getters.isShare()) {
-                  await resourcesApi.postPublic(state.shareInfo?.hash, testPath, new Blob([]), false, undefined, {}, true, undefined);
-                } else {
-                  await resourcesApi.post(state.req?.source, testPath, new Blob([]), false, undefined, {}, true, undefined);
-                }
+                await post(state.req?.source, testPath, new Blob([]), false, undefined, {}, true, undefined);
                 // No conflict - directory was created successfully
-                // Mark it so we can skip it later in the queue
                 return { dirName, conflict: false, probed: true };
               } catch (err) {
                 // 409 means conflict
@@ -691,10 +682,7 @@ class UploadManager {
     isDir = false,
   ): UploadRequest {
     const onSent = () => this.markSentToServer(upload);
-    if (getters.isShare()) {
-      return resourcesApi.postPublic(state.shareInfo?.hash, upload.path, content, upload.overwrite, onProgress, headers, isDir, onSent);
-    }
-    return resourcesApi.post(upload.source, upload.path, content, upload.overwrite, onProgress, headers, isDir, onSent);
+    return post(upload.source, upload.path, content, upload.overwrite, onProgress, headers, isDir, onSent);
   }
 
   private fileHeaders(upload: FileUploadItem, chunkOffset?: number): Record<string, string | number> {
@@ -889,11 +877,7 @@ class UploadManager {
     }
     if (upload.type !== "directory" && this.chunkSizeBytes() > 0 && upload.size >= this.chunkSizeBytes()) {
       try {
-        if (getters.isShare()) {
-          await resourcesApi.signalUploadPause(null, upload.path, state.shareInfo.hash);
-        } else {
-          await resourcesApi.signalUploadPause(upload.source, upload.path, null);
-        }
+        await signalUploadPause(upload.source, upload.path);
       } catch (e) {
         console.warn("upload pause signal failed", e);
       }

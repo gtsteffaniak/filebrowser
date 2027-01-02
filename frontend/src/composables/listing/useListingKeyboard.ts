@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, type Ref } from "vue";
 import downloadFiles from "@/utils/transfer/download.ts";
-import { resourcesApi } from "@/api/index.js";
+import { getPreviewURL } from "@/api/resources.ts";
 import { router } from "@/router/index.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import type { FileListItem, FileListItemIndex } from "@/types/files.ts";
@@ -47,7 +47,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
       const item = state.req.items.at(index);
       if (!item) continue;
       const previewUrl = item.hasPreview
-        ? resourcesApi.getPreviewURL(item.source || state.req.source, item.path, item.modified)
+        ? getPreviewURL(item.source || state.req.source, item.path, { modified: item.modified })
         : null;
       promptItems.push({
         source: item.source || state.req.source,
@@ -282,7 +282,7 @@ export function useListingKeyboard(options: ListingKeyboardOptions) {
         if (parentPath === currentPath) {
           return;
         }
-        const source = getters.isShare() ? state.shareInfo.hash : state.req.source;
+        const source = getters.shareHash() || state.req.source;
         const newPath = url.buildItemUrl(source, parentPath);
         void router.push({ path: newPath });
         break;

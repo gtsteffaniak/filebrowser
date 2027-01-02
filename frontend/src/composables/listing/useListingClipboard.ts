@@ -1,4 +1,4 @@
-import { resourcesApi } from "@/api/index.js";
+import { moveCopy } from "@/api/resources.ts";
 import type { ClipboardEntry } from "@/types/files.ts";
 import { checkConflict } from "@/utils/transfer/upload.ts";
 import { state, mutations, getters } from "@/store/index.ts";
@@ -96,11 +96,7 @@ async function handleInternalPaste() {
 
           const action = async (overwrite: boolean, rename: boolean) => {
             try {
-              if (getters.isShare()) {
-                await resourcesApi.moveCopyPublic(state.shareInfo.hash, items, operation, overwrite, rename);
-              } else {
-                await resourcesApi.moveCopy(items, operation, overwrite, rename);
-              }
+              await moveCopy(items, operation, overwrite, rename);
               if (operation === "move") {
                 clipboard = { items: [] };
                 internalClipboardTimestamp = 0;

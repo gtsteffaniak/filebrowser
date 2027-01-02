@@ -37,8 +37,8 @@ vi.mock("@/store/index.ts", () => ({
 }));
 vi.mock("@/router/index.ts", () => ({ router: routerMock }));
 vi.mock("@/player/playback/playbackQueue.ts", () => ({ navigatePlaybackQueue }));
-vi.mock("@/api/index.js", () => ({ resourcesApi: { getPreviewURL: vi.fn(() => "preview-url") } }));
-vi.mock("@/api/viewToken.js", () => ({
+vi.mock("@/api/resources.ts", () => ({ getPreviewURL: vi.fn(() => "preview-url") }));
+vi.mock("@/api/viewToken.ts", () => ({
   ensureViewToken: vi.fn(),
   requestViewIdentity: vi.fn(),
 }));

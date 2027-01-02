@@ -81,7 +81,7 @@
 <script>
 import { state, getters } from "@/store/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
-import { officeApi } from "@/api/index.js";
+import { getOfficeConfig } from "@/api/office.ts";
 import { events } from "@/notify/index.ts";
 
 const wikiLink = "https://filebrowserquantum.com/en/docs/integrations/office/troubleshooting/";
@@ -214,7 +214,7 @@ export default {
       try {
         this.updateDebugStatus(`✅ ${this.$t("onlyoffice.configCheck")}`);
 
-        const configData = await officeApi.getConfig(state.req);
+        const configData = await getOfficeConfig(state.req);
         this.clientConfig = configData;
 
         if (this.clientConfig.document?.key) {

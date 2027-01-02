@@ -45,7 +45,7 @@
 
 <script>
 import { mutations } from "@/store/index.ts";
-import { accessApi } from "@/api/index.js";
+import { getGroupsWithMembers, deleteGroup } from "@/api/access.ts";
 import { notify } from "@/notify/index.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
@@ -97,7 +97,7 @@ export default {
     async reload() {
       this.loading = true;
       try {
-        const res = await accessApi.getGroupsWithMembers();
+        const res = await getGroupsWithMembers();
         this.groups = res.groups || [];
         this.members = new Map(Object.entries(res.members || {}));
         this.error = null;
@@ -134,7 +134,7 @@ export default {
               className: "button--red",
               action: async () => {
                 try {
-                  await accessApi.deleteGroup(group);
+                  await deleteGroup(group);
                   eventBus.emit("groupsChanged");
                 } catch (e) {
                   notify.showError(e);

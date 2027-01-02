@@ -41,8 +41,8 @@ import { notify } from "@/notify/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import { acquireBestCachedThumbnailBlob, getBestCachedImage, releaseThumbnailBlob } from "@/utils/cache/imageCache.ts";
 import { isRawImageMimeType } from "@/utils/files/mimetype.ts";
-import { resourcesApi } from "@/api/index.js";
-import { refreshViewToken, requestViewIdentity } from "@/api/viewToken.js";
+import { getViewURL } from "@/api/resources.ts";
+import { refreshViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { throttle } from "@/utils/browser/timing.ts";
 
 export default {
@@ -138,24 +138,10 @@ export default {
       }
       const viewToken = state.req.viewToken;
       const typeHint = state.req.type || state.req.name;
-      if (getters.isShare()) {
-        return resourcesApi.getViewURL(
-          state.req.source,
-          state.req.path,
-          viewToken,
-          {
-            path: state.shareInfo.subPath,
-            hash: state.shareInfo.hash,
-          },
-          false,
-          typeHint,
-        );
-      }
-      return resourcesApi.getViewURL(
+      return getViewURL(
         state.req.source,
         state.req.path,
         viewToken,
-        null,
         false,
         typeHint,
       );
@@ -174,7 +160,7 @@ export default {
         return null;
       }
       // For shares, use shareInfo.hash as the source; otherwise use this.source
-      const source = getters.isShare() ? state.shareInfo?.hash : this.source;
+      const source = getters.shareHash() || this.source;
       return { source, path: this.path, modified: state.req?.modified };
     },
     cachedThumbnailUrl() {

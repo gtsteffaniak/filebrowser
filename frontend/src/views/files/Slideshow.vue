@@ -105,7 +105,7 @@ import { useI18n } from "@/i18n/index.ts";
 import { state, getters } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
 import { router } from "@/router/index.ts";
-import { ensureViewToken } from "@/api/viewToken.js";
+import { ensureViewToken } from "@/api/viewToken.ts";
 import { buildItemUrl } from "@/utils/files/url.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import { notify } from "@/notify/index.ts";

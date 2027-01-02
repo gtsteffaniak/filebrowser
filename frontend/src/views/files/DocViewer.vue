@@ -10,9 +10,9 @@
 <script setup lang="ts">
 import DOMPurify from "dompurify";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { resourcesApi } from "@/api/index.js";
-import { ensureViewToken, refreshViewToken, requestViewIdentity } from "@/api/viewToken.js";
-import { state, mutations, getters } from "@/store/index.ts";
+import { fetchFiles, getViewURL } from "@/api/resources.ts";
+import { ensureViewToken, refreshViewToken, requestViewIdentity } from "@/api/viewToken.ts";
+import { state, mutations } from "@/store/index.ts";
 import { removeLastDir } from "@/utils/files/url.ts";
 import { useI18n } from "@/i18n/index.ts";
 
@@ -39,10 +39,8 @@ async function resolveListing(req: NonNullable<typeof state.req>, directoryPath:
   if (directoryPath !== req.path) {
     // Fetch directory listing (now with '/' for root files)
     try {
-      const res = getters.isShare()
-        ? await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo.hash)
-        : await resourcesApi.fetchFiles(req.source, directoryPath);
-      return res.items;
+      const res = await fetchFiles(req.source, directoryPath);
+      return res.items ?? [];
     } catch (err) {
       console.error("error DocViewer.vue", err);
       return [req]; // Fallback to current item only
@@ -98,28 +96,13 @@ async function loadFile() {
     } catch (err) {
       console.warn("Failed to refresh view token for DOCX preview:", err);
     }
-
-    const downloadUrl = getters.isShare()
-      ? resourcesApi.getViewURL(
+    const downloadUrl = getViewURL(
           state.req.source,
-          state.req.path,
+          state.req.path ?? "",
           viewToken,
-          {
-            path: state.shareInfo.subPath,
-            hash: state.shareInfo.hash,
-          },
-          false,
-          state.req.type || state.req.name,
-        )
-      : resourcesApi.getViewURL(
-          state.req.source,
-          state.req.path,
-          viewToken,
-          null,
           false,
           state.req.type || state.req.name,
         );
-
     if (!downloadUrl) {
       throw new Error("Could not retrieve a valid download URL from the API.");
     }
@@ -133,23 +116,10 @@ async function loadFile() {
         if (requestViewIdentity(state.req) === viewIdentity) {
           mutations.setRequestViewToken(viewToken);
         }
-        const retryUrl = getters.isShare()
-          ? resourcesApi.getViewURL(
+        const retryUrl = getViewURL(
               state.req.source,
-              state.req.path,
+              state.req.path ?? "",
               viewToken,
-              {
-                path: state.shareInfo.subPath,
-                hash: state.shareInfo.hash,
-              },
-              false,
-              state.req.type || state.req.name,
-            )
-          : resourcesApi.getViewURL(
-              state.req.source,
-              state.req.path,
-              viewToken,
-              null,
               false,
               state.req.type || state.req.name,
             );

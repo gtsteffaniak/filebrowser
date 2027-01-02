@@ -144,7 +144,8 @@
 <script>
 import { state, mutations, getters } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
-import { resourcesApi } from "@/api/index.js";
+import { post, fetchFiles } from "@/api/resources.ts";
+import { createArchive } from "@/api/archive.ts";
 import { goToItemNotificationButton } from "@/notify/notificationActions.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import FileList from "@/components/files/listing/FileList.vue";
@@ -275,18 +276,9 @@ export default {
         const fullPath = currentPath.endsWith("/")
           ? `${currentPath + this.newDirName}/`
           : `${currentPath}/${this.newDirName}/`;
-        if (getters.isShare()) {
-          await resourcesApi.postPublic(state.shareInfo.hash, fullPath, "", false, undefined, {}, true);
-        } else {
-          await resourcesApi.post(currentSource, fullPath, "", false, undefined, {}, true);
-        }
-        if (getters.isShare()) {
-          await resourcesApi.fetchFilesPublic(currentPath, state.shareInfo.hash)
-            .then((req) => this.$refs.fileList.fillOptions(req, true));
-        } else {
-          await resourcesApi.fetchFiles(currentSource, currentPath)
-            .then((req) => this.$refs.fileList.fillOptions(req, true));
-        }
+        await post(currentSource, fullPath, "", false, undefined, {}, true);
+        await fetchFiles(currentSource, currentPath)
+          .then((req) => this.$refs.fileList.fillOptions(req, true));
         mutations.setReload(true);
         this.showNewDirInput = false;
         this.newDirName = "";
@@ -318,7 +310,7 @@ export default {
         if (this.deleteAfter) {
           payload.deleteAfter = true;
         }
-        await resourcesApi.createArchive(payload);
+        await createArchive(payload);
         mutations.setReload(true);
         mutations.closeTopPrompt();
 
@@ -331,8 +323,7 @@ export default {
                 goToItemNotificationButton(
                   this.$t("buttons.goToItem"),
                   destSource,
-                  archivePath,
-                  getters.isShare()
+                  archivePath
                 ),
               ]
             : undefined,

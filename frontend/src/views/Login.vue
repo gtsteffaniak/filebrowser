@@ -221,7 +221,7 @@
 <script>
 import { mutations, state, getters } from "@/store/index.ts";
 import Prompts from "@/components/prompts/Prompts.vue";
-import { authApi } from "@/api/index.js";
+import { signup, login, beginPasskeyLogin } from "@/api/auth.ts";
 import { initAuth } from "@/utils/users/auth.ts";
 import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
 import { globalVars } from "@/utils/config/constants.ts";
@@ -395,9 +395,9 @@ export default {
       }
       try {
         if (this.createMode) {
-          await authApi.signup(this.username, this.password);
+          await signup(this.username, this.password);
         }
-        await authApi.login(this.username, this.password, captcha);
+        await login(this.username, this.password, captcha);
         await initAuth();
         window.location.replace(postLoginRedirectForServer(redirect, globalVars.baseURL));
       } catch (e) {
@@ -453,7 +453,7 @@ export default {
           });
         } else if (e.message.includes("passkey MFA is required")) {
           try {
-            await authApi.beginPasskeyLogin(this.username, this.password);
+            await beginPasskeyLogin(this.username, this.password);
             await initAuth();
             window.location.replace(postLoginRedirectForServer(redirect, globalVars.baseURL));
           } catch (passkeyErr) {

@@ -45,7 +45,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from "vue";
-import { resourcesApi } from "@/api/index.js";
+import { getPreviewURL, getViewURL, getDownloadURL } from "@/api/resources.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import PreviewNotice from "@/components/files/preview/PreviewNotice.vue";
 import PreviewShell from "@/components/files/preview/PreviewShell.vue";
@@ -125,40 +125,13 @@ const raw = computed(() => {
   // HEIC/HEIF at size=original for non-Safari; Safari full size is resolved in ExtendedImage.
   const getHeicConvertedPreview = isHeicOrHeif && !state.isSafari && state.req?.hasPreview;
   if (pdfConvertable.value || getRawPreview || getHeicConvertedPreview) {
-    if (getters.isShare()) {
-      const previewPath = removeTrailingSlash(state.req.path);
-      return resourcesApi.getPreviewURLPublic(previewPath, "original", state.req.viewToken);
-    }
-    return `${resourcesApi.getPreviewURL(state.req.source, state.req.path, state.req.modified)}&size=original`;
+    const previewPath = getters.isShare() ? removeTrailingSlash(state.req.path) : state.req.path ?? "";
+    return getPreviewURL(state.req.source, previewPath, { modified: state.req.modified, size: "original" });
   }
-  if (getters.isShare()) {
-    return resourcesApi.getViewURL(
-      state.req.source,
-      state.req.path,
-      viewToken,
-      {
-        path: state.shareInfo.subPath,
-        hash: state.shareInfo.hash,
-      },
-      false,
-      typeHint,
-    ) ?? undefined;
-  }
-  return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint) ?? undefined;
+  return getViewURL(state.req.source, state.req.path ?? "", viewToken, false, typeHint) ?? undefined;
 });
 
-const downloadUrl = computed(() => {
-  if (getters.isShare()) {
-    return resourcesApi.getDownloadURLPublic(
-      {
-        path: state.shareInfo.subPath,
-        hash: state.shareInfo.hash,
-      },
-      [state.req.path ?? ""],
-    );
-  }
-  return resourcesApi.getDownloadURL(state.req.source, state.req.path);
-});
+const downloadUrl = computed(() => getDownloadURL(state.req.source, state.req.path ?? ""));
 
 function openSlideshowOptions() {
   mutations.showPrompt({

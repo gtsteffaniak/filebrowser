@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, toRaw } from "vue";
-import { resourcesApi } from "@/api/index.js";
-import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.js";
+import { fetchFiles, getPreviewURL } from "@/api/resources.ts";
+import { ensureViewToken, requestViewIdentity } from "@/api/viewToken.ts";
 import { router } from "@/router/index.ts";
 import { getters, mutations, state } from "@/store/index.ts";
 import type { FileListItem } from "@/types/files.ts";
@@ -90,12 +90,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
         listingIsFailureFallback.value = false;
       } else if (directoryPath !== state.req.path) {
         try {
-          let res: { items: FileListItem[] };
-          if (getters.isShare()) {
-            res = await resourcesApi.fetchFilesPublic(directoryPath, state.shareInfo?.hash);
-          } else {
-            res = await resourcesApi.fetchFiles(state.req.source, directoryPath);
-          }
+          const res: { items?: FileListItem[] } = await fetchFiles(state.req.source, directoryPath);
           if (
             isInactive() ||
             state.req.path !== expectedPath ||
@@ -103,7 +98,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
           ) {
             return;
           }
-          listing.value = res.items;
+          listing.value = res.items ?? [];
           listingIsFailureFallback.value = false;
         } catch (error) {
           if (
@@ -209,7 +204,7 @@ export function usePreviewNavigation(options: PreviewNavigationOptions = {}) {
   function showDeletePrompt() {
     const item = state.req;
     const previewUrl = item.hasPreview
-      ? resourcesApi.getPreviewURL(item.source, item.path, item.modified)
+      ? getPreviewURL(item.source, item.path ?? "", { modified: item.modified })
       : null;
     mutations.showPrompt({
       name: "delete",

@@ -37,7 +37,7 @@
 <script>
 import { mutations } from "@/store/index.ts";
 import { notify } from "@/notify/index.ts";
-import { authApi } from "@/api/index.js";
+import { generateOTP, verifyOTP, login, beginPasskeyLogin } from "@/api/auth.ts";
 import { initAuth } from "@/utils/users/auth.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { postLoginRedirectForServer, sanitizePostLoginRedirect } from "@/utils/users/safeRedirect.ts";
@@ -109,7 +109,7 @@ export default {
         return;
       }
       try {
-        const resp = await authApi.generateOTP(this.username, this.password);
+        const resp = await generateOTP(this.username, this.password);
         this.url = resp.url;
       } catch (error) {
         this.error = this.$t("otp.generationFailed");
@@ -134,10 +134,10 @@ export default {
       this.verifyInFlight = true;
       try {
         if (this.generate || this.redirect === "") {
-          await authApi.verifyOTP(this.username, this.password, this.code);
+          await verifyOTP(this.username, this.password, this.code);
         }
         if (this.redirect !== "") {
-          await authApi.login(this.username, this.password, this.recaptcha, this.code);
+          await login(this.username, this.password, this.recaptcha, this.code);
           await initAuth();
           // The full page load drops the in-memory toast queue, so hand the toast to the next page
           notify.queueToastForNextPage("success", this.$t("otp.verificationSucceed"));
@@ -164,7 +164,7 @@ export default {
       }
       this.verifyInFlight = true;
       try {
-        await authApi.beginPasskeyLogin(this.username, this.password);
+        await beginPasskeyLogin(this.username, this.password);
         if (this.redirect !== "") {
           await initAuth();
           window.location.replace(postLoginRedirectForServer(sanitizePostLoginRedirect(this.redirect), globalVars.baseURL));

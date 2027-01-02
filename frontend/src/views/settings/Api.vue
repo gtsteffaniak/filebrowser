@@ -72,7 +72,7 @@
 </template>
 
 <script>
-import { authApi } from "@/api/index.js";
+import { getApiKeys } from "@/api/auth.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import { copyToClipboard } from "@/utils/browser/clipboard.ts";
 import Errors from "@/views/Errors.vue";
@@ -153,7 +153,7 @@ export default {
       this.loading = true;
       try {
         // Fetch the API keys from the specified endpoint
-        this.links = await authApi.getApiKeys();
+        this.links = await getApiKeys();
         this.error = null; // Clear errors
       } catch (e) {
         // ignore 404 errors

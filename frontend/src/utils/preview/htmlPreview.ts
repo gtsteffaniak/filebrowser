@@ -1,7 +1,7 @@
 import DOMPurify from "dompurify";
-import { getters, state } from "@/store/index.ts";
-import { getCachedViewToken } from "@/api/viewToken.js";
-import { getViewURL } from "@/api/resources.js";
+import { state } from "@/store/index.ts";
+import { getCachedViewToken } from "@/api/viewToken.ts";
+import { getViewURL } from "@/api/resources.ts";
 import { buildItemUrl, getParentDir, resolveRelativePath } from "@/utils/files/url.ts";
 
 const HTML_SANITIZE_CONFIG = {
@@ -12,32 +12,17 @@ const HTML_SANITIZE_CONFIG = {
   FORBID_ATTR: ["target", "formaction"],
 };
 
-/**
- * Sandboxed HTML preview iframe flags (no allow-scripts — scripts must never share an origin with the parent).
- * allow-popups-to-escape-sandbox lets external links (target=_blank, rel=noopener) open as normal
- * pages instead of inheriting the script-less sandbox and breaking.
- */
+/** Sandboxed HTML preview iframe flags open as normal pages instead of inheriting the script-less sandbox and breaking */
 export const HTML_PREVIEW_SANDBOX =
   "allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
 
-// Firefox does not match CSP 'self' against the parent origin inside synthetic
-// documents (blob:/about:srcdoc), so the concrete origin is listed as well.
-// Chromium and WebKit accept 'self'; keeping both is harmless and portable.
 const PREVIEW_ORIGIN =
   typeof window !== "undefined" ? window.location.origin : "";
 const SAME_ORIGIN = PREVIEW_ORIGIN ? `'self' ${PREVIEW_ORIGIN}` : "'self'";
 
-// Passive resources may load from any HTTPS origin, matching normal HTML.
-// Scripts stay disabled (the iframe sandbox has no allow-scripts, and a script
-// in a same-origin frame could reach the parent app), and connect-src/frame-src
-// stay locked down.
 export const HTML_PREVIEW_CSP =
   `default-src 'none'; script-src 'none'; img-src ${SAME_ORIGIN} https: data: blob:; media-src ${SAME_ORIGIN} https: data: blob:; style-src ${SAME_ORIGIN} https: 'unsafe-inline' data:; font-src ${SAME_ORIGIN} https: data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`;
 
-// A quoted URL is delimited by its quotes, so its inner spaces are captured and
-// trimmed later. An unquoted URL must start and end with a non-space character
-// so it cannot trade whitespace with the surrounding \s*, which made an
-// unterminated `url(` followed by many spaces backtrack in polynomial time.
 const CSS_URL_PATTERN = /url\(\s*(?:(['"])([^'")]+)\1|([^'")\s](?:[^'")]*[^'")\s])?))\s*\)/gi;
 const CSS_IMPORT_URL_PATTERN = /@import\s+url\(\s*['"]?([^'")\s]+)['"]?\s*\)/gi;
 const CSS_IMPORT_STRING_PATTERN = /@import\s+['"]([^'"]+)['"]/gi;
@@ -136,19 +121,7 @@ export function buildPreviewResourceUrl(
     getCachedViewToken(source);
 
   try {
-    const viewUrl = getters.isShare()
-      ? getViewURL(
-          source,
-          resolvedPath,
-          viewToken,
-          {
-            path: state.shareInfo.subPath,
-            hash: state.shareInfo.hash,
-          },
-          false,
-          resolvedPath,
-        )
-      : getViewURL(source, resolvedPath, viewToken, null, false, resolvedPath);
+    const viewUrl = getViewURL(source, resolvedPath, viewToken, false, resolvedPath);
     return viewUrl ?? href;
   } catch {
     return href;

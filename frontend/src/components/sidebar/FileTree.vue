@@ -81,7 +81,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import { resourcesApi } from "@/api/index.js";
+import { fetchFiles, moveCopy } from "@/api/resources.ts";
 import Icon from '@/components/files/listing/Icon.vue';
 import LoadingSpinner from '@/components/ui/feedback/LoadingSpinner.vue';
 import i18n from '@/i18n/index.ts';
@@ -235,14 +235,8 @@ function isCurrentScope(scope: TreeScope) {
 }
 
 async function fetchItems(path: string, scope: TreeScope = captureScope()): Promise<FileListItem[]> {
-  let items: FileListItem[];
-  if (scope.hash) {
-    const res = await resourcesApi.fetchFilesPublic(path, scope.hash, '', false, false, true);
-    items = res.items || [];
-  } else {
-    const res = await resourcesApi.fetchFiles(scope.source, path, false, false, true);
-    items = res.items || [];
-  }
+  const res = await fetchFiles(scope.hash || scope.source, path, { skipExtendedAttrs: true });
+  let items: FileListItem[] = res.items || [];
   // Filter out files if showFiles is false
   if (!showFiles.value) {
     items = items.filter(item => item.type === 'directory');
@@ -653,11 +647,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
   // Fetch destination contents to check for conflicts
   let response: { items?: FileListItem[] } | undefined;
   try {
-    if (isShare.value) {
-      response = await resourcesApi.fetchFilesPublic(node.path, shareHash.value ?? "");
-    } else {
-      response = await resourcesApi.fetchFiles(treeSource.value, node.path);
-    }
+    response = await fetchFiles(treeSource.value, node.path);
   } catch (err) {
     console.error('Failed to fetch dir for conflict check', err);
     notify.showErrorToast(t('files.cannotAccesDir'));
@@ -679,11 +669,7 @@ async function handleDrop(event: DragEvent, node: TreeNode) {
     });
 
     try {
-      if (isShare.value) {
-        await resourcesApi.moveCopyPublic(shareHash.value, items, 'move', overwrite, rename);
-      } else {
-        await resourcesApi.moveCopy(items, 'move', overwrite, rename);
-      }
+      await moveCopy(items, 'move', overwrite, rename);
       const buttonProps = {
         icon: 'folder',
         buttons: [

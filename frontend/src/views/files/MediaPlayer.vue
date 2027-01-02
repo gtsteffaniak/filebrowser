@@ -41,7 +41,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
-import { mediaApi, resourcesApi } from "@/api/index.js";
+import { getDirectoryMetadataMap, getLyrics, getItemMediaMetadata } from "@/api/media.ts";
+import { getViewURL } from "@/api/resources.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 import PreviewShell from "@/components/files/preview/PreviewShell.vue";
 import { usePreviewNavigation } from "@/composables/preview/usePreviewNavigation.ts";
@@ -111,20 +112,7 @@ const autoPlay = computed(
 function buildRaw(): string {
   const viewToken = state.req.viewToken;
   const typeHint = state.req.type || state.req.name;
-  if (getters.isShare()) {
-    return resourcesApi.getViewURL(
-      state.req.source,
-      state.req.path,
-      viewToken,
-      {
-        path: state.shareInfo.subPath,
-        hash: state.shareInfo.hash,
-      },
-      false,
-      typeHint,
-    ) ?? "";
-  }
-  return resourcesApi.getViewURL(state.req.source, state.req.path, viewToken, null, false, typeHint) ?? "";
+  return getViewURL(state.req.source, state.req.path ?? "", viewToken, false, typeHint) ?? "";
 }
 
 onBeforeUnmount(() => {
@@ -151,7 +139,7 @@ async function attachDirMediaMetadata(
 ) {
   if (!dirListing?.length) return;
   try {
-    const metaMap = await mediaApi.getDirectoryMetadataMap(dirPath, { source: state.req.source });
+    const metaMap = await getDirectoryMetadataMap(dirPath, { source: state.req.source });
     if (isStale() || listing.value !== dirListing) return;
     mutations.patchListingMetadata(dirListing, metaMap, state.req.path);
     mutations.setupNavigation({
@@ -265,7 +253,7 @@ async function loadLyrics(outcome: { failed: boolean }): Promise<LyricLines> {
     return [];
   }
   try {
-    const { lyrics: rawLyrics, format } = await mediaApi.getLyrics(state.req.source as string, state.req.path as string);
+    const { lyrics: rawLyrics, format } = await getLyrics(state.req.source as string, state.req.path as string);
     return parseLyrics(rawLyrics, format);
   } catch (err) {
     console.warn("Failed to fetch lyrics:", err);
@@ -284,7 +272,7 @@ async function enrichAvFromMediaApi(isStale: () => boolean): Promise<boolean> {
   }
   const currentReq = state.req;
   try {
-    const enriched = await mediaApi.getItemMediaMetadata(currentReq.path as string, {
+    const enriched = await getItemMediaMetadata(currentReq.path as string, {
       source: currentReq.source,
       albumArt: true,
     });

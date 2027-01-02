@@ -18,8 +18,8 @@
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import type { Book, Rendition } from "@likecoin/epub-ts";
 import { state, mutations, getters } from "@/store/index.ts";
-import { resourcesApi } from "@/api/index.js";
-import { ensureViewToken, requestViewIdentity, getCachedViewToken, getRequestViewToken } from "@/api/viewToken.js";
+import { getViewURL } from "@/api/resources.ts";
+import { ensureViewToken, requestViewIdentity, getCachedViewToken, getRequestViewToken } from "@/api/viewToken.ts";
 import { useI18n } from "@/i18n/index.ts";
 import LoadingSpinner from "@/components/ui/feedback/LoadingSpinner.vue";
 
@@ -124,28 +124,13 @@ onMounted(async () => {
     } catch (err) {
       console.warn("Failed to refresh view token for EPUB preview:", err);
     }
-
-    const epubUrl = getters.isShare()
-      ? resourcesApi.getViewURL(
+    const epubUrl = getViewURL(
           state.req.source,
-          state.req.path,
+          state.req.path ?? "",
           viewToken,
-          {
-            path: state.shareInfo.subPath,
-            hash: state.shareInfo.hash,
-          },
-          false,
-          state.req.type || state.req.name,
-        )
-      : resourcesApi.getViewURL(
-          state.req.source,
-          state.req.path,
-          viewToken,
-          null,
           false,
           state.req.type || state.req.name,
         );
-
     if (!epubUrl) throw new Error("no view token for the EPUB");
 
     // Initialize the EPUB book (async)

@@ -13,6 +13,7 @@ const { mockState, mockGetters, setPopupPreview } = vi.hoisted(() => ({
     sourcePermissions: () => ({ view: true }),
     previewPerms: () => ({ office: true, popup: true, image: true, video: true, audio: true, models: true, folder: true }),
     isShare: () => false,
+    shareHash: () => "",
     viewMode: () => "gallery",
     isDarkMode: () => false,
   },

@@ -3,7 +3,7 @@ import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { getTranscodeSessions } from "@/api/transcode.ts";
 import type { TranscodeStatus } from "@/types/transcode.ts";
 import type { TranscodeSession } from "@/types/transcode.ts";
-import { getCachedViewToken } from "@/api/viewToken.js";
+import { getCachedViewToken } from "@/api/viewToken.ts";
 import { useI18n } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { appendMediaFragment, isPlayBlockedError, type PlayPrime } from "@/player/playback/playbackIntent.ts";

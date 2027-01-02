@@ -98,7 +98,7 @@
 
 <script>
 import { notify } from "@/notify/index.ts";
-import { shareApi } from "@/api/index.js";
+import { listShares, removeShare } from "@/api/share.ts";
 import { state, mutations, getters } from "@/store/index.ts";
 import Errors from "@/views/Errors.vue";
 import SettingsTable from "@/components/ui/Table.vue";
@@ -221,7 +221,7 @@ export default {
     async reloadShares() {
       this.loading = true;
       try {
-        const links = await shareApi.list();
+        const links = await listShares();
         if (links.length === 0) {
           this.links = [];
           return;
@@ -259,7 +259,7 @@ export default {
               label: this.$t("general.delete"),
               action: async () => {
                 try {
-                  await shareApi.remove(item.hash);
+                  await removeShare(item.hash);
                   this.links = this.links.filter((link) => link.hash !== item.hash);
                   notify.showSuccessToast(this.$t("settings.shareDeleted"));
                   mutations.closeTopPrompt();

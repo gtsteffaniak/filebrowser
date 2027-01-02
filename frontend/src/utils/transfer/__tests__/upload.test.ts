@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { locales } from "@/i18n/locales.ts";
 
-vi.mock("@/api", () => ({
-  resourcesApi: {
-    post: vi.fn(),
-    postPublic: vi.fn(),
-    signalUploadPause: vi.fn(),
-    listDirectoryEntries: vi.fn(),
-  },
+vi.mock("@/api/resources.ts", () => ({
+  post: vi.fn(),
+  signalUploadPause: vi.fn(),
+  listDirectoryEntries: vi.fn(),
 }));
 vi.mock("@/notify", () => ({ notify: { showSuccessToast: vi.fn() } }));
-vi.mock("@/i18n", () => ({ default: { global: { t: (key: string, params?: { count?: number }) => `${key}:${params?.count}` } } }));
+vi.mock("@/i18n", () => ({ detectLocale: () => "en", setLocale: vi.fn(), default: { global: { t: (key: string, params?: { count?: number }) => `${key}:${params?.count}` } } }));
 vi.mock("@/store", () => ({
   state: {
     req: { source: "test", path: "/base/", items: [] },
@@ -29,7 +26,7 @@ vi.mock("@/notify/appNotifications", async (importOriginal) => {
   };
 });
 
-import { resourcesApi } from "@/api/index.js";
+import { listDirectoryEntries as listDirectoryEntriesFn, post as postFn } from "@/api/resources.ts";
 import { notify } from "@/notify/index.ts";
 import { mutations, state, getters } from "@/store/index.ts";
 import {
@@ -46,9 +43,8 @@ import {
   type UploadStatus,
 } from "../upload.ts";
 
-const post = vi.mocked(resourcesApi.post);
-const postPublic = vi.mocked(resourcesApi.postPublic);
-const listDirectoryEntries = vi.mocked(resourcesApi.listDirectoryEntries);
+const post = vi.mocked(postFn);
+const listDirectoryEntries = vi.mocked(listDirectoryEntriesFn);
 const isShare = vi.mocked(getters.isShare);
 
 function uploadItem(overrides: Partial<FileUploadItem> = {}): FileUploadItem {
@@ -80,7 +76,7 @@ const listed = (name: string, size: number, type = "video/quicktime") => ({ name
 
 function deferred() {
   let resolve: () => void = () => {};
-  const promise = new Promise<void>((done) => { resolve = done; });
+  const promise = new Promise<string>((done) => { resolve = () => done(""); });
   return { promise, resolve };
 }
 
@@ -112,7 +108,7 @@ describe("directory upload ordering", () => {
     // A populated listing avoids the separate top-level directory probe.
     state.req.items = [listed("unrelated.txt", 1)];
     const parent = deferred();
-    post.mockReturnValueOnce(parent.promise).mockResolvedValue(undefined);
+    post.mockReturnValueOnce(parent.promise).mockResolvedValue("");
 
     await uploadManager.add("/base/", [
       { file: new File(["a"], "a.txt"), relativePath: "folder/child/a.txt" },
@@ -162,8 +158,7 @@ describe("upload stall detection", () => {
   it.each([false, true])("keeps completion activity after a sibling finishes (share=%s)", async (share) => {
     isShare.mockReturnValue(share);
     const request = deferred();
-    const send = share ? postPublic : post;
-    send.mockReturnValueOnce(request.promise);
+    post.mockReturnValueOnce(request.promise);
     const waiting = addUpload();
     const finishing = addUpload("pending");
     uploadManager.activeUploads = 1;
@@ -184,8 +179,7 @@ describe("upload stall detection", () => {
     isShare.mockReturnValue(share);
     const first = deferred();
     const second = deferred();
-    const send = share ? postPublic : post;
-    send.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    post.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const waiting = addUpload();
     const chunked = addUpload("pending", new File([new Uint8Array(5 * 1024 * 1024 + 1)], "large"));
     uploadManager.activeUploads = 1;
