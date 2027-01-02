@@ -5,11 +5,11 @@
     :columns="columns"
     :items="draft.catalog"
     :aria-label="t('general.theme')"
-    :add-aria-label="draft.quota.canCreate && !draft.busy ? t('tools.themeStudio.newTheme') : undefined"
+    :add-aria-label="draft.quota.canCreate && !draft.busy ? t('general.new') : undefined"
     @add="emit('add')"
     @row-click="onRowClick"
   >
-    <template #add-label>{{ t("tools.themeStudio.newTheme") }}</template>
+    <template #add-label>{{ t("general.new") }}</template>
     <template #cell-name="{ row }">
       <span class="theme-name" :aria-current="row.id === selectedId">{{ row.name }}</span>
       <span class="compact-meta small">{{ getHumanReadableFilesize(row.rawBytes) }} · {{ modified(row) }}</span>
@@ -23,7 +23,7 @@
       <div class="row-actions" @click.stop @keydown.stop>
         <button
           type="button" class="action" :disabled="draft.busy"
-          :aria-label="t('tools.themeStudio.editTheme', { name: row.name })"
+          :aria-label="t('general.edit', { suffix: ` ${row.name}` })"
           @mouseenter="tipEnter($event, t('general.edit'))"
           @mouseleave="tipLeave"
           @click="openEdit(row)"
@@ -74,7 +74,7 @@ const columns = computed(() => [
   { key: "modified", label: t("files.lastModified") },
   { key: "actions", label: t("general.actions"), narrow: true, align: "right" },
 ]);
-const scopeLabel = (row: ThemeListItem) => row.scope === "system" ? t("tools.themeStudio.system") : t("general.user");
+const scopeLabel = (row: ThemeListItem) => row.scope === "system" ? t("general.system") : t("general.user");
 const scopeBadgeClass = (row: ThemeListItem) => [
   "theme-scope-badge",
   "border-radius",

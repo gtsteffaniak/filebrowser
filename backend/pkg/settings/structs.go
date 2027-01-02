@@ -433,7 +433,7 @@ type StylingConfig struct {
 	CustomCSSRaw            string                 `json:"-"`                  // The css raw content to use for the custom css.
 	LightBackground         string                 `json:"lightBackground"`    // specify a valid CSS color property value to use as the background color in light mode
 	DarkBackground          string                 `json:"darkBackground"`     // Specify a valid CSS color property value to use as the background color in dark mode
-	CustomThemes            map[string]CustomTheme `json:"customThemes"`       // Legacy config files to import via `filebrowser themes import`. Runtime themes live in SQLite.
+	CustomThemes            map[string]CustomTheme `json:"customThemes"`       // Legacy config theme CSS; imported into SQLite on startup. Runtime themes live in SQLite.
 	// In-memory (not exposed to config)
 	CustomThemeOptions map[string]CustomTheme `json:"-"` // not exposed
 }

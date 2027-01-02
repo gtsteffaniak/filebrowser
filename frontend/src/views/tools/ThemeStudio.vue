@@ -13,7 +13,7 @@
       <SlidingTabs class="edit-mode" v-model="editMode" :tabs="editModes" />
       <ThemeBasicPanel
         v-if="editMode === 'basic'"
-        v-model:dark="dark"
+        :dark="dark"
         :source="draft.draftSource"
         :disabled="draft.readOnly || draft.busy"
         @preview="draft.draftSource = $event"
@@ -41,7 +41,7 @@
     >
       <template #toolbar>
         <div class="preview-controls">
-          <ExpandDropdown v-model="group" :options="groups" :aria-label="t('tools.themeStudio.components')" />
+          <ExpandDropdown v-model="group" :options="groups" :aria-label="t('general.preview')" />
           <div class="preview-actions">
             <button v-if="canFullscreen" type="button" class="action" :aria-label="t('player.fullscreen')" :title="t('player.fullscreen')" @click="themePreview?.toggleFullscreen()">
               <i class="material-symbols">fullscreen</i>
@@ -125,11 +125,11 @@ const editModes = computed(() => [
   { id: "css", label: "CSS", icon: "code" },
 ]);
 const groups = computed(() => [
-  { value: "all", label: t("tools.themeStudio.allComponents") },
-  { value: "files", label: t("tools.themeStudio.files") },
-  { value: "sidebar", label: t("tools.themeStudio.sidebar") },
-  { value: "context", label: t("tools.themeStudio.contextMenu") },
-  { value: "prompts", label: t("tools.themeStudio.prompts") },
+  { value: "all", label: t("general.all") },
+  { value: "files", label: t("search.filesAndFolders") },
+  { value: "sidebar", label: t("general.sidebar") },
+  { value: "context", label: t("general.contextMenu") },
+  { value: "prompts", label: t("general.prompts") },
   { value: "settings", label: t("general.settings") },
   { value: "controls", label: t("tools.themeStudio.controls") },
   { value: "activity", label: t("tools.themeStudio.activity") },
@@ -209,7 +209,7 @@ function insertRule(selector: string) {
 
 function openOptions() {
   if (optionsOpen.value) return;
-  mutations.showPrompt({ name: "ThemeOptions", props: { title: t("tools.themeStudio.options"), draft } });
+  mutations.showPrompt({ name: "ThemeOptions", props: { title: t("general.options"), draft } });
 }
 
 async function openTheme(row: ThemeListItem) {
@@ -227,7 +227,7 @@ async function openTheme(row: ThemeListItem) {
 function startNewTheme() {
   mutations.showPrompt({
     name: "ThemeActionPrompt",
-    props: { title: t("tools.themeStudio.newTheme"), draft, action: "new" as const satisfies ThemeAction },
+    props: { title: t("general.new"), draft, action: "new" as const satisfies ThemeAction },
   });
 }
 

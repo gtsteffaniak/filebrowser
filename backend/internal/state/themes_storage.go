@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/database/sqldb"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	"github.com/gtsteffaniak/go-logger/logger"
@@ -21,19 +22,17 @@ func effectiveUserThemeRef(u *users.User) string {
 	return u.CustomTheme
 }
 
-// EffectiveShareThemeRef returns the theme ref used for resolution on a share.
+// EffectiveShareThemeRef returns the Theme Studio id used for share theming in v2.3.0+.
+// Legacy shareTheme is stored for v2.2.x rollback only and is not read here.
 func EffectiveShareThemeRef(sh *share.Share) string {
 	if sh == nil {
 		return ""
 	}
-	if strings.TrimSpace(sh.ShareThemeID) != "" {
-		return sh.ShareThemeID
-	}
-	return sh.ShareTheme
+	return strings.TrimSpace(sh.ShareThemeID)
 }
 
 func applyUserThemeSelection(user *users.User, ref string) error {
-	legacy, themeID, err := resolveThemeStorage(ref, user, false)
+	legacy, themeID, err := resolveThemeStorage(ref, user, themeResolveProfile)
 	if err != nil {
 		return err
 	}
@@ -42,18 +41,32 @@ func applyUserThemeSelection(user *users.User, ref string) error {
 	return nil
 }
 
-func applyShareThemeSelection(link *share.Share, ref string) error {
-	legacy, themeID, err := resolveThemeStorage(ref, nil, true)
+func applyShareThemeSelection(link *share.Share, ref string, owner *users.User) error {
+	_, themeID, err := resolveThemeStorage(ref, owner, themeResolveForShare(owner))
 	if err != nil {
 		return err
 	}
-	link.ShareTheme = legacy
 	link.ShareThemeID = themeID
 	return nil
 }
 
-// resolveThemeStorage validates ref and returns downgrade-safe legacy name plus studio id.
-func resolveThemeStorage(ref string, target *users.User, shareContext bool) (legacyName, themeID string, err error) {
+type themeResolveMode int
+
+const (
+	themeResolveProfile themeResolveMode = iota
+	themeResolveShareDefaults
+	themeResolveForShareOwner
+)
+
+func themeResolveForShare(owner *users.User) themeResolveMode {
+	if owner == nil {
+		return themeResolveShareDefaults
+	}
+	return themeResolveForShareOwner
+}
+
+// resolveThemeStorage validates ref and returns downgrade-safe legacy name (profile only) plus studio id.
+func resolveThemeStorage(ref string, target *users.User, mode themeResolveMode) (legacyName, themeID string, err error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return "", "", nil
@@ -69,22 +82,49 @@ func resolveThemeStorage(ref string, target *users.User, shareContext bool) (leg
 		}
 		return "", "", themes.ErrNotFound
 	}
-	if shareContext || (target != nil && EffectiveThemeLimit(target.ID) == 0) {
+	switch mode {
+	case themeResolveShareDefaults:
 		if row.Scope != themes.ScopeSystem {
 			return "", "", themes.ErrForbidden
 		}
-	} else if row.Scope == themes.ScopePrivate {
-		if target == nil {
-			return "", "", themes.ErrForbidden
+	case themeResolveForShareOwner:
+		if err := allowThemeForShareOwner(row, target); err != nil {
+			return "", "", err
 		}
-		if !row.OwnerID.Valid || row.OwnerID.String != strconv.FormatUint(target.ID, 10) {
-			if !target.Permissions.Admin {
+	case themeResolveProfile:
+		if target != nil && EffectiveThemeLimit(target.ID) == 0 {
+			if row.Scope != themes.ScopeSystem {
 				return "", "", themes.ErrForbidden
+			}
+		} else if row.Scope == themes.ScopePrivate {
+			if target == nil {
+				return "", "", themes.ErrForbidden
+			}
+			if !row.OwnerID.Valid || row.OwnerID.String != strconv.FormatUint(target.ID, 10) {
+				if !target.Permissions.Admin {
+					return "", "", themes.ErrForbidden
+				}
 			}
 		}
 	}
 	legacy := legacyConfigNameForThemeID(id, ref)
 	return legacy, id, nil
+}
+
+func allowThemeForShareOwner(row *sqldb.ThemeRow, owner *users.User) error {
+	if row == nil {
+		return themes.ErrForbidden
+	}
+	if row.Scope == themes.ScopeSystem {
+		return nil
+	}
+	if row.Scope != themes.ScopePrivate || owner == nil {
+		return themes.ErrForbidden
+	}
+	if !row.OwnerID.Valid || row.OwnerID.String != strconv.FormatUint(owner.ID, 10) {
+		return themes.ErrForbidden
+	}
+	return nil
 }
 
 func legacyConfigNameForThemeID(id, ref string) string {

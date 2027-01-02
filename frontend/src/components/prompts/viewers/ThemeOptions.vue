@@ -14,7 +14,7 @@
     </div>
   </div>
   <div class="card-actions">
-    <button type="button" class="button button--flat" :disabled="!canApply" @click="apply">{{ t("tools.themeStudio.apply") }}</button>
+    <button type="button" class="button button--flat" :disabled="!canApply" @click="apply">{{ t("general.apply") }}</button>
   </div>
 </template>
 
@@ -39,11 +39,11 @@ const canApply = computed(() => {
 
 function showAction(action: Exclude<ThemeAction, "open" | "save" | "rename">, theme?: ThemeListItem) {
   const titles = {
-    new: t("tools.themeStudio.newTheme"),
-    copy: t("tools.themeStudio.copyTheme", { name: theme?.name }),
-    delete: t("tools.themeStudio.removeTheme", { name: theme?.name }),
+    new: t("general.new"),
+    copy: t("general.copy", { suffix: theme?.name ? ` ${theme.name}` : "" }),
+    delete: t("general.delete"),
     publish: t("tools.themeStudio.copyToSystem"),
-    discard: t("tools.themeStudio.discardAction"),
+    discard: t("general.discard"),
   };
   mutations.showPrompt({
     name: "ThemeActionPrompt",

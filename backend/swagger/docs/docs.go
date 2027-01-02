@@ -7296,7 +7296,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "customThemes": {
-                    "description": "Legacy config files to import via ` + "`" + `filebrowser themes import` + "`" + `. Runtime themes live in SQLite.",
+                    "description": "Legacy config theme CSS; imported into SQLite on startup. Runtime themes live in SQLite.",
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/settings.CustomTheme"
@@ -7787,6 +7787,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "Legacy config theme name (downgrade-safe).",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id; ignored by older releases.",
                     "type": "string"
                 },
                 "shareType": {
@@ -7971,6 +7976,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "Legacy config theme name (downgrade-safe).",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id; ignored by older releases.",
                     "type": "string"
                 },
                 "shareType": {
@@ -8130,6 +8140,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "Legacy config theme name (downgrade-safe).",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id; ignored by older releases.",
                     "type": "string"
                 },
                 "shareType": {
@@ -8237,7 +8252,11 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "customTheme": {
-                    "description": "Name of theme to use chosen from custom themes config.",
+                    "description": "Legacy config theme name (downgrade-safe; v2.2.2 reads this field).",
+                    "type": "string"
+                },
+                "customThemeId": {
+                    "description": "Theme Studio selection by id; ignored by older releases.",
                     "type": "string"
                 },
                 "darkMode": {

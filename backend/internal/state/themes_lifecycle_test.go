@@ -273,7 +273,7 @@ func TestSelectionAndDeletionAreConsistent(t *testing.T) {
 	}
 }
 
-func TestCreateShareRejectsPrivateTheme(t *testing.T) {
+func TestCreateShareAcceptsOwnerPrivateTheme(t *testing.T) {
 	openThemeTestDB(t)
 	admin := createThemeTestUser(t, "share-admin", true)
 	priv, err := CreatePrivateTheme(&admin, ThemeWriteInput{Name: "User private", Source: `body { color: red; }`})
@@ -284,9 +284,34 @@ func TestCreateShareRejectsPrivateTheme(t *testing.T) {
 		ShareColumns: share.ShareColumns{Hash: "sharepriv"},
 		UserID:       admin.ID,
 	}
-	link.ShareTheme = priv.ID
+	link.ShareThemeID = priv.ID
+	if err := CreateShare(link); err != nil {
+		t.Fatal(err)
+	}
+	got, err := GetShareForManagement("sharepriv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ShareThemeID != priv.ID {
+		t.Fatalf("shareThemeId=%q want %q", got.ShareThemeID, priv.ID)
+	}
+}
+
+func TestCreateShareRejectsOtherUsersPrivateTheme(t *testing.T) {
+	openThemeTestDB(t)
+	owner := createThemeTestUser(t, "share-owner", true)
+	other := createThemeTestUser(t, "share-other", true)
+	priv, err := CreatePrivateTheme(&owner, ThemeWriteInput{Name: "Owner private", Source: `body { color: blue; }`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := &share.Share{
+		ShareColumns: share.ShareColumns{Hash: "shareother"},
+		UserID:       other.ID,
+	}
+	link.ShareThemeID = priv.ID
 	if err := CreateShare(link); err == nil {
-		t.Fatal("expected private share theme rejected")
+		t.Fatal("expected other user's private theme rejected")
 	}
 }
 

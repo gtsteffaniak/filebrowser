@@ -13,13 +13,13 @@
     <div
       class="preview-device"
       :class="{ narrow }"
-      :style="{ width: `${device.width * device.scale}px`, height: `${device.height * device.scale}px` }"
+      :style="{ width: `${device.width * device.scale}px`, height: `${device.height * device.scale}px`, '--preview-scale': String(device.scale) }"
     >
       <iframe
         ref="frame"
         :key="url"
         class="preview-frame"
-        :style="{ width: `${device.width}px`, height: `${device.height}px`, transform: `scale(${device.scale})` }"
+        :style="{ width: `${device.width}px`, height: `${device.height}px` }"
         sandbox="allow-same-origin"
         referrerpolicy="no-referrer"
         :src="url"
@@ -50,8 +50,8 @@ const { t } = useI18n();
 const frame = useTemplateRef<HTMLIFrameElement>("frame");
 const url = computed(() => previewDocumentUrl(props.systemThemeId));
 let observer: ResizeObserver | undefined;
-let previewViewMode: ViewMode = "list";
-let previewGallerySize = 3;
+let previewViewMode: ViewMode = "normal";
+let previewGallerySize = 5;
 let listingControlsBound = false;
 const viewport = useTemplateRef<HTMLElement>("viewport");
 const device = ref({ width: 1280, height: 800, scale: 1 });
@@ -104,6 +104,8 @@ function applyListingPreview(doc: Document) {
   for (const [key, value] of Object.entries(styles)) {
     listing.style.setProperty(key, value);
   }
+  const slider = doc.querySelector<HTMLInputElement>("#preview-gallery-size");
+  if (slider && slider.value !== String(previewGallerySize)) slider.value = String(previewGallerySize);
   const switchBtn = doc.querySelector<HTMLElement>("#preview-switch-view");
   const icon = switchBtn?.querySelector("i");
   if (icon) icon.textContent = viewModeIcon(previewViewMode);
@@ -240,6 +242,13 @@ onBeforeUnmount(() => {
   display: block;
   border: 0;
   transform-origin: top left;
+  zoom: var(--preview-scale, 1);
+}
+
+@supports not (zoom: 1) {
+  .preview-frame {
+    transform: scale(var(--preview-scale, 1));
+  }
 }
 
 .narrow {

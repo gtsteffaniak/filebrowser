@@ -10,7 +10,7 @@ import (
 func DefaultsToEditable(d settings.ShareDefaults) share.ShareEditable {
 	return share.ShareEditable{
 		FrontendShareInfo: share.FrontendShareInfo{
-			ShareTheme:           d.ShareTheme,
+			ShareThemeID:         d.ShareThemeID,
 			DisableAnonymous:     d.DisableAnonymous,
 			DisableThumbnails:    d.DisableThumbnails,
 			KeepAfterExpiration:  d.KeepAfterExpiration,
@@ -51,7 +51,7 @@ func DefaultsToEditable(d settings.ShareDefaults) share.ShareEditable {
 // EditableToDefaults extracts defaults-relevant fields from a share editable payload.
 func EditableToDefaults(e share.ShareEditable) settings.ShareDefaults {
 	return settings.ShareDefaults{
-		ShareTheme:               e.ShareTheme,
+		ShareThemeID:             e.ShareThemeID,
 		DisableAnonymous:         e.DisableAnonymous,
 		DisableThumbnails:        e.DisableThumbnails,
 		KeepAfterExpiration:      e.KeepAfterExpiration,

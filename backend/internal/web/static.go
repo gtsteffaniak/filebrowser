@@ -132,14 +132,18 @@ func cspOriginFromURL(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// explicitShareTheme is the share's forced system theme. Empty and the legacy
-// form sentinel "default" mean inherit: logged-in viewers keep their theme.
+// explicitShareTheme is the share's forced Theme Studio id. Empty means inherit:
+// logged-in viewers keep their personal theme; anonymous visitors use the default.
 func explicitShareTheme(d *requestContext) (string, bool) {
 	if d == nil || !d.ShareValid || d.Share.Hash == "" {
 		return "", false
 	}
 	ref := state.EffectiveShareThemeRef(&d.Share)
-	if ref == "" || ref == themes.LegacyNameDefault {
+	if ref == "" {
+		return "", false
+	}
+	id, _ := state.ResolvedThemeCSS("", nil, ref, true)
+	if id == "" {
 		return "", false
 	}
 	return ref, true
@@ -160,7 +164,7 @@ func bootstrapSelectedTheme(d *requestContext) (id string, css string) {
 		return state.ResolvedThemeCSS(d.User.CustomTheme, d.User, "", false)
 	}
 	if d.ShareValid && d.Share.Hash != "" {
-		return state.ResolvedThemeCSS("", nil, "", true)
+		return state.ResolvedThemeCSS("", nil, themes.BundledDefaultID, true)
 	}
 	return "", ""
 }

@@ -196,6 +196,7 @@ export interface SidebarLink {
 
 export interface ShareDefaults {
   shareTheme?: string;
+  shareThemeId?: string;
   disableAnonymous?: boolean;
   disableThumbnails?: boolean;
   keepAfterExpiration?: boolean;

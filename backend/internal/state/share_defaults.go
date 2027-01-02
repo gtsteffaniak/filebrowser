@@ -88,14 +88,16 @@ func GetShareDefaults() settings.ShareDefaults {
 // UsableShareDefaults returns the share defaults and enforcement to apply to users.
 func UsableShareDefaults() (settings.ShareDefaults, settings.ShareDefaultsEnforcement) {
 	defaults, enforced := GetShareDefaults(), GetEnforcedShareDefaults()
-	if defaults.ShareTheme == "" {
+	if defaults.ShareThemeID == "" {
 		return defaults, enforced
 	}
-	id, err := ValidateThemeSelection(nil, defaults.ShareTheme, true)
+	id, err := ValidateThemeSelection(nil, defaults.ShareThemeID, true)
 	if err != nil {
 		enforced.ShareTheme = false
+		defaults.ShareThemeID = ""
+	} else {
+		defaults.ShareThemeID = id
 	}
-	defaults.ShareTheme = id // empty when invalid
 	return defaults, enforced
 }
 
@@ -160,12 +162,12 @@ func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
 		return nil
 	}
 
-	if saveValues && strings.TrimSpace(newValues.ShareTheme) != "" {
-		normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareTheme, true)
+	if saveValues && strings.TrimSpace(newValues.ShareThemeID) != "" {
+		normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareThemeID, true)
 		if themeErr != nil {
 			return themeErr
 		}
-		newValues.ShareTheme = normalized
+		newValues.ShareThemeID = normalized
 	}
 
 	if saveValues && saveEnforced {

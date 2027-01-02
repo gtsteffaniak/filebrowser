@@ -6,7 +6,8 @@ import (
 
 // ShareDefaults holds admin-configured default share options.
 type ShareDefaults struct {
-	ShareTheme               string              `json:"shareTheme,omitempty"`
+	ShareTheme               string              `json:"shareTheme,omitempty"`           // v2.2.x legacy; ignored at runtime in v2.3.0+
+	ShareThemeID             string              `json:"shareThemeId,omitempty"`         // Theme Studio id for enforced default share theme
 	DisableAnonymous         bool                `json:"disableAnonymous,omitempty"`
 	DisableThumbnails        bool                `json:"disableThumbnails,omitempty"`
 	KeepAfterExpiration      bool                `json:"keepAfterExpiration,omitempty"`

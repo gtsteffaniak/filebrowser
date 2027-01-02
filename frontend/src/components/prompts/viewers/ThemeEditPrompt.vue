@@ -30,8 +30,8 @@
               <button
                 type="button" class="button form-button flat-left name-save"
                 :disabled="!canRename"
-                :aria-label="t('tools.themeStudio.renameTheme')"
-                @mouseenter="tipEnter($event, t('tools.themeStudio.renameTheme'))"
+                :aria-label="t('general.save')"
+                @mouseenter="tipEnter($event, t('general.save'))"
                 @mouseleave="tipLeave"
                 @click="rename"
               ><i class="material-symbols" aria-hidden="true">save</i></button>
@@ -118,7 +118,7 @@ const savedName = ref(theme.name);
 const editingName = ref(false);
 const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
 const readOnly = computed(() => theme.bundled || (theme.scope === "system" && !getters.isAdmin()));
-const scopeLabel = computed(() => theme.scope === "system" ? t("tools.themeStudio.system") : t("general.user"));
+const scopeLabel = computed(() => theme.scope === "system" ? t("general.system") : t("general.user"));
 const scopeBadgeClass = computed(() => [
   "theme-scope-badge",
   "border-radius",
@@ -147,11 +147,11 @@ function cancelRename() {
 function showAction(action: Exclude<ThemeAction, "open" | "save" | "rename">) {
   hideInteractiveTooltip(true);
   const titles = {
-    copy: t("tools.themeStudio.copyTheme", { name: theme.name }),
-    delete: t("tools.themeStudio.removeTheme", { name: theme.name }),
+    copy: t("general.copy", { suffix: ` ${theme.name}` }),
+    delete: t("general.delete"),
     publish: t("tools.themeStudio.copyToSystem"),
-    new: t("tools.themeStudio.newTheme"),
-    discard: t("tools.themeStudio.discardAction"),
+    new: t("general.new"),
+    discard: t("general.discard"),
   };
   mutations.showPrompt({
     name: "ThemeActionPrompt",

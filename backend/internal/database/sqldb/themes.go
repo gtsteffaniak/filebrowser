@@ -71,25 +71,28 @@ func (s *SQLStore) ListThemeMeta(scope string, ownerID string, q string, limit, 
 	if offset < 0 {
 		offset = 0
 	}
-	args := []interface{}{}
-	var b strings.Builder
-	b.WriteString(`SELECT id, scope, COALESCE(owner_id,''), bundled, name, name_key, revision, raw_bytes, policy_version, created_at, updated_at FROM themes WHERE 1=1`)
+	query := `SELECT id, scope, owner_id, bundled, name, name_key, revision, raw_bytes, policy_version, created_at, updated_at FROM themes`
+	var where []string
+	var args []any
 	if scope != "" {
-		b.WriteString(` AND scope = ?`)
+		where = append(where, "scope = ?")
 		args = append(args, scope)
 	}
 	if ownerID != "" {
-		b.WriteString(` AND owner_id = ?`)
+		where = append(where, "owner_id = ?")
 		args = append(args, ownerID)
 	}
 	if q != "" {
-		b.WriteString(` AND (name LIKE ? OR name_key LIKE ?)`)
+		where = append(where, "(name LIKE ? OR name_key LIKE ?)")
 		like := "%" + q + "%"
 		args = append(args, like, like)
 	}
-	b.WriteString(` ORDER BY scope DESC, name COLLATE NOCASE LIMIT ? OFFSET ?`)
+	if len(where) > 0 {
+		query += " WHERE " + strings.Join(where, " AND ")
+	}
+	query += ` ORDER BY scope DESC, name COLLATE NOCASE LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
-	rows, err := s.db.Query(b.String(), args...)
+	rows, err := s.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -98,8 +101,12 @@ func (s *SQLStore) ListThemeMeta(scope string, ownerID string, q string, limit, 
 	for rows.Next() {
 		var m ThemeMeta
 		var bundled int
-		if err := rows.Scan(&m.ID, &m.Scope, &m.OwnerID, &bundled, &m.Name, &m.NameKey, &m.Revision, &m.RawBytes, &m.PolicyVersion, &m.CreatedAt, &m.UpdatedAt); err != nil {
+		var owner sql.NullString
+		if err := rows.Scan(&m.ID, &m.Scope, &owner, &bundled, &m.Name, &m.NameKey, &m.Revision, &m.RawBytes, &m.PolicyVersion, &m.CreatedAt, &m.UpdatedAt); err != nil {
 			return nil, err
+		}
+		if owner.Valid {
+			m.OwnerID = owner.String
 		}
 		m.Bundled = bundled == 1
 		out = append(out, m)

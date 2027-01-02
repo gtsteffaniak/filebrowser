@@ -78,7 +78,7 @@ test("Theme options and floating controls keep the unsaved CSS across layouts", 
       ...ocean, ...route.request().postDataJSON(),
     } });
   });
-  const add = options.getByRole("button", { name: "Create blank theme" });
+  const add = options.getByRole("button", { name: "New", exact: true });
   await add.click();
   await expect(child.getByRole("textbox")).toHaveValue("");
   await child.getByRole("textbox", { name: "Name" }).fill("Ocean");
@@ -167,16 +167,20 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   const frame = studio.locator("iframe");
   const preview = frame.contentFrame();
   await expect(frame).toHaveAttribute("sandbox", "allow-same-origin");
-  await studio.getByRole("button", { name: "Preview components" }).click();
-  await page.getByRole("option", { name: "Files and folders", exact: true }).click();
+  await studio.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("option", { name: "Files and Folders", exact: true }).click();
   const listing = preview.locator('[data-sample="files"] .listing-items');
-  await expect(listing).toHaveClass(/\blist\b/);
-  await preview.getByRole("button", { name: "Switch view" }).click();
   await expect(listing).toHaveClass(/\bnormal\b/);
+  await studio.getByRole("button", { name: "Switch view" }).click();
+  await expect(listing).toHaveClass(/\bgallery\b/);
+  await studio.getByRole("slider", { name: "Size" }).fill("3");
+  await expect(listing).toHaveClass(/\bicons\b/);
+  await preview.getByRole("button", { name: "Switch view" }).click();
+  await expect(listing).toHaveClass(/\bcompact\b/);
   const choose = async (name: string) => {
-    await studio.getByRole("button", { name: "Preview components" }).click();
+    await studio.getByRole("button", { name: "Preview", exact: true }).click();
     await page.getByRole("option", { name, exact: true }).click();
-    await expect(studio.getByRole("button", { name: "Preview components" })).toHaveAttribute("aria-expanded", "false");
+    await expect(studio.getByRole("button", { name: "Preview", exact: true })).toHaveAttribute("aria-expanded", "false");
   };
   await choose("Sidebar");
   await expect(preview.locator("#sidebar .quick-toggles")).toBeVisible();
@@ -207,7 +211,7 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   await expect(controls.locator(".expand-dropdown.flat-left.form-dropdown .expand-dropdown-trigger")).toBeVisible();
   await choose("Transfers and notices");
   await expect(preview.locator('[data-sample="activity"] .vue-simple-progress-bar')).toBeVisible();
-  await choose("All components");
+  await choose("All");
   await expect(preview.locator("[data-sample]:visible")).toHaveCount(8);
   checkForErrors();
 });

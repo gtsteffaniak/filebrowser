@@ -111,11 +111,11 @@
           </p>
           <div class="form-flex-group">
             <ExpandDropdown
-              :model-value="modelValue.shareTheme"
+              :model-value="modelValue.shareThemeId"
               :options="shareThemeOptions"
               :aria-label="shareThemeLabel()"
               :disabled="fieldDisabled('shareTheme')"
-              @update:model-value="setField('shareTheme', $event)"
+              @update:model-value="setField('shareThemeId', $event)"
             />
           </div>
           <ProfileEnforceSwitch
@@ -718,6 +718,10 @@ export default {
       type: Boolean,
       default: true,
     },
+    includeUserThemes: {
+      type: Boolean,
+      default: true,
+    },
     // Opens the advanced section on mount, e.g. when the share already has a custom URL to show.
     advancedExpanded: {
       type: Boolean,
@@ -736,6 +740,7 @@ export default {
     return {
       showMoreExpanded: this.advancedExpanded,
       systemThemes: [],
+      userThemes: [],
     };
   },
   computed: {
@@ -765,11 +770,21 @@ export default {
       ];
     },
     shareThemeOptions() {
+      const inherit = [{ value: "", label: this.$t("share.themeInherit") }];
       const system = this.systemThemes.map((theme) => ({
         value: theme.id,
         label: theme.name,
+        group: this.includeUserThemes && this.userThemes.length > 0 ? this.$t("profileSettings.systemThemes", "System") : undefined,
       }));
-      return [{ value: "", label: this.$t("share.themeInherit") }, ...system];
+      if (!this.includeUserThemes || this.userThemes.length === 0) {
+        return [...inherit, ...system];
+      }
+      const mine = this.userThemes.map((theme) => ({
+        value: theme.id,
+        label: theme.name,
+        group: this.$t("profileSettings.myThemes", "My themes"),
+      }));
+      return [...inherit, ...system, ...mine];
     },
     viewModeOptions() {
       return [
@@ -788,16 +803,18 @@ export default {
   },
   mounted() {
     if (getters.isLoggedIn() && state.user?.username !== "anonymous") {
-      void this.loadSystemThemes();
+      void this.loadSelectableThemes();
     }
   },
   methods: {
-    async loadSystemThemes() {
+    async loadSelectableThemes() {
       try {
         const data = await listSelectableThemes();
         this.systemThemes = data?.system || [];
+        this.userThemes = this.includeUserThemes ? data?.mine || [] : [];
       } catch {
-        // Only "inherit" is offered
+        this.systemThemes = [];
+        this.userThemes = [];
       }
     },
     setField(field, value) {

@@ -37,7 +37,6 @@
     </section>
     <section class="settings-items">
       <h3>{{ t("tools.themeStudio.colors") }}</h3>
-      <SlidingTabs :model-value="dark ? 'dark' : 'light'" :tabs="modeTabs" @update:model-value="emit('update:dark', $event === 'dark')" />
       <div v-for="color in colors" :key="color.name" class="item basic-row">
         <label :for="`theme${color.name}`">{{ color.label }}</label>
         <button type="button" class="action" :aria-label="resetLabel(color.label)" :title="resetLabel(color.label)" :disabled="disabled || !isSet(color.name)" @click="reset(color.name)">
@@ -57,9 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
 import { useI18n } from "@/i18n/index.ts";
-import SlidingTabs from "@/components/ui/controls/SlidingTabs.vue";
 import { useRangeWheel } from "@/composables/ui/useRangeWheel.ts";
 import { getEffectiveThemeVar, getThemeVar, removeThemeVar, setThemeVar, type ThemeScope } from "@/utils/ui/themeVars.ts";
 
@@ -84,20 +81,19 @@ const props = defineProps<{ source: string; dark: boolean; disabled: boolean }>(
 const emit = defineEmits<{
   preview: [source: string];
   commit: [source: string];
-  "update:dark": [dark: boolean];
 }>();
 const { t } = useI18n();
 const { onRangeWheel, cancelWheelCommit } = useRangeWheel();
 // Defaults from css/_variables.css and public/css/variables.css
 const accent: ColorVar = { name: "--primaryColor", label: t("tools.themeStudio.accentColor"), light: "#2196f3" };
 const colors: ColorVar[] = [
-  { name: "--background", label: t("tools.themeStudio.background"), light: "#f5f5f5", dark: "#141d24" },
+  { name: "--background", label: t("general.background"), light: "#f5f5f5", dark: "#141d24" },
   { name: "--alt-background", label: t("tools.themeStudio.panelColor"), light: "#dddddd", dark: "#283136" },
   { name: "--surfacePrimary", label: t("tools.themeStudio.surfacePrimary"), light: "#ebebeb", dark: "#20292f" },
   { name: "--surfaceSecondary", label: t("tools.themeStudio.surfaceSecondary"), light: "#d3d3d3", dark: "#3a4147" },
   { name: "--textPrimary", label: t("tools.themeStudio.textPrimary"), light: "#546e7a", dark: "#ffffffde" },
   { name: "--textSecondary", label: t("tools.themeStudio.textSecondary"), light: "#808080", dark: "#ffffff99" },
-  { name: "--divider", label: t("tools.themeStudio.divider"), light: "#b0b0b080", dark: "#ffffff1f" },
+  { name: "--divider", label: t("general.divider"), light: "#b0b0b080", dark: "#ffffff1f" },
   { name: "--hoverOverlay", label: t("tools.themeStudio.hoverColor"), light: "#0000001a", dark: "#ffffff1f" },
 ];
 const sliders: SizeVar[] = [
@@ -112,11 +108,6 @@ const PX_PER_UNIT: Record<string, number> = {
 };
 
 const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-const modeTabs = computed(() => [
-  { id: "light", label: t("share.light") },
-  { id: "dark", label: t("share.dark") },
-]);
-
 const scopeOf = (color: ColorVar): ThemeScope => (color.dark && props.dark ? ".dark-mode" : ":root");
 const defaultOf = (color: ColorVar) => (props.dark && color.dark ? color.dark : color.light);
 
@@ -227,10 +218,6 @@ function reset(name: string) {
   width: 4.5em;
   text-align: right;
   color: var(--textSecondary);
-}
-
-.sliding-tabs {
-  margin-bottom: 0.25em;
 }
 
 .basic-row .action:disabled {

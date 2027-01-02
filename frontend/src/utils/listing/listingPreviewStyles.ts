@@ -17,6 +17,8 @@ export function listingPreviewStyles(
     numColumns = Math.max(1, Math.floor(containerWidth / columnWidth) || 1);
   }
 
+  const mobile = containerWidth <= 768;
+
   const styles: Record<string, string> = {};
 
   if (viewMode === "icons") {
@@ -31,8 +33,15 @@ export function listingPreviewStyles(
     const baseSize = baseCalc + extraScaling;
     const iconFontSize = (3 + size * 0.5).toFixed(2);
     styles["--icon-font-size"] = `${iconFontSize}em`;
-    styles["--item-width"] = `${baseSize}px`;
-    styles["--item-height"] = `${Math.round(baseSize * 1.2)}px`;
+    if (mobile) {
+      const minWidth = size <= 3 ? 120 : size <= 7 ? 160 : 280;
+      styles["--gallery-mobile-min-width"] = `${minWidth}px`;
+      styles["--item-width"] = `${minWidth}px`;
+      styles["--item-height"] = `${120 + size * 20}px`;
+    } else {
+      styles["--item-width"] = `${baseSize}px`;
+      styles["--item-height"] = `${Math.round(baseSize * 1.2)}px`;
+    }
   } else if (viewMode === "list" || viewMode === "compact") {
     const isCompact = viewMode === "compact";
     const baseHeight = isCompact ? 40 + size * 2 : 50 + size * 3;

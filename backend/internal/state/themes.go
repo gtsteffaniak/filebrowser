@@ -737,7 +737,7 @@ func ResolvedThemeCSS(selection string, viewer *users.User, shareTheme string, f
 		return themes.BundledDefaultID, ""
 	}
 	if forShare {
-		return resolveSystemSelection(strings.TrimSpace(shareTheme))
+		return resolveShareThemeSelection(strings.TrimSpace(shareTheme))
 	}
 	if viewer != nil && viewer.Username != "anonymous" {
 		selection = effectiveUserThemeRef(viewer)
@@ -805,6 +805,18 @@ func resolveSystemSelection(selection string) (string, string) {
 			return themes.BundledDefaultID, ""
 		}
 		return themes.BundledDefaultID, css
+	}
+	return meta.ID, css
+}
+
+func resolveShareThemeSelection(themeID string) (string, string) {
+	id := NormalizeThemeRef(themeID)
+	if id == "" {
+		return "", ""
+	}
+	css, meta, err := compiledCSS(id)
+	if err != nil || meta == nil {
+		return "", ""
 	}
 	return meta.ID, css
 }
@@ -906,8 +918,16 @@ func validateThemeSelectionLocked(target *users.User, ref string, share bool) (s
 	if strings.TrimSpace(ref) == "" {
 		return "", nil
 	}
-	legacy, _, err := resolveThemeStorage(ref, target, share)
-	return legacy, err
+	mode := themeResolveProfile
+	if share {
+		if target == nil {
+			mode = themeResolveShareDefaults
+		} else {
+			mode = themeResolveForShareOwner
+		}
+	}
+	_, themeID, err := resolveThemeStorage(ref, target, mode)
+	return themeID, err
 }
 
 func themeIDInUse(id string, tx *sql.Tx) (bool, error) {
@@ -916,7 +936,7 @@ func themeIDInUse(id string, tx *sql.Tx) (bool, error) {
 			return true, nil
 		}
 	}
-	if NormalizeThemeRef(GetShareDefaults().ShareTheme) == id {
+	if strings.TrimSpace(GetShareDefaults().ShareThemeID) == id {
 		return true, nil
 	}
 	refs, err := sqlDb.ListUserCustomThemesTx(tx)
@@ -931,7 +951,7 @@ func themeIDInUse(id string, tx *sql.Tx) (bool, error) {
 	sharesMux.RLock()
 	defer sharesMux.RUnlock()
 	for _, sh := range sharesByHash {
-		if sh != nil && NormalizeThemeRef(sh.ShareTheme) == id {
+		if sh != nil && strings.TrimSpace(sh.ShareThemeID) == id {
 			return true, nil
 		}
 	}

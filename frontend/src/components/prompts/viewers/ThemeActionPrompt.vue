@@ -11,12 +11,12 @@
     </div>
     <div v-else class="warning-banner">
       <i class="material-symbols">warning</i>
-      <span>{{ action === "delete" ? t("tools.themeStudio.deleteTheme", { name: theme?.name }) : t("tools.themeStudio.discard") }}</span>
+      <span>{{ action === "delete" ? t("general.deleteConfirm", { name: theme?.name ?? "" }) : t("tools.themeStudio.discard") }}</span>
     </div>
   </div>
   <div class="card-actions">
     <button type="button" class="button button--flat" :class="{ 'button--red': action === 'delete' }"
-      :disabled="!canApply" @click="apply">{{ t("tools.themeStudio.apply") }}</button>
+      :disabled="!canApply" @click="apply">{{ t("general.apply") }}</button>
   </div>
 </template>
 

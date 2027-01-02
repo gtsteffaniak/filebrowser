@@ -150,12 +150,12 @@ func ShareHashExists(identifier string) bool {
 func CreateShare(link *share.Share) error {
 	themeWriteMu.Lock()
 	defer themeWriteMu.Unlock()
-	if strings.TrimSpace(link.ShareTheme) != "" || strings.TrimSpace(link.ShareThemeID) != "" {
-		ref := link.ShareTheme
-		if strings.TrimSpace(link.ShareThemeID) != "" {
-			ref = link.ShareThemeID
+	if ref := strings.TrimSpace(link.ShareThemeID); ref != "" {
+		owner, ownerErr := GetUserByID(link.UserID)
+		if ownerErr != nil {
+			return ownerErr
 		}
-		if themeErr := applyShareThemeSelection(link, ref); themeErr != nil {
+		if themeErr := applyShareThemeSelection(link, ref, &owner); themeErr != nil {
 			return themeErr
 		}
 	}
@@ -237,16 +237,17 @@ func UpdateShare(identifier string, updateFn func(*share.Share) error) error {
 		return err
 	}
 
-	if NormalizeThemeRef(EffectiveShareThemeRef(link)) != NormalizeThemeRef(EffectiveShareThemeRef(&updated)) {
-		ref := updated.ShareTheme
-		if strings.TrimSpace(updated.ShareThemeID) != "" {
-			ref = updated.ShareThemeID
-		}
-		if strings.TrimSpace(ref) == "" {
-			updated.ShareTheme = ""
+	if strings.TrimSpace(link.ShareThemeID) != strings.TrimSpace(updated.ShareThemeID) {
+		if ref := strings.TrimSpace(updated.ShareThemeID); ref == "" {
 			updated.ShareThemeID = ""
-		} else if themeErr := applyShareThemeSelection(&updated, ref); themeErr != nil {
-			return themeErr
+		} else {
+			owner, ownerErr := GetUserByID(updated.UserID)
+			if ownerErr != nil {
+				return ownerErr
+			}
+			if themeErr := applyShareThemeSelection(&updated, ref, &owner); themeErr != nil {
+				return themeErr
+			}
 		}
 	}
 
