@@ -65,10 +65,11 @@ type UserDefaultsSearchEnforcement struct {
 }
 
 type UserDefaultsUIEnforcement struct {
-	DarkMode    bool `json:"darkMode,omitempty"`
-	ThemeColor  bool `json:"themeColor,omitempty"`
-	CustomTheme bool `json:"customTheme,omitempty"`
-	Locale      bool `json:"locale,omitempty"`
+	DarkMode      bool `json:"darkMode,omitempty"`
+	ThemeColor    bool `json:"themeColor,omitempty"`
+	CustomTheme   bool `json:"customTheme,omitempty"`   // v2.2.x only; migrated to customThemeId on load
+	CustomThemeID bool `json:"customThemeId,omitempty"` // Theme Studio selection enforced for non-admin users
+	Locale        bool `json:"locale,omitempty"`
 }
 
 type UserDefaultsFileLoadingEnforcement struct {

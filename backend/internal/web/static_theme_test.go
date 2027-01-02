@@ -78,4 +78,17 @@ func TestBootstrapSelectedTheme(t *testing.T) {
 	assert.False(t, ok, "v2.2.x shareTheme alone is ignored; no forced share theme")
 	_, ok = explicitShareTheme(&requestContext{ShareValid: true, Share: setShare})
 	assert.True(t, ok)
+
+	brokenShare := share.Share{
+		ShareSettings: share.ShareSettings{FrontendShareInfo: share.FrontendShareInfo{ShareThemeID: "thm_missing_row"}},
+		ShareColumns:  share.ShareColumns{Hash: "broken"},
+	}
+	_, ok = explicitShareTheme(&requestContext{ShareValid: true, Share: brokenShare})
+	assert.False(t, ok, "missing theme row should not force share theme")
+	id, _ = bootstrapSelectedTheme(&requestContext{
+		User:       &users.User{FrontendUser: users.FrontendUser{Username: "anonymous"}},
+		ShareValid: true,
+		Share:      brokenShare,
+	})
+	assert.Equal(t, themes.BundledDefaultID, id, "broken shareThemeId falls back to bundled default")
 }

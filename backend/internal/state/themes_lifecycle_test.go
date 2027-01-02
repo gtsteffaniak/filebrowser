@@ -398,6 +398,78 @@ func TestOverlappingShareDefaultsPatchesBothSurvive(t *testing.T) {
 	}
 }
 
+func TestCustomThemeIDSurvivesSQLReload(t *testing.T) {
+	openThemeTestDB(t)
+	admin := createThemeTestUser(t, "persist-admin", true)
+	priv, err := CreatePrivateTheme(&admin, ThemeWriteInput{Name: "Persist", Source: `body { color: red; }`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys, err := CopyThemeToSystem(&admin, priv.ID, "Persist system", priv.Revision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := createThemeTestUser(t, "persist-user", false)
+	user.CustomThemeID = sys.ID
+	if err := UpdateUser(&user, "", "customThemeId"); err != nil {
+		t.Fatal(err)
+	}
+	deleteUserFromCache(&user)
+	reloaded, err := sqlDb.GetUserByID(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.CustomThemeID != sys.ID {
+		t.Fatalf("SQL reload customThemeId=%q want %q", reloaded.CustomThemeID, sys.ID)
+	}
+}
+
+func TestCreateUserClearsInvalidThemeID(t *testing.T) {
+	openThemeTestDB(t)
+	u := &users.User{FrontendUser: users.FrontendUser{Username: "bad-theme-user"}}
+	u.CustomThemeID = "thm_does_not_exist"
+	if err := CreateUser(u, ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := GetUserByUsername("bad-theme-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CustomThemeID != "" {
+		t.Fatalf("invalid inherited theme should clear, got %q", got.CustomThemeID)
+	}
+}
+
+func TestUpdateUserWithLegacyEnforcedCustomTheme(t *testing.T) {
+	openThemeTestDB(t)
+	prevDefaults := userDefaultsDefault
+	prevEnforced := userDefaultsEnforcedDefault
+	t.Cleanup(func() {
+		userDefaultsMu.Lock()
+		userDefaultsDefault = prevDefaults
+		userDefaultsEnforcedDefault = prevEnforced
+		userDefaultsMu.Unlock()
+	})
+	userDefaultsMu.Lock()
+	userDefaultsDefault = settings.UserDefaults{
+		UI: settings.UserDefaultsUI{
+			CustomTheme:   "alternative",
+			CustomThemeID: themes.BundledDefaultID,
+		},
+	}
+	userDefaultsDefault = settings.SanitizeUserDefaultsThemeV23(userDefaultsDefault)
+	userDefaultsEnforcedDefault = settings.SanitizeUserDefaultsEnforcementV23(settings.UserDefaultsEnforcement{
+		UI: settings.UserDefaultsUIEnforcement{CustomTheme: true},
+	})
+	userDefaultsMu.Unlock()
+
+	user := createThemeTestUser(t, "enforced-theme", false)
+	user.ShowHidden = !user.ShowHidden
+	if err := UpdateUser(&user, "", "showHidden"); err != nil {
+		t.Fatalf("unrelated update should not fail on legacy enforced customTheme: %v", err)
+	}
+}
+
 func TestUserDeleteClearsThemeLimitOverride(t *testing.T) {
 	openThemeTestDB(t)
 	user := createThemeTestUser(t, "limit-del", false)

@@ -162,12 +162,14 @@ func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
 		return nil
 	}
 
-	if saveValues && strings.TrimSpace(newValues.ShareThemeID) != "" {
-		normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareThemeID, true)
-		if themeErr != nil {
-			return themeErr
+	if saveValues && patchTouchesShareThemeID(valuesPatch) {
+		if strings.TrimSpace(newValues.ShareThemeID) != "" {
+			normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareThemeID, true)
+			if themeErr != nil {
+				return themeErr
+			}
+			newValues.ShareThemeID = normalized
 		}
-		newValues.ShareThemeID = normalized
 	}
 
 	if saveValues && saveEnforced {
@@ -215,4 +217,20 @@ func saveShareDefaultsCombined(newValues settings.ShareDefaults, newEnforced set
 		return fmt.Errorf("save share defaults: %w", err)
 	}
 	return nil
+}
+
+func patchTouchesShareThemeID(patchJSON []byte) bool {
+	if len(patchJSON) == 0 {
+		return false
+	}
+	paths, err := settings.CollectJSONPatchLeafPaths(patchJSON)
+	if err != nil {
+		return false
+	}
+	for _, p := range paths {
+		if p == "shareThemeId" {
+			return true
+		}
+	}
+	return false
 }

@@ -7185,6 +7185,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "v2.2.x legacy; ignored at runtime in v2.3.0+",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id for enforced default share theme",
                     "type": "string"
                 },
                 "shareType": {
@@ -7296,7 +7301,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "customThemes": {
-                    "description": "Legacy config theme CSS; imported into SQLite on startup. Runtime themes live in SQLite.",
+                    "description": "Deprecated v2.2.x config section; ignored at runtime (themes live in SQLite).",
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/settings.CustomTheme"
@@ -7640,7 +7645,11 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "customTheme": {
-                    "description": "Name of theme to use chosen from custom themes config",
+                    "description": "v2.2.x rollback only; not used in v2.3.0+",
+                    "type": "string"
+                },
+                "customThemeId": {
+                    "description": "Theme Studio id for new-user default theme",
                     "type": "string"
                 },
                 "darkMode": {

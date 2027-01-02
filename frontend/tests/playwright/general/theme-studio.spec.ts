@@ -171,11 +171,12 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   await page.getByRole("option", { name: "Files and Folders", exact: true }).click();
   const listing = preview.locator('[data-sample="files"] .listing-items');
   await expect(listing).toHaveClass(/\bnormal\b/);
-  await preview.getByRole("button", { name: "Switch view" }).click();
+  const switchView = preview.locator("#preview-switch-view");
+  await switchView.click();
   await expect(listing).toHaveClass(/\bgallery\b/);
-  await preview.getByRole("slider", { name: "Size" }).fill("3");
+  await preview.locator("#preview-gallery-size").fill("3");
   await expect(listing).toHaveClass(/\bicons\b/);
-  await preview.getByRole("button", { name: "Switch view" }).click();
+  await switchView.click();
   await expect(listing).toHaveClass(/\bcompact\b/);
   const choose = async (name: string) => {
     await studio.getByRole("button", { name: "Preview", exact: true }).click();

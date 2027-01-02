@@ -282,15 +282,27 @@ func scanUserCustomThemeIDs(rows *sql.Rows) ([]string, error) {
 		if err := rows.Scan(&raw); err != nil {
 			return nil, err
 		}
-		var data struct {
-			CustomThemeID string `json:"customThemeId"`
+		if id := customThemeIDFromUserDataJSON(raw); id != "" {
+			out = append(out, id)
 		}
-		if json.Unmarshal(raw, &data) != nil || strings.TrimSpace(data.CustomThemeID) == "" {
-			continue
-		}
-		out = append(out, strings.TrimSpace(data.CustomThemeID))
 	}
 	return out, rows.Err()
+}
+
+func customThemeIDFromUserDataJSON(raw []byte) string {
+	var userData UserData
+	if err := json.Unmarshal(raw, &userData); err != nil || len(userData.Profile) == 0 {
+		return ""
+	}
+	var profile struct {
+		UI struct {
+			CustomThemeID string `json:"customThemeId"`
+		} `json:"ui"`
+	}
+	if err := json.Unmarshal(userData.Profile, &profile); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(profile.UI.CustomThemeID)
 }
 
 func (s *SQLStore) TotalThemeBlobBytes() (int64, error) {

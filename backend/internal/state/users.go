@@ -324,7 +324,7 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 
 	if ref := strings.TrimSpace(user.CustomThemeID); ref != "" {
 		if themeErr := applyUserThemeSelection(user, ref); themeErr != nil {
-			return themeErr
+			user.CustomThemeID = ""
 		}
 	}
 

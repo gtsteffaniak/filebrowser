@@ -51,6 +51,17 @@ body {
   gap: 0.5em;
 }
 
+.header {
+  position: relative;
+}
+
+.header #preview-switch-view,
+.header .preview-gallery-size {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
 .preview-gallery-size {
   display: inline-flex;
   align-items: center;

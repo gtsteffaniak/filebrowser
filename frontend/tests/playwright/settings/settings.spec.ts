@@ -35,8 +35,7 @@ test("choose custom theme", async({ page, checkForErrors }) => {
   await page.goto("/files/");
   await expect(page).toHaveTitle("Graham's Filebrowser - Files - playwright-files");
   await openProfileSettings(page);
-  // a custom no-rounded.css theme file added to docker that should exist and be selectable
-  await selectExpandDropdownOption(page, 'Theme', /no-rounded$/);
+  await selectExpandDropdownOption(page, "Theme", /Reduce rounded corners/);
   await checkForNotification(page, 'Settings updated!');
   // Check for console errors
   checkForErrors();
