@@ -411,8 +411,8 @@ func TestCustomThemeIDSurvivesSQLReload(t *testing.T) {
 	}
 	user := createThemeTestUser(t, "persist-user", false)
 	user.CustomThemeID = sys.ID
-	if err := UpdateUser(&user, "", "customThemeId"); err != nil {
-		t.Fatal(err)
+	if updateErr := UpdateUser(&user, "", "customThemeId"); updateErr != nil {
+		t.Fatal(updateErr)
 	}
 	deleteUserFromCache(&user)
 	reloaded, err := sqlDb.GetUserByID(user.ID)

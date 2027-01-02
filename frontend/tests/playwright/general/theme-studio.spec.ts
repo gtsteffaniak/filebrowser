@@ -172,7 +172,8 @@ test("Preview controls filter samples and switch color and viewport modes", asyn
   const listing = preview.locator('[data-sample="files"] .listing-items');
   await expect(listing).toHaveClass(/\bnormal\b/);
   const switchView = preview.locator("#preview-switch-view");
-  await switchView.click();
+  await switchView.scrollIntoViewIfNeeded();
+  await switchView.click({ timeout: 15_000 });
   await expect(listing).toHaveClass(/\bgallery\b/);
   await preview.locator("#preview-gallery-size").fill("3");
   await expect(listing).toHaveClass(/\bicons\b/);

@@ -737,9 +737,9 @@ func resolveSelectionForUser(user *users.User, selection string) (string, string
 	}
 	id := NormalizeThemeRef(selection)
 	if id == "" {
-		logger.Warningf("user theme selection %q did not resolve; using default", selection)
-	}
-	if id == "" {
+		if strings.TrimSpace(selection) != "" {
+			logger.Warningf("user theme selection %q did not resolve; using default", selection)
+		}
 		id = NormalizeThemeRef(GetUserDefaults().UI.CustomThemeID)
 	}
 	if id == "" {

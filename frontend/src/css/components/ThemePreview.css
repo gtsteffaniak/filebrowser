@@ -53,12 +53,10 @@ body {
 
 .header {
   position: relative;
+  flex-wrap: nowrap;
 }
 
-.header #preview-switch-view,
-.header .preview-gallery-size {
-  position: relative;
-  z-index: 2;
+.header > .action {
   flex-shrink: 0;
 }
 
@@ -66,6 +64,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
+  flex-shrink: 0;
+}
+
+.header #preview-switch-view,
+.header .preview-gallery-size {
+  position: relative;
+  z-index: 3;
   flex-shrink: 0;
 }
 
@@ -80,6 +85,10 @@ body {
 
 #breadcrumbs {
   flex: 1;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
 }
 
 .listing-items {
