@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+type StateMock = {
+  shareInfo: { allowModify: boolean; allowCreate: boolean; allowDelete: boolean } | null;
+  route: { path: string };
+  req: Record<string, never>;
+  user: { username: string; scopes: { name: string; permissions: Record<string, boolean> }[] } | null;
+  sources: { current: string; info: Record<string, { name: string; readOnly: boolean }> };
+};
+
 const { stateMock } = vi.hoisted(() => ({
   stateMock: {
     shareInfo: null,
@@ -7,7 +15,7 @@ const { stateMock } = vi.hoisted(() => ({
     req: {},
     user: null,
     sources: { current: '', info: {} },
-  },
+  } as StateMock,
 }));
 
 vi.mock('../state', () => ({ state: stateMock }));
@@ -82,7 +90,7 @@ describe('getters.sourcePermissions on read-only sources', () => {
 
   it('does not mutate the stored scope permissions', () => {
     getters.sourcePermissions('archive');
-    expect(stateMock.user.scopes[0].permissions).toEqual(allowAll);
+    expect(stateMock.user?.scopes[0]?.permissions).toEqual(allowAll);
   });
 
   it('falls back to scope permissions when source info is missing', () => {

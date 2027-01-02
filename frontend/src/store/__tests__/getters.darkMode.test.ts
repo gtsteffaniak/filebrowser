@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+type UserMock = { username: string; darkMode?: boolean | string | null; locale?: string };
+
 const { stateMock, globalVarsMock } = vi.hoisted(() => ({
   stateMock: {
-    user: { username: '', darkMode: true },
-    shareInfo: null,
+    user: { username: '', darkMode: true } as UserMock | null,
+    shareInfo: null as { enforceDarkLightMode: string } | null,
     disableEventThemes: false,
     systemDark: false,
     route: { path: '/login' },
   },
-  globalVarsMock: { darkMode: false, noAuth: false, eventBasedThemes: false },
+  globalVarsMock: { darkMode: false as boolean | string, noAuth: false, eventBasedThemes: false },
 }));
 
 vi.mock('../state', () => ({ state: stateMock }));
@@ -19,7 +21,7 @@ vi.mock('../mutations', () => ({
 }));
 vi.mock('@/utils/config/constants', () => ({ globalVars: globalVarsMock, previewViews: [], tools: () => [] }));
 vi.mock('@/i18n', () => ({
-  default: { global: { t: (key) => key } },
+  default: { global: { t: (key: string) => key } },
   detectLocale: () => 'en',
 }));
 vi.mock('@/utils/files/url.ts', () => ({

@@ -5,14 +5,14 @@ const { stateMock, globalVarsMock } = vi.hoisted(() => ({
     user: { username: 'alice', disableOnlyOfficeExt: '' },
     route: { path: '/files/srv/docs' },
   },
-  globalVarsMock: {},
+  globalVarsMock: {} as { officeProduct?: string; officeExtensions?: Record<string, string> },
 }));
 
 vi.mock('../state', () => ({ state: stateMock }));
 vi.mock('../mutations', () => ({ mutations: {} }));
 vi.mock('@/utils/config/constants', () => ({ globalVars: globalVarsMock, previewViews: [], tools: () => [] }));
 vi.mock('@/i18n', () => ({
-  default: { global: { t: (key) => key } },
+  default: { global: { t: (key: string) => key } },
   detectLocale: () => 'en',
 }));
 vi.mock('@/utils/files/url.ts', () => ({
@@ -21,7 +21,7 @@ vi.mock('@/utils/files/url.ts', () => ({
   removePrefix: vi.fn((value) => value),
 }));
 vi.mock('@/utils/files/files.ts', () => ({
-  getFileExtension: (name) => name.slice(name.lastIndexOf('.')),
+  getFileExtension: (name: string) => name.slice(name.lastIndexOf('.')),
 }));
 vi.mock('@/utils/files/mimetype', () => ({
   getTypeInfo: vi.fn(),

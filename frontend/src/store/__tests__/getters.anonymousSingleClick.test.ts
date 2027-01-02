@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { stateMock, globalVarsMock } = vi.hoisted(() => ({
   stateMock: {
     user: { username: '', darkMode: true },
-    shareInfo: null,
+    shareInfo: null as null,
     disableEventThemes: false,
     route: { path: '/public/share/abc' },
   },
@@ -18,7 +18,7 @@ vi.mock('../mutations', () => ({
 }));
 vi.mock('@/utils/config/constants', () => ({ globalVars: globalVarsMock, previewViews: [], tools: () => [] }));
 vi.mock('@/i18n', () => ({
-  default: { global: { t: (key) => key } },
+  default: { global: { t: (key: string) => key } },
   detectLocale: () => 'en',
 }));
 vi.mock('@/utils/files/url.ts', () => ({

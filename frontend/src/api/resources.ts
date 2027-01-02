@@ -996,12 +996,13 @@ export async function moveCopy(
   items: MoveCopyItem[],
   action: MoveCopyAction = 'copy',
   overwrite = false,
-  rename = false
+  rename = false,
+  shareHash?: string
 ): Promise<MoveCopyResponse> {
   if (items.length === 0) {
     throw new Error('items array is required and must not be empty')
   }
-  const hash = getters.shareHash()
+  const hash = shareHash ?? getters.shareHash()
   const scope = (source?: string) => (hash ? { isShare: true, hash } : { source })
   try {
     // Build request body with proper format

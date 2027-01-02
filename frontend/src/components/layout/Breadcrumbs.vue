@@ -244,6 +244,7 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
 
   const source = state.req.source ?? "";
   const isShareMove = getters.isShare();
+  const shareHash = getters.shareHash();
 
   // Build list of items to move from selected items
   let itemsToMove: MoveItem[] = [];
@@ -305,7 +306,7 @@ async function drop(event: DragEvent, link: BreadcrumbLink) {
     });
 
     try {
-      await moveCopy(itemsToMove, "move", overwrite, rename);
+      await moveCopy(itemsToMove, "move", overwrite, rename, shareHash);
       notify.showSuccess(t("prompts.moveSuccess"), {
         icon: "folder",
         buttons: [

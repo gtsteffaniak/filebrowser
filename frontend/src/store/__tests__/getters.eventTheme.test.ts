@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { stateMock, globalVarsMock } = vi.hoisted(() => ({
   stateMock: {
-    shareInfo: null,
+    shareInfo: null as null,
     disableEventThemes: false,
     route: { path: '/files/' },
   },
