@@ -1,10 +1,12 @@
 /** biome-ignore-all lint/correctness/noUnresolvedImports: false positives */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from 'vue';
+import { type App, type ComponentPublicInstance, createApp } from 'vue';
+import type { JsonValue } from '@/types/settings.ts';
+import type { UserObject } from '@/types/users.ts';
 
 const { store, router, notify } = vi.hoisted(() => {
-  const state = { route: { query: {} }, user: null, sessionId: 'test-session' };
+  const state = { route: { query: {} }, user: null as Partial<UserObject> | null, sessionId: 'test-session' };
   return {
     store: {
       state,
@@ -13,7 +15,7 @@ const { store, router, notify } = vi.hoisted(() => {
         showPrompt: vi.fn(),
         closeTopPrompt: vi.fn(),
         updateCurrentUser: vi.fn(),
-        setCurrentUser: vi.fn((nextUser) => { state.user = nextUser; }),
+        setCurrentUser: vi.fn((nextUser: Partial<UserObject>) => { state.user = nextUser; }),
         setSession: vi.fn(),
         syncEnforcedUserDefaults: vi.fn(),
         syncMediaSettings: vi.fn(),
@@ -44,27 +46,62 @@ import Login from '@/views/Login.vue';
 import { stopSessionKeepAlive } from '@/utils/users/auth.ts';
 import Totp from '../Totp.vue';
 
+interface MockResponse {
+  status: number;
+  ok: boolean;
+  text(): Promise<string>;
+  json(): Promise<JsonValue>;
+}
+
+interface PromptProps {
+  redirect?: string;
+  recaptcha?: string;
+  generate?: boolean;
+}
+
+interface TotpVm extends ComponentPublicInstance {
+  code: string;
+  url: string;
+  error: string;
+  succeeded: boolean;
+  verifyInFlight: boolean;
+  verifyCode(): Promise<void>;
+}
+
+interface LoginForm {
+  username: string;
+  password: string;
+  error?: string;
+  $t(key: string): string;
+}
+
+interface LoginOptions {
+  data(...args: never[]): object;
+  methods: { submit(this: LoginForm, event: Pick<Event, 'preventDefault' | 'stopPropagation'>): Promise<void> };
+}
+
 const password = 'test password &+%';
 const user = { username: 'admin', loginMethod: 'password', otpEnabled: true };
-let app;
-let fetchMock;
+let app: App | undefined;
+let fetchMock = vi.fn<(url: string, options?: RequestInit) => Promise<MockResponse>>();
 
-function response(status, body = {}) {
+function response(status: number, body: JsonValue = {}): MockResponse {
   return { status, ok: status === 200, text: async () => JSON.stringify(body), json: async () => body };
 }
 
-async function submitLogin() {
-  const form = { ...Login.data(), username: user.username, password, $t: (key) => key };
-  await Login.methods.submit.call(form, { preventDefault() {}, stopPropagation() {} });
+async function submitLogin(): Promise<LoginForm> {
+  const { data, methods } = Login as LoginOptions;
+  const form: LoginForm = { ...data(), username: user.username, password, $t: (key: string) => key };
+  await methods.submit.call(form, { preventDefault() {}, stopPropagation() {} });
   return form;
 }
 
-function mountPrompt(props) {
+function mountPrompt(props: PromptProps): TotpVm {
   app = createApp(Totp, { username: user.username, password, ...props });
-  app.config.globalProperties.$t = (key) => key;
-  app.config.globalProperties.$router = router;
+  app.config.globalProperties.$t = (key: string) => key;
+  Object.assign(app.config.globalProperties, { $router: router });
   app.directive('focus', {});
-  return app.mount(document.createElement('div'));
+  return app.mount(document.createElement('div')) as TotpVm;
 }
 
 function paths() {
@@ -77,8 +114,8 @@ describe('TOTP login and enrollment', () => {
     vi.clearAllMocks();
     vi.stubGlobal('location', { ...window.location, replace: vi.fn() });
     store.state.user = null;
-    fetchMock = vi.fn();
-    vi.stubGlobal('fetch', (url, options) => {
+    fetchMock = vi.fn<(url: string, options?: RequestInit) => Promise<MockResponse>>();
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
       if (new URL(url, 'http://localhost').pathname === '/api/auth/renew') {
         return Promise.resolve(response(200));
       }
@@ -104,7 +141,7 @@ describe('TOTP login and enrollment', () => {
 
     await submitLogin();
     expect(store.mutations.showPrompt).toHaveBeenCalledTimes(1);
-    const prompt = mountPrompt(store.mutations.showPrompt.mock.calls[0][0].props);
+    const prompt = mountPrompt(store.mutations.showPrompt.mock.calls[0]?.[0].props);
     prompt.code = '123456';
     await prompt.verifyCode();
 
@@ -139,7 +176,7 @@ describe('TOTP login and enrollment', () => {
     prompt.code = '123456';
     await prompt.verifyCode();
 
-    const query = new URL(fetchMock.mock.calls[0][0], 'http://localhost').searchParams;
+    const query = new URL(fetchMock.mock.calls[0]?.[0] ?? '', 'http://localhost').searchParams;
     expect(paths()[0]).toBe('/api/auth/login');
     expect(query.get('recaptcha')).toBe('captcha-token');
     expect(prompt.succeeded).toBe(true);
@@ -205,7 +242,7 @@ describe('TOTP login and enrollment', () => {
       .mockResolvedValueOnce(response(200, user));
 
     await submitLogin();
-    const prompt = mountPrompt(store.mutations.showPrompt.mock.calls[0][0].props);
+    const prompt = mountPrompt(store.mutations.showPrompt.mock.calls[0]?.[0].props);
     await vi.waitFor(() => expect(prompt.url).not.toBe(''));
     prompt.code = '123456';
     await prompt.verifyCode();

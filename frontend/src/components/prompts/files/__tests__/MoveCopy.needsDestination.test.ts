@@ -30,10 +30,19 @@ vi.mock("@/components/files/listing/ListingFilter.vue", () => ({ default: { rend
 vi.mock("@/components/files/listing/FileList.vue", () => ({ default: { render: () => null } }));
 import MoveCopy from "../MoveCopy.vue";
 
-const needsDestination = (destSource) =>
-  MoveCopy.computed.needsDestination.call({
+interface MoveCopyOptions {
+  computed: {
+    isShareContext(this: object): boolean;
+    needsDestination(this: { destSource: string | null; isShareContext: boolean }): boolean;
+  };
+}
+
+const { computed } = MoveCopy as MoveCopyOptions;
+
+const needsDestination = (destSource: string | null): boolean =>
+  computed.needsDestination.call({
     destSource,
-    isShareContext: MoveCopy.computed.isShareContext.call({}),
+    isShareContext: computed.isShareContext.call({}),
   });
 
 describe("MoveCopy needs a destination", () => {

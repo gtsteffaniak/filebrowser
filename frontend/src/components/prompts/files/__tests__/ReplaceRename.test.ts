@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
-import { createApp, nextTick } from "vue";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type App, createApp, nextTick } from "vue";
 
 const store = vi.hoisted(() => {
   const confirm = vi.fn();
+  const prompt = { props: {} as { allowSkip?: boolean; operation?: "copy"; destSource?: string } };
+  const permissions: Record<string, { modify: boolean }> = { data: { modify: false }, inbox: { modify: true } };
   return {
     confirm,
+    prompt,
     getters: {
-      currentPrompt: () => ({ confirm, props: { allowSkip: true } }),
-      sourcePermissions: () => ({ modify: true }),
+      currentPrompt: () => ({ confirm, props: prompt.props }),
+      sourcePermissions: (source?: string) => permissions[source ?? "data"],
       isShare: () => false,
     },
     state: { shareInfo: {} },
@@ -18,7 +21,7 @@ vi.mock("@/store/index.ts", () => store);
 
 import ReplaceRename from "../ReplaceRename.vue";
 
-let app: ReturnType<typeof createApp> | undefined;
+let app: App | undefined;
 afterEach(() => {
   app?.unmount();
   document.body.replaceChildren();
@@ -28,6 +31,7 @@ afterEach(() => {
 it("submits only one conflict action while confirmation is pending", async () => {
   const { promise, resolve } = Promise.withResolvers<void>();
   store.confirm.mockReturnValue(promise);
+  store.prompt.props = { allowSkip: true, destSource: "inbox" };
 
   const root = document.createElement("div");
   document.body.append(root);
@@ -53,3 +57,23 @@ it("submits only one conflict action while confirmation is pending", async () =>
   expect(overwrite.disabled).toBe(false);
 });
 
+
+describe("ReplaceRename replace permission", () => {
+  function mount(props: typeof store.prompt.props): HTMLButtonElement | null {
+    store.prompt.props = props;
+    const root = document.createElement("div");
+    document.body.append(root);
+    app = createApp(ReplaceRename);
+    app.config.globalProperties.$t = (key: string) => key;
+    app.mount(root);
+    return root.querySelector<HTMLButtonElement>('button[aria-label="general.replace"]');
+  }
+
+  it("offers Replace when the destination allows modify, even if the browsed source does not", () => {
+    expect(mount({ operation: "copy", destSource: "inbox" })).not.toBeNull();
+  });
+
+  it("checks the browsed source when no destination is given", () => {
+    expect(mount({ operation: "copy" })).toBeNull();
+  });
+});

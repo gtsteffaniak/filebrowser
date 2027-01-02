@@ -1,13 +1,14 @@
-import { createApp } from "vue";
+import { type App, type Component, type ComponentPublicInstance, createApp } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { post as postResource } from "@/api/resources.ts";
 
 const { post, mutations, state } = vi.hoisted(() => ({
-  post: vi.fn(),
+  post: vi.fn<typeof postResource>(),
   mutations: { closeTopPrompt: vi.fn(), showPrompt: vi.fn(), setReload: vi.fn() },
   state: {
     req: { path: "/Example", source: "media" },
     shareInfo: null,
-    pendingHighlight: null,
+    pendingHighlight: null as { path: string; source: string } | null,
   },
 }));
 
@@ -25,7 +26,7 @@ vi.mock("@/store/index.ts", () => ({
 }));
 vi.mock("@/utils/files/url.ts", () => ({
   default: {
-    joinPath: (parent, name) => (parent.endsWith("/") ? `${parent}${name}` : `${parent}/${name}`),
+    joinPath: (parent: string, name: string) => (parent.endsWith("/") ? `${parent}${name}` : `${parent}/${name}`),
   },
 }));
 vi.mock("@/notify/index.ts", () => ({ notify: { showSuccess: vi.fn(), showError: vi.fn() } }));
@@ -35,17 +36,33 @@ vi.mock("@/components/ui/feedback/LoadingSpinner.vue", () => ({ default: { rende
 import NewDir from "../NewDir.vue";
 import NewFile from "../NewFile.vue";
 
-const event = { preventDefault() {} };
-let app;
-let root;
+type PostResult = Awaited<ReturnType<typeof postResource>>;
 
-function mount(component, props = {}) {
+interface PromptVm extends ComponentPublicInstance {
+  name: string;
+  creating: boolean;
+  submit(event: Pick<Event, "preventDefault">): Promise<void>;
+}
+
+interface NewDirVm extends PromptVm {
+  createDirectory(overwrite?: boolean): Promise<void>;
+}
+
+interface NewFileVm extends PromptVm {
+  createFile(overwrite?: boolean): Promise<void>;
+}
+
+const event = { preventDefault() {} };
+let app: App | undefined;
+let root: HTMLElement | undefined;
+
+function mount<T extends PromptVm>(component: Component): T {
   root = document.createElement("div");
   document.body.append(root);
-  app = createApp(component, props);
-  app.config.globalProperties.$t = (key) => key;
+  app = createApp(component);
+  app.config.globalProperties.$t = (key: string) => key;
   app.directive("focus", {});
-  return app.mount(root);
+  return app.mount(root) as T;
 }
 
 describe("NewDir/NewFile double-submit guard (#3602)", () => {
@@ -63,9 +80,9 @@ describe("NewDir/NewFile double-submit guard (#3602)", () => {
   });
 
   it("NewDir sends only one create request when submit fires twice while creating", async () => {
-    let resolvePost;
-    post.mockReturnValueOnce(new Promise((resolve) => { resolvePost = resolve; }));
-    const vm = mount(NewDir);
+    const { promise, resolve } = Promise.withResolvers<PostResult>();
+    post.mockReturnValueOnce(promise);
+    const vm = mount<NewDirVm>(NewDir);
     vm.name = "Photos";
 
     const first = vm.submit(event);
@@ -73,16 +90,16 @@ describe("NewDir/NewFile double-submit guard (#3602)", () => {
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(vm.creating).toBe(true);
-    resolvePost({});
+    resolve({} as PostResult);
     await Promise.all([first, second]);
     expect(post).toHaveBeenCalledTimes(1);
-    expect(post.mock.calls[0][1]).toBe("/Example/Photos/");
+    expect(post.mock.calls[0]?.[1]).toBe("/Example/Photos/");
   });
 
   it("NewFile sends only one create request when submit fires twice while creating", async () => {
-    let resolvePost;
-    post.mockReturnValueOnce(new Promise((resolve) => { resolvePost = resolve; }));
-    const vm = mount(NewFile);
+    const { promise, resolve } = Promise.withResolvers<PostResult>();
+    post.mockReturnValueOnce(promise);
+    const vm = mount<NewFileVm>(NewFile);
     vm.name = "notes.txt";
 
     const first = vm.submit(event);
@@ -90,35 +107,35 @@ describe("NewDir/NewFile double-submit guard (#3602)", () => {
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(vm.creating).toBe(true);
-    resolvePost({});
+    resolve({} as PostResult);
     await Promise.all([first, second]);
     expect(post).toHaveBeenCalledTimes(1);
-    expect(post.mock.calls[0][1]).toBe("/Example/notes.txt");
+    expect(post.mock.calls[0]?.[1]).toBe("/Example/notes.txt");
   });
 
   it("still allows the replace-rename overwrite retry, which calls create directly while creating", async () => {
-    post.mockResolvedValue({});
-    const dir = mount(NewDir);
+    post.mockResolvedValue({} as PostResult);
+    const dir = mount<NewDirVm>(NewDir);
     dir.name = "Photos";
     dir.creating = true;
     await dir.createDirectory(true);
     expect(post).toHaveBeenCalledTimes(1);
-    expect(post.mock.calls[0][3]).toBe(true);
-    app.unmount();
-    root.remove();
+    expect(post.mock.calls[0]?.[3]).toBe(true);
+    app?.unmount();
+    root?.remove();
 
     post.mockClear();
-    post.mockResolvedValue({});
-    const file = mount(NewFile);
+    post.mockResolvedValue({} as PostResult);
+    const file = mount<NewFileVm>(NewFile);
     file.name = "notes.txt";
     file.creating = true;
     await file.createFile(true);
     expect(post).toHaveBeenCalledTimes(1);
-    expect(post.mock.calls[0][3]).toBe(true);
+    expect(post.mock.calls[0]?.[3]).toBe(true);
   });
 
   it("does not create when the name is empty", async () => {
-    const vm = mount(NewDir);
+    const vm = mount<NewDirVm>(NewDir);
     vm.name = "";
     await vm.submit(event);
     expect(post).not.toHaveBeenCalled();

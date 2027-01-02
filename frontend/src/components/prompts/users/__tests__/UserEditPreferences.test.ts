@@ -1,12 +1,15 @@
-import { createApp, nextTick } from "vue";
+import { type App, type ComponentPublicInstance, createApp, nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { fetchJSON as fetchApiJSON, fetchURL as fetchApiURL } from "@/api/utils.ts";
+import type { UserDefaultsEnforcement } from "@/types/settings.ts";
+import type { UserObject } from "@/types/users.ts";
 import { createUserEditSession, destroyUserEditSession, getUserEditSession } from "@/utils/users/userEditSession.ts";
 import { applySectionsToFlatUser, sectionsFromFlatUser } from "@/utils/users/userProfileSections.ts";
 
 const { fetchURL, fetchJSON, state, mutations } = vi.hoisted(() => ({
-  fetchURL: vi.fn(),
-  fetchJSON: vi.fn(),
-  state: { user: { username: "admin" }, enforcedUserDefaults: {} },
+  fetchURL: vi.fn<typeof fetchApiURL>(),
+  fetchJSON: vi.fn<typeof fetchApiJSON>(),
+  state: { user: { username: "admin" }, enforcedUserDefaults: {} as Partial<UserDefaultsEnforcement> },
   mutations: { closeTopPrompt: vi.fn() },
 }));
 vi.mock("@/api/settings.ts", () => ({}));
@@ -19,7 +22,7 @@ vi.mock("@/store/state.ts", () => ({ state }));
 vi.mock("@/store/mutations.ts", () => ({ mutations }));
 vi.mock("@/store/eventBus", () => ({ eventBus: { emit: vi.fn() } }));
 vi.mock("@/notify", () => ({ notify: { showSuccessToast: vi.fn(), showError: vi.fn() } }));
-vi.mock("@/i18n/index.ts", () => ({ default: { global: { t: (key) => key } } }));
+vi.mock("@/i18n/index.ts", () => ({ default: { global: { t: (key: string) => key } } }));
 vi.mock("@/utils/users/auth.ts", () => ({ validateLogin: vi.fn() }));
 vi.mock("@/components/settings/UserProfilePreferences.vue", () => ({
   default: {
@@ -42,24 +45,50 @@ import { getUser } from "@/api/users.ts";
 import UserEdit from "../UserEdit.vue";
 import UserEditPreferences from "../UserEditPreferences.vue";
 
-let app, root, preferences;
-function openPreferences(user) {
+interface PreferencesVm extends ComponentPublicInstance {
+  profileSections: { ui: { locale: string } };
+}
+
+interface EditorContext {
+  user: Partial<UserObject>;
+  profileUser: Partial<UserObject>;
+  originalSnapshot?: object;
+  syncEditAccountForm(): void;
+  buildEditableSnapshot(): object;
+  onLoginMethodChange(method: string): void;
+  save(event: Pick<Event, "preventDefault">): Promise<void>;
+  saveGroups(): void;
+}
+
+type EditorMethod = (this: EditorContext, ...args: never[]) => void;
+
+interface UserEditOptions {
+  data(...args: never[]): object;
+  methods: Record<string, EditorMethod>;
+}
+
+const { data, methods } = UserEdit as UserEditOptions;
+
+let app: App | undefined;
+let root: HTMLElement;
+let preferences: PreferencesVm;
+function openPreferences(user: Partial<UserObject>): void {
   createUserEditSession({ user, profileUser: { ...user } });
   root = document.createElement("div");
   document.body.append(root);
   app = createApp(UserEditPreferences);
-  app.config.globalProperties.$t = (key) => key;
-  preferences = app.mount(root);
+  app.config.globalProperties.$t = (key: string) => key;
+  preferences = app.mount(root) as PreferencesVm;
 }
 
 function passwordChangeToggle() {
-  return root.querySelector('input[aria-label="settings.requirePasswordChange"]');
+  return root.querySelector<HTMLInputElement>('input[aria-label="settings.requirePasswordChange"]');
 }
 
 afterEach(() => {
   app?.unmount();
   app = undefined;
-  root?.remove();
+  root.remove();
   destroyUserEditSession();
   state.enforcedUserDefaults = {};
   fetchURL.mockReset();
@@ -70,14 +99,15 @@ describe("locale changes in user edit preferences", () => {
   it("refreshes the selected language after each draft update", async () => {
     openPreferences({ username: "user", loginMethod: "password", locale: "eu" });
     await nextTick();
-    const select = root.querySelector('[aria-label="test-locale"]');
+    const select = root.querySelector<HTMLSelectElement>('[aria-label="test-locale"]');
+    if (!select) throw new Error("Missing locale select");
     expect(select.value).toBe("eu");
 
     for (const locale of ["es", "en", "eu"]) {
       select.value = locale;
       select.dispatchEvent(new Event("change", { bubbles: true }));
       await nextTick();
-      expect(getUserEditSession().profileUser.locale).toBe(locale);
+      expect(getUserEditSession()?.profileUser?.locale).toBe(locale);
       expect(preferences.profileSections.ui.locale).toBe(locale);
       expect(select.value).toBe(locale);
     }
@@ -86,10 +116,10 @@ describe("locale changes in user edit preferences", () => {
 
 describe("password changes in user edit preferences", () => {
   it.each([false, true])("passes the changed requirement to the parent save (initially %s)", async (initial) => {
-    const user = { username: "user", loginMethod: "password", requirePasswordChange: initial };
+    const user: Partial<UserObject> = { username: "user", loginMethod: "password", requirePasswordChange: initial };
     applySectionsToFlatUser(user, sectionsFromFlatUser(user));
-    const editor = {
-      ...UserEdit.data(),
+    const draft = {
+      ...data(),
       user: { ...user },
       profileUser: { ...user },
       loaded: true,
@@ -98,10 +128,11 @@ describe("password changes in user edit preferences", () => {
       enforcedAccount: {},
       enforcedAccountPermissions: {},
       enforcedPreferences: {},
-      $t: (key) => key,
+      $t: (key: string) => key,
     };
-    for (const [name, method] of Object.entries(UserEdit.methods)) {
-      editor[name] = method.bind(editor);
+    const editor = draft as typeof draft & EditorContext;
+    for (const [name, method] of Object.entries(methods)) {
+      Object.assign(editor, { [name]: method.bind(editor) });
     }
     editor.saveGroups = vi.fn();
     editor.syncEditAccountForm();
@@ -111,27 +142,26 @@ describe("password changes in user edit preferences", () => {
     await nextTick();
     const toggle = passwordChangeToggle();
     expect(toggle?.checked).toBe(initial);
-    toggle.click();
+    toggle?.click();
     await nextTick();
-    expect(getUserEditSession().user.requirePasswordChange).toBe(!initial);
-    expect(getUserEditSession().profileUser.requirePasswordChange).toBe(!initial);
+    expect(getUserEditSession()?.user?.requirePasswordChange).toBe(!initial);
+    expect(getUserEditSession()?.profileUser?.requirePasswordChange).toBe(!initial);
 
     await editor.save({ preventDefault: vi.fn() });
     expect(fetchURL).toHaveBeenCalledTimes(1);
-    const [url, request] = fetchURL.mock.calls[0];
+    const [url, request] = fetchURL.mock.calls[0] ?? [];
     expect(url).toMatch(/\/api\/users\?username=user$/);
-    expect(request.method).toBe("PATCH");
-    const body = JSON.parse(request.body);
+    expect(request?.method).toBe("PATCH");
+    const body = JSON.parse(String(request?.body)) as { which: string[]; data: Partial<UserObject> };
     expect(body).toEqual({
       which: ["requirePasswordChange"],
       data: { requirePasswordChange: !initial },
     });
 
-    app.unmount();
+    app?.unmount();
     root.remove();
-    // biome-ignore lint/nursery/noUnsafeMemberAccess: untyped JSON, type after TS conversion
     fetchJSON.mockResolvedValue({ ...user, ...body.data });
-    openPreferences(await getUser(user.username));
+    openPreferences(await getUser("user"));
     await nextTick();
     expect(passwordChangeToggle()?.checked).toBe(!initial);
   });

@@ -1,9 +1,12 @@
-import { createApp, nextTick } from "vue";
+import { type App, type ComponentPublicInstance, createApp, nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { createShare } from "@/api/share.ts";
+import type { SidebarLink } from "@/types/settings.ts";
+import type { Share } from "@/types/shares.ts";
 
 const { shareApiCreate, eventBusEmit, closeTopPrompt, showSuccessToast, showError, syncSidebarLinkDefaultsPolicy } =
   vi.hoisted(() => ({
-    shareApiCreate: vi.fn(),
+    shareApiCreate: vi.fn<typeof createShare>(),
     eventBusEmit: vi.fn(),
     closeTopPrompt: vi.fn(),
     showSuccessToast: vi.fn(),
@@ -47,23 +50,29 @@ vi.mock("@/components/sidebar/SidebarLinksEditor.vue", () => ({
 
 import SidebarLinks from "../SidebarLinks.vue";
 
-let app;
-let root;
-let vm;
+interface SidebarLinksProps {
+  context: "share";
+  shareData: { hash: string; sidebarLinks: SidebarLink[] };
+}
 
-function mountSidebarLinks(props) {
+interface SidebarLinksVm extends ComponentPublicInstance {
+  saveLinks(payload: { links: SidebarLink[]; showToolsInSidebar: boolean }): Promise<void>;
+}
+
+let app: App | undefined;
+let root: HTMLElement | undefined;
+
+function mountSidebarLinks(props: SidebarLinksProps): SidebarLinksVm {
   root = document.createElement("div");
   document.body.append(root);
-  app = createApp(SidebarLinks, props);
-  app.config.globalProperties.$t = (key) => key;
-  vm = app.mount(root);
-  return vm;
+  app = createApp(SidebarLinks, { ...props });
+  app.config.globalProperties.$t = (key: string) => key;
+  return app.mount(root) as SidebarLinksVm;
 }
 
 afterEach(() => {
   app?.unmount();
   app = undefined;
-  vm = undefined;
   root?.remove();
   root = undefined;
   vi.clearAllMocks();
@@ -71,7 +80,7 @@ afterEach(() => {
 
 describe("SidebarLinks prompt", () => {
   it("updates Share Defaults via eventBus without calling createShare", async () => {
-    const links = [{ name: "Docs", category: "custom", target: "https://example.com" }];
+    const links: SidebarLink[] = [{ name: "Docs", category: "custom", target: "https://example.com", icon: "link" }];
     const instance = mountSidebarLinks({
       context: "share",
       shareData: {
@@ -93,7 +102,7 @@ describe("SidebarLinks prompt", () => {
   });
 
   it("updates unsaved new share via eventBus without calling createShare", async () => {
-    const links = [{ name: "Docs", category: "custom", target: "https://example.com" }];
+    const links: SidebarLink[] = [{ name: "Docs", category: "custom", target: "https://example.com", icon: "link" }];
     const instance = mountSidebarLinks({
       context: "share",
       shareData: {
@@ -115,8 +124,8 @@ describe("SidebarLinks prompt", () => {
   });
 
   it("persists sidebar links via createShare for an existing share hash", async () => {
-    shareApiCreate.mockResolvedValue({});
-    const links = [{ name: "Docs", category: "custom", target: "https://example.com" }];
+    shareApiCreate.mockResolvedValue({} as Share);
+    const links: SidebarLink[] = [{ name: "Docs", category: "custom", target: "https://example.com", icon: "link" }];
     const instance = mountSidebarLinks({
       context: "share",
       shareData: {

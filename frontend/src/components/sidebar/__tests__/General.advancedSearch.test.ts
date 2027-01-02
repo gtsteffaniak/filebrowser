@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { UserObject } from "@/types/users.ts";
 
 const { store, mutations } = vi.hoisted(() => ({
-  store: { tool: null, share: false, user: {} },
+  store: {
+    tool: null as { component: string } | null,
+    share: false,
+    user: {} as Partial<UserObject>,
+  },
   mutations: { resetSelected: vi.fn(), showPrompt: vi.fn() },
 }));
 vi.mock("@/utils/users/auth.ts", () => ({ logout: vi.fn() }));
@@ -23,7 +28,21 @@ vi.mock("../Links.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/utils/files/url.ts", () => ({ default: {} }));
 import General from "../General.vue";
 
-const { computed, methods } = General;
+interface FileActionsContext {
+  isAdvancedSearch: boolean;
+  hideSidebarFileActions?: boolean;
+  isListingView?: boolean;
+}
+
+interface GeneralOptions {
+  computed: {
+    isAdvancedSearch(): boolean;
+    showFileActions(this: FileActionsContext): boolean;
+  };
+  methods: { openContextMenu(this: FileActionsContext): void };
+}
+
+const { computed, methods } = General as GeneralOptions;
 
 describe("sidebar File actions in advanced search", () => {
   beforeEach(() => {
@@ -68,8 +87,6 @@ describe("sidebar File actions in advanced search", () => {
 
   it("opens the create-only menu in the listing, without wiping the selection", () => {
     methods.openContextMenu.call({ isAdvancedSearch: false });
-    // Kurami32: resetSelected() here lost the caller's selection on mobile when
-    // using the File actions menu; `createOnly` already restricts the menu.
     expect(mutations.resetSelected).not.toHaveBeenCalled();
     expect(mutations.showPrompt).toHaveBeenCalledWith({
       name: "ContextMenu",

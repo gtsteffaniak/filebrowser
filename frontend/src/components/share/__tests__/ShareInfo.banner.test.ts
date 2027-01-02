@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp, h } from "vue";
+import { type App, type Component, createApp, h } from "vue";
+import type { PublicShareInfo } from "@/types/shares.ts";
 
-const { mockState } = vi.hoisted(() => ({ mockState: {} }));
+const { mockState } = vi.hoisted(() => ({ mockState: {} as { shareInfo?: Partial<PublicShareInfo>; req?: object } }));
 vi.mock("@/store", () => ({ state: mockState, getters: { getTime: () => "" } }));
 vi.mock("@/api/resources.ts", () => ({}));
 vi.mock("qrcode.vue", () => ({ default: { render: () => null } }));
 import FilesShareInfo from "../ShareInfoBanner.vue";
 import PromptShareInfo from "@/components/prompts/share/ShareInfo.vue";
 
-// Shape returned by GET /public/api/share/info: `bannerUrl` is set, `banner` is not.
 const publicShareInfo = {
   hash: "abc",
   shareType: "normal",
@@ -17,16 +17,16 @@ const publicShareInfo = {
   shareURL: "https://example.com/public/share/abc",
 };
 
-function render(component, props = {}) {
+function render(component: Component, props: { hash?: string; token?: string } = {}) {
   const el = document.createElement("div");
   const app = createApp({ render: () => h(component, props) });
-  app.config.globalProperties.$t = (key) => key;
+  app.config.globalProperties.$t = (key: string) => key;
   app.mount(el);
   return { el, app };
 }
 
 describe("share banner for public visitors", () => {
-  let mounted;
+  let mounted: { el: HTMLElement; app: App } | undefined;
   afterEach(() => mounted?.app.unmount());
 
   it("sidebar share info shows the banner from bannerUrl", () => {
@@ -34,7 +34,7 @@ describe("share banner for public visitors", () => {
     mounted = render(FilesShareInfo, { hash: "abc", token: "" });
     const img = mounted.el.querySelector(".banner img");
     expect(img).not.toBeNull();
-    expect(img.getAttribute("src")).toBe(publicShareInfo.bannerUrl);
+    expect(img?.getAttribute("src")).toBe(publicShareInfo.bannerUrl);
   });
 
   it("share info prompt shows the banner from bannerUrl", () => {
@@ -42,7 +42,7 @@ describe("share banner for public visitors", () => {
     mounted = render(PromptShareInfo);
     const img = mounted.el.querySelector(".banner img");
     expect(img).not.toBeNull();
-    expect(img.getAttribute("src")).toBe(publicShareInfo.bannerUrl);
+    expect(img?.getAttribute("src")).toBe(publicShareInfo.bannerUrl);
   });
 
   it("no banner block when the share has no banner", () => {

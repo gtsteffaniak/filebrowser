@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { fetchJSON as fetchApiJSON, fetchURL as fetchApiURL } from "@/api/utils.ts";
+import type { UserObject } from "@/types/users.ts";
 import { createUserEditSession, destroyUserEditSession } from "@/utils/users/userEditSession.ts";
 import { applySectionsToFlatUser, sectionsFromFlatUser } from "@/utils/users/userProfileSections.ts";
 
 const { fetchURL, fetchJSON, state, mutations, notify } = vi.hoisted(() => ({
-  fetchURL: vi.fn(),
-  fetchJSON: vi.fn(),
+  fetchURL: vi.fn<typeof fetchApiURL>(),
+  fetchJSON: vi.fn<typeof fetchApiJSON>(),
   state: { user: { username: "admin", permissions: { admin: true } }, enforcedUserDefaults: {} },
   mutations: { closeTopPrompt: vi.fn() },
   notify: { showSuccessToast: vi.fn(), showError: vi.fn() },
@@ -19,15 +21,42 @@ vi.mock("@/store/state.ts", () => ({ state }));
 vi.mock("@/store/mutations.ts", () => ({ mutations }));
 vi.mock("@/store/eventBus", () => ({ eventBus: { emit: vi.fn() } }));
 vi.mock("@/notify", () => ({ notify }));
-vi.mock("@/i18n/index.ts", () => ({ default: { global: { t: (key) => key } } }));
+vi.mock("@/i18n/index.ts", () => ({ default: { global: { t: (key: string) => key } } }));
 vi.mock("@/utils/users/auth.ts", () => ({ validateLogin: vi.fn() }));
 
 import UserEdit from "../UserEdit.vue";
 
-function openEditor(user, extra = {}) {
+interface NewUserExtras {
+  isNew: boolean;
+  globalVars: { passwordAvailable: boolean };
+  passwordPolicy: { valid: boolean; minLength: number };
+  canUpdatePassword: boolean;
+}
+
+interface EditorContext {
+  user: Partial<UserObject>;
+  profileUser: Partial<UserObject>;
+  originalSnapshot?: object;
+  syncEditAccountForm(): void;
+  buildEditableSnapshot(): object;
+  onLoginMethodChange(method: string): void;
+  save(event: Pick<Event, "preventDefault">): Promise<void>;
+  saveGroups(): void;
+}
+
+type EditorMethod = (this: EditorContext, ...args: never[]) => void;
+
+interface UserEditOptions {
+  data(...args: never[]): object;
+  methods: Record<string, EditorMethod>;
+}
+
+const { data, methods } = UserEdit as UserEditOptions;
+
+function openEditor(user: Partial<UserObject>, extra: Partial<NewUserExtras> = {}): EditorContext {
   applySectionsToFlatUser(user, sectionsFromFlatUser(user));
-  const editor = {
-    ...UserEdit.data(),
+  const draft = {
+    ...data(),
     user: { ...user },
     profileUser: { ...user },
     stateUser: state.user,
@@ -38,10 +67,11 @@ function openEditor(user, extra = {}) {
     enforcedAccount: {},
     enforcedAccountPermissions: {},
     enforcedPreferences: {},
-    $t: (key) => key,
+    $t: (key: string) => key,
   };
-  for (const [name, method] of Object.entries(UserEdit.methods)) {
-    editor[name] = method.bind(editor);
+  const editor = draft as typeof draft & EditorContext;
+  for (const [name, method] of Object.entries(methods)) {
+    Object.assign(editor, { [name]: method.bind(editor) });
   }
   editor.saveGroups = vi.fn();
   editor.syncEditAccountForm();
@@ -66,10 +96,10 @@ describe("login method changes in the user editor", () => {
     await editor.save({ preventDefault: vi.fn() });
 
     expect(fetchURL).toHaveBeenCalledTimes(1);
-    const [url, request] = fetchURL.mock.calls[0];
+    const [url, request] = fetchURL.mock.calls[0] ?? [];
     expect(url).toMatch(/\/api\/users\?username=user$/);
-    expect(request.method).toBe("PATCH");
-    expect(JSON.parse(request.body)).toEqual({
+    expect(request?.method).toBe("PATCH");
+    expect(JSON.parse(String(request?.body))).toEqual({
       which: ["loginMethod"],
       data: { loginMethod: "oidc" },
     });
@@ -82,16 +112,16 @@ describe("login method changes in the user editor", () => {
       passwordPolicy: { valid: false, minLength: 8 },
       canUpdatePassword: false,
     });
-    fetchURL.mockResolvedValue({ status: 201, headers: new Headers({ Location: "/api/users?username=user" }) });
+    fetchURL.mockResolvedValue(new Response(null, { status: 201, headers: { Location: "/api/users?username=user" } }));
     editor.onLoginMethodChange("oidc");
     await editor.save({ preventDefault: vi.fn() });
 
     expect(notify.showError).not.toHaveBeenCalled();
     expect(fetchURL).toHaveBeenCalledTimes(1);
-    const [url, request] = fetchURL.mock.calls[0];
+    const [url, request] = fetchURL.mock.calls[0] ?? [];
     expect(url).toMatch(/\/api\/users$/);
-    expect(request.method).toBe("POST");
-    expect(JSON.parse(request.body)).toEqual(expect.objectContaining({
+    expect(request?.method).toBe("POST");
+    expect(JSON.parse(String(request?.body))).toEqual(expect.objectContaining({
       data: expect.objectContaining({ loginMethod: "oidc" }),
     }));
   });

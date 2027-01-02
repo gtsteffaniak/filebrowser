@@ -1,14 +1,16 @@
 /** biome-ignore-all lint/correctness/noUnresolvedImports: false positives */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, nextTick } from "vue";
+import { type App, type ComponentPublicInstance, createApp, nextTick } from "vue";
+import type { createShare, getShares, removeShare, updateSharePath } from "@/api/share.ts";
+import type { Share as ShareLink } from "@/types/shares.ts";
 
 const { shareApiMock, storeMock } = vi.hoisted(() => ({
   shareApiMock: {
-    getShares: vi.fn(),
-    createShare: vi.fn(),
-    removeShare: vi.fn(),
-    updateSharePath: vi.fn(),
+    getShares: vi.fn<typeof getShares>(),
+    createShare: vi.fn<typeof createShare>(),
+    removeShare: vi.fn<typeof removeShare>(),
+    updateSharePath: vi.fn<typeof updateSharePath>(),
   },
   storeMock: {
     state: {
@@ -47,20 +49,27 @@ vi.mock("@/components/files/listing/FileList.vue", () => ({ default: { render: (
 
 import Share from "../Share.vue";
 
-let app;
-let root;
+type EditableLink = Pick<ShareLink, "hash" | "path" | "source" | "hasPassword" | "expire">;
 
-async function mountShare(props = {}) {
+interface ShareVm extends ComponentPublicInstance {
+  password: string;
+  editLink(link: EditableLink): void;
+}
+
+let app: App | undefined;
+let root: HTMLElement;
+
+async function mountShare(props: { editing?: boolean; link?: EditableLink } = {}): Promise<ShareVm> {
   root = document.createElement("div");
   document.body.append(root);
   app = createApp(Share, {
     item: { path: "/docs/file.txt", source: "default", name: "file.txt", isDir: false, type: "file" },
     ...props,
   });
-  app.config.globalProperties.$t = (key) => key;
-  app.config.globalProperties.$route = { params: {} };
+  app.config.globalProperties.$t = (key: string) => key;
+  Object.assign(app.config.globalProperties, { $route: { params: {} } });
   app.directive("focus", {});
-  const vm = app.mount(root);
+  const vm = app.mount(root) as ShareVm;
   await Promise.resolve();
   await nextTick();
   return vm;
@@ -70,15 +79,22 @@ function unmountShare() {
   app?.unmount();
   app = undefined;
   root?.remove();
-  root = undefined;
 }
 
-function getPasswordInput() {
-  return root.querySelector('input[autocomplete="new-password"]');
+function findPasswordInput() {
+  return root.querySelector<HTMLInputElement>('input[autocomplete="new-password"]');
 }
 
-function getToggleButton() {
-  return root.querySelector('input[autocomplete="new-password"] + button');
+function getPasswordInput(): HTMLInputElement {
+  const input = findPasswordInput();
+  if (!input) throw new Error("Missing password input");
+  return input;
+}
+
+function getToggleButton(): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>('input[autocomplete="new-password"] + button');
+  if (!button) throw new Error("Missing password toggle");
+  return button;
 }
 
 describe("Share dialog password visibility toggle", () => {
@@ -102,7 +118,7 @@ describe("Share dialog password visibility toggle", () => {
     expect(input.type).toBe("password");
     expect(button.getAttribute("aria-label")).toBe("general.show");
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    expect(button.textContent.trim()).toBe("visibility");
+    expect(button.textContent?.trim()).toBe("visibility");
 
     vm.password = "s3cr3t!";
     await nextTick();
@@ -114,7 +130,7 @@ describe("Share dialog password visibility toggle", () => {
     expect(input.value).toBe("s3cr3t!");
     expect(button.getAttribute("aria-label")).toBe("general.hide");
     expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(button.textContent.trim()).toBe("visibility_off");
+    expect(button.textContent?.trim()).toBe("visibility_off");
 
     button.click();
     await nextTick();
@@ -123,7 +139,7 @@ describe("Share dialog password visibility toggle", () => {
     expect(input.value).toBe("s3cr3t!");
     expect(button.getAttribute("aria-label")).toBe("general.show");
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    expect(button.textContent.trim()).toBe("visibility");
+    expect(button.textContent?.trim()).toBe("visibility");
   });
 
   it("works in edit mode when the share has no existing password", async () => {
@@ -148,12 +164,12 @@ describe("Share dialog password visibility toggle", () => {
     button.click();
     await nextTick();
     expect(input.type).toBe("text");
-    expect(button.textContent.trim()).toBe("visibility_off");
+    expect(button.textContent?.trim()).toBe("visibility_off");
 
     button.click();
     await nextTick();
     expect(input.type).toBe("password");
-    expect(button.textContent.trim()).toBe("visibility");
+    expect(button.textContent?.trim()).toBe("visibility");
   });
 
   it("works in edit mode after clicking Change on a password-protected share", async () => {
@@ -168,11 +184,11 @@ describe("Share dialog password visibility toggle", () => {
       },
     });
 
-    expect(getPasswordInput()).toBeNull();
+    expect(findPasswordInput()).toBeNull();
 
-    const changeButton = root.querySelector(".password-change-section button");
+    const changeButton = root.querySelector<HTMLButtonElement>(".password-change-section button");
     expect(changeButton).not.toBeNull();
-    changeButton.click();
+    changeButton?.click();
     await nextTick();
 
     const input = getPasswordInput();
@@ -202,7 +218,7 @@ describe("Share dialog password visibility toggle", () => {
 
     expect(getPasswordInput().type).toBe("password");
     expect(getToggleButton().getAttribute("aria-pressed")).toBe("false");
-    expect(getToggleButton().textContent.trim()).toBe("visibility");
+    expect(getToggleButton().textContent?.trim()).toBe("visibility");
   });
 
   it("resets password visibility when switching to edit another link", async () => {
@@ -221,6 +237,6 @@ describe("Share dialog password visibility toggle", () => {
     await nextTick();
 
     expect(getPasswordInput().type).toBe("password");
-    expect(getToggleButton().textContent.trim()).toBe("visibility");
+    expect(getToggleButton().textContent?.trim()).toBe("visibility");
   });
 });
