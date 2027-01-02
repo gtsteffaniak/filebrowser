@@ -1,9 +1,9 @@
 <template>
-  <div id="status-bar" :style="moveWithSidebar" :class="{ 'active': showStatusBar }" @contextmenu.prevent.stop @touchstart.stop @touchend.stop>
+  <div id="status-bar" :style="embedded ? undefined : moveWithSidebar" :class="{ 'active': embedded || showStatusBar, embedded }" @contextmenu.prevent.stop @touchstart.stop @touchend.stop>
     <div class="status-content" @contextmenu.prevent.stop @touchstart.stop @touchend.stop>
       <!-- Left side: selection/directory info and stats for the editor and markdown viewer -->
       <div class="status-info">
-        <template v-if="isEditorOrMarkdownView">
+        <template v-if="embedded || isEditorOrMarkdownView">
           <span>{{ editorStatsText }}</span>
         </template>
         <template v-else>
@@ -14,7 +14,7 @@
       </div>
       <!-- Right side: Slider to control the listing size or the font size in editor -->
       <div class="status-controls">
-        <div v-if="showGallerySizeSlider" class="gallery-size-control">
+        <div v-if="!embedded && showGallerySizeSlider" class="gallery-size-control">
           <span class="size-label">{{ $t("general.size") }}</span>
           <input
             v-model="gallerySize"
@@ -27,7 +27,7 @@
             @change="commitGallerySize"
           />
         </div>
-        <div v-if="currentView === 'editor'" class="gallery-size-control">
+        <div v-if="embedded || currentView === 'editor'" class="gallery-size-control">
           <span class="size-label">{{ $t("general.size") }}</span>
           <input
             v-model="editorFontSize"
@@ -50,6 +50,12 @@ import { getHumanReadableFilesize } from "@/utils/files/files.ts";
 
 export default {
   name: "StatusBar",
+  props: {
+    embedded: {
+      type: Boolean,
+      default: false,
+    },
+  },
   data() {
     return {
       gallerySize: state.user?.gallerySize,
@@ -162,12 +168,15 @@ export default {
     },
   },
   mounted() {
-    window.addEventListener('wheel', this.handleWheel, { passive: false });
+    this.wheelTarget().addEventListener('wheel', this.handleWheel, { passive: false });
   },
   beforeUnmount() {
-    window.removeEventListener('wheel', this.handleWheel);
+    this.wheelTarget().removeEventListener('wheel', this.handleWheel);
   },
   methods: {
+    wheelTarget() {
+      return this.embedded ? this.$el.parentElement : window;
+    },
     updateGallerySize(event) {
       const newValue = Number.parseInt(event.target.value, 10);
       this.gallerySize = newValue;
@@ -219,7 +228,7 @@ export default {
           mutations.setGallerySize(newSize);
           this.adjustViewMode();
         }
-      } else if (this.currentView === 'editor') {
+      } else if (this.embedded || this.currentView === 'editor') {
         event.preventDefault();
         const newSize = Math.min(24, Math.max(8, this.editorFontSize - delta));
         if (newSize !== this.editorFontSize) {
@@ -253,6 +262,12 @@ export default {
 #status-bar.active {
   bottom: 0;
   pointer-events: auto;
+}
+
+#status-bar.embedded {
+  position: static;
+  flex-shrink: 0;
+  transition: none;
 }
 
 .status-content {

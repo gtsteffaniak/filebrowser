@@ -71,7 +71,7 @@ import { useI18n } from "@/i18n/index.ts";
 import SettingsItem from "@/components/settings/SettingsItem.vue";
 import ExpandDropdown from "@/components/ui/controls/ExpandDropdown.vue";
 import ToggleSwitch from "@/components/ui/controls/ToggleSwitch.vue";
-import type { SearchFilters } from "@/composables/search/useSearchFilters.ts";
+import type { SearchFilters } from "@/composables/tools/search/useSearchFilters.ts";
 
 // Whether the options are open
 const expanded = defineModel<boolean>("expanded", { required: true });
@@ -122,20 +122,5 @@ const mediaTypeOptions = computed(() => [
 .search-filter-dropdowns :deep(.expand-dropdown-anchor.menu-panel) {
   min-width: 0;
 }
-
-@media (width <= 768px) {
-  .constraints .sizeInputWrapper {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5em;
-    flex: 1 1 100%;
-  }
-
-  .constraints .sizeInputWrapper .sizeInput {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    margin: 0;
-  }
-}
 </style>
+<style scoped src="@/css/components/SearchFilters.css"></style>

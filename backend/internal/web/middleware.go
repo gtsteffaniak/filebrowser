@@ -390,11 +390,6 @@ func withOrWithoutUserHelper(fn handleFunc) handleFunc {
 		// Try to authenticate user first
 		status, err := withUserHelper(nil)(w, r, data)
 		if err == nil && status < 400 {
-			if data.ShareValid && data.Share.Hash != "" {
-				if data.User != nil {
-					data.User.CustomTheme = data.Share.ShareTheme
-				}
-			}
 			return fn(w, r, data)
 		}
 
@@ -404,9 +399,6 @@ func withOrWithoutUserHelper(fn handleFunc) handleFunc {
 			userFromExpiredToken := extractUserFromExpiredToken(r, data)
 			if userFromExpiredToken != nil {
 				data.User = userFromExpiredToken
-				if data.ShareValid && data.Share.Hash != "" {
-					data.User.CustomTheme = data.Share.ShareTheme
-				}
 				SetUserInResponseWriter(w, data.User)
 				return fn(w, r, data)
 			}
@@ -418,9 +410,6 @@ func withOrWithoutUserHelper(fn handleFunc) handleFunc {
 			state.ApplyUserDefaults(data.User)
 			// Clear any user data that might have been partially set
 			data.Token = ""
-			if data.ShareValid && data.Share.Hash != "" {
-				data.User.CustomTheme = data.Share.ShareTheme
-			}
 			// Call the handler function without user context
 			return fn(w, r, data)
 		}

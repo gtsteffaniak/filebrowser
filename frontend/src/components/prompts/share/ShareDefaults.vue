@@ -6,6 +6,7 @@
       v-else
       v-model="values"
       enforceable
+      :include-user-themes="false"
       :enforced="enforced"
       :read-only-source="false"
       @enforced-change="({ field, value }) => onEnforcedChange(field, value)"

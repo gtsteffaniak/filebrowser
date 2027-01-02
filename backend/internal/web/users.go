@@ -203,6 +203,9 @@ func usersPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	plaintextPassword := req.User.Password
 	err = state.CreateUserKeepingProfile(&req.User, plaintextPassword)
 	if err != nil {
+		if status := themeErrStatus(err); status != http.StatusInternalServerError {
+			return status, fmt.Errorf("invalid theme selection")
+		}
 		return http.StatusInternalServerError, err
 	}
 	if dirErr := files.MakeUserDirs(&req.User, true); dirErr != nil {
@@ -214,14 +217,11 @@ func usersPostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	return http.StatusCreated, nil
 }
 
-// nonAdminEditableFieldNameSet returns User.NonAdminEditable struct field names (e.g. "Locale", "Preview").
-func nonAdminEditableFieldNameSet() map[string]struct{} {
-	m := make(map[string]struct{})
-	t := reflect.TypeOf(users.NonAdminEditable{})
-	for i := 0; i < t.NumField(); i++ {
-		m[t.Field(i).Name] = struct{}{}
-	}
-	return m
+// nonAdminEditableJSONFieldSet returns lowercase JSON keys for User.NonAdminEditable fields.
+func nonAdminEditableJSONFieldSet() map[string]struct{} {
+	out := make(map[string]struct{})
+	collectStructJSONFieldTags(reflect.TypeOf(users.NonAdminEditable{}), out)
+	return out
 }
 
 // frontendUserPatchableJSONFields lists JSON keys allowed in PATCH which (FrontendUser + password).
@@ -279,19 +279,19 @@ func validatePatchWhich(which []string) error {
 // validateNonAdminSelfPatchWhich rejects self-service PATCH attempts that touch privileged fields.
 // Non-admins may only update NonAdminEditable profile fields, plus password (with X-Password) and otpEnabled.
 func validateNonAdminSelfPatchWhich(which []string) error {
-	allowed := nonAdminEditableFieldNameSet()
+	allowed := nonAdminEditableJSONFieldSet()
 	for _, w := range which {
-		f := utils.CapitalizeFirst(strings.TrimSpace(w))
-		if f == "" {
+		w = strings.TrimSpace(w)
+		if w == "" {
 			return fmt.Errorf("which must not contain empty field names")
 		}
-		if strings.EqualFold(f, "PasskeyCredentials") {
+		if strings.EqualFold(w, "passkeyCredentials") {
 			return fmt.Errorf("passkeys can only be managed through the passkey registration endpoints")
 		}
-		if strings.EqualFold(f, "Password") || strings.EqualFold(f, "OtpEnabled") {
+		if strings.EqualFold(w, "password") || strings.EqualFold(w, "otpEnabled") {
 			continue
 		}
-		if _, ok := allowed[f]; !ok {
+		if _, ok := allowed[strings.ToLower(w)]; !ok {
 			return fmt.Errorf("cannot update privileged user fields without admin permissions")
 		}
 	}
@@ -304,16 +304,16 @@ func userPutOnlyNonAdminEditableFields(which []string) bool {
 	if len(which) == 0 {
 		return false
 	}
-	allowed := nonAdminEditableFieldNameSet()
+	allowed := nonAdminEditableJSONFieldSet()
 	for _, w := range which {
-		f := utils.CapitalizeFirst(strings.TrimSpace(w))
-		if f == "" {
+		w = strings.TrimSpace(w)
+		if w == "" {
 			return false
 		}
-		if strings.EqualFold(f, "Password") || strings.EqualFold(f, "PasskeyCredentials") {
+		if strings.EqualFold(w, "password") || strings.EqualFold(w, "passkeyCredentials") {
 			return false
 		}
-		if _, ok := allowed[f]; !ok {
+		if _, ok := allowed[strings.ToLower(w)]; !ok {
 			return false
 		}
 	}
@@ -446,6 +446,14 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		}
 	}
 
+	if state.FieldListIncludes(req.Which, "customThemeId") {
+		normalized, themeErr := state.ValidateThemeSelection(&uValue, req.User.CustomThemeID, false)
+		if themeErr != nil {
+			return http.StatusBadRequest, fmt.Errorf("invalid theme selection")
+		}
+		req.User.CustomThemeID = normalized
+	}
+
 	if state.FieldListIncludes(req.Which, "maxConcurrentTranscodes") {
 		if ceiling := settings.TranscodeMaxConcurrentPerUser(); ceiling > 0 && req.User.MaxConcurrentTranscodes > ceiling {
 			req.User.MaxConcurrentTranscodes = ceiling
@@ -464,6 +472,9 @@ func userPatchHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		}
 		if stderrors.As(err, &locked) || stderrors.As(err, &mismatch) || stderrors.As(err, &enforcedLink) || stderrors.As(err, &enforcedTool) {
 			return http.StatusForbidden, err
+		}
+		if status := themeErrStatus(err); status != http.StatusInternalServerError {
+			return status, fmt.Errorf("invalid theme selection")
 		}
 		return http.StatusBadRequest, err
 	}

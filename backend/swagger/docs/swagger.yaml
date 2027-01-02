@@ -1163,6 +1163,10 @@ definitions:
       quotaLimitBytes:
         type: integer
       shareTheme:
+        description: v2.2.x legacy; ignored at runtime in v2.3.0+
+        type: string
+      shareThemeId:
+        description: Theme Studio id for enforced default share theme
         type: string
       shareType:
         type: string
@@ -1251,9 +1255,8 @@ definitions:
       customThemes:
         additionalProperties:
           $ref: '#/definitions/settings.CustomTheme'
-        description: A list of custom css files that each user can select to override
-          the default styling. if "default" is key name then it will be the default
-          option.
+        description: Deprecated v2.2.x config section; ignored at runtime (themes
+          live in SQLite).
         type: object
       darkBackground:
         description: Specify a valid CSS color property value to use as the background
@@ -1500,7 +1503,10 @@ definitions:
   settings.UserDefaultsUI:
     properties:
       customTheme:
-        description: Name of theme to use chosen from custom themes config
+        description: v2.2.x rollback only; not used in v2.3.0+
+        type: string
+      customThemeId:
+        description: Theme Studio id for new-user default theme
         type: string
       darkMode:
         allOf:
@@ -1599,6 +1605,10 @@ definitions:
       quotaLimitBytes:
         type: integer
       shareTheme:
+        description: Legacy config theme name (downgrade-safe).
+        type: string
+      shareThemeId:
+        description: Theme Studio id; ignored by older releases.
         type: string
       shareType:
         type: string
@@ -1725,6 +1735,10 @@ definitions:
       quotaUsedBytes:
         type: integer
       shareTheme:
+        description: Legacy config theme name (downgrade-safe).
+        type: string
+      shareThemeId:
+        description: Theme Studio id; ignored by older releases.
         type: string
       shareType:
         type: string
@@ -1832,6 +1846,10 @@ definitions:
       quotaLimitBytes:
         type: integer
       shareTheme:
+        description: Legacy config theme name (downgrade-safe).
+        type: string
+      shareThemeId:
+        description: Theme Studio id; ignored by older releases.
         type: string
       shareType:
         type: string
@@ -1911,7 +1929,10 @@ definitions:
           self-service PATCH.
         type: boolean
       customTheme:
-        description: Name of theme to use chosen from custom themes config.
+        description: Legacy config theme name (downgrade-safe; v2.2.2 reads this field).
+        type: string
+      customThemeId:
+        description: Theme Studio selection by id; ignored by older releases.
         type: string
       darkMode:
         allOf:

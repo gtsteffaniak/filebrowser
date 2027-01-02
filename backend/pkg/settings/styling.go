@@ -77,32 +77,6 @@ func FallbackColor(val, defaultColor string) string {
 	return defaultColor
 }
 
-func addCustomTheme(name, description, cssFilePath string) {
-	// Store only file path in config (for YAML export)
-	Config.Frontend.Styling.CustomThemes[name] = CustomTheme{
-		Description: description,
-		CSS:         cssFilePath, // Store file path, not content
-	}
-
-	// Load CSS content for runtime use (frontend consumption)
-	cssContent := ""
-	if cssFilePath != "" {
-		var err error
-		cssContent, err = readCustomCSS(cssFilePath)
-		if err != nil {
-			logger.Warning(err.Error())
-			return
-		}
-
-	}
-	Config.Frontend.Styling.CustomThemeOptions[name] = CustomTheme{
-		Description: description,
-		CSS:         cssFilePath,
-		CssRaw:      cssContent, // Store loaded content
-	}
-	logger.Debugf("Added custom theme: %s", name)
-}
-
 func readCustomCSS(path string) (string, error) {
 	if path == "" {
 		return "", errors.New("path is empty")

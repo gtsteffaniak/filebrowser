@@ -1,6 +1,7 @@
 import { setActiveViewGrantScope } from "@/api/viewToken.js";
 import { markRaw, toRaw } from "vue";
 import { resourcesApi, usersApi } from "@/api/index.js";
+import { getCurrentTheme, listSelectableThemes } from "@/api/themes.ts";
 import {
   getEnforcedUserDefaults,
   getSharedMediaSettings,
@@ -12,7 +13,7 @@ import { detectLocale, setLocale } from "@/i18n/index.ts";
 import { notify } from "@/notify/index.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import url from "@/utils/files/url.ts";
-import { normalizeDarkMode } from "@/utils/ui/theme.ts";
+import { applyUserThemeCSS, clearUserThemeCSS, normalizeDarkMode } from "@/utils/ui/theme.ts";
 import { getTypeInfo } from "@/utils/files/mimetype.ts";
 import { getObjectProperty, setObjectProperty, omitObjectProperty } from '@/utils/browser/object.ts';
 import { sortedItems } from "@/utils/listing/sort.ts";
@@ -26,8 +27,10 @@ import {
 import { getters } from "./getters.ts";
 import { state } from "./state.ts";
 
-/** Monotonic id so stale syncMediaSettings responses cannot overwrite newer state. */
+/** Monotonic id so stale responses cannot overwrite newer state */
 let mediaSettingsSyncGeneration = 0;
+let appliedThemeGeneration = 0;
+let themeCatalogGeneration = 0;
 import type { SourceInfo, SourceInfoUpdate } from "@/types/sources.ts";
 import type { Prompt, RouteObject, StoreState } from "./types.ts";
 import type { DisplayPreference, DisplayPreferences, UserObject, UserScope } from "@/types/users.ts";
@@ -255,6 +258,26 @@ export const mutations = {
   },
   toggleSplitView: () => {
     mutations.setMarkdownSplitView(!state.editor.markdownSplitView);
+  },
+  setThemeStudioSplitPercent: (value: number) => {
+    const next = Math.min(80, Math.max(20, value));
+    if (next === state.themeStudioSplitPercent) return;
+    state.themeStudioSplitPercent = next;
+    sessionStorage.setItem("themeStudioSplitPercent", String(next));
+  },
+  setThemeStudioActiveThemeId: (id: string | null) => {
+    if (id === state.themeStudio.activeThemeId) return;
+    state.themeStudio.activeThemeId = id;
+  },
+  setThemeStudioDirty: (value: boolean) => {
+    if (value === state.themeStudio.dirty) return;
+    state.themeStudio.dirty = value;
+  },
+  setSavedCustomTheme: (id: string) => {
+    if (state.user) state.user = { ...state.user, customThemeId: id };
+  },
+  setThemeCatalog: (catalog: StoreState["themeCatalog"]) => {
+    state.themeCatalog = catalog;
   },
   setEditorScrollRatio: (ratio: number, source: StoreState['editor']['scrollSource']) => {
     state.editor.scrollRatio = ratio;
@@ -661,6 +684,9 @@ export const mutations = {
   },
   setCurrentUser: async (value: Partial<UserObject> | null) => {
     try {
+      if (!value || value.id !== state.user?.id) {
+        themeCatalogGeneration++;
+      }
       // If value is null or undefined, emit state change and exit early
       if (!value) {
         state.user = null as unknown as UserObject;
@@ -668,6 +694,8 @@ export const mutations = {
         state.sidebarLinkDefaultsPolicy = { items: [] };
         state.shareDefaultsPolicy = { values: {}, enforced: {} };
         state.toolAccessDefaultsPolicy = { items: [] };
+        state.themeCatalog = { system: [], mine: [], quota: { limit: 0, used: 0, disabled: true, canCreate: false } };
+        clearUserThemeCSS();
         return;
       }
       if (value.username !== "anonymous") {
@@ -836,6 +864,43 @@ export const mutations = {
       state.toolAccessDefaultsPolicy = { items: [] };
     }
   },
+  syncThemeCatalog: async () => {
+    themeCatalogGeneration++;
+    if (
+      !getters.isLoggedIn() ||
+      getters.isShare() ||
+      state.user?.username === "anonymous"
+    ) {
+      state.themeCatalog = { system: [], mine: [], quota: { limit: 0, used: 0, disabled: true, canCreate: false } };
+      return;
+    }
+    const generation = themeCatalogGeneration;
+    try {
+      const data = await listSelectableThemes();
+      if (generation !== themeCatalogGeneration) {
+        return;
+      }
+      state.themeCatalog = {
+        system: data?.system || [],
+        mine: data?.mine || [],
+        quota: data?.quota || { limit: 0, used: 0, disabled: true, canCreate: false },
+      };
+    } catch {
+      // Keep last catalog; picker falls back to empty.
+    }
+  },
+  syncAppliedTheme: async () => {
+    const generation = ++appliedThemeGeneration;
+    try {
+      const payload = await getCurrentTheme(getters.shareHash());
+      if (generation !== appliedThemeGeneration || state.route?.name === "ThemeRecovery") {
+        return;
+      }
+      applyUserThemeCSS(payload?.css || "");
+    } catch {
+      // Keep bootstrap CSS already on the page.
+    }
+  },
   syncShareDefaultsPolicy: async () => {
     if (
       !getters.isLoggedIn() ||
@@ -971,7 +1036,7 @@ export const mutations = {
         "locale",
         "dateFormat",
         "themeColor",
-        "customTheme",
+        "customThemeId",
         "quickDownload",
         "preview",
         "stickySidebar",

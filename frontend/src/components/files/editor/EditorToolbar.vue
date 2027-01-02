@@ -161,6 +161,9 @@ const props = withDefaults(defineProps<{
   editor?: Ace.Editor | null;
   isMarkdown?: boolean;
   showSave?: boolean;
+  saveDisabled?: boolean;
+  /** Replace the standard tools after Save, Undo and Redo. */
+  actions?: ToolbarButton[];
   saveHandler?: (() => Promise<void>) | null;
 }>(), {
   editor: null,
@@ -229,7 +232,6 @@ const toolbarButtons = computed((): ToolbarButton[] => {
   const alwaysAvailable: ToolbarButton[] = [
     { id: "undo", icon: "undo", title: t("editor.md.undo"), action: () => undo(), disabled: !canUndo.value, sticky: true },
     { id: "redo", icon: "redo", title: t("editor.md.redo"), action: () => redo(), disabled: !canRedo.value, sticky: true },
-    { id: "find", icon: "search", title: t("general.search"), action: () => openFind() },
   ];
   if (props.showSave) {
     alwaysAvailable.unshift({
@@ -237,10 +239,12 @@ const toolbarButtons = computed((): ToolbarButton[] => {
       icon: { idle: "save", saving: "save", success: "check", error: "error" }[saveState.value],
       title: t("general.save"),
       action: () => save(),
-      disabled: saveState.value === "saving",
+      disabled: props.saveDisabled || saveState.value === "saving",
       sticky: true,
     });
   }
+  if (props.actions) return [...alwaysAvailable, ...props.actions];
+  alwaysAvailable.push({ id: "find", icon: "search", title: t("general.search"), action: () => openFind() });
   const isJson = state.req?.type === "application/json"
   if (isJson && getters.sourcePermissions().modify) {
     alwaysAvailable.push({
@@ -357,7 +361,7 @@ function formatJSON() {
 }
 
 async function save() {
-  if (!props.saveHandler || saveState.value === "saving") return;
+  if (props.saveDisabled || !props.saveHandler || saveState.value === "saving") return;
   if (saveResetTimer) clearTimeout(saveResetTimer);
   saveState.value = "saving";
   try {

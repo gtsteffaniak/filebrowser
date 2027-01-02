@@ -85,6 +85,22 @@ func GetShareDefaults() settings.ShareDefaults {
 	return shareDefaultsDefault
 }
 
+// UsableShareDefaults returns the share defaults and enforcement to apply to users.
+func UsableShareDefaults() (settings.ShareDefaults, settings.ShareDefaultsEnforcement) {
+	defaults, enforced := GetShareDefaults(), GetEnforcedShareDefaults()
+	if defaults.ShareThemeID == "" {
+		return defaults, enforced
+	}
+	id, err := ValidateThemeSelection(nil, defaults.ShareThemeID, true)
+	if err != nil {
+		enforced.ShareTheme = false
+		defaults.ShareThemeID = ""
+	} else {
+		defaults.ShareThemeID = id
+	}
+	return defaults, enforced
+}
+
 // GetEnforcedShareDefaults returns share enforcement flags.
 func GetEnforcedShareDefaults() settings.ShareDefaultsEnforcement {
 	shareDefaultsMu.RLock()
@@ -113,23 +129,27 @@ func IsShareDefaultsPersistenceError(err error) bool {
 }
 
 func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	shareDefaultsMu.Lock()
+	defer shareDefaultsMu.Unlock()
 
-	newValues := shareDefaultsDefault
-	newEnforced := shareDefaultsEnforcedDefault
+	curValues := shareDefaultsDefault
+	curEnforced := shareDefaultsEnforcedDefault
+
+	newValues := curValues
+	newEnforced := curEnforced
 
 	if len(valuesPatch) > 0 {
-		merged, mergeErr := settings.MergeShareDefaultsPatchJSON(shareDefaultsDefault, valuesPatch)
+		merged, mergeErr := settings.MergeShareDefaultsPatchJSON(curValues, valuesPatch)
 		if mergeErr != nil {
-			shareDefaultsMu.Unlock()
 			return mergeErr
 		}
 		newValues = merged
 	}
 	if len(enforcedPatch) > 0 {
-		merged, mergeErr := settings.MergeShareEnforcedPatchJSON(shareDefaultsEnforcedDefault, enforcedPatch)
+		merged, mergeErr := settings.MergeShareEnforcedPatchJSON(curEnforced, enforcedPatch)
 		if mergeErr != nil {
-			shareDefaultsMu.Unlock()
 			return mergeErr
 		}
 		newEnforced = merged
@@ -137,29 +157,42 @@ func patchShareDefaultsLocked(valuesPatch, enforcedPatch []byte) error {
 
 	saveValues := len(valuesPatch) > 0
 	saveEnforced := len(enforcedPatch) > 0
-	if saveValues && saveEnforced {
-		if saveErr := saveShareDefaultsCombined(newValues, newEnforced); saveErr != nil {
-			shareDefaultsMu.Unlock()
-			return saveErr
-		}
-	} else if saveValues {
-		if saveErr := sqlDb.SaveSetting(shareDefaultsDefaultSettingKey, newValues); saveErr != nil {
-			shareDefaultsMu.Unlock()
-			return fmt.Errorf("save share defaults: %w", saveErr)
-		}
-	} else if saveEnforced {
-		if saveErr := sqlDb.SaveSetting(shareDefaultsEnforcedDefaultKey, newEnforced); saveErr != nil {
-			shareDefaultsMu.Unlock()
-			return fmt.Errorf("save enforced share defaults: %w", saveErr)
+
+	if !saveValues && !saveEnforced {
+		return nil
+	}
+
+	if saveValues && patchTouchesShareThemeID(valuesPatch) {
+		if strings.TrimSpace(newValues.ShareThemeID) != "" {
+			normalized, themeErr := validateThemeSelectionLocked(nil, newValues.ShareThemeID, true)
+			if themeErr != nil {
+				return themeErr
+			}
+			newValues.ShareThemeID = normalized
 		}
 	}
 
-	shareDefaultsDefault = newValues
-	shareDefaultsEnforcedDefault = newEnforced
-	if len(valuesPatch) > 0 {
+	if saveValues && saveEnforced {
+		if saveErr := saveShareDefaultsCombined(newValues, newEnforced); saveErr != nil {
+			return saveErr
+		}
+		shareDefaultsDefault = newValues
+		shareDefaultsEnforcedDefault = newEnforced
 		settings.Config.ShareDefaults = newValues
+		return nil
 	}
-	shareDefaultsMu.Unlock()
+	if saveValues {
+		if saveErr := sqlDb.SaveSetting(shareDefaultsDefaultSettingKey, newValues); saveErr != nil {
+			return fmt.Errorf("save share defaults: %w", saveErr)
+		}
+		shareDefaultsDefault = newValues
+		settings.Config.ShareDefaults = newValues
+		return nil
+	}
+	if saveErr := sqlDb.SaveSetting(shareDefaultsEnforcedDefaultKey, newEnforced); saveErr != nil {
+		return fmt.Errorf("save enforced share defaults: %w", saveErr)
+	}
+	shareDefaultsEnforcedDefault = newEnforced
 	return nil
 }
 
@@ -184,4 +217,20 @@ func saveShareDefaultsCombined(newValues settings.ShareDefaults, newEnforced set
 		return fmt.Errorf("save share defaults: %w", err)
 	}
 	return nil
+}
+
+func patchTouchesShareThemeID(patchJSON []byte) bool {
+	if len(patchJSON) == 0 {
+		return false
+	}
+	paths, err := settings.CollectJSONPatchLeafPaths(patchJSON)
+	if err != nil {
+		return false
+	}
+	for _, p := range paths {
+		if p == "shareThemeId" {
+			return true
+		}
+	}
+	return false
 }

@@ -454,21 +454,10 @@ function cancelChanges() {
 }
 </script>
 
+<style scoped src="@/css/components/Access.css"></style>
 <style scoped>
 .form-flex-group {
   margin-top: 1em;
-}
-
-.form-flex-group > .expand-dropdown.form-compact.access-type {
-  flex: 0 0 8em;
-  width: 8em;
-  min-width: 8em;
-}
-
-.form-flex-group > .expand-dropdown.form-compact.access-list {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
 }
 
 .banner-content {

@@ -5,8 +5,9 @@
       :class="{ 'viewer-mode': viewerMode }"
       :style="isSplitActive ? { flexBasis: `${editorPanePercent}%` } : {}"
     >
-      <EditorToolbar v-if="showEditorToolbar" ref="toolbar" :editor="editor" :is-markdown="isMarkdownFile" :show-save="!viewerMode" :save-handler="handleEditorValueRequest" />
+      <EditorToolbar v-if="showEditorToolbar && !hideToolbar" ref="toolbar" :editor="editor" :is-markdown="isMarkdownFile" :show-save="!viewerMode" :save-handler="handleEditorValueRequest" />
       <div id="editor" ref="editorEl"></div>
+      <StatusBar v-if="statusBar" embedded />
     </div>
     <MarkdownSplitView
       v-if="isMarkdownFile"
@@ -35,9 +36,11 @@ import "ace-builds/src-noconflict/ext-searchbox";
 import "ace-builds/src-min-noconflict/ext-language_tools";
 import "ace-builds/src-min-noconflict/theme-chrome";
 import "ace-builds/src-min-noconflict/theme-tomorrow_night_bright";
+import "ace-builds/src-min-noconflict/mode-css";
 import "ace-builds/src-min-noconflict/mode-yaml";
 import "ace-builds/src-min-noconflict/mode-json";
 import "ace-builds/src-min-noconflict/mode-markdown";
+import StatusBar from "@/components/layout/StatusBar.vue";
 import EditorToolbar from "@/components/files/editor/EditorToolbar.vue";
 import MarkdownSplitView from "@/components/files/editor/MarkdownSplitView.vue";
 import { editorConfig, type EditorConfig } from "@/utils/config/editorConfig.ts";
@@ -51,12 +54,18 @@ const props = withDefaults(defineProps<{
   content?: string;
   editorMode?: string;
   readOnly?: boolean | null;
+  hideToolbar?: boolean;
+  statusBar?: boolean;
 }>(), {
   viewerMode: false,
   content: "",
   editorMode: "yaml", // Default to YAML for config viewing
   readOnly: null, // null means auto-determine
+  hideToolbar: false,
+  statusBar: false,
 });
+
+const emit = defineEmits<{ ready: [editor: Ace.Editor] }>();
 
 const THEME_DARK = "ace/theme/tomorrow_night_bright";
 const THEME_LIGHT = "ace/theme/chrome";
@@ -661,7 +670,7 @@ function scheduleStatsUpdate(editorInstance?: Ace.Editor) {
     updateEditorStats();
     if (editorInstance && editor.value === editorInstance) {
       const dirty = editorInstance.getValue() !== savedContent;
-      if (isDirty !== dirty) {
+      if (!props.viewerMode && isDirty !== dirty) {
         isDirty = dirty;
         mutations.setEditorDirty(dirty);
       }
@@ -729,6 +738,7 @@ onMounted(async () => {
     initializeEditor();
     applyFontSize();
     void setupViewerResizeObserver();
+    if (editor.value) emit("ready", editor.value);
     return;
   }
 
@@ -810,7 +820,7 @@ defineExpose({ getValue });
 }
 
 #editor-root.split-active #editor-container {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
   position: relative;
 }

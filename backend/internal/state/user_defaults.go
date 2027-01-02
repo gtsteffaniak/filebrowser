@@ -74,6 +74,9 @@ func InitUserDefaultsSettings() error {
 		return fmt.Errorf("load enforced user defaults: %w", err)
 	}
 
+	defaults = settings.SanitizeUserDefaultsThemeV23(defaults)
+	enforcedDefault = settings.SanitizeUserDefaultsEnforcementV23(enforcedDefault)
+
 	userDefaultsMu.Lock()
 	userDefaultsDefault = defaults
 	userDefaultsEnforcedDefault = enforcedDefault
@@ -225,20 +228,29 @@ func PatchUserDefaults(patchJSON []byte) error {
 	if err := settings.ValidateUserDefaultsPatchNotConfigLocked(patchJSON); err != nil {
 		return err
 	}
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	userDefaultsMu.Lock()
+	defer userDefaultsMu.Unlock()
 	merged, mergeErr := settings.MergeUserDefaultsPatchJSON(userDefaultsDefault, patchJSON)
 	if mergeErr != nil {
-		userDefaultsMu.Unlock()
 		return mergeErr
 	}
+	merged = settings.SanitizeUserDefaultsThemeV23(merged)
+	if patchTouchesCustomThemeID(patchJSON) {
+		if strings.TrimSpace(merged.UI.CustomThemeID) != "" {
+			normalized, themeErr := validateThemeSelectionLocked(nil, merged.UI.CustomThemeID, true)
+			if themeErr != nil {
+				return themeErr
+			}
+			merged.UI.CustomThemeID = normalized
+		}
+	}
 	if saveErr := sqlDb.SaveSetting(userDefaultsDefaultSettingKey, merged); saveErr != nil {
-		userDefaultsMu.Unlock()
 		return fmt.Errorf("save user defaults: %w", saveErr)
 	}
 	userDefaultsDefault = merged
 	settings.Config.UserDefaults = merged
-	userDefaultsMu.Unlock()
-
 	return nil
 }
 
@@ -250,6 +262,7 @@ func PatchUserDefaultsEnforced(patchJSON []byte) error {
 		userDefaultsMu.Unlock()
 		return mergeErr
 	}
+	merged = settings.SanitizeUserDefaultsEnforcementV23(merged)
 	if saveErr := sqlDb.SaveSetting(userDefaultsEnforcedDefaultKey, merged); saveErr != nil {
 		userDefaultsMu.Unlock()
 		return fmt.Errorf("save enforced user defaults: %w", saveErr)
@@ -341,4 +354,20 @@ func applyToolAccessDefaults(u *users.User) {
 	doc := EffectiveToolAccessDefaults()
 	toolaccess.MergeDefaultToolAccess(u, doc)
 	toolaccess.MergeEnforcedToolAccess(u, doc)
+}
+
+func patchTouchesCustomThemeID(patchJSON []byte) bool {
+	if len(patchJSON) == 0 {
+		return false
+	}
+	paths, err := settings.CollectJSONPatchLeafPaths(patchJSON)
+	if err != nil {
+		return false
+	}
+	for _, p := range paths {
+		if p == "ui.customThemeId" {
+			return true
+		}
+	}
+	return false
 }

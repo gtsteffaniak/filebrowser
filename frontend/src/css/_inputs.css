@@ -30,7 +30,6 @@
   opacity: 0.75;
 }
 
-/* ExpandDropdown renders its own surface; avoid double-styling when .input is on the wrapper */
 .expand-dropdown.input,
 .expand-dropdown.input:hover,
 .expand-dropdown.input:focus {
@@ -84,7 +83,7 @@ input.sizeInput:disabled {
 
 .sizeInput {
   text-align: center;
-  border-radius: 0.5em;
+  border-radius: var(--borderRadius);
   padding: 0.5em;
   border: var(--borderWidth) solid var(--surfaceSecondary);
   margin-right: 0.5em;

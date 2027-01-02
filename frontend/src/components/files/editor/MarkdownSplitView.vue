@@ -1,21 +1,19 @@
 <template>
-  <template v-if="active">
-    <div
-      class="split-divider"
-      :class="{ resizing: isResizing }"
-      @mousedown="startResize"
-      @touchstart="startResize"
-    ></div>
-    <div class="split-preview-pane" :style="{ flexBasis: `${previewPercent}%` }">
-      <Scrollbar ref="previewScrollWrapper" force-enabled class="split-preview-scrollbar">
-        <MarkdownViewer
-          :split-mode="true"
-          :live-content="liveMarkdownContent"
-          :scroll-target="previewScrollEl"
-        />
-      </Scrollbar>
-    </div>
-  </template>
+  <SplitPreview
+    v-if="active"
+    ref="preview"
+    :active="active"
+    visible
+    :preview-percent="previewPercent"
+    :resize-container="resizeContainer"
+    @resize="setPreviewPercent"
+  >
+    <MarkdownViewer
+      :split-mode="true"
+      :live-content="liveMarkdownContent"
+      :scroll-target="previewScrollEl"
+    />
+  </SplitPreview>
   <FloatingActionButton
     v-if="showSplitViewToggle"
     icon="vertical_split"
@@ -30,7 +28,7 @@ import type { Ace } from "ace-builds";
 import i18n from "@/i18n/index.ts";
 import { state, getters, mutations } from "@/store/index.ts";
 import { createAsyncComponent } from "@/utils/browser/asyncComponent.ts";
-import Scrollbar from "@/components/ui/Scrollbar.vue";
+import SplitPreview from "@/components/ui/SplitPreview.vue";
 import FloatingActionButton from "@/components/ui/controls/FloatingActionButton.vue";
 import { createScrollSyncGuard } from "@/utils/preview/markdownScrollSync.ts";
 
@@ -45,7 +43,7 @@ function loadPreviewPercent() {
 export default {
   name: "markdownSplitView",
   components: {
-    Scrollbar,
+    SplitPreview,
     FloatingActionButton,
     MarkdownViewer: createAsyncComponent(() => import("@/views/files/MarkdownViewer.vue")),
   },
@@ -74,8 +72,6 @@ export default {
     scrollGuard: createScrollSyncGuard(),
     lastEditAt: 0, // used to ignore incoming scroll for a bit while typing
     previewPercent: loadPreviewPercent(), // width of this pane, dragged via the divider; persisted across the session
-    isResizing: false,
-    stopResize: null as (() => void) | null,
   }),
   watch: {
     editor(editor: Ace.Editor | null) {
@@ -108,7 +104,6 @@ export default {
       clearTimeout(this.liveContentTimer);
       this.liveContentTimer = null;
     }
-    this.stopResize?.();
   },
   computed: {
     showSplitViewToggle() {
@@ -160,49 +155,7 @@ export default {
       });
     },
     previewScrollWrapperEl(): HTMLElement | undefined {
-      return (this.$refs.previewScrollWrapper as InstanceType<typeof Scrollbar> | undefined)?.$el;
-    },
-    startResize(e: MouseEvent | TouchEvent) {
-      e.preventDefault();
-      this.isResizing = true;
-      const container = this.resizeContainer;
-      const prevUserSelect = document.body.style.userSelect;
-      document.body.style.userSelect = "none";
-
-      const clientXFrom = (event: MouseEvent | TouchEvent): number | null => {
-        if ("touches" in event) {
-          return event.touches[0]?.clientX ?? event.changedTouches[0]?.clientX ?? null;
-        }
-        return event.clientX;
-      };
-
-      const updatePercent = (clientX: number | null) => {
-        if (!container || clientX === null) return;
-        const rect = container.getBoundingClientRect();
-        const previewPercent = ((rect.right - clientX) / rect.width) * 100;
-        this.setPreviewPercent(Math.min(80, Math.max(20, previewPercent)));
-      };
-      const onMove = (moveEvent: MouseEvent) => updatePercent(clientXFrom(moveEvent));
-      const onTouchMove = (moveEvent: TouchEvent) => {
-        moveEvent.preventDefault();
-        updatePercent(clientXFrom(moveEvent));
-      };
-      const onUp = () => {
-        this.isResizing = false;
-        document.body.style.userSelect = prevUserSelect;
-        this.stopResize = null;
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
-        window.removeEventListener("touchmove", onTouchMove);
-        window.removeEventListener("touchend", onUp);
-        window.removeEventListener("touchcancel", onUp);
-      };
-      this.stopResize = onUp;
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
-      window.addEventListener("touchmove", onTouchMove, { passive: false });
-      window.addEventListener("touchend", onUp);
-      window.addEventListener("touchcancel", onUp);
+      return (this.$refs.preview as InstanceType<typeof SplitPreview> | undefined)?.scrollElement();
     },
     setPreviewPercent(percent: number) {
       this.previewPercent = percent;
@@ -262,47 +215,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.split-divider {
-  flex: 0 0 5px;
-  position: relative;
-  cursor: col-resize;
-  background-color: transparent;
-}
-
-.split-divider::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background-color: var(--alt-background);
-}
-
-.split-divider:hover::before,
-.split-divider.resizing::before {
-  background-color: var(--primaryColor);
-}
-
-.split-preview-pane {
-  flex: 0 0 auto;
-  min-width: 0;
-  height: 100%;
-  position: relative;
-  overflow: hidden;
-}
-
-.split-preview-scrollbar {
-  height: 100%;
-  width: 100%;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.split-preview-scrollbar::-webkit-scrollbar {
-  display: none;
-  width: 0;
-}
-</style>

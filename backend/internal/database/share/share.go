@@ -6,7 +6,8 @@ import (
 
 // FrontendShareInfo is share presentation and behavior for visitors (stored in share_settings JSON).
 type FrontendShareInfo struct {
-	ShareTheme           string              `json:"shareTheme,omitempty"`
+	ShareTheme           string              `json:"shareTheme,omitempty"`           // Legacy config theme name (downgrade-safe).
+	ShareThemeID         string              `json:"shareThemeId,omitempty"`         // Theme Studio id; ignored by older releases.
 	DisableAnonymous     bool                `json:"disableAnonymous,omitempty"`
 	DisableThumbnails    bool                `json:"disableThumbnails,omitempty"`
 	KeepAfterExpiration  bool                `json:"keepAfterExpiration,omitempty"`

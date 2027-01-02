@@ -7185,6 +7185,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "v2.2.x legacy; ignored at runtime in v2.3.0+",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id for enforced default share theme",
                     "type": "string"
                 },
                 "shareType": {
@@ -7296,7 +7301,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "customThemes": {
-                    "description": "A list of custom css files that each user can select to override the default styling. if \"default\" is key name then it will be the default option.",
+                    "description": "Deprecated v2.2.x config section; ignored at runtime (themes live in SQLite).",
                     "type": "object",
                     "additionalProperties": {
                         "$ref": "#/definitions/settings.CustomTheme"
@@ -7640,7 +7645,11 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "customTheme": {
-                    "description": "Name of theme to use chosen from custom themes config",
+                    "description": "v2.2.x rollback only; not used in v2.3.0+",
+                    "type": "string"
+                },
+                "customThemeId": {
+                    "description": "Theme Studio id for new-user default theme",
                     "type": "string"
                 },
                 "darkMode": {
@@ -7787,6 +7796,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "Legacy config theme name (downgrade-safe).",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id; ignored by older releases.",
                     "type": "string"
                 },
                 "shareType": {
@@ -7971,6 +7985,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "Legacy config theme name (downgrade-safe).",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id; ignored by older releases.",
                     "type": "string"
                 },
                 "shareType": {
@@ -8130,6 +8149,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "shareTheme": {
+                    "description": "Legacy config theme name (downgrade-safe).",
+                    "type": "string"
+                },
+                "shareThemeId": {
+                    "description": "Theme Studio id; ignored by older releases.",
                     "type": "string"
                 },
                 "shareType": {
@@ -8237,7 +8261,11 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "customTheme": {
-                    "description": "Name of theme to use chosen from custom themes config.",
+                    "description": "Legacy config theme name (downgrade-safe; v2.2.2 reads this field).",
+                    "type": "string"
+                },
+                "customThemeId": {
+                    "description": "Theme Studio selection by id; ignored by older releases.",
                     "type": "string"
                 },
                 "darkMode": {

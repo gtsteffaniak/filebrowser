@@ -101,7 +101,7 @@ export async function updatePath(hash, newPath) {
  * @property {number} expire
  * @property {number} downloadsLimit
  * @property {number} maxBandwidth
- * @property {string} shareTheme
+ * @property {string} shareThemeId
  * @property {boolean} disableAnonymous
  * @property {boolean} disableThumbnails
  * @property {boolean} keepAfterExpiration

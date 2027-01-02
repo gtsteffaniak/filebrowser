@@ -109,6 +109,9 @@ export const getters = {
     const cv = getters.currentView()
     return previewViews.includes(cv)
   },
+  isThemeStudioEditing: () => {
+    return (state.route?.path || "") === "/tools/themeStudio" && state.themeStudio.activeThemeId !== null;
+  },
   isScrollable: () => {
     if (getters.currentView() === 'markdownViewer') {
       return !isHtmlMimeType(state.req?.type);
@@ -397,15 +400,12 @@ export const getters = {
     return removePrefix(state.route.path, trimModifier)
   },
   shareHash: () => {
-    if (!(state.route.path ?? '').startsWith('/public/share')) {
-      return ""
+    const raw = state.route.path ?? "";
+    if (!raw.startsWith("/public/share")) {
+      return "";
     }
-    const urlPath = getters.routePath('/public/share')
-    const urlPathParts = urlPath.split('/')
-    if (urlPathParts.length < 1) {
-      return ""
-    }
-    return urlPathParts[1] ?? ""
+    const parts = raw.slice("/public/share".length).split("/").filter(Boolean);
+    return parts[0] ?? "";
   },
   sharePathBase: () => {
     return `/public/share/${getters.shareHash()}/`
@@ -609,6 +609,9 @@ export const getters = {
     const isSidebarVisible = getters.isSidebarVisible()
     if (isSidebarVisible) {
       if (cv === "tools") {
+        if (getters.isThemeStudioEditing()) {
+          return "close";
+        }
         if (state.user.stickySidebar) {
           return "menu";
         }
@@ -632,7 +635,7 @@ export const getters = {
       return "close";
     }
     if (cv === "tools") {
-      return "menu";
+      return getters.isThemeStudioEditing() ? "close" : "menu";
     }
     if (state.shareInfo?.singleFileShare) {
       return "menu";

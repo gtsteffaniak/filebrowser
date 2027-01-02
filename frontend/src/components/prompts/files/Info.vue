@@ -405,6 +405,7 @@ async function copyHash() {
 }
 </script>
 
+<style scoped src="@/css/components/InfoGrid.css"></style>
 <style scoped>
 .info-content {
   gap: 0.5em;
@@ -445,55 +446,6 @@ async function copyHash() {
   padding: 0.5em;
 }
 
-.info-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 1.5em;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.info-grid--fill {
-  grid-template-rows: minmax(0, 1fr);
-}
-
-.info-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5em;
-}
-
-.info-grid--fill > .info-section {
-  min-height: 0;
-}
-
-.info-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75em;
-  padding: 0.5em;
-  border-radius: 4px;
-  transition: background-color 0.2s;
-}
-
-.info-item:hover {
-  background-color: var(--hoverOverlay);
-}
-
-.info-item strong {
-  min-width: 120px;
-  font-weight: 600;
-  color: var(--textPrimary);
-}
-
-.info-item span {
-  flex: 1;
-  color: var(--textSecondary);
-  overflow-wrap: break-word;
-}
-
 .break-word {
   overflow-wrap: break-word;
 }
@@ -520,14 +472,5 @@ async function copyHash() {
 
 #hash-result {
   font-family: monospace;
-}
-
-@media (width <= 768px) {
-  .info-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .info-item strong {
-    min-width: 100px;
-  }
 }
 </style>

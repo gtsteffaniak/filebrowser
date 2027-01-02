@@ -12,7 +12,8 @@ import (
 // Version 5 clears the preview and thumbnail cache once, for databases upgraded from
 // a version older than v2.2.0. Earlier versions used different cache keys.
 // Version 6 adds shares.alias, the optional owner-chosen URL identifier that resolves to shares.hash.
-const currentSchemaVersion = 6
+// Version 7 adds user-authored themes (Theme Studio) stored as compressed CSS blobs.
+const currentSchemaVersion = 9
 
 // Schema creates all tables for the SQLite database
 func createSchema(db *sql.DB) error {
@@ -208,6 +209,41 @@ func createSchema(db *sql.DB) error {
 		action TEXT NOT NULL,
 		details TEXT NOT NULL
 	);
+
+	-- User-authored themes (Theme Studio) stored as gzip-compressed CSS blobs
+	CREATE TABLE IF NOT EXISTS themes (
+		id TEXT PRIMARY KEY NOT NULL,
+		scope TEXT NOT NULL CHECK (scope IN ('private', 'system')),
+		owner_id TEXT,
+		bundled INTEGER NOT NULL DEFAULT 0 CHECK (bundled IN (0, 1)),
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		legacy_config_name TEXT,
+		revision INTEGER NOT NULL DEFAULT 1,
+		codec TEXT NOT NULL DEFAULT 'gzip',
+		raw_bytes INTEGER NOT NULL,
+		css_blob BLOB NOT NULL,
+		policy_version INTEGER NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		CHECK (
+			(scope = 'private' AND owner_id IS NOT NULL AND bundled = 0)
+			OR (scope = 'system' AND owner_id IS NULL)
+		),
+		CHECK (raw_bytes >= 0 AND raw_bytes <= 122880),
+		CHECK (length(css_blob) > 0 AND length(css_blob) <= 131072),
+		FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_private_name ON themes(owner_id, name_key) WHERE scope = 'private';
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_system_name ON themes(name_key) WHERE scope = 'system';
+	CREATE INDEX IF NOT EXISTS idx_themes_owner ON themes(owner_id);
+	CREATE INDEX IF NOT EXISTS idx_themes_scope ON themes(scope);
+
+	CREATE TABLE IF NOT EXISTS theme_limits (
+		user_id TEXT PRIMARY KEY NOT NULL,
+		max_private INTEGER,
+		FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
 	`
 
 	_, err := db.Exec(schema)
@@ -292,6 +328,18 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 			if err := addShareAliasColumn(db); err != nil {
 				return err
 			}
+		case 7:
+			if err := migrateV7(db); err != nil {
+				return err
+			}
+		case 8:
+			if err := migrateV8(db); err != nil {
+				return err
+			}
+		case 9:
+			if err := migrateV9(db); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf("unknown schema version: %d", v)
 		}
@@ -303,6 +351,96 @@ func runMigrations(db *sql.DB, fromVersion int) error {
 		return fmt.Errorf("failed to update schema version: %w", err)
 	}
 
+	return nil
+}
+
+func migrateV9(db *sql.DB) error {
+	if err := addThemesLegacyConfigNameColumn(db); err != nil {
+		return err
+	}
+	stmts := []string{
+		`UPDATE shares SET password_hash = '' WHERE password_hash IS NULL`,
+		`UPDATE shares SET alias = '' WHERE alias IS NULL`,
+		`UPDATE quotas SET user_id = '' WHERE user_id IS NULL`,
+	}
+	for _, q := range stmts {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("migrate v9 normalize null text: %w", err)
+		}
+	}
+	return nil
+}
+
+func addThemesLegacyConfigNameColumn(db *sql.DB) error {
+	hasColumn, err := tableHasColumn(db, "themes", "legacy_config_name")
+	if err != nil {
+		return err
+	}
+	if hasColumn {
+		return nil
+	}
+	if _, err := db.Exec(`ALTER TABLE themes ADD COLUMN legacy_config_name TEXT`); err != nil {
+		return fmt.Errorf("migrate v9 add themes.legacy_config_name: %w", err)
+	}
+	return nil
+}
+
+func migrateV8(db *sql.DB) error {
+	// Orphan theme rows may exist when foreign keys were not enforced on every connection.
+	stmts := []string{
+		`DELETE FROM themes WHERE scope = 'private' AND owner_id IS NOT NULL AND owner_id NOT IN (SELECT user_id FROM users)`,
+		`DELETE FROM theme_limits WHERE user_id NOT IN (SELECT user_id FROM users)`,
+		`DELETE FROM quota_counters WHERE quota_id IN (
+			SELECT 'share:' || hash FROM shares WHERE user_id NOT IN (SELECT user_id FROM users)
+		)`,
+		`DELETE FROM shares WHERE user_id NOT IN (SELECT user_id FROM users)`,
+	}
+	for _, q := range stmts {
+		if _, err := db.Exec(q); err != nil {
+			return fmt.Errorf("migrate v8 cleanup: %w", err)
+		}
+	}
+	return nil
+}
+
+func migrateV7(db *sql.DB) error {
+	schema := `
+	CREATE TABLE IF NOT EXISTS themes (
+		id TEXT PRIMARY KEY NOT NULL,
+		scope TEXT NOT NULL CHECK (scope IN ('private', 'system')),
+		owner_id TEXT,
+		bundled INTEGER NOT NULL DEFAULT 0 CHECK (bundled IN (0, 1)),
+		name TEXT NOT NULL,
+		name_key TEXT NOT NULL,
+		revision INTEGER NOT NULL DEFAULT 1,
+		codec TEXT NOT NULL DEFAULT 'gzip',
+		raw_bytes INTEGER NOT NULL,
+		css_blob BLOB NOT NULL,
+		policy_version INTEGER NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		CHECK (
+			(scope = 'private' AND owner_id IS NOT NULL AND bundled = 0)
+			OR (scope = 'system' AND owner_id IS NULL)
+		),
+		CHECK (raw_bytes >= 0 AND raw_bytes <= 122880),
+		CHECK (length(css_blob) > 0 AND length(css_blob) <= 131072),
+		FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_private_name ON themes(owner_id, name_key) WHERE scope = 'private';
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_themes_system_name ON themes(name_key) WHERE scope = 'system';
+	CREATE INDEX IF NOT EXISTS idx_themes_owner ON themes(owner_id);
+	CREATE INDEX IF NOT EXISTS idx_themes_scope ON themes(scope);
+
+	CREATE TABLE IF NOT EXISTS theme_limits (
+		user_id TEXT PRIMARY KEY NOT NULL,
+		max_private INTEGER,
+		FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+	);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		return fmt.Errorf("migrate v7: %w", err)
+	}
 	return nil
 }
 

@@ -116,40 +116,5 @@ export default {
 };
 </script>
 
-<style scoped>
-.info-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75em;
-  padding: 0.5em;
-  margin-bottom: 0.5em;
-  border-radius: var(--borderRadius);
-  transition: background-color 0.2s;
-}
-
-.info-item:hover {
-  background-color: var(--hoverOverlay);
-}
-
-.info-item strong {
-  min-width: 120px;
-  font-weight: 600;
-  color: var(--textPrimary);
-}
-
-.info-item span {
-  flex: 1;
-  color: var(--textSecondary);
-  overflow-wrap: break-word;
-}
-
-.members-label {
-  display: block;
-  margin-bottom: 0.5em;
-}
-
-.name-error {
-  color: var(--red);
-  font-size: 0.85em;
-}
-</style>
+<style scoped src="@/css/components/InfoGrid.css"></style>
+<style scoped src="@/css/components/GroupEdit.css"></style>

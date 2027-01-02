@@ -98,7 +98,7 @@ func TestGetShareRejectsWhenOwnerDeleted(t *testing.T) {
 		t.Fatalf("DeleteUser: %v", err)
 	}
 
-	if _, err := GetShare(hash); !errors.Is(err, liberrors.ErrShareDisabled) {
-		t.Fatalf("GetShare must return ErrShareDisabled when owner was deleted, got %v", err)
+	if _, err := GetShare(hash); err != liberrors.ErrShareNotFound {
+		t.Fatalf("GetShare must return ErrShareNotFound when owner was deleted, got %v", err)
 	}
 }

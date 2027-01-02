@@ -45,7 +45,9 @@ func NewSQLStoreWithOptions(dbPath string, opts NewSQLStoreOpts) (*SQLStore, boo
 	// SQLITE_LOCKED_SHAREDCACHE, which busy_timeout does not wait on, and SQLite
 	// discourages the mode. WAL already provides concurrent readers.
 	dsn := fmt.Sprintf("file:%s?mode=rwc&_journal_mode=WAL", dbPath)
-	db, err := sql.Open(SqliteDriver, sqlitebusy.WithBusyTimeout(dsn))
+	dsn = sqlitebusy.WithBusyTimeout(dsn)
+	dsn = sqlitebusy.WithForeignKeys(dsn)
+	db, err := sql.Open(SqliteDriver, dsn)
 	if err != nil {
 		return nil, existingDb, fmt.Errorf("failed to open database: %w", err)
 	}
@@ -54,13 +56,6 @@ func NewSQLStoreWithOptions(dbPath string, opts NewSQLStoreOpts) (*SQLStore, boo
 	db.SetMaxOpenConns(25)
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(5 * time.Minute)
-
-	// Enable foreign keys
-	_, err = db.Exec("PRAGMA foreign_keys = ON")
-	if err != nil {
-		db.Close()
-		return nil, existingDb, fmt.Errorf("failed to enable foreign keys: %w", err)
-	}
 
 	// Create schema if needed
 	err = createSchema(db)
@@ -95,6 +90,10 @@ func NewSQLStoreWithOptions(dbPath string, opts NewSQLStoreOpts) (*SQLStore, boo
 	// The alias column and index are idempotent. Running them on every start keeps fresh
 	// databases (which skip migrations) and upgraded databases consistent.
 	if err = addShareAliasColumn(db); err != nil {
+		db.Close()
+		return nil, existingDb, err
+	}
+	if err = addThemesLegacyConfigNameColumn(db); err != nil {
 		db.Close()
 		return nil, existingDb, err
 	}

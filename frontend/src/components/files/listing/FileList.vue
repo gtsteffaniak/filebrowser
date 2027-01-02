@@ -816,7 +816,7 @@ defineExpose({ items, path, source, fillOptions, jumpTo });
   flex-direction: column;
   padding: 0.5em 0 0;
   margin-bottom: 0.5em;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(var(--panel-blur-radius));
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
 

@@ -291,7 +291,7 @@ export default {
       allowReplacements: false,
       downloadsLimit: "",
       perUserDownloadLimit: false,
-      shareTheme: "default",
+      shareThemeId: "",
       disableAnonymous: false,
       maxBandwidth: "",
       disableFileViewer: false,
@@ -363,7 +363,7 @@ export default {
           allowCreate: this.allowCreate,
           allowDelete: this.allowDelete,
           allowReplacements: this.allowReplacements,
-          shareTheme: this.shareTheme,
+          shareThemeId: this.shareThemeId,
           viewMode: this.viewMode,
           disableDownload: this.disableDownload,
           disableFileViewer: this.disableFileViewer,
@@ -401,7 +401,7 @@ export default {
         this.allowCreate = form.allowCreate;
         this.allowDelete = form.allowDelete;
         this.allowReplacements = form.allowReplacements;
-        this.shareTheme = form.shareTheme;
+        this.shareThemeId = form.shareThemeId;
         this.viewMode = form.viewMode;
         this.disableDownload = form.disableDownload;
         this.disableFileViewer = form.disableFileViewer;
@@ -586,7 +586,7 @@ export default {
           this.downloadsLimit = this.link.downloadsLimit ? String(this.link.downloadsLimit) : "";
           this.perUserDownloadLimit = this.link.perUserDownloadLimit || false;
           this.maxBandwidth = this.link.maxBandwidth ? String(this.link.maxBandwidth) : "";
-          this.shareTheme = this.link.shareTheme || "default";
+          this.shareThemeId = this.link.shareThemeId || "";
           this.disableAnonymous = this.link.disableAnonymous || false;
           this.disableThumbnails = this.link.disableThumbnails || false;
           this.disableFileViewer = this.link.disableFileViewer || false;
@@ -733,7 +733,7 @@ export default {
           downloadsLimit: this.downloadsLimit ? Number.parseInt(this.downloadsLimit, 10) : 0,
           quotaLimitBytes: this.quotaLimitBytes,
           perUserDownloadLimit: this.perUserDownloadLimit,
-          shareTheme: this.shareTheme,
+          shareThemeId: this.shareThemeId,
           disableFileViewer: this.disableFileViewer,
           disableThumbnails: this.disableThumbnails,
           showHidden: this.showHidden,
@@ -865,7 +865,7 @@ export default {
       this.downloadsLimit = link.downloadsLimit ? String(link.downloadsLimit) : "";
       this.perUserDownloadLimit = link.perUserDownloadLimit || false;
       this.maxBandwidth = link.maxBandwidth ? String(link.maxBandwidth) : "";
-      this.shareTheme = link.shareTheme || "default";
+      this.shareThemeId = link.shareThemeId || "";
       this.disableAnonymous = link.disableAnonymous || false;
       this.disableThumbnails = link.disableThumbnails || false;
       this.disableFileViewer = link.disableFileViewer || false;
@@ -978,7 +978,7 @@ export default {
       }
       const form = {};
       applyShareDefaultsToForm(form, values, { titleDefault, descriptionDefault });
-      this.shareTheme = form.shareTheme;
+      this.shareThemeId = form.shareThemeId;
       this.disableAnonymous = form.disableAnonymous;
       this.disableDownload = form.disableDownload;
       this.allowModify = form.allowModify;

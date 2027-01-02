@@ -57,36 +57,4 @@ export default {
 };
 </script>
 
-<style scoped>
-.settings-button.toggle-container,
-.settings-button--value-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 1rem;
-  width: 100%;
-}
-
-.settings-button--value-row {
-  min-height: unset;
-}
-
-.toggle-name-container {
-  display: flex;
-  align-items: center;
-}
-
-.tooltip-info-icon {
-  font-size: 1.2rem;
-  cursor: pointer;
-}
-
-.settings-button.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.settings-button.disabled .toggle-name {
-  color: #999;
-}
-</style>
+<style scoped src="@/css/components/SettingsButton.css"></style>

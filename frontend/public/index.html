@@ -99,9 +99,19 @@
   <style>
     {{ .htmlVars.customCSS }}
   </style>
-  <style id="user-selected-theme">
-    {{ .htmlVars.userSelectedTheme }}
-  </style>
+  <script id="user-theme-css" type="application/json">{{ .htmlVars.userSelectedThemeJSON }}</script>
+  <style id="user-selected-theme"></style>
+  <script nonce="{{ .cspNonce }}">
+    (function () {
+      var node = document.getElementById("user-theme-css");
+      var style = document.getElementById("user-selected-theme");
+      if (!node || !style) return;
+      try {
+        var css = JSON.parse(node.textContent || "\"\"");
+        style.textContent = typeof css === "string" ? css : "";
+      } catch (e) {}
+    })();
+  </script>
 </body>
 
 </html>

@@ -27,6 +27,7 @@ func setupShareArchiveDownloadTest(t *testing.T) (sourceRoot string, sourceName 
 	t.Helper()
 	lockWebGlobals(t)
 	dbPath := filepath.Join(t.TempDir(), "share-dl-test.sqlite")
+	suppressQuickSetupAdmin(t)
 	if _, err := state.Initialize(dbPath); err != nil {
 		t.Fatal(err)
 	}

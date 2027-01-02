@@ -189,7 +189,7 @@ func collectPayload(versionLabel string) (snapshotPayload, error) {
 			UsersTotal:       len(users),
 			AccessRulesTotal: accessRules,
 			SharesActive:     len(shares),
-			CustomThemes:     len(settings.Config.Frontend.Styling.CustomThemes),
+			CustomThemes:     state.CountStoredThemes(),
 		},
 		Auth: authPayload{
 			NoAuth:              settings.Config.Auth.Methods.NoAuth,

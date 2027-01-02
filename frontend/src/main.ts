@@ -8,6 +8,7 @@ import { initPwaInstall } from "@/utils/browser/pwaInstall.ts";
 import { initViewportLayoutListener } from "@/utils/browser/viewport.ts";
 import { defaultDarkMode, syncDocumentTheme, watchSystemTheme } from "@/utils/ui/theme.ts";
 
+import "./css/font-faces.css";
 import "./css/styles.css";
 
 initPwaInstall();

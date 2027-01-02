@@ -115,8 +115,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, useTemplateRef, watch, type Ref } from "vue";
 import { useI18n } from "@/i18n/index.ts";
 import { useListingContextMenu } from "@/composables/listing/useListingContextMenu.ts";
-import { useSearchFilters } from "@/composables/search/useSearchFilters.ts";
-import { useSearchRequest } from "@/composables/search/useSearchRequest.ts";
+import { useSearchFilters } from "@/composables/tools/search/useSearchFilters.ts";
+import { useSearchRequest } from "@/composables/tools/search/useSearchRequest.ts";
 import { resourcesApi, toolsApi } from "@/api/index.js";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
 import Icon from "@/components/files/listing/Icon.vue";
@@ -729,10 +729,11 @@ function selectResultAt(target: EventTarget | null): boolean {
 
 #results {
   animation: slide-down 0.22s cubic-bezier(0.2, 0, 0, 1) forwards;
-  border-radius: var(--borderRadius);
   border-top: none;
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+  border-bottom-left-radius: var(--borderRadius);
+  border-bottom-right-radius: var(--borderRadius);
   border: var(--borderWidth) solid var(--surfaceSecondary);
   box-shadow: 0 2em 50px 10px rgb(0 0 0 / 30%);
   background-color: var(--surfacePrimary);

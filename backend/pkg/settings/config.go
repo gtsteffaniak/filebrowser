@@ -321,30 +321,10 @@ func setupFrontend(generate bool) {
 			logger.Warning(err.Error())
 		}
 	}
+	// Theme CSS is stored in SQLite (Theme Studio). Config customThemes is ignored at runtime.
 	Config.Frontend.Styling.CustomThemeOptions = map[string]CustomTheme{}
 	if Config.Frontend.Styling.CustomThemes == nil {
 		Config.Frontend.Styling.CustomThemes = map[string]CustomTheme{}
-	}
-	for name, theme := range Config.Frontend.Styling.CustomThemes {
-		addCustomTheme(name, theme.Description, theme.CSS)
-	}
-	noThemes := len(Config.Frontend.Styling.CustomThemes) == 0
-	if noThemes {
-		addCustomTheme("default", "The default theme", "")
-		// check if file exists
-		if _, err := os.Stat("reduce-rounded-corners.css"); err == nil {
-			addCustomTheme("alternative", "Reduce rounded corners", "reduce-rounded-corners.css")
-			if generate {
-				Config.Frontend.Styling.CustomThemes["alternative"] = CustomTheme{
-					Description: "Reduce rounded corners",
-					CSS:         "reduce-rounded-corners.css",
-				}
-			}
-		}
-	}
-	_, ok := Config.Frontend.Styling.CustomThemes["default"]
-	if !ok {
-		addCustomTheme("default", "The default theme", "")
 	}
 	// Load custom favicon if configured
 	loadCustomFavicon()
@@ -1012,7 +992,7 @@ func SetDefaults(generate bool) Settings {
 			UI: UserDefaultsUI{
 				DarkMode:    users.DarkModeDark,
 				ThemeColor:  "var(--blue)",
-				CustomTheme: "",
+				CustomThemeID: "",
 				Locale:      "en",
 			},
 			FileLoading: users.FileLoading{

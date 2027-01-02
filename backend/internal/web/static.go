@@ -16,6 +16,8 @@ import (
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/version"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/indexing/iteminfo"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/state"
+	"github.com/gtsteffaniak/filebrowser/backend/internal/themes"
 	"github.com/gtsteffaniak/filebrowser/backend/pkg/settings"
 )
 
@@ -64,6 +66,14 @@ func (t *TemplateRenderer) Render(w http.ResponseWriter, name string, data inter
 		return err
 	}
 	return templates.ExecuteTemplate(w, name, data)
+}
+
+func jsonString(s string) template.JS {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return template.JS(`""`)
+	}
+	return template.JS(b)
 }
 
 func recaptchaSettings(pwd settings.PasswordAuthConfig) (enabled bool, host, key string) {
@@ -122,23 +132,47 @@ func cspOriginFromURL(raw string) string {
 	return u.Scheme + "://" + u.Host
 }
 
-// userThemeCSS returns the CSS of the theme a user picked. New users have no
-// theme name stored, and the settings page shows that as "default", so an
-// empty name has to use the "default" theme too.
-func userThemeCSS(name string) string {
-	if name == "" {
-		name = "default"
+// explicitShareTheme is the share's forced Theme Studio id. Empty means inherit:
+// logged-in viewers keep their personal theme; anonymous visitors use the default.
+func explicitShareTheme(d *requestContext) (string, bool) {
+	if d == nil || !d.ShareValid || d.Share.Hash == "" {
+		return "", false
 	}
-	theme, ok := settings.Config.Frontend.Styling.CustomThemeOptions[name]
-	if !ok {
-		return ""
+	ref := state.EffectiveShareThemeRef(&d.Share)
+	if ref == "" {
+		return "", false
 	}
-	return theme.CssRaw
+	id, _ := state.ResolvedThemeCSS("", nil, ref, true)
+	if id == "" {
+		return "", false
+	}
+	return ref, true
+}
+
+// bootstrapSelectedTheme is the CSS inlined into index.html before Vue mounts.
+// A share with an explicit theme uses that system theme. If the share has none
+// and the viewer is logged in, their personal theme is used. Anonymous shares
+// with no theme fall back to the bundled default.
+func bootstrapSelectedTheme(d *requestContext) (id string, css string) {
+	if d == nil {
+		return "", ""
+	}
+	if shareTheme, ok := explicitShareTheme(d); ok {
+		return state.ResolvedThemeCSS("", nil, shareTheme, true)
+	}
+	if d.User != nil && d.User.Username != "anonymous" {
+		return state.ResolvedThemeCSS(state.EffectiveUserThemeRef(d.User), d.User, "", false)
+	}
+	if d.ShareValid && d.Share.Hash != "" {
+		return state.ResolvedThemeCSS("", nil, themes.BundledDefaultID, true)
+	}
+	return "", ""
 }
 
 func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestContext, file, contentType string) (int, error) {
 	w.Header().Set("Content-Type", contentType)
 	userSelectedTheme := ""
+	userSelectedThemeID := ""
 	versionString := ""
 	commitSHAString := ""
 	externalLinks := settings.Config.Frontend.ExternalLinks
@@ -147,7 +181,6 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		commitSHAString = version.CommitSHA
 	}
 	if d.User != nil && d.User.Username != "anonymous" {
-		userSelectedTheme = userThemeCSS(d.User.CustomTheme)
 		versionString = version.Version
 		commitSHAString = version.CommitSHA
 	} else if !settings.Env.IsPlaywright {
@@ -199,12 +232,6 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		if d.Share.Title != "" {
 			title = d.Share.Title
 		}
-		if d.Share.ShareTheme != "" {
-			theme, ok := settings.Config.Frontend.Styling.CustomThemeOptions[d.Share.ShareTheme]
-			if ok {
-				userSelectedTheme = theme.CssRaw
-			}
-		}
 		if d.Share.DisableSidebar {
 			disableSidebar = true
 		}
@@ -215,6 +242,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		}
 		shareHash = d.Share.Hash
 	}
+	userSelectedThemeID, userSelectedTheme = bootstrapSelectedTheme(d)
 	recaptchaEnabled, recaptchaHost, recaptchaKey := recaptchaSettings(settings.Config.Auth.Methods.PasswordAuth)
 
 	// Set login icon URL
@@ -266,7 +294,8 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 	data["htmlVars"] = map[string]interface{}{
 		"title":              title,
 		"customCSS":          template.CSS(settings.Config.Frontend.Styling.CustomCSSRaw),
-		"userSelectedTheme":  template.CSS(userSelectedTheme),
+		"userSelectedThemeJSON": jsonString(userSelectedTheme),
+		"userSelectedThemeID":   userSelectedThemeID,
 		"defaultDarkMode":    settings.DefaultDarkMode(),
 		"autoDarkMode":       settings.DefaultDarkModeIsAuto(),
 		"lightBackground":    settings.Config.Frontend.Styling.LightBackground,
@@ -320,7 +349,7 @@ func handleWithStaticData(w http.ResponseWriter, r *http.Request, d *requestCont
 		"docPreviewExtensions":   viewerDocExtensionsFor().spa,
 		"updateAvailable":        utils.GetUpdateAvailableUrl(),
 		"disableNavButtons":      disableNavButtons,
-		"userSelectableThemes":   settings.Config.Frontend.Styling.CustomThemeOptions,
+		"userSelectableThemes":   map[string]settings.CustomTheme{},
 		"eventBasedThemes":       !settings.Config.Frontend.Styling.DisableEventBasedThemes,
 		"loginIcon":              loginIcon,
 		"disableSidebar":         disableSidebar,

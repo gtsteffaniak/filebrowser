@@ -1,0 +1,13 @@
+.info-item {
+  margin-bottom: 0.5em;
+}
+
+.members-label {
+  display: block;
+  margin-bottom: 0.5em;
+}
+
+.name-error {
+  color: var(--red);
+  font-size: 0.85em;
+}

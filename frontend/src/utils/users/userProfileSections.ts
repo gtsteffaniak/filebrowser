@@ -69,7 +69,7 @@ export function sectionsFromFlatUser(user: FlatUser | null | undefined): UserDef
     ui: {
       darkMode: normalizeDarkMode(u.darkMode),
       themeColor: u.themeColor || "",
-      customTheme: u.customTheme || "",
+      customThemeId: u.customThemeId || "",
       locale: u.locale || "",
     },
     account: {
@@ -156,7 +156,7 @@ export function applySectionsToFlatUser(
     ? normalizeDarkMode(user.darkMode)
     : normalizeDarkMode(ui.darkMode);
   user.themeColor = ui.themeColor || "";
-  user.customTheme = ui.customTheme || "";
+  user.customThemeId = ui.customThemeId || "";
   if (ui.locale !== undefined) {
     user.locale = ui.locale;
   }
@@ -192,7 +192,7 @@ const FLAT_PROFILE_FIELD_ENFORCED_PATHS: Record<string, [keyof UserDefaultsEnfor
   locale: ["ui", "locale"],
   dateFormat: ["listing", "dateFormat"],
   themeColor: ["ui", "themeColor"],
-  customTheme: ["ui", "customTheme"],
+  customThemeId: ["ui", "customThemeId"],
   quickDownload: ["listing", "quickDownload"],
   stickySidebar: ["sidebar", "sticky"],
   singleClick: ["listing", "singleClick"],

@@ -99,4 +99,4 @@ jobs:
         with:
           node-version-file: frontend/.nvmrc
       - working-directory: frontend
-        run: npm ci && npm run icons:check
+        run: npm ci && npm run icons:check && npm run classes:check

@@ -322,7 +322,7 @@ func TestShareUpdateChangesLogsChangedAttributes(t *testing.T) {
 	before := &share.Share{
 		ShareSettings: share.ShareSettings{
 			FrontendShareInfo: share.FrontendShareInfo{
-				ShareTheme: "light",
+				ShareThemeID: "thm_light",
 				Title:      "before",
 			},
 			ShareLimits: share.ShareLimits{
@@ -331,7 +331,7 @@ func TestShareUpdateChangesLogsChangedAttributes(t *testing.T) {
 		},
 	}
 	after := *before
-	after.ShareTheme = "dark"
+	after.ShareThemeID = "thm_dark"
 	after.Title = "after"
 	after.DownloadsLimit = 10
 
@@ -343,8 +343,8 @@ func TestShareUpdateChangesLogsChangedAttributes(t *testing.T) {
 	for _, c := range changes {
 		found[c.Field] = activityChangePair{from: c.From, to: c.To}
 	}
-	if pair, ok := found["shareTheme"]; !ok || pair.to != "dark" {
-		t.Fatalf("missing shareTheme change: %#v", found)
+	if pair, ok := found["shareThemeId"]; !ok || pair.to != "thm_dark" {
+		t.Fatalf("missing shareThemeId change: %#v", found)
 	}
 	if pair, ok := found["title"]; !ok || pair.to != "after" {
 		t.Fatalf("missing title change: %#v", found)

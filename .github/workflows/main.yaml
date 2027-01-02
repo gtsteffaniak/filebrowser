@@ -12,6 +12,7 @@ jobs:
   test_playwright:
     name: Test Playwright
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7

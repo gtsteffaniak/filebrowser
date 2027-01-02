@@ -119,6 +119,10 @@ import PlaybackQueue from "./viewers/PlaybackQueue.vue";
 import PlaybackSpeed from "./viewers/PlaybackSpeed.vue";
 import VisualizerSettings from "./viewers/VisualizerSettings.vue";
 import SlideshowOptions from "./viewers/SlideshowOptions.vue";
+import ThemeActionPrompt from "./viewers/ThemeActionPrompt.vue";
+import ThemeComponentPicker from "./viewers/ThemeComponentPicker.vue";
+import ThemeEditPrompt from "./viewers/ThemeEditPrompt.vue";
+import ThemeOptions from "./viewers/ThemeOptions.vue";
 import EditorSettings from "./viewers/EditorSettings.vue";
 import SharePicker from "./share/SharePicker.vue";
 import PathPicker from "./files/PathPicker.vue";
@@ -191,6 +195,10 @@ export default {
     VisualizerSettings,
     SlideshowOptions,
     EditorSettings,
+    ThemeOptions,
+    ThemeEditPrompt,
+    ThemeComponentPicker,
+    ThemeActionPrompt,
     PathPicker,
     EntityPicker,
     SharePicker,
@@ -859,6 +867,8 @@ export default {
 };
 </script>
 
+<style scoped src="@/css/components/Prompts.css"></style>
+
 <style scoped>
 /* Floating window base styles */
 .floating-window {
@@ -949,7 +959,7 @@ export default {
 }
 
 .floating-window :deep(.card-actions) {
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(calc(var(--panel-blur-radius) * 1.5));
   background-color: transparent;
 }
 
@@ -978,114 +988,6 @@ export default {
   opacity: 0.7;
   filter: brightness(0.90);
   transition: opacity 0.5s, filter 0.5s;
-}
-
-.prompt-close {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2em;
-  height: 2em;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: #c62828;
-  color: #fff;
-  cursor: pointer;
-  transition: background 0.15s, filter 0.15s;
-}
-
-.prompt-close:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.prompt-behind {
-  filter: brightness(0.85);
-  transition: filter 0.5s;
-}
-
-.prompt-taskbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-  transition: background 0.15s;
-  background: var(--surfaceSecondary);
-  height: 3em;
-  z-index: 10;
-}
-
-.prompt-taskbar:hover {
-  background: color-mix(in srgb, var(--primaryColor) 12%, var(--surfaceSecondary, #f5f5f5));
-}
-
-.prompt-taskbar.is-dragging {
-  cursor: grabbing;
-  background: color-mix(in srgb, var(--primaryColor) 18%, var(--surfaceSecondary, #f5f5f5));
-}
-
-.prompt-close-right .prompt-close {
-  order: 3;
-}
-
-.prompt-resize-corner {
-  position: relative;
-  z-index: 1;
-  cursor: ne-resize;
-  transition: opacity 0.2s ease;
-  opacity: 0.5;
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.prompt-close-right .prompt-resize-corner {
-  order: -1;
-  margin-left: 0;
-  margin-right: auto;
-}
-
-.prompt-close:hover {
-  background: #b71c1c;
-  filter: brightness(1.1);
-}
-
-.prompt-close .material-symbols {
-  font-size: 1em;
-}
-
-.prompt-resize-corner-left {
-  cursor: nw-resize;
-}
-
-.prompt-resize-corner:hover {
-  opacity: 1;
-}
-
-.prompt-taskbar-drag {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.prompt-title {
-  font-weight: 500;
-  font-size: 1rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 80%;
-  color: var(--textPrimary);
 }
 
 .resize-handles {
@@ -1164,5 +1066,4 @@ export default {
   height: 15px;
   cursor: se-resize;
 }
-
 </style>

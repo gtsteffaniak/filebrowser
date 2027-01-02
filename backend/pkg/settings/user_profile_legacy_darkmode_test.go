@@ -69,7 +69,7 @@ func TestApplyProfileToUser_v220ProfileRollback(t *testing.T) {
 				"preview": {"image": true},
 				"fileViewer": {"autoplayMedia": true},
 				"search": {"disableOptions": false},
-				"ui": {"darkMode": ` + tt.darkMode + `, "themeColor": "var(--blue)", "customTheme": "alternative", "locale": "en"},
+				"ui": {"darkMode": ` + tt.darkMode + `, "themeColor": "var(--blue)", "customThemeId": "thm_bundled_reduce_corners", "locale": "en"},
 				"fileLoading": {},
 				"account": {"lockPassword": false}
 			}`)
@@ -83,8 +83,8 @@ func TestApplyProfileToUser_v220ProfileRollback(t *testing.T) {
 			if u.ThemeColor != "var(--blue)" {
 				t.Errorf("ThemeColor = %q, want var(--blue)", u.ThemeColor)
 			}
-			if u.CustomTheme != "alternative" {
-				t.Errorf("CustomTheme = %q, want alternative", u.CustomTheme)
+			if u.CustomThemeID != "thm_bundled_reduce_corners" {
+				t.Errorf("CustomThemeID = %q, want thm_bundled_reduce_corners", u.CustomThemeID)
 			}
 			if u.Locale != "en" {
 				t.Errorf("Locale = %q, want en", u.Locale)

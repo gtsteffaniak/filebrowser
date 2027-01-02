@@ -72,7 +72,8 @@ export interface UserDefaultsSearch {
 export interface UserDefaultsUI {
   darkMode: DarkMode;
   themeColor: string;
-  customTheme: string;
+  customTheme?: string;
+  customThemeId?: string;
   locale: string;
 }
 
@@ -196,6 +197,7 @@ export interface SidebarLink {
 
 export interface ShareDefaults {
   shareTheme?: string;
+  shareThemeId?: string;
   disableAnonymous?: boolean;
   disableThumbnails?: boolean;
   keepAfterExpiration?: boolean;

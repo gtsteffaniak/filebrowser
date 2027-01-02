@@ -1,0 +1,214 @@
+@import url("../../../public/css/variables.css");
+@import url("../styles.css");
+@import url("./Breadcrumbs.css");
+@import url("./Icon.css");
+@import url("./Sidebar.css");
+@import url("./General.css");
+@import url("./ProgressBar.css");
+@import url("./Links.css");
+@import url("./ContextMenu.css");
+@import url("./Prompts.css");
+@import url("./ToggleSwitch.css");
+@import url("./ButtonGroup.css");
+@import url("./InfoGrid.css");
+@import url("./GroupEdit.css");
+@import url("./EntityPickerList.css");
+@import url("./NewFileTemplate.css");
+@import url("./SettingsButton.css");
+@import url("./ExpandDropdown.css");
+@import url("./DefaultViewPrefs.css");
+@import url("./SearchFilters.css");
+@import url("./HelpTooltipIcon.css");
+@import url("./Access.css");
+@import url("./EntityPickerButton.css");
+@import url("./Notifications.css");
+@import url("./Toast.css");
+
+html {
+  background: var(--background);
+}
+
+body {
+  padding: 0;
+  color: var(--textPrimary);
+}
+
+#main {
+  position: static;
+  height: auto;
+  padding: 1em;
+  gap: 1.25em;
+  padding-bottom: var(--fab-safe-inset);
+}
+
+.header,
+.card-actions,
+.file-actions-row,
+.transfer-row,
+.new-dir-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.header {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: 0.75em;
+}
+
+.header-listing-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.preview-gallery-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  flex-shrink: 0;
+}
+
+/* Breadcrumb chevrons overlap via negative margins; keep that paint inside the trail column. */
+.header #breadcrumbs ul li a {
+  margin-right: 0;
+}
+
+.preview-gallery-size .size-label {
+  font-size: 0.85em;
+  color: var(--textSecondary);
+}
+
+.preview-gallery-size input[type="range"] {
+  width: 5.5em;
+}
+
+#breadcrumbs {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.listing-items {
+  padding-bottom: 0.5em;
+}
+
+.name,
+.input {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.item h4,
+.card-title h3 {
+  margin: 0 0 0.75em;
+}
+
+.dialog {
+  width: min(100%, 26em);
+  margin: 0 auto 1em;
+  overflow: hidden;
+  color: var(--textPrimary);
+  border-radius: var(--borderRadius);
+}
+
+.card-actions {
+  flex-wrap: wrap;
+  margin-top: 1em;
+  justify-content: flex-end;
+}
+[data-sample] {
+  min-width: 0;
+}
+[data-sample][hidden] {
+  display: none !important;
+}
+
+#notifications-container {
+  position: static;
+  margin: 0 0 1em;
+}
+
+.toast-container {
+  position: static;
+  align-items: center;
+  transform: none;
+  margin: 0 0 1em;
+}
+
+.card:last-child,
+.dialog:last-child {
+  margin-bottom: 0;
+}
+
+#sidebar {
+  position: static;
+  margin: auto;
+  max-width: 100%;
+  height: auto;
+  padding-bottom: 1em;
+}
+
+#sidebar .sidebar-links {
+  height: auto;
+}
+
+.dialog .prompt-taskbar {
+  position: relative;
+  background: var(--panel-bg);
+  cursor: default;
+}
+
+.dialog .card-content {
+  padding: 1em;
+}
+
+.dialog .card-actions {
+  margin-top: 0;
+  padding: 0.5em;
+}
+
+.dialog .toggle-container {
+  margin-top: 1em;
+}
+
+.button-group {
+  margin: 0;
+}
+
+.file-actions-row,
+.toggle-row,
+.setting-row {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 26em) {
+  .header .action {
+    display: none;
+  }
+}
+
+@media (max-width: 20em) {
+  #breadcrumbs ul li:nth-child(2),
+  .size {
+    display: none;
+  }
+}
+
+#context-menu:not(.centered, .overflow-menu) {
+  position: relative;
+  inset: auto;
+  translate: none;
+  transform: none;
+  width: min(100%, 16em);
+  min-width: 0;
+  max-height: none;
+  margin: auto;
+}
+
+#context-menu .action:hover .material-symbols-outlined {
+  font-variation-settings: "FILL" 1;
+}

@@ -114,6 +114,12 @@ func TestValidateNonAdminSelfPatchWhich(t *testing.T) {
 		if !userPutOnlyNonAdminEditableFields([]string{"locale"}) {
 			t.Fatal("locale should remain non-admin editable")
 		}
+		if !userPutOnlyNonAdminEditableFields([]string{"customThemeId"}) {
+			t.Fatal("customThemeId should use JSON tag matching for password exemption")
+		}
+		if err := validateNonAdminSelfPatchWhich([]string{"customThemeId"}); err != nil {
+			t.Fatalf("customThemeId: %v", err)
+		}
 	})
 
 	t.Run("allows admins to patch maxConcurrentTranscodes", func(t *testing.T) {

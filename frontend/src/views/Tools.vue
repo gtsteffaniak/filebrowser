@@ -1,5 +1,5 @@
 <template>
-  <div class="tools-wrapper" :class="{ 'tools-wrapper--advanced-search': isAdvancedSearchTool }">
+  <div class="tools-wrapper" :class="{ 'tools-wrapper--full': isAdvancedSearchTool || toolName === 'themeStudio' }">
     <button
       v-if="isAdvancedSearchTool"
       type="button"
@@ -71,6 +71,7 @@ export default {
     FileWatcher: createAsyncComponent(() => import('@/views/tools/FileWatcher.vue')),
     AdvancedSearch: createAsyncComponent(() => import('@/views/tools/AdvancedSearch.vue')),
     ActivityViewer: createAsyncComponent(() => import('@/views/tools/ActivityViewer.vue')),
+    ThemeStudio: createAsyncComponent(() => import('@/views/tools/ThemeStudio.vue')),
   },
   computed: {
     tools() {
@@ -192,7 +193,7 @@ export default {
   background: color-mix(in srgb, var(--surfaceSecondary) 75%, transparent);
 }
 
-.tools-wrapper--advanced-search {
+.tools-wrapper--full {
   max-width: none;
   width: 100%;
   margin: 0;

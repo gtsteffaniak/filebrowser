@@ -73,6 +73,7 @@ func setupWebDAVTestEnv(t *testing.T) (string, string) {
 
 	// Setup database with state
 	dbPath := filepath.Join(tempDir, "test.sqlite")
+	suppressQuickSetupAdmin(t)
 	_, err := state.Initialize(dbPath)
 	if err != nil {
 		t.Fatal(err)

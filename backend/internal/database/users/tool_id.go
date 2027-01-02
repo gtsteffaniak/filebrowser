@@ -15,6 +15,7 @@ const (
 	ToolMaterialIconPicker ToolID = "materialIconPicker"
 	ToolFileWatcher        ToolID = "fileWatcher"
 	ToolActivityViewer     ToolID = "activityViewer"
+	ToolThemeStudio        ToolID = "themeStudio"
 )
 
 // AllToolIDs lists every defined tool in stable catalog order.
@@ -25,13 +26,14 @@ var AllToolIDs = []ToolID{
 	ToolMaterialIconPicker,
 	ToolFileWatcher,
 	ToolActivityViewer,
+	ToolThemeStudio,
 }
 
 // Valid reports whether id is a known tool constant.
 func (id ToolID) Valid() bool {
 	switch id {
 	case ToolSizeViewer, ToolDuplicateFinder, ToolAdvancedSearch,
-		ToolMaterialIconPicker, ToolFileWatcher, ToolActivityViewer:
+		ToolMaterialIconPicker, ToolFileWatcher, ToolActivityViewer, ToolThemeStudio:
 		return true
 	default:
 		return false

@@ -141,6 +141,14 @@ const getTools = (): Tool[] => [
     path: "/tools/activityViewer",
     component: "ActivityViewer",
   },
+  {
+    id: "themeStudio",
+    name: i18n.global.t("tools.themeStudio.name"),
+    description: i18n.global.t("tools.themeStudio.description"),
+    icon: "palette",
+    path: "/tools/themeStudio",
+    component: "ThemeStudio",
+  },
 ];
 
 // Resolve tools lazily each call so locale and new registrations stay accurate

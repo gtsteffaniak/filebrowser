@@ -26,6 +26,7 @@ func setupSubtitlesHTTPTest(t *testing.T) (downloadsPath string, admin *users.Us
 	downloadsPath = filepath.Join(t.TempDir(), "downloads")
 
 	dbPath := filepath.Join(t.TempDir(), "subtitles-http-test.sqlite")
+	suppressQuickSetupAdmin(t)
 	if _, err := state.Initialize(dbPath); err != nil {
 		t.Fatal(err)
 	}

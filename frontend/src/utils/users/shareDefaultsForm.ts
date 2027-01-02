@@ -41,7 +41,7 @@ export function emptyShareDefaultsEnforced(): ShareDefaultsEnforcement {
 
 export function emptyShareDefaultsValues(): ShareDefaultsForm {
   return {
-    shareTheme: "default",
+    shareThemeId: "",
     disableAnonymous: false,
     disableDownload: false,
     allowModify: false,
@@ -94,7 +94,7 @@ export function shareDefaultsFromApi(values: ShareDefaults = {}): ShareDefaultsF
   out.downloadsLimit = values.downloadsLimit || 0;
   out.maxBandwidth = values.maxBandwidth || 0;
   out.shareType ||= "normal";
-  out.shareTheme ||= "default";
+  out.shareThemeId = values.shareThemeId || "";
   out.enforceDarkLightMode ||= "default";
   out.viewMode ||= "normal";
   if (!Array.isArray(out.sidebarLinks)) {
@@ -105,7 +105,7 @@ export function shareDefaultsFromApi(values: ShareDefaults = {}): ShareDefaultsF
 
 export function shareDefaultsToApiPayload(form: ShareDefaultsForm): ShareDefaults {
   return {
-    shareTheme: form.shareTheme,
+    shareThemeId: form.shareThemeId,
     disableAnonymous: form.disableAnonymous,
     disableDownload: form.disableDownload,
     allowModify: form.allowModify,
@@ -174,7 +174,7 @@ export function applyShareDefaultsToForm(
   }
   const mapped = shareDefaultsFromApi(values);
   Object.assign(target, {
-    shareTheme: mapped.shareTheme,
+    shareThemeId: mapped.shareThemeId,
     disableAnonymous: mapped.disableAnonymous,
     disableDownload: mapped.disableDownload,
     allowModify: mapped.allowModify,

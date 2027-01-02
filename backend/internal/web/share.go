@@ -28,21 +28,40 @@ import (
 	"github.com/gtsteffaniak/go-logger/logger"
 )
 
-func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCreate bool) (int, error) {
+func applyShareDefaultsPolicy(u *users.User, editable *share.ShareEditable, isCreate, sentShareThemeID bool, storedShareThemeID string) (int, error) {
 	if u == nil || u.Permissions.Admin {
 		sharedefaults.NormalizeUploadShareEditable(editable)
 		return 0, nil
 	}
-	defaults := state.GetShareDefaults()
-	enforced := state.GetEnforcedShareDefaults()
+	defaults, enforced := state.UsableShareDefaults()
 	if isCreate {
-		sharedefaults.ApplyDefaultsToEditable(editable, defaults)
+		createDefaults := defaults
+		if sentShareThemeID && !enforced.ShareTheme {
+			createDefaults.ShareThemeID = ""
+		}
+		sharedefaults.ApplyDefaultsToEditable(editable, createDefaults)
 	}
 	sharedefaults.NormalizeUploadShareEditable(editable)
+	staleTheme := ""
+	if storedShareThemeID != "" && editable.ShareThemeID == storedShareThemeID {
+		if _, themeErr := state.ValidateThemeSelection(u, storedShareThemeID, true); themeErr != nil {
+			staleTheme = storedShareThemeID
+			if enforced.ShareTheme {
+				editable.ShareThemeID = defaults.ShareThemeID
+			}
+		}
+	}
 	if err := sharedefaults.ValidateEditableNotEnforced(editable, enforced, defaults); err != nil {
 		return http.StatusForbidden, err
 	}
 	sharedefaults.ApplyEnforcedDefaults(editable, defaults, enforced)
+	if editable.ShareThemeID != "" && editable.ShareThemeID != staleTheme {
+		id, themeErr := state.ValidateThemeSelection(u, editable.ShareThemeID, true)
+		if themeErr != nil {
+			return http.StatusBadRequest, fmt.Errorf("invalid share theme")
+		}
+		editable.ShareThemeID = id
+	}
 	return 0, nil
 }
 
@@ -323,7 +342,7 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		} else {
 			expire = beforeShare.Expire
 		}
-		if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, false); policyErr != nil {
+		if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, false, false, beforeShare.ShareThemeID); policyErr != nil {
 			return status, policyErr
 		}
 		if updateSourceName != "" {
@@ -367,6 +386,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 		if err != nil {
 			if strings.Contains(err.Error(), "already exists") {
 				return http.StatusConflict, fmt.Errorf("a share with this URL already exists")
+			}
+			if status := themeErrStatus(err); status != http.StatusInternalServerError {
+				return status, fmt.Errorf("invalid share theme")
 			}
 			return http.StatusInternalServerError, err
 		}
@@ -448,8 +470,15 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	}
 
 	storedPath := utils.JoinPathAsUnix(userscope, cleanPath)
-
-	if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, true); policyErr != nil {
+	var themeBody struct {
+		ShareThemeID *string `json:"shareThemeId"`
+	}
+	if len(bodyBytes) > 0 {
+		if err = json.Unmarshal(bodyBytes, &themeBody); err != nil {
+			return http.StatusBadRequest, fmt.Errorf("failed to decode body: %w", err)
+		}
+	}
+	if status, policyErr := applyShareDefaultsPolicy(d.User, &req.ShareEditable, true, themeBody.ShareThemeID != nil, ""); policyErr != nil {
 		return status, policyErr
 	}
 	ownerPerms, permErr := d.User.FilePermsForSourceName(source.Name)
@@ -490,6 +519,9 @@ func sharePostHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, 
 	if err = state.CreateShare(s); err != nil {
 		if req.CustomHash != "" && strings.Contains(err.Error(), "already exists") {
 			return http.StatusConflict, fmt.Errorf("a share with this URL already exists")
+		}
+		if status := themeErrStatus(err); status != http.StatusInternalServerError {
+			return status, fmt.Errorf("invalid share theme")
 		}
 		return http.StatusInternalServerError, err
 	}

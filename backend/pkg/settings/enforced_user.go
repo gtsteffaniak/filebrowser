@@ -56,10 +56,14 @@ func withoutAuthManagedEnforcementPaths(paths map[string]struct{}) map[string]st
 
 // EnforcedPathSet returns dot-paths with enforcement enabled.
 func EnforcedPathSet(e UserDefaultsEnforcement) map[string]struct{} {
+	e = SanitizeUserDefaultsEnforcementV23(e)
 	var paths []string
 	collectEnforcedPaths(reflect.ValueOf(e), "", &paths)
 	out := make(map[string]struct{}, len(paths))
 	for _, p := range paths {
+		if isRetiredEnforcementPath(p) {
+			continue
+		}
 		out[p] = struct{}{}
 	}
 	return out

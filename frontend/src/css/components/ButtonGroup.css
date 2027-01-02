@@ -1,0 +1,40 @@
+.button-group {
+  box-sizing: border-box;
+  margin: 1em;
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  border: var(--borderWidth) solid var(--surfaceSecondary);
+  box-shadow: var(--surfaceElevationShadow);
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+.button-group > button {
+  cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 3em;
+  padding: 8px 16px;
+  border: none;
+  background: var(--background);
+  color: var(--textPrimary);
+  transition: background-color 0.3s;
+  border-right: var(--borderWidth) solid var(--surfaceSecondary);
+}
+
+.button-group > button:disabled {
+  cursor: not-allowed !important;
+  color: var(--textSecondary);
+  opacity: 0.75;
+}
+
+.button-group > button:last-child {
+  border-right: none;
+}
+
+.button-group > button.active {
+  background-color: var(--primaryColor) !important;
+  color: #fff;
+}

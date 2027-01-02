@@ -3,6 +3,7 @@ package state
 import (
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -308,6 +309,8 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 		user.SidebarLinks = links
 	}
 
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	usersMux.Lock()
 	defer usersMux.Unlock()
 
@@ -317,6 +320,12 @@ func createUser(user *users.User, plaintextPassword string, keepProfile bool) er
 			return fmt.Errorf("allocate user id: %w", genErr)
 		}
 		user.ID = nid
+	}
+
+	if ref := strings.TrimSpace(user.CustomThemeID); ref != "" {
+		if themeErr := applyUserThemeSelection(user, ref); themeErr != nil {
+			user.CustomThemeID = ""
+		}
 	}
 
 	if err := sqlDb.CreateUser(user); err != nil {
@@ -370,6 +379,12 @@ func FieldListIncludes(fields []string, name string) bool {
 func UpdateUser(user *users.User, plaintextPassword string, fields ...string) error {
 	if err := validatePatchFieldList(fields...); err != nil {
 		return err
+	}
+
+	patchingTheme := FieldListIncludes(fields, "customThemeId")
+	if patchingTheme {
+		themeWriteMu.Lock()
+		defer themeWriteMu.Unlock()
 	}
 
 	usersMux.Lock()
@@ -447,8 +462,22 @@ func UpdateUser(user *users.User, plaintextPassword string, fields ...string) er
 		}
 	}
 
+	if patchingTheme {
+		if themeErr := applyUserThemeSelection(existingUser, existingUser.CustomThemeID); themeErr != nil {
+			return themeErr
+		}
+	}
+
+	adminChanged := FieldListIncludes(fields, "permissions") && storedSnapshot.Permissions.Admin != existingUser.Permissions.Admin
+	ownerID := strconv.FormatUint(existingUser.ID, 10)
 	revokeApiTokens := FieldListIncludes(fields, "permissions") && !existingUser.Permissions.Api
-	return commitUserUpdate(existingUser, storedSnapshot, revokeApiTokens)
+	if err := commitUserUpdate(existingUser, storedSnapshot, revokeApiTokens); err != nil {
+		return err
+	}
+	if adminChanged {
+		themeRuntimeCache.invalidateByOwner(ownerID)
+	}
+	return nil
 }
 
 type ErrUserAPIKeyRevocation struct {
@@ -766,6 +795,8 @@ func DeleteUser(id uint64) error {
 	if id == 0 {
 		return fmt.Errorf("user not found in state")
 	}
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	usersMux.Lock()
 	defer usersMux.Unlock()
 
@@ -773,25 +804,13 @@ func DeleteUser(id uint64) error {
 	if err != nil {
 		return fmt.Errorf("user not found in state")
 	}
-
-	if err := removeUserAccess(user.Username); err != nil {
-		return err
-	}
-	if err := sqlDb.DeleteUserByID(id); err != nil {
-		return err
-	}
-
-	deleteUserFromCache(user)
-
-	if accessDb != nil {
-		_ = accessDb.RemoveHashedTokensForUser(id)
-	}
-
-	return nil
+	return commitUserDeleteLocked(user)
 }
 
 // DeleteUserByUsername deletes a user by username
 func DeleteUserByUsername(username string) error {
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
 	usersMux.Lock()
 	defer usersMux.Unlock()
 
@@ -799,19 +818,46 @@ func DeleteUserByUsername(username string) error {
 	if err != nil {
 		return fmt.Errorf("user not found in state")
 	}
+	return commitUserDeleteLocked(user)
+}
 
-	uid := user.ID
-	if err := removeUserAccess(username); err != nil {
+func commitUserDeleteLocked(user *users.User) error {
+	if user == nil || user.ID == 0 {
+		return fmt.Errorf("user not found in state")
+	}
+	if err := removeUserAccess(user.Username); err != nil {
 		return err
 	}
-	if err := sqlDb.DeleteUserByUsername(username); err != nil {
+	summary, err := sqlDb.DeleteUserAndRelatedData(user.ID)
+	if err != nil {
 		return err
 	}
-
+	if accessDb != nil {
+		if err := accessDb.RemoveHashedTokensForUser(user.ID); err != nil {
+			return fmt.Errorf("remove hashed tokens for deleted user: %w", err)
+		}
+	}
 	deleteUserFromCache(user)
-
-	if accessDb != nil && uid != 0 {
-		_ = accessDb.RemoveHashedTokensForUser(uid)
+	removeResidentUserThemeLimit(user.ID)
+	themeRuntimeCache.invalidateByOwner(strconv.FormatUint(user.ID, 10))
+	for _, qid := range summary.QuotaIDs {
+		if err := OnUserScopeQuotaRemoved(qid); err != nil {
+			return fmt.Errorf("remove user quota %s: %w", qid, err)
+		}
+	}
+	for _, hash := range summary.ShareHashes {
+		if err := DeleteShareQuotaCounter(hash); err != nil {
+			return fmt.Errorf("remove share quota for %s: %w", hash, err)
+		}
+		if err := purgeShareAfterUserDelete(hash); err != nil {
+			return err
+		}
+	}
+	if err := SyncAdministratorsMembership(user.ID, false); err != nil {
+		return err
+	}
+	if err := reloadAccessPolicy(); err != nil {
+		return fmt.Errorf("reload access policy after user delete: %w", err)
 	}
 	return nil
 }

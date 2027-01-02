@@ -319,7 +319,8 @@ type NonAdminEditable struct {
 	DisableOnlyOfficeExt       string               `json:"disableOnlyOfficeExt"`       // deprecated
 	DisablePreviewExt          string               `json:"disablePreviewExt"`          // space separated list of file extensions to disable preview for
 	DisableViewingExt          string               `json:"disableViewingExt"`          // space separated list of file extensions to disable viewing for
-	CustomTheme                string               `json:"customTheme"`                // Name of theme to use chosen from custom themes config.
+	CustomTheme                string               `json:"customTheme"`                  // Legacy config theme name (downgrade-safe; v2.2.2 reads this field).
+	CustomThemeID              string               `json:"customThemeId,omitempty"`    // Theme Studio selection by id; ignored by older releases.
 	ShowSelectMultiple         bool                 `json:"showSelectMultiple"`         // show select multiple files on desktop
 	ShowCopyPath               bool                 `json:"showCopyPath"`               // show copy path action in the context menu
 	ShowTypeColumn             bool                 `json:"showTypeColumn"`             // show the Type column in list and compact views

@@ -109,13 +109,13 @@
             {{ shareThemeLabel() }}
             <HelpTooltipIcon :text="$t('share.shareThemeDescription')" />
           </p>
-          <div v-if="Object.keys(availableThemes).length > 0" class="form-flex-group">
+          <div class="form-flex-group">
             <ExpandDropdown
-              :model-value="modelValue.shareTheme"
+              :model-value="modelValue.shareThemeId"
               :options="shareThemeOptions"
               :aria-label="shareThemeLabel()"
               :disabled="fieldDisabled('shareTheme')"
-              @update:model-value="setField('shareTheme', $event)"
+              @update:model-value="setField('shareThemeId', $event)"
             />
           </div>
           <ProfileEnforceSwitch
@@ -653,7 +653,8 @@
 </template>
 
 <script>
-import { getters } from "@/store/index.ts";
+import { listSelectableThemes } from "@/api/themes.ts";
+import { getters, state } from "@/store/index.ts";
 import { getObjectProperty } from "@/utils/browser/object.ts";
 import { globalVars } from "@/utils/config/constants.ts";
 import { bytesFromCustomAmount } from "@/utils/users/quotaUnits.ts";
@@ -717,6 +718,10 @@ export default {
       type: Boolean,
       default: true,
     },
+    includeUserThemes: {
+      type: Boolean,
+      default: true,
+    },
     // Opens the advanced section on mount, e.g. when the share already has a custom URL to show.
     advancedExpanded: {
       type: Boolean,
@@ -734,6 +739,8 @@ export default {
   data() {
     return {
       showMoreExpanded: this.advancedExpanded,
+      systemThemes: [],
+      userThemes: [],
     };
   },
   computed: {
@@ -752,9 +759,6 @@ export default {
     onlyOfficeAvailable() {
       return globalVars.onlyOfficeUrl !== "";
     },
-    availableThemes() {
-      return globalVars.userSelectableThemes || {};
-    },
     shareTypeOptions() {
       return [
         { value: "normal", label: this.$t("share.normalShare") },
@@ -766,12 +770,21 @@ export default {
       ];
     },
     shareThemeOptions() {
-      return Object.entries(this.availableThemes).map(([key, theme]) => ({
-        value: key,
-        label: String(key) === "default"
-          ? this.$t("profileSettings.defaultThemeDescription")
-          : `${key} - ${theme.description}`,
+      const inherit = [{ value: "", label: this.$t("share.themeInherit") }];
+      const system = this.systemThemes.map((theme) => ({
+        value: theme.id,
+        label: theme.name,
+        group: this.includeUserThemes && this.userThemes.length > 0 ? this.$t("tools.themeStudio.systemThemes") : undefined,
       }));
+      if (!this.includeUserThemes || this.userThemes.length === 0) {
+        return [...inherit, ...system];
+      }
+      const mine = this.userThemes.map((theme) => ({
+        value: theme.id,
+        label: theme.name,
+        group: this.$t("tools.themeStudio.myThemes"),
+      }));
+      return [...inherit, ...system, ...mine];
     },
     viewModeOptions() {
       return [
@@ -788,7 +801,22 @@ export default {
       ];
     },
   },
+  mounted() {
+    if (getters.isLoggedIn() && state.user?.username !== "anonymous") {
+      void this.loadSelectableThemes();
+    }
+  },
   methods: {
+    async loadSelectableThemes() {
+      try {
+        const data = await listSelectableThemes();
+        this.systemThemes = data?.system || [];
+        this.userThemes = this.includeUserThemes ? data?.mine || [] : [];
+      } catch {
+        this.systemThemes = [];
+        this.userThemes = [];
+      }
+    },
     setField(field, value) {
       this.$emit("update:modelValue", { ...this.modelValue, [field]: value });
       this.$emit("changed");

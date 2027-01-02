@@ -157,13 +157,7 @@ frontend:
     customCSS: ""                         # if a valid path to a css file is provided, it will be applied for all users. (eg. "reduce-rounded-corners.css")
     lightBackground: "#f5f5f5"            # specify a valid CSS color property value to use as the background color in light mode
     darkBackground: "#141D24"             # Specify a valid CSS color property value to use as the background color in dark mode
-    customThemes:                         # A list of custom css files that each user can select to override the default styling. if "default" is key name then it will be the default option.
-      alternative:
-        description: "Reduce rounded corners" # The description of the theme to display in the UI.
-        css: "reduce-rounded-corners.css" # The css file path and filename to use for the theme.
-      default:
-        description: "The default theme"  # The description of the theme to display in the UI.
-        css: ""                           # The css file path and filename to use for the theme.
+    customThemes: {}
   favicon: ""                             # path to a favicon to use for the frontend
   description: "FileBrowser Quantum is a file manager for the web which can be used to manage files on your server" # description that shows up in html head meta description
   loginIcon: ""                           # path to an image file for the login page icon
@@ -218,7 +212,8 @@ userDefaults:                             # optional signup/CLI defaults; per-us
   ui:
     darkMode: "dark"                      # theme preference: "auto" (follow system), "dark", or "light"
     themeColor: "var(--blue)"             # theme color to use: eg. #ff0000, or var(--red), var(--purple), etc
-    customTheme: ""                       # Name of theme to use chosen from custom themes config
+    customTheme: ""                       # v2.2.x rollback only; not used in v2.3.0+
+    customThemeId: ""                     # Theme Studio id for new-user default theme
     locale: "en"                          # language to use: eg. de, en, or fr
   fileLoading:
     maxConcurrentUpload: 10
@@ -242,7 +237,8 @@ userDefaults:                             # optional signup/CLI defaults; per-us
     allowCustomShareURL: false            # allow users to choose custom share URLs (default: false)
     maxConcurrentTranscodes: 1            # per-user concurrent transcode sessions (default: 1)
 shareDefaults:                            # optional defaults for new shares; managed in the UI
-  shareTheme: ""
+  shareTheme: ""                          # v2.2.x legacy; ignored at runtime in v2.3.0+
+  shareThemeId: ""                        # Theme Studio id for enforced default share theme
   disableAnonymous: false
   disableThumbnails: false
   keepAfterExpiration: false

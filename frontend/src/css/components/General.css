@@ -1,0 +1,128 @@
+.user-card {
+  flex-direction: row !important;
+  justify-content: space-between !important;
+  align-items: center;
+  width: 100%;
+  color: var(--textPrimary);
+}
+
+.user-card > .user-card__profile {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.quick-toggles {
+  display: flex;
+  justify-content: space-evenly;
+  width: 100%;
+  color: var(--textPrimary);
+}
+
+.quick-toggles button {
+  border-radius: 10em;
+  cursor: pointer;
+  flex: none;
+}
+
+.sources {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  padding: 1em;
+}
+
+.inner-card {
+  display: flex;
+  align-items: center;
+  padding: 0 !important;
+}
+
+.sources .inner-card {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  width: 100%;
+}
+
+.quick-toggles div {
+  border-radius: 10em;
+  background-color: var(--surfaceSecondary);
+  transform: translateZ(0);
+}
+
+.file-actions i {
+  padding: 0 !important;
+}
+
+.quick-toggles div i {
+  font-size: 2em;
+  padding: 0.25em;
+  border-radius: 10em;
+  cursor: pointer;
+}
+
+button.action {
+  border-radius: var(--borderRadius);
+}
+
+.quick-toggles .active {
+  background-color: var(--primaryColor) !important;
+  border-radius: 10em;
+  color: white;
+}
+
+.card-wrapper {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 !important;
+  border-radius: var(--borderRadius);
+}
+
+.headline-card {
+  padding: 1em;
+}
+
+.person-button,
+.logout-button {
+  --button-padding-x: 0;
+  --button-padding-y: 0;
+}
+
+.person-button {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  padding-right: 0;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.person-button__icon {
+  flex-shrink: 0;
+}
+
+.person-button__name {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-actions {
+  padding: 0.25em !important;
+  margin-top: 0.5em !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.extra-padding {
+  padding-bottom: 0.5em !important;
+}

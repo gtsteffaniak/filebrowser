@@ -74,7 +74,7 @@
       </template>
     </ProfileEnforceableField>
     <ProfileEnforceableField
-      v-if="themeOptions.length > 0"
+      v-if="showThemePicker"
       :enforceable="enforceable"
     >
       <h4>{{ $t("profileSettings.customTheme") }}</h4>
@@ -86,6 +86,7 @@
         <ExpandDropdown
           v-model="selectedTheme"
           :options="themeOptions"
+          :default-placeholder-if-empty="$t('general.default')"
           :aria-label="$t('general.theme')"
           :disabled="fieldDisabled('ui', 'customTheme')"
           @update:model-value="onThemeChange"
@@ -100,6 +101,12 @@
         />
       </template>
     </ProfileEnforceableField>
+    <SettingsButton
+      v-if="showThemePicker && showStudioLink"
+      :name="$t('tools.themeStudio.openStudio')"
+      :description="$t('tools.themeStudio.description')"
+      @activate="openThemeStudio"
+    />
     <ProfileEnforceableField :enforceable="enforceable">
       <h4>{{ $t("general.language") }}</h4>
       <div
@@ -686,7 +693,7 @@
           </template>
         </ProfileEnforceableField>
         <ProfileEnforceableField
-          v-if="themeOptions.length > 0"
+          v-if="showThemePicker"
           :enforceable="enforceable"
         >
           <h4>{{ $t("profileSettings.customTheme") }}</h4>
@@ -698,6 +705,7 @@
             <ExpandDropdown
               v-model="selectedTheme"
               :options="themeOptions"
+              :default-placeholder-if-empty="$t('general.default')"
               :aria-label="$t('general.theme')"
               :disabled="fieldDisabled('ui', 'customTheme')"
               @update:model-value="onThemeChange"
@@ -712,6 +720,12 @@
             />
           </template>
         </ProfileEnforceableField>
+        <SettingsButton
+          v-if="showThemePicker && showStudioLink"
+          :name="$t('tools.themeStudio.openStudio')"
+          :description="$t('tools.themeStudio.description')"
+          @activate="openThemeStudio"
+        />
         <ProfileEnforceableField :enforceable="enforceable">
           <h4>{{ $t("general.language") }}</h4>
           <div
@@ -767,7 +781,8 @@ import {
   hideInteractiveTooltip,
   showHoverTooltip,
 } from "@/utils/ui/tooltipHelp.ts";
-import { getters, mutations } from "@/store/index.ts";
+import { getters, mutations, state } from "@/store/index.ts";
+import { hasToolAccess } from "@/utils/users/toolAccess.ts";
 import { getObjectProperty, setObjectProperty } from "@/utils/browser/object.ts";
 import { normalizeDarkMode } from "@/utils/ui/theme.ts";
 import HelpTooltipIcon from "@/components/ui/tooltip/HelpTooltipIcon.vue";
@@ -893,11 +908,20 @@ export default {
     halloweenActive() {
       return getters.eventTheme() === "halloween";
     },
+    editingOwnProfile() {
+      return this.enforceable || !this.respectEnforcedPolicy;
+    },
     onlyOfficeAvailable() {
       return globalVars.onlyOfficeUrl !== "";
     },
-    availableThemes() {
-      return globalVars.userSelectableThemes || {};
+    showThemePicker() {
+      if (state.themeCatalog.quota.disabled && !this.enforceable) {
+        return false;
+      }
+      return this.themeOptions.length > 0;
+    },
+    showStudioLink() {
+      return hasToolAccess("themeStudio") && !state.themeCatalog.quota.disabled;
     },
     colorChoices() {
       return [
@@ -910,13 +934,22 @@ export default {
       ];
     },
     themeOptions() {
-      const options = Object.entries(this.availableThemes).map(([key, theme]) => ({
-        value: key,
-        label: String(key) === "default"
-          ? this.$t("profileSettings.defaultThemeDescription")
-          : `${key} - ${theme.description}`,
-      }));
-      // Halloween is only offered while it is in season and stored locally (not as a customTheme)
+      const catalog = state.themeCatalog;
+      const options = [];
+      for (const theme of catalog.system || []) {
+        options.push({
+          value: theme.id,
+          label: `${this.$t("tools.themeStudio.systemThemes")}: ${theme.name}`,
+        });
+      }
+      if (this.editingOwnProfile) {
+        for (const theme of catalog.mine || []) {
+          options.push({
+            value: theme.id,
+            label: `${this.$t("tools.themeStudio.myThemes")}: ${theme.name}`,
+          });
+        }
+      }
       if (this.halloweenSeason) {
         options.push({
           value: "halloween",
@@ -1003,7 +1036,7 @@ export default {
         if (this.halloweenSeason && getters.eventTheme() === "halloween") {
           return "halloween";
         }
-        return this.sections.ui?.customTheme || "default";
+        return this.sections.ui?.customThemeId || "";
       },
       set(value) {
         if (value === "halloween") {
@@ -1013,7 +1046,7 @@ export default {
         if (getters.eventTheme() === "halloween") {
           mutations.disableEventThemes();
         }
-        const next = { ...this.sections, ui: { ...(this.sections.ui || {}), customTheme: value } };
+        const next = { ...this.sections, ui: { ...(this.sections.ui || {}), customThemeId: value } };
         this.sections = next;
       },
     },
@@ -1038,8 +1071,18 @@ export default {
   },
   mounted() {
     this.syncExtensionFormsFromSections();
+    void mutations.syncThemeCatalog();
   },
   methods: {
+    openThemeStudio() {
+      mutations.setPreviousHistoryItem({
+        name: "",
+        source: "",
+        path: "",
+        returnTo: state.route.fullPath,
+      });
+      void this.$router.push("/tools/themeStudio");
+    },
     syncExtensionFormsFromSections() {
       this.formHideExt = this.sections.listing?.hideFileExt || "";
       this.formDisablePreviews = this.sections.preview?.disablePreviewExt || "";
@@ -1220,7 +1263,7 @@ export default {
       if (value === "halloween") {
         return;
       }
-      this.emitSectionChange("ui", "customTheme");
+      this.emitSectionChange("ui", "customThemeId");
     },
     onLocaleChange(locale) {
       const next = { ...this.sections, ui: { ...(this.sections.ui || {}), locale } };

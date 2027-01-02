@@ -12,6 +12,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   globalSetup: "./tests/playwright/no-config-setup",
   timeout: 5000,
+  globalTimeout: 480_000,
   testDir: "./tests/playwright/no-config",
   /* Run tests in files in parallel */
   fullyParallel: false,

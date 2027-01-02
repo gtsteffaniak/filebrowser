@@ -39,6 +39,7 @@ func setupTestEnv(t *testing.T) {
 	}
 	dbPath := filepath.Join(t.TempDir(), "test.sqlite")
 
+	suppressQuickSetupAdmin(t)
 	// Initialize state with SQLite database
 	_, err := state.Initialize(dbPath)
 	if err != nil {

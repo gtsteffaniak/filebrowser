@@ -249,6 +249,9 @@ func settingsUserDefaultsPatchHandler(w http.ResponseWriter, r *http.Request, d 
 			return http.StatusBadRequest, err
 		}
 		if err := state.PatchUserDefaults(valuesPatch); err != nil {
+			if status := themeErrStatus(err); status != http.StatusInternalServerError {
+				return status, fmt.Errorf("invalid theme selection")
+			}
 			logger.Errorf("failed to patch user defaults: %v", err)
 			return http.StatusInternalServerError, fmt.Errorf("failed to update user defaults")
 		}
@@ -375,15 +378,10 @@ type shareDefaultsResponse struct {
 }
 
 func settingsShareDefaultsGetHandler(w http.ResponseWriter, r *http.Request, d *Context) (int, error) {
-	enforced := state.GetEnforcedShareDefaults()
+	values, enforced := state.GetShareDefaults(), state.GetEnforcedShareDefaults()
 	if !d.User.Permissions.Admin {
-		values := state.GetShareDefaults()
-		return RenderJSON(w, r, shareDefaultsResponse{
-			Values:   &values,
-			Enforced: enforced,
-		})
+		values, enforced = state.UsableShareDefaults()
 	}
-	values := state.GetShareDefaults()
 	return RenderJSON(w, r, shareDefaultsResponse{
 		Values:   &values,
 		Enforced: enforced,

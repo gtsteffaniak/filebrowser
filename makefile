@@ -23,6 +23,8 @@ backend_dev_tool = $$(cd $(BACKEND_BUILD) && go tool -n $(1))
 .PHONY: lint-frontend lint-backend lint test test-backend test-frontend check-all
 .PHONY: check-translations sync-translations generate-translation-types test-playwright test-playwright-project test-playwright-performance playwright-base playwright-perf-base perf-check perf-smoke perf-baseline perf-dashboard run-proxy screenshots
 .PHONY: check-icons generate-icons sync-icons
+.PHONY: check-classes generate-classes sync-classes
+.PHONY: sync sync-i18n
 
 setup:
 	echo "creating ./backend/test_config.yaml for local testing..."
@@ -67,7 +69,7 @@ build-backend: embed-frontend
 
 # Local development: Vite HMR (frontend) + Air (backend)
 .NOTPARALLEL: dev
-dev: generate-docs generate-icons
+dev: generate-docs generate-icons generate-classes
 	@echo "Starting dev servers (Vite HMR + Air)... Press Ctrl+C to stop."
 	bash ./scripts/dev.sh
 
@@ -110,7 +112,20 @@ lint: lint-backend lint-frontend
 
 test: test-backend test-frontend
 
-check-all: lint test check-translations check-icons
+check-all: lint test check-translations check-icons check-classes
+
+# Regenerate committed frontend inventories (run before commit when CSS/i18n/icons change).
+# For missing locale strings via DeepL, run make sync-translations (requires DEEPL_API_KEY).
+sync-i18n: generate-translation-types reorder-translations
+
+sync: sync-classes sync-icons sync-i18n
+	@echo "✓ Synced classes, icons, and translations"
+
+check-classes:
+	cd frontend && npm run classes:check
+
+generate-classes sync-classes:
+	cd frontend && npm run classes:sync
 
 check-icons:
 	cd frontend && npm run icons:check

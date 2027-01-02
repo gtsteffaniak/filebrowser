@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/share"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/database/users"
+	liberrors "github.com/gtsteffaniak/filebrowser/backend/internal/errors"
 	"github.com/gtsteffaniak/filebrowser/backend/internal/utils"
 	"github.com/gtsteffaniak/go-logger/logger"
 )
@@ -148,6 +148,18 @@ func ShareHashExists(identifier string) bool {
 
 // CreateShare creates a new share with write-through to SQL
 func CreateShare(link *share.Share) error {
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
+	if ref := strings.TrimSpace(link.ShareThemeID); ref != "" {
+		owner, ownerErr := GetUserByID(link.UserID)
+		if ownerErr != nil {
+			return ownerErr
+		}
+		if themeErr := applyShareThemeSelection(link, ref, &owner); themeErr != nil {
+			return themeErr
+		}
+	}
+
 	sharesMux.Lock()
 	defer sharesMux.Unlock()
 
@@ -204,6 +216,9 @@ func CreateShare(link *share.Share) error {
 // UpdateShare updates an existing share with write-through to SQL
 // Takes a function that modifies the share to ensure thread-safe updates
 func UpdateShare(identifier string, updateFn func(*share.Share) error) error {
+	themeWriteMu.Lock()
+	defer themeWriteMu.Unlock()
+
 	sharesMux.Lock()
 	defer sharesMux.Unlock()
 
@@ -220,6 +235,20 @@ func UpdateShare(identifier string, updateFn func(*share.Share) error) error {
 	updated := copyShareLink(link)
 	if err := updateFn(&updated); err != nil {
 		return err
+	}
+
+	if strings.TrimSpace(link.ShareThemeID) != strings.TrimSpace(updated.ShareThemeID) {
+		if ref := strings.TrimSpace(updated.ShareThemeID); ref == "" {
+			updated.ShareThemeID = ""
+		} else {
+			owner, ownerErr := GetUserByID(updated.UserID)
+			if ownerErr != nil {
+				return ownerErr
+			}
+			if themeErr := applyShareThemeSelection(&updated, ref, &owner); themeErr != nil {
+				return themeErr
+			}
+		}
 	}
 
 	newAlias := updated.Alias
@@ -341,6 +370,35 @@ func DeleteShare(identifier string) error {
 		delete(sharesByPath, pathKey)
 	}
 
+	return nil
+}
+
+// purgeShareAfterUserDelete removes a share from runtime indexes after its SQL row was deleted.
+func purgeShareAfterUserDelete(hash string) error {
+	if strings.TrimSpace(hash) == "" {
+		return fmt.Errorf("purge share after delete: empty hash")
+	}
+	sharesMux.Lock()
+	defer sharesMux.Unlock()
+	link, exists := sharesByHash[hash]
+	if !exists {
+		return nil
+	}
+	delete(sharesByHash, hash)
+	if link.Alias != "" {
+		delete(sharesByAlias, link.Alias)
+	}
+	pathKey := makePathKey(link.SourcePath, link.Path)
+	hashes := sharesByPath[pathKey]
+	for i, h := range hashes {
+		if h == hash {
+			sharesByPath[pathKey] = append(hashes[:i], hashes[i+1:]...)
+			break
+		}
+	}
+	if len(sharesByPath[pathKey]) == 0 {
+		delete(sharesByPath, pathKey)
+	}
 	return nil
 }
 

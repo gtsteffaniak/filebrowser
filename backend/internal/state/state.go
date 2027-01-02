@@ -76,6 +76,10 @@ func initialize(dbPath string) (bool, error) {
 		return existingDb, fmt.Errorf("failed to initialize tool access defaults: %w", err)
 	}
 
+	if err = InitThemes(); err != nil {
+		return existingDb, fmt.Errorf("failed to initialize themes: %w", err)
+	}
+
 	if err = InitShareDefaultsSettings(); err != nil {
 		return existingDb, fmt.Errorf("failed to initialize share defaults settings: %w", err)
 	}
@@ -253,6 +257,8 @@ func Close() error {
 
 	users.SetUsernameToID(nil)
 	clearUserRecordCache()
+	themeRuntimeCache.clear()
+	clearThemeSettings()
 	StopActivityRecorder()
 	StopQuotaFlusher()
 

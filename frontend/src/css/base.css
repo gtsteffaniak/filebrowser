@@ -56,7 +56,6 @@ video {
   padding-right: var(--safe-area-right);
   overflow: unset;
   top: 0;
-  /* fill the visible viewport only; the html background paints the black-translucent safe areas */
   height: 100%;
   width: 100%;
   display: flex;

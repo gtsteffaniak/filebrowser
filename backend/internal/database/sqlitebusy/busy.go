@@ -25,6 +25,16 @@ func WithBusyTimeout(dsn string) string {
 	return fmt.Sprintf("%s%s_busy_timeout=%d", dsn, separator, DefaultBusyTimeoutMs)
 }
 
+// WithForeignKeys appends the foreign_keys pragma connection parameter so every
+// pooled connection enforces referential integrity (modernc.org/sqlite syntax).
+func WithForeignKeys(dsn string) string {
+	separator := "?"
+	if strings.Contains(dsn, "?") {
+		separator = "&"
+	}
+	return fmt.Sprintf("%s%s_pragma=foreign_keys(1)", dsn, separator)
+}
+
 // IsBusyOrLocked reports whether err is SQLITE_BUSY or SQLITE_LOCKED from the
 // configured SQLite driver, classified by the driver's result code rather than
 // error text.

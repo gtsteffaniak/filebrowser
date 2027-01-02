@@ -46,7 +46,6 @@
             :key="resolvedKey(item)"
             :class="{ 'settings-table__row--clickable': rowClickable }"
             :tabindex="rowClickable ? 0 : undefined"
-            :role="rowClickable ? 'button' : undefined"
             @click="onRowClick(item)"
             @keydown.enter.prevent="onRowClick(item)"
             @keydown.space.prevent="onRowClick(item)"
@@ -92,6 +91,7 @@
                 @click="$emit('add')"
               >
                 <i class="material-symbols" aria-hidden="true">add</i>
+                <slot name="add-label" />
               </button>
             </td>
           </tr>
